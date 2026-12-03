@@ -15,7 +15,7 @@ import type { FogShapeLike } from '@trifold/rules';
 const MAX_SIDE = 2048;
 
 /** Decoded map pictures by URL, so a fog change redraws without loading the picture again. */
-const decoded = new Map<string, Promise<HTMLImageElement>>();
+const decoded = new Map<string, Promise<ImageBitmap>>();
 
 /** Paints the fog as black on a transparent layer: the fog starts whole, shapes apply in order. */
 export function paintFog(
@@ -45,14 +45,16 @@ export function paintFog(
   ctx.restore();
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`could not load ${url}`));
-    img.src = url;
-  });
+/**
+ * The picture's bytes, fetched and decoded here rather than through an `<img crossOrigin>`. The
+ * console's own map loads the same URL without CORS; once that copy is in Chromium's image cache,
+ * a CORS load of the URL could be refused from the cache, again and again, so phones never got a
+ * map. A fetch that skips the cache never meets that copy.
+ */
+async function loadImage(url: string): Promise<ImageBitmap> {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`could not load ${url} (${res.status})`);
+  return createImageBitmap(await res.blob());
 }
 
 function toJpeg(canvas: HTMLCanvasElement): Promise<Uint8Array> {
@@ -82,7 +84,14 @@ export async function fogMapJpeg(
   if (!pending) {
     pending = loadImage(imageUrl);
     decoded.set(imageUrl, pending);
-    if (decoded.size > 4) decoded.delete(decoded.keys().next().value!);
+    if (decoded.size > 4) {
+      const oldest = decoded.keys().next().value!;
+      void decoded.get(oldest)?.then(
+        (bitmap) => bitmap.close(),
+        () => undefined,
+      );
+      decoded.delete(oldest);
+    }
     pending.catch(() => decoded.delete(imageUrl));
   }
   const img = await pending;
