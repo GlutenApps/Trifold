@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fetchedAt": "2026-11-24T04:22:31.803Z",
+  "fetchedAt": "2026-12-03T18:19:19.917Z",
   "apiBase": "https://api.open5e.com/v2",
   "importerVersion": 5,
   "documents": [
@@ -19,7 +19,7 @@
       ],
       "attribution": "This work includes material taken from the System Reference Document 5.2 by Wizards of the Coast, available at https://dnd.wizards.com/resources/systems-reference-document. It is licensed under the Creative Commons Attribution 4.0.",
       "file": "srd-2024.jsonl",
-      "sha256": "e0e83cdd35a52deaaeaaf827b3274ff439c5b0ec169b30253778c3f4b66b3e32",
+      "sha256": "d2ac01d7c5912968994ce07aa7b48b4a5af30fbb4e64512fefe032e58f93ecc8",
       "counts": {
         "monster": 331,
         "spell": 339,
