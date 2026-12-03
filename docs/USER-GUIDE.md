@@ -230,11 +230,20 @@ A player can run Trifold too. Your characters live in your own Library, and at t
   - **Blank sheet**: fill it in yourself.
   - **Import from PDF**: pick a character sheet PDF exported from another app (the official 2014 and 2024 sheets and the usual exports read best). Trifold reads its fields on your computer and shows you the sheet before **Create character**. A printed or scanned PDF has nothing to read; export a fillable one instead.
 
-On a Trifold sheet, any number can be set by hand and shows as set by hand, with a reset. Spells, items and features that Trifold found in your compendium have a **Read** button (the book) that shows their text. **Level up** adds a level to a character the builder made: hit points fixed or rolled, new features, the subclass at its level, an ability score improvement or a feat. **Update from PDF…** replaces the sheet with a newer export, after the same preview.
+Opening a Trifold character shows its sheet. **Edit** turns the sheet into its editing state, and **Done** turns it back; a blank sheet opens ready to fill in. Everything is changed where you read it:
 
-**Equipment.** Each item can be **Equipped** and **Attuned**, kept in a place (type one, or pick Backpack, Mount or Home; leave it empty for on you), and given **Charges** that come back at dawn, on a long rest or on a short rest. Equipped armour and shields set AC; the Armour settings count for armour Trifold does not know from the compendium. Coins are kept as platinum, gold, electrum, silver and copper. Under **Defences and senses**, list resistances, immunities and vulnerabilities with commas, and give senses and other speeds in feet.
+- **The bar at the top** says **Editing** and names each change as it saves ("Saved: changed Strength"). **Undo** takes changes back one at a time until you press Done. **Not set yet** lists anything empty, such as species or attacks; press one to go there. **Update from PDF…** replaces the sheet with a newer export, after the same preview as Import.
+- **Who they are**, under the name, shows the class line; press it for species, background and classes, each class with its level. **Level up** is there for a character the builder made: hit points fixed or rolled, new features, the subclass at its level, an ability score improvement or a feat.
+- **In a fight**: type Max HP and Speed into their boxes. AC and Initiative are worked out, with a tag saying where from; press one to see why, change the armour settings or set it by hand.
+- **Abilities** have − and + (or type the score). Press a diamond to give a save proficiency, or a skill proficiency and then expertise. Saves, skills and passives are worked out. **Set by hand** in a section's heading turns its numbers into boxes: type over one to set it, or clear it to go back to the worked-out number. A number set by hand shows in gold, here and on the sheet.
+- **Defences, senses and speeds** and **Proficiencies and languages** are lists of chips: the cross removes one, and **Add** asks what kind it is.
+- **The tabs** hold attacks, spells, features, equipment, notes and forms. The pencil on a row opens its details under it; the cross removes it. Each spell level has its number of slots beside it. Renaming something linked to the compendium unlinks it.
 
-**Resources.** Every Trifold sheet has a Resources section:
+Spells, items and features that Trifold found in your compendium open to show their text when you press their name.
+
+**Equipment.** Each item can be **Equipped** and **Attuned**, kept in a place (type one, or pick Backpack, Mount or Home; leave it empty for on you), and given **Charges** that come back at dawn, on a long rest or on a short rest. Equipped armour and shields set AC; the armour settings behind AC count for armour Trifold does not know from the compendium. Coins are kept as platinum, gold, electrum, silver and copper.
+
+**Resources** are tracked on the sheet (not while editing):
 
 - **Heroic Inspiration**, **spell slots**, **limited-use features** and **hit dice** as rows of dots: a filled dot is one left. Press a filled dot to spend one, a hollow one to get it back. Set a feature's uses beside it in the sheet, and tick **Slots come back on a short rest** for Pact Magic.
 - **Spend a d8** (and so on) rolls a hit die with your Constitution; at the table the healing goes straight to your HP.

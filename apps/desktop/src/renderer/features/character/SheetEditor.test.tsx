@@ -1,0 +1,244 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { blankSheet } from '@trifold/rules';
+import type { Character, Sheet } from '@trifold/schema';
+import { useCharacterStore } from '../../stores/characterStore';
+import { SheetEditor } from './SheetEditor';
+
+/** The sheet in its editing state (ADR 0084): every value changed where it is read, with Undo. */
+
+const now = '2026-11-25T00:00:00.000Z';
+const make = (sheet: Partial<Sheet> = {}, name = 'Tamsin'): Character => ({
+  schemaVersion: 1,
+  id: 'K5',
+  name,
+  kind: 'trifold',
+  edition: '2024',
+  numbers: {
+    classText: '',
+    level: 1,
+    maxHp: 10,
+    ac: 10,
+    initiativeBonus: 0,
+    speed: 30,
+    passives: { perception: 10, insight: 10, investigation: 10 },
+    saves: {},
+  },
+  sheet: {
+    ...blankSheet(),
+    classes: [{ name: 'Fighter', subclass: '', level: 1 }],
+    species: 'Elf',
+    background: 'Soldier',
+    abilities: { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 8 },
+    equipment: [{ id: 'i1', name: 'Wand', quantity: 1 }],
+    attacks: [
+      { id: 'a1', name: 'Longsword', ability: 'str', proficient: true, bonus: 0, damage: '1d8+3' },
+    ],
+    ...sheet,
+  },
+  notes: '',
+  createdAt: now,
+  updatedAt: now,
+});
+
+const sheet = () => useCharacterStore.getState().characters[0]!.sheet!;
+const onDone = vi.fn();
+
+/** The editor, re-rendered from the store as the pages do. */
+function Editor() {
+  const current = useCharacterStore((s) => s.characters[0]!);
+  return <SheetEditor character={current} onDone={onDone} />;
+}
+
+function setup(character = make()) {
+  useCharacterStore.setState({ characters: [character], openId: character.id });
+  const user = userEvent.setup();
+  render(<Editor />);
+  return user;
+}
+
+beforeEach(() => onDone.mockReset());
+
+describe('the edit bar', () => {
+  it('names each change, and Undo takes it back', async () => {
+    const user = setup();
+    const status = screen.getByTestId('edit-status');
+    expect(status).toHaveTextContent('Changes save as you make them.');
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'More Strength' }));
+    expect(sheet().abilities.str).toBe(17);
+    expect(status).toHaveTextContent('Saved: changed Strength');
+    // Two presses of the same control are one step.
+    await user.click(screen.getByRole('button', { name: 'More Strength' }));
+    await user.click(screen.getByRole('button', { name: 'Stealth proficiency: Not proficient' }));
+    expect(sheet().skills.stealth).toBe('proficient');
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveAttribute('title', 'Undo: made Stealth proficient');
+    await user.click(undo);
+    expect(sheet().skills.stealth).toBeUndefined();
+    expect(status).toHaveTextContent('Undone: made Stealth proficient');
+    await user.click(undo);
+    expect(sheet().abilities.str).toBe(16);
+    expect(undo).toBeDisabled();
+  });
+
+  it('lists what is not set yet, and each goes to its place', async () => {
+    const user = setup(make({ species: '', attacks: [], equipment: [] }));
+    const missing = within(screen.getByRole('group', { name: 'Not set yet' }));
+    expect(missing.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Species',
+      'Attacks',
+      'Equipment',
+    ]);
+    await user.click(missing.getByRole('button', { name: 'Attacks' }));
+    expect(screen.getByRole('group', { name: 'Add an attack' })).toBeInTheDocument();
+    await user.keyboard('Shortsword{Enter}');
+    expect(sheet().attacks.map((a) => a.name)).toEqual(['Shortsword']);
+  });
+
+  it('finishes with Done', async () => {
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onDone).toHaveBeenCalled();
+  });
+});
+
+describe('worked-out numbers', () => {
+  it('toggles save proficiency and cycles a skill through expertise', async () => {
+    const user = setup();
+    await user.click(
+      screen.getByRole('button', { name: 'Strength save proficiency: Not proficient' }),
+    );
+    expect(sheet().saves).toEqual(['str']);
+    const stealth = () => screen.getByRole('button', { name: /^Stealth proficiency/ });
+    await user.click(stealth());
+    await user.click(stealth());
+    expect(sheet().skills.stealth).toBe('expertise');
+    await user.click(stealth());
+    expect(sheet().skills.stealth).toBeUndefined();
+  });
+
+  it('sets a skill by hand, shows it in gold, and clears it back', async () => {
+    const user = setup();
+    const toggle = screen.getByRole('button', { name: 'Set skills and passives by hand' });
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    const field = screen.getByRole('spinbutton', { name: 'Insight, set by hand' });
+    // The worked-out value shows while the field is empty.
+    expect(field).toHaveAttribute('placeholder', '+1');
+    await user.type(field, '8');
+    expect(sheet().overrides['skill.insight']).toBe(8);
+    await user.click(toggle);
+    // Set by hand: a gold number, with no mark or button beside it.
+    const value = screen.getByText('+8');
+    expect(value).toHaveClass('set');
+    expect(value).toHaveAttribute('title', 'Set by hand. The sheet works out +1.');
+    expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull();
+    await user.click(toggle);
+    await user.clear(screen.getByRole('spinbutton', { name: 'Insight, set by hand' }));
+    expect(sheet().overrides['skill.insight']).toBeUndefined();
+  });
+
+  it('opens AC to say where it comes from, and sets it by hand', async () => {
+    const user = setup(
+      make({
+        equipment: [
+          {
+            id: 'c',
+            name: 'Chain mail',
+            quantity: 1,
+            equipped: true,
+            armor: { kind: 'heavy', base: 16 },
+          },
+        ],
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'AC 16, from equipment' }));
+    expect(screen.getByTestId('armour-from-items')).toHaveTextContent('Chain mail');
+    await user.type(screen.getByRole('spinbutton', { name: 'AC, set by hand' }), '18');
+    expect(sheet().overrides.ac).toBe(18);
+    expect(screen.getByRole('button', { name: 'AC 18, set by hand' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset to 16' }));
+    expect(sheet().overrides.ac).toBeUndefined();
+  });
+});
+
+describe('chips', () => {
+  it('adds defences, senses and speeds from one bar, each kind where the sheet keeps it', async () => {
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Add a defence or sense' }));
+    const bar = within(screen.getByRole('group', { name: 'Add a defence or sense' }));
+    await user.keyboard('fire{Enter}poison{Enter}');
+    expect(sheet().defenses?.resist).toEqual(['fire', 'poison']);
+    await user.selectOptions(bar.getByRole('combobox', { name: 'Kind' }), 'darkvision');
+    await user.type(bar.getByRole('spinbutton', { name: 'Distance' }), '60{Enter}');
+    await user.selectOptions(bar.getByRole('combobox', { name: 'Kind' }), 'swim');
+    await user.type(bar.getByRole('spinbutton', { name: 'Distance' }), '30{Enter}');
+    expect(sheet().senses).toEqual({ darkvision: 60 });
+    expect(sheet().speeds).toEqual({ swim: 30 });
+    await user.click(screen.getByRole('button', { name: 'Remove Resistant to fire' }));
+    expect(sheet().defenses?.resist).toEqual(['poison']);
+  });
+
+  it('keeps proficiencies as the one string, grouped', async () => {
+    const user = setup(make({ otherProficiencies: 'Armor: light. Languages: Common.' }));
+    await user.click(screen.getByRole('button', { name: 'Add a proficiency' }));
+    await user.keyboard('Elvish{Enter}');
+    expect(sheet().otherProficiencies).toBe('Armor: light. Languages: Common, Elvish.');
+    await user.click(screen.getByRole('button', { name: 'Remove light' }));
+    expect(sheet().otherProficiencies).toBe('Languages: Common, Elvish.');
+  });
+});
+
+describe('tabs', () => {
+  it('keeps each coin apart from gold', async () => {
+    const user = setup();
+    await user.type(screen.getByRole('spinbutton', { name: 'Silver (SP)' }), '12');
+    await user.type(screen.getByRole('spinbutton', { name: 'Platinum (PP)' }), '3');
+    expect(sheet().coins).toEqual({ cp: 0, sp: 12, ep: 0, pp: 3 });
+    expect(sheet().gp).toBe(0);
+  });
+
+  it('changes an item in place: where it is kept and its charges', async () => {
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Change Wand' }));
+    await user.type(screen.getByRole('combobox', { name: 'Wand place' }), 'Backpack');
+    expect(sheet().equipment[0]!.place).toBe('Backpack');
+    await user.type(screen.getByRole('spinbutton', { name: 'Wand charges' }), '7');
+    expect(sheet().equipment[0]!.uses).toEqual({ max: 7, used: 0, reset: 'dawn' });
+    await user.click(screen.getByRole('button', { name: 'Remove Wand' }));
+    expect(sheet().equipment).toEqual([]);
+  });
+
+  it('changes an attack, and works out its bonus to hit', async () => {
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Change Longsword' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Longsword ability' }), 'dex');
+    await user.click(screen.getByRole('button', { name: 'More Longsword extra bonus' }));
+    expect(sheet().attacks[0]).toMatchObject({ ability: 'dex', bonus: 1 });
+    // Dex +2, proficiency +2, bonus +1.
+    expect(screen.getByText('+5')).toBeInTheDocument();
+  });
+
+  it('sets slots per level from the level heading', async () => {
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'More Level 1 slots' }));
+    await user.click(screen.getByRole('button', { name: 'More Level 1 slots' }));
+    expect(sheet().slots).toEqual([2]);
+    // Slots at level 1 offer level 2 next.
+    expect(screen.getByTestId('edit-level-2')).toBeInTheDocument();
+  });
+
+  it('adds a feature with uses that come back on a short rest', async () => {
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Add a feature' }));
+    await user.keyboard('Second Wind{Enter}');
+    await user.click(screen.getByRole('button', { name: 'More Second Wind uses' }));
+    await user.click(screen.getByRole('button', { name: 'Short rest' }));
+    expect(sheet().features[0]).toMatchObject({
+      name: 'Second Wind',
+      uses: { max: 1, used: 0, reset: 'short' },
+    });
+  });
+});

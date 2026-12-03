@@ -10,9 +10,15 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Concentration** (ADR 0083): casting a concentration spell shows what you're concentrating on in the sheet's top bar, with the Constitution save to roll and End. Casting another ends the first; a long rest ends it.
 - **Spell details on the row**: casting time, range, and C or R for concentration and ritual, for spells from the compendium.
 
+### Changed
+
+- **Editing a character is the sheet** (ADR 0084): Edit turns the sheet into its editing state, in Library › Characters and on the Sheets tab, instead of a long page of boxes. Each change saves at once and is named in the bar at the top, with **Undo** and a **Not set yet** list. Scores have − and +, proficiencies are diamonds to press, defences and languages are chips, and worked-out numbers are set by hand only when you ask, with **Set by hand** on each section. Library › Characters now opens a character's sheet, with Edit.
+- **Easier to scan**: skills, passives, attacks and items line up in columns on the sheet and while editing, and a number set by hand shows in gold instead of with a pencil.
+- **Cantrips** no longer show Prepare or the upcast arrow: cantrips are never prepared and use no slot.
+
 ### Fixed
 
-- **Phones get the map while the console is covered or minimized.** The console kept phones up to date only while it was being drawn on screen; it now keeps sending when another window is in front. A map image that fails to draw is tried again instead of waiting for the next change, and the failure goes to the log.
+- **Phones get the map while the console is covered or minimized.** The console kept phones up to date only while it was being drawn on screen; it now keeps sending when another window is in front. A map image that fails to draw is tried again instead of waiting for the next change, and the failure goes to the log. The console also reads the map picture in a way the browser's image cache can't block, which sometimes kept phones from ever getting the map.
 
 ## [0.5.0-beta.4] - 2026-11-24
 

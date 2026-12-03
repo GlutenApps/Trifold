@@ -79,6 +79,7 @@ function RollNum({
   expression,
   onRoll,
   dice,
+  set,
   children,
 }: {
   label: string;
@@ -86,16 +87,25 @@ function RollNum({
   onRoll: Roll;
   /** Damage dice rather than a bonus: set a little lighter. */
   dice?: boolean;
+  /** Set by hand over what the sheet works out: shown in gold (ADR 0084). */
+  set?: boolean | undefined;
   children: ReactNode;
 }) {
-  const cls = dice ? ' dice' : '';
-  if (!onRoll || !expression) return <span className={`sh-ro${cls}`}>{children}</span>;
+  const cls = `${dice ? ' dice' : ''}${set ? ' set' : ''}`;
+  const hand = set && <span className="sr-only"> (set by hand)</span>;
+  if (!onRoll || !expression)
+    return (
+      <span className={`sh-ro${cls}`} title={set ? 'Set by hand' : undefined}>
+        {children}
+        {hand}
+      </span>
+    );
   return (
     <button
       type="button"
       className={`sh-roll${cls}`}
       aria-label={`Roll ${label}`}
-      title={`Roll ${label}: ${expression}`}
+      title={`Roll ${label}: ${expression}${set ? ' (set by hand)' : ''}`}
       onClick={() => onRoll(label, expression)}
     >
       {children}
@@ -103,12 +113,13 @@ function RollNum({
   );
 }
 
-/** "Set by hand": a number the player typed over what the sheet works out. */
-function HandMark() {
+/** A number the player typed over what the sheet works out: gold, said for screen readers. */
+function SetNum({ set, children }: { set?: boolean | undefined; children: ReactNode }) {
+  if (!set) return <>{children}</>;
   return (
-    <span className="sh-hand" title="Set by hand">
-      <Icon name="pencil" size={12} />
-      <span className="sr-only">set by hand</span>
+    <span className="set" title="Set by hand">
+      {children}
+      <span className="sr-only"> (set by hand)</span>
     </span>
   );
 }
@@ -263,7 +274,7 @@ function proficiencyLines(text: string): { label: string | null; value: string }
 }
 
 /** The nearest ancestor that scrolls: the panel the sheet sits in. */
-function scrollParent(el: HTMLElement | null): HTMLElement | null {
+export function scrollParent(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
     if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
   }
@@ -374,8 +385,9 @@ export function SheetView({
   const switched = useRef(false);
   const hasBar = !!live || !!rolls || !!(resources && sheet);
 
-  // The sheet's own width decides whether abilities are pinned or a tab, as the CSS does.
-  useEffect(() => {
+  // The sheet's own width decides whether abilities are pinned or a tab, as the CSS does. It is
+  // measured before the first paint, so a wide panel never shows the narrow layout's tabs first.
+  useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => setWidth(el.clientWidth));
@@ -590,8 +602,11 @@ export function SheetView({
         n && (
           <span className="sh-kv">
             <span className="k">Proficiency</span>
-            <span className="num">{signed(n.proficiencyBonus.value)}</span>
-            {n.proficiencyBonus.overridden && <HandMark />}
+            <span className="num">
+              <SetNum set={n.proficiencyBonus.overridden}>
+                {signed(n.proficiencyBonus.value)}
+              </SetNum>
+            </span>
           </span>
         )
       }
@@ -615,7 +630,12 @@ export function SheetView({
                 {bonus === undefined ? (
                   <span className="sh-ro">—</span>
                 ) : (
-                  <RollNum label={`${ABILITY_NAMES[a]} save`} expression={d20(bonus)} onRoll={roll}>
+                  <RollNum
+                    label={`${ABILITY_NAMES[a]} save`}
+                    expression={d20(bonus)}
+                    onRoll={roll}
+                    set={n?.saves[a].overridden}
+                  >
                     {signed(bonus)}
                   </RollNum>
                 )}
@@ -631,15 +651,21 @@ export function SheetView({
     <dl className="sh-mini">
       <div>
         <dt>Passive Perception</dt>
-        <dd>{t.passives.perception}</dd>
+        <dd>
+          <SetNum set={n?.passivePerception.overridden}>{t.passives.perception}</SetNum>
+        </dd>
       </div>
       <div>
         <dt>Passive Insight</dt>
-        <dd>{t.passives.insight}</dd>
+        <dd>
+          <SetNum set={n?.passiveInsight.overridden}>{t.passives.insight}</SetNum>
+        </dd>
       </div>
       <div>
         <dt>Passive Investigation</dt>
-        <dd>{t.passives.investigation}</dd>
+        <dd>
+          <SetNum set={n?.passiveInvestigation.overridden}>{t.passives.investigation}</SetNum>
+        </dd>
       </div>
       {!sheet && t.spellSaveDc !== undefined && (
         <div>
@@ -665,6 +691,7 @@ export function SheetView({
                   label={`${SKILL_NAMES[s]} check`}
                   expression={d20(n.skills[s].value)}
                   onRoll={roll}
+                  set={n.skills[s].overridden}
                 >
                   {signed(n.skills[s].value)}
                 </RollNum>
@@ -790,6 +817,7 @@ export function SheetView({
                         label="Spell attack"
                         expression={d20(n.spellAttack.value)}
                         onRoll={roll}
+                        set={n.spellAttack.overridden}
                       >
                         {signed(n.spellAttack.value)}
                       </RollNum>
@@ -798,7 +826,9 @@ export function SheetView({
                   {n.spellSaveDc && (
                     <span className="sh-kv">
                       <span className="k">Save DC</span>
-                      <span className="num">{n.spellSaveDc.value}</span>
+                      <span className="num">
+                        <SetNum set={n.spellSaveDc.overridden}>{n.spellSaveDc.value}</SetNum>
+                      </span>
                     </span>
                   )}
                   {addButton('spell')}
@@ -908,23 +938,23 @@ export function SheetView({
                             actions={
                               save && (
                                 <>
-                                  <button
-                                    type="button"
-                                    className="chrome-btn xs"
-                                    aria-pressed={level === 0 || s.prepared}
-                                    disabled={level === 0}
-                                    aria-label={`Prepare ${name}`}
-                                    title={
-                                      level === 0
-                                        ? 'Cantrips are always ready'
-                                        : s.prepared
-                                          ? 'Prepared: press to unprepare'
-                                          : 'Prepare'
-                                    }
-                                    onClick={() => togglePrepared(s.id)}
-                                  >
-                                    <Icon name="checklist" />
-                                  </button>
+                                  {/* No class prepares cantrips: the slot stays empty. */}
+                                  {level === 0 ? (
+                                    <span className="row-slot" aria-hidden="true" />
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="chrome-btn xs"
+                                      aria-pressed={s.prepared}
+                                      aria-label={`Prepare ${name}`}
+                                      title={
+                                        s.prepared ? 'Prepared: press to unprepare' : 'Prepare'
+                                      }
+                                      onClick={() => togglePrepared(s.id)}
+                                    >
+                                      <Icon name="checklist" />
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     className="chrome-btn xs"
@@ -946,20 +976,23 @@ export function SheetView({
                                   >
                                     <Icon name="cast" />
                                   </button>
-                                  <UpcastMenu
-                                    name={name}
-                                    choices={higher}
-                                    why={
-                                      level === 0
-                                        ? 'Cantrips use no slot'
-                                        : unready
+                                  {/* A cantrip uses no slot, so it has no higher one. */}
+                                  {level === 0 ? (
+                                    <span className="row-slot" aria-hidden="true" />
+                                  ) : (
+                                    <UpcastMenu
+                                      name={name}
+                                      choices={higher}
+                                      why={
+                                        unready
                                           ? 'Not prepared'
                                           : higher.every((c) => c.left === 0)
                                             ? 'No higher slot left'
                                             : ''
-                                    }
-                                    onCast={(slot) => void cast(s, slot)}
-                                  />
+                                      }
+                                      onCast={(slot) => void cast(s, slot)}
+                                    />
+                                  )}
                                   <button
                                     type="button"
                                     className="chrome-btn xs"
@@ -1315,8 +1348,7 @@ export function SheetView({
       <div className="sh-vitals" role="group" aria-label="Numbers">
         <Vital
           label="AC"
-          value={t.ac}
-          extra={n?.ac.overridden && <HandMark />}
+          value={<SetNum set={n?.ac.overridden}>{t.ac}</SetNum>}
           {...(armourText(sheet) ? { title: armourText(sheet)! } : {})}
         />
         <Vital
@@ -1347,26 +1379,25 @@ export function SheetView({
             <span className="sh-v-label">
               <Icon name="dice" size={12} />
               Initiative
-              {n?.initiative.overridden && <HandMark />}
             </span>
-            <span className="sh-v-val">{signed(t.initiativeBonus)}</span>
+            <span className="sh-v-val">
+              <SetNum set={n?.initiative.overridden}>{signed(t.initiativeBonus)}</SetNum>
+            </span>
           </button>
         ) : (
           <Vital
             label="Initiative"
-            value={signed(t.initiativeBonus)}
-            extra={n?.initiative.overridden && <HandMark />}
+            value={<SetNum set={n?.initiative.overridden}>{signed(t.initiativeBonus)}</SetNum>}
           />
         )}
         <Vital
           label="Speed"
           value={
             <>
-              {t.speed}
+              <SetNum set={n?.speed.overridden}>{t.speed}</SetNum>
               <span className="sh-v-unit">ft</span>
             </>
           }
-          extra={n?.speed.overridden && <HandMark />}
           {...(feet(sheet?.speeds)
             ? { title: `Walking ${t.speed} ft; ${feet(sheet?.speeds)}` }
             : {})}

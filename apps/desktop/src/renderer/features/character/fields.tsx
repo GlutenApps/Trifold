@@ -24,6 +24,7 @@ export function NumField({
   optional = false,
   onChange,
   className,
+  placeholder,
 }: {
   label: string;
   value: number | undefined;
@@ -32,6 +33,8 @@ export function NumField({
   optional?: boolean;
   onChange(next: number | undefined): void;
   className?: string;
+  /** Shown while empty: the worked-out value under a set-by-hand field. */
+  placeholder?: string;
 }) {
   const [text, setText] = useState(value === undefined ? '' : String(value));
   useEffect(() => {
@@ -47,6 +50,7 @@ export function NumField({
       aria-label={label}
       min={min}
       max={max}
+      placeholder={placeholder}
       value={text}
       onChange={(e) => {
         const t = e.target.value;

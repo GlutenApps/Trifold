@@ -3495,9 +3495,18 @@ button.sh-vital.rolls:hover .sh-v-label {
   color: var(--text-muted);
 }
 
-.sh-hand {
-  display: inline-flex;
-  color: var(--text-muted);
+/* A number set by hand over what the sheet works out (ADR 0084): gold, and no other mark. */
+.sh .set,
+.sh .sh-roll.set {
+  color: var(--warn);
+}
+
+/* An action a row doesn't have (a cantrip's Prepare) keeps its place, so the others line up. */
+.row-slot {
+  display: inline-block;
+  flex: none;
+  width: var(--control-h-row);
+  height: var(--control-h-row);
 }
 
 /* A number that rolls: a boxed control at the row tier, raised a pixel. */
@@ -3590,6 +3599,15 @@ button.sh-vital.rolls:hover .sh-v-label {
 
 .sheets-page .sh-tabs {
   top: calc(var(--tb-h, 0px) - 12px);
+}
+
+/* In Library › Characters the page has 20 px of padding above; the bars stick past it too. */
+.lib-content .sh .turnbar {
+  top: -20px;
+}
+
+.lib-content .sh .sh-tabs {
+  top: calc(var(--tb-h, 0px) - 20px);
 }
 
 .sh-tabs .subtabbar {
@@ -3805,7 +3823,7 @@ button.sh-vital.rolls:hover .sh-v-label {
 
 .sh-skill {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  grid-template-columns: 10px minmax(0, 1fr) 28px 44px;
   align-items: center;
   gap: 8px;
   min-height: 26px;
@@ -3826,19 +3844,24 @@ button.sh-vital.rolls:hover .sh-v-label {
   color: var(--text-muted);
 }
 
+.sh-skill > :last-child {
+  justify-self: end;
+}
+
+/* Passives share the skills' columns, so their numbers sit under the skills' numbers. */
 .sh-mini {
   margin: 14px 0 0;
-  display: grid;
-  gap: 2px;
+  columns: 2 190px;
+  column-gap: 24px;
 }
 
 .sh-mini > div {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
-  max-width: 260px;
-  min-height: 22px;
+  min-height: 26px;
+  break-inside: avoid;
 }
 
 .sh-mini dt,
@@ -3847,8 +3870,11 @@ button.sh-vital.rolls:hover .sh-v-label {
 }
 
 .sh-mini dd {
+  justify-self: end;
+  min-width: 36px;
   margin: 0;
   font: 600 13px var(--font-mono);
+  text-align: center;
 }
 
 .sh-profs {
@@ -3946,6 +3972,11 @@ button.sh-vital.rolls:hover .sh-v-label {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+}
+
+/* In a row (a feature's uses, an item's charges) the pips stay on one line. */
+.sh-row .sh-pips {
+  flex-wrap: nowrap;
 }
 
 .sh-pips > .sh-pip {
@@ -4493,4 +4524,575 @@ button.sh-vital.rolls:hover .sh-v-label {
 
 .player-sheet-view .sheet-view {
   margin-top: 8px;
+}
+
+/* ---------- The sheet in its editing state (ADR 0084) ----------
+   The same container, columns and tabs as the sheet; only what editing adds is here. */
+
+/* Library › Characters: Back and the character's own actions, above the sheet. */
+.lib-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+/* A field that reads as the title it edits: the sheet's 18 px name (UI guidelines §1). */
+input[type='text'].title-field {
+  min-width: min(240px, 100%);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* The edit bar: where the turn bar sits on the sheet, and the one band carrying the accent. */
+.turnbar.ed-bar {
+  margin-top: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: 12px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-panel));
+  border-block-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.eb-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.eb-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-h-row);
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.eb-status {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-bar .eb-status.muted {
+  color: var(--text);
+}
+
+.eb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Buttons take the panel's background so they stand off the tint. */
+.ed-bar .btn:not(.primary) {
+  background: var(--bg-panel);
+}
+
+.ed-bar .btn:not(.primary):hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.eb-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.ed-head {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+}
+
+.ed-namerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.ed-summary.sh-disc {
+  flex: none;
+  width: 100%;
+  min-height: var(--control-h);
+  gap: 8px;
+}
+
+.ed-summary .k {
+  font-weight: 600;
+}
+
+.ed-summary:hover .muted {
+  text-decoration: underline;
+  text-decoration-color: var(--text-muted);
+  text-underline-offset: 3px;
+}
+
+/* A panel opened in place: recessed, no shadow, never a dialog. */
+.ed-panel {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.ed-panel p {
+  margin: 0;
+}
+
+.sh-item .ed-panel {
+  margin: 4px 0 10px;
+}
+
+.ed-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+
+.ed-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ed-field > .lbl {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ed-field textarea {
+  width: 100%;
+}
+
+.ed-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ed-panel input[type='text'].w-name,
+.ed-panel input[type='text'].w-mid,
+.ed-panel input[type='text'].w-dmg {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ed-panel input[type='text'].w-name {
+  width: 200px;
+}
+
+.ed-panel input[type='text'].w-mid {
+  width: 150px;
+}
+
+.ed-panel input[type='text'].w-dmg {
+  width: 170px;
+}
+
+.ed-classes {
+  display: grid;
+  gap: 4px;
+  max-width: 600px;
+}
+
+.ed-class {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto var(--control-h-row);
+  align-items: center;
+  gap: 8px;
+}
+
+.ed-panel .ed-class input[type='text'] {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The stepper (UI guidelines §1): an icon toolbar holding −, the number and +. */
+.ed-step .chrome-btn:not(.xs) {
+  width: 24px;
+}
+
+.ed-step input[type='number'].num-field {
+  width: 40px;
+  height: calc(var(--control-h) - 2px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: center;
+}
+
+.ed-step input[type='number'].num-field:focus-visible {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* The top: In a fight, then defences, spaced like the tabs below. */
+.ed-top {
+  display: grid;
+  gap: 28px;
+  margin-top: 24px;
+}
+
+.ed-top .sh-vitals {
+  margin-top: 0;
+}
+
+.ed-top .sh-vitals + * {
+  margin-top: 8px;
+}
+
+button.sh-vital.rolls[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: var(--bg-active);
+  box-shadow: none;
+}
+
+.sh-vital.ed-vin .num-field {
+  width: 64px;
+  text-align: center;
+}
+
+.ed-vin-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.ed-hint {
+  margin: -4px 0 12px;
+  max-width: 64ch;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ed-empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* Chips: one per entry, each with its remove. */
+.ed-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.ed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--control-h-compact);
+  padding: 0 2px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ed-chip .k {
+  color: var(--text-muted);
+}
+
+.ed-chip.nox {
+  padding-right: 10px;
+}
+
+.ed-addbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.ed-addbar input[type='text'] {
+  flex: 1 1 200px;
+}
+
+.ed-addbar input[type='number'] {
+  width: 90px;
+}
+
+/* A worked-out number: flat; a row-tier field while its section's # is on. */
+.ed-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.ed-val .num {
+  min-width: 36px;
+  text-align: center;
+}
+
+.ed-val input[type='number'].num-field {
+  width: 48px;
+  height: var(--control-h-row);
+  padding: 0 4px;
+  text-align: right;
+  font-weight: 600;
+}
+
+.ed-val input[type='number'].num-field.set {
+  border-color: var(--warn);
+}
+
+/* Proficiency: the sheet's diamond inside a toggle. Hollow, filled, filled with a ring. */
+.ed-dia {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.ed-dia.p,
+.ed-dia.e {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.ed-dia.e {
+  box-shadow:
+    0 0 0 2px var(--bg-panel),
+    0 0 0 3.5px var(--accent);
+}
+
+.ed-abil .ed-dia.e {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 3.5px var(--accent);
+}
+
+.chrome-btn:hover .ed-dia:not(.p, .e) {
+  border-color: var(--text);
+}
+
+.ed-abils {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.ed-abil {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px 6px;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.ed-abil-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ed-abil-top .name {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ed-abil-top .mod {
+  font: 600 13px var(--font-mono);
+}
+
+.ed-abil .icon-toolbar {
+  background: var(--bg-panel);
+}
+
+.ed-abil-save {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ed-abil-save.trained {
+  color: var(--text);
+}
+
+.ed-abil-save .ed-val {
+  margin-left: auto;
+}
+
+.ed-skills {
+  columns: 2 200px;
+  column-gap: 20px;
+}
+
+.ed-skill {
+  display: grid;
+  grid-template-columns: var(--control-h-row) minmax(0, 1fr) 28px 48px;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-h-compact);
+  break-inside: avoid;
+}
+
+.ed-skill .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.ed-skill.trained .nm {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.ed-skill .ab {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ed-skill > .ed-val,
+.ed-mini dd {
+  justify-self: end;
+}
+
+/* Passives share the skills' columns, so their numbers sit under the skills' numbers. */
+.ed-mini {
+  columns: 2 200px;
+  column-gap: 20px;
+  margin: 14px 0 0;
+}
+
+.ed-mini > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-h-compact);
+  break-inside: avoid;
+}
+
+.ed-mini dt {
+  color: var(--text-muted);
+}
+
+.ed-mini dd {
+  margin: 0;
+}
+
+.ed-profs {
+  display: grid;
+  gap: 12px;
+}
+
+.ed-prof-grp {
+  display: grid;
+  gap: 4px;
+}
+
+.ed-prof-grp > .k {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* The sheet's attack columns (name, to hit, damage), then the row actions. */
+.sh-row.ed-atk,
+.ed-atk-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px 84px calc(var(--control-h-row) * 2 + 2px);
+  align-items: center;
+  gap: 8px;
+}
+
+.ed-atk-cols {
+  padding-inline: 0;
+}
+
+.ed-atk > .sh-ro {
+  justify-self: start;
+}
+
+.ed-cast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 18px;
+}
+
+.ed-cast .sh-kv {
+  min-height: var(--control-h);
+}
+
+.ed-lvls {
+  display: grid;
+  gap: 18px 28px;
+}
+
+@container grp (min-width: 560px) {
+  .ed-lvls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.ed-lvl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: var(--control-h);
+  margin-bottom: 2px;
+}
+
+.ed-lvl-head h3 {
+  margin: 0 auto 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ed-lvl-head .lbl {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ed-coins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.ed-coins .num-field {
+  width: 80px;
+  text-align: right;
+}
+
+.ed-notes {
+  width: 100%;
 }

@@ -7,7 +7,7 @@ import { useCharacterStore } from '../../stores/characterStore';
 import { Icon } from '../shell/icons';
 import { ExternalForm } from '../character/ExternalForm';
 import { SheetView } from '../character/SheetView';
-import { TrifoldSheet } from '../character/TrifoldSheet';
+import { SheetEditor } from '../character/SheetEditor';
 import { GuidedBuilder } from '../character/builder/GuidedBuilder';
 import { GuidedBuilder2014 } from '../character/builder/GuidedBuilder2014';
 import { PdfImport } from '../character/PdfImport';
@@ -282,7 +282,15 @@ export function SheetsPage() {
       ) : !ownShown && shown ? (
         <CompanionSheet creature={shown} live={!!view} />
       ) : character ? (
-        editing ? (
+        editing && character.kind === 'trifold' && character.sheet ? (
+          <SheetEditor
+            character={character}
+            onDone={() => {
+              setEditing(false);
+              void flush(character.id);
+            }}
+          />
+        ) : editing ? (
           <div className="sheets-editing" data-testid="sheet-editing">
             <div className="row character-head">
               <input
@@ -297,11 +305,7 @@ export function SheetsPage() {
                 Done
               </button>
             </div>
-            {character.kind === 'external' ? (
-              <ExternalForm character={character} />
-            ) : (
-              <TrifoldSheet character={character} />
-            )}
+            <ExternalForm character={character} />
             <FormsSection character={character} />
           </div>
         ) : (
