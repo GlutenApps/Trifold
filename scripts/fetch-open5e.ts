@@ -134,7 +134,11 @@ async function main(): Promise<void> {
 
   const documents: SrdManifestDocument[] = [];
   for (const { key, edition } of DOCUMENTS) {
-    const doc = await getJson<ApiDocument>(`${API}/documents/${key}/`);
+    // The list filtered by key: the document's own page (`documents/<key>/`) answers with an HTML
+    // page since 2026-12, every time, not only while busy.
+    const found = await getJson<Page<ApiDocument>>(`${API}/documents/?key=${key}`);
+    const doc = found.results.find((d) => d.key === key);
+    if (!doc) throw new Error(`document ${key} is not in ${API}/documents/`);
     const warnings: string[] = [];
     const ctx = {
       sourceId: key,
