@@ -71,6 +71,21 @@ const records = [
     displayName: 'Alert',
     data: { text: 'You gain a bonus to Initiative.', rolls: [], modifiers: [], extra: {} },
   },
+  {
+    ...header,
+    id: 'f2',
+    kind: 'feat',
+    key: 'grappler',
+    name: 'Grappler',
+    displayName: 'Grappler',
+    data: {
+      prerequisite: 'Level 4+, Strength or Dexterity 13+',
+      text: 'Ability Score Increase. Increase your Strength or Dexterity score by 1, to a maximum of 20.',
+      rolls: [],
+      modifiers: [],
+      extra: {},
+    },
+  },
 ] as unknown as CompendiumRecord[];
 
 const build: CharacterBuild = {
@@ -155,6 +170,40 @@ describe('Level up (docs/BUILDER.md)', () => {
     await user.click(apply);
     const [sheet] = onApply.mock.calls[0]! as [Sheet];
     expect(sheet.features.map((f) => f.name)).toEqual(['Alert']);
+  });
+
+  it('counts a higher Constitution for every level (ADR 0085)', async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<LevelUpPanel character={character(3)} onApply={onApply} onClose={() => undefined} />);
+    await screen.findByText('Level up to Fighter 4');
+    expect(screen.getByTestId('levelup-hp')).toHaveTextContent('+8 HP, 27 in all');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'First ability' }), 'con');
+    // Con 15 to 17: +2 to +3, one more for each of the four levels.
+    expect(screen.getByTestId('levelup-hp')).toHaveTextContent(
+      '+12 HP (4 from the higher Constitution), 31 in all',
+    );
+    await user.click(screen.getByRole('button', { name: 'Level up' }));
+    const [sheet] = onApply.mock.calls[0]! as [Sheet];
+    expect(sheet.abilities.con).toBe(17);
+    expect(sheet.maxHp).toBe(31);
+  });
+
+  it('asks which ability a feat’s own +1 raises (ADR 0085)', async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<LevelUpPanel character={character(3)} onApply={onApply} onClose={() => undefined} />);
+    await screen.findByText('Level up to Fighter 4');
+    await user.click(screen.getByRole('radio', { name: 'A feat' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Feat' }), 'grappler');
+    const apply = screen.getByRole('button', { name: 'Level up' });
+    expect(apply).toBeDisabled();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'The feat’s +1' }), 'dex');
+    await user.click(apply);
+    const [sheet, next] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+    expect(sheet.abilities.dex).toBe(14);
+    expect(sheet.features.map((f) => f.name)).toEqual(['Grappler']);
+    expect(next.improvements).toEqual([{ level: 4, detail: 'Grappler (+1 dex)' }]);
   });
 
   it('rolls hit points when asked', async () => {

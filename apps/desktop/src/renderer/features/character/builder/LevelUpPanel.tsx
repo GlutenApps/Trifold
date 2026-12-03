@@ -3,8 +3,11 @@ import {
   ABILITY_NAMES,
   builtLevel,
   castingAbility2014,
+  constitutionHitPoints,
   featCategory,
+  featIncrease,
   fixedHitPointsPerLevel,
+  improvedAbilities,
   levelUpSheet,
   maxSpellLevel,
   scoreModifier,
@@ -81,6 +84,7 @@ function LevelUpBody({
   const [a1, setA1] = useState<Ability | ''>('');
   const [a2, setA2] = useState<Ability | ''>('');
   const [featKey, setFeatKey] = useState('');
+  const [featAbility, setFeatAbility] = useState<Ability | ''>('');
   const [spellKeys, setSpellKeys] = useState<string[]>([]);
 
   if (!cls) {
@@ -115,6 +119,17 @@ function LevelUpBody({
       !/ability score improvement/i.test(f.displayName),
   );
   const feat = feats.find((f) => f.key === featKey);
+  // A feat's own +1 (ADR 0085): the abilities its text names that are not at its cap yet.
+  const featInc = feat ? featIncrease(feat.data.text) : null;
+  const featChoices = featInc
+    ? featInc.abilities.filter((a) => sheet.abilities[a] < featInc.max)
+    : [];
+  const featPick: Ability | '' =
+    featChoices.length === 1
+      ? featChoices[0]!
+      : featChoices.includes(featAbility as Ability)
+        ? featAbility
+        : '';
   const improvement: Improvement | null = !atAsi
     ? null
     : impKind === 'plus2'
@@ -125,13 +140,20 @@ function LevelUpBody({
         ? a1 && a2 && a1 !== a2
           ? { kind: 'plus1', abilities: [a1, a2] }
           : null
-        : feat
+        : feat && (featChoices.length === 0 || featPick)
           ? {
               kind: 'feat',
               feat: { kind: 'feat', key: feat.key, name: feat.displayName },
               text: feat.data.text,
+              ...(featPick && featInc ? { ability: featPick, max: featInc.max } : {}),
             }
           : null;
+  // A higher Constitution modifier adds to every level's hit points, this one included.
+  const conHp = constitutionHitPoints(
+    sheet.abilities,
+    improvedAbilities(sheet.abilities, improvement ?? undefined),
+    level,
+  );
 
   // New spells this level: the class table's counts now, less what the sheet already has.
   const casting = legacy ? castingAbility2014(option.name) : null;
@@ -212,7 +234,9 @@ function LevelUpBody({
         )}
         {hitPoints !== null && (
           <span className="small" data-testid="levelup-hp">
-            +{hitPoints} HP, {sheet.maxHp + hitPoints} in all
+            +{hitPoints + conHp} HP
+            {conHp > 0 ? ` (${conHp} from the higher Constitution)` : ''},{' '}
+            {sheet.maxHp + hitPoints + conHp} in all
           </span>
         )}
       </fieldset>
@@ -289,15 +313,43 @@ function LevelUpBody({
               )}
             </div>
           ) : (
-            <select aria-label="Feat" value={featKey} onChange={(e) => setFeatKey(e.target.value)}>
-              <option value="">Choose a feat…</option>
-              {feats.map((f) => (
-                <option key={f.key} value={f.key}>
-                  {f.displayName}
-                  {f.data.prerequisite ? ` (${f.data.prerequisite})` : ''}
-                </option>
-              ))}
-            </select>
+            <div className="row">
+              <select
+                aria-label="Feat"
+                value={featKey}
+                onChange={(e) => {
+                  setFeatKey(e.target.value);
+                  setFeatAbility('');
+                }}
+              >
+                <option value="">Choose a feat…</option>
+                {feats.map((f) => (
+                  <option key={f.key} value={f.key}>
+                    {f.displayName}
+                    {f.data.prerequisite ? ` (${f.data.prerequisite})` : ''}
+                  </option>
+                ))}
+              </select>
+              {featChoices.length > 1 && (
+                <select
+                  aria-label="The feat’s +1"
+                  value={featPick}
+                  onChange={(e) => setFeatAbility(e.target.value as Ability)}
+                >
+                  <option value="">+1 to…</option>
+                  {featChoices.map((a) => (
+                    <option key={a} value={a}>
+                      {ABILITY_NAMES[a]} ({sheet.abilities[a]})
+                    </option>
+                  ))}
+                </select>
+              )}
+              {featChoices.length === 1 && (
+                <span className="small">
+                  +1 {ABILITY_NAMES[featChoices[0]!]} ({sheet.abilities[featChoices[0]!]})
+                </span>
+              )}
+            </div>
           )}
         </fieldset>
       )}
