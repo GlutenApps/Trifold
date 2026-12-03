@@ -1,0 +1,162 @@
+# ADR 0086 — Player Character Content: what a campaign's characters are built from
+
+**Status:** accepted, 2026-12-03 (Ian). Not built yet; the order of work is at the end.
+
+- **Builds on:** ADR 0060 and ADR 0067 (shared content, by book).
+- **Uses:** ADR 0085's content sets and rules check.
+- **Amends:** `docs/BUILDER.md` (Legacy options: "the campaign's `allowLegacy` default waits for later") and `docs/PLAYER-MODE.md` (Editions, and A character that leaves the campaign).
+
+## Context
+
+A GM shares books, collections and homebrew with a campaign's players (ADR 0060, ADR 0067), but the builder never reads them (ADR 0085).
+
+Tables differ in what players may build with:
+- most allow what the GM shares plus books the players own, and expect to be asked about anything else;
+- some build only from named books, such as a setting book that reworks SRD options;
+- some let players bring their own homebrew.
+
+The DM decided (Ian, 2026-12-03):
+
+1. The GM is asked every time a campaign is started, whether blank or imported. The default is shared content plus the players' own books. The setting, and what is shared, can be changed later in the campaign's details.
+2. A player can ask for one option at a time, and the GM approves or declines it.
+3. The setting is named **Player Character Content**.
+4. A GM can name the only books players may build from: a list of allowed books, not a list of banned ones. It is part of this work.
+5. Something a sheet has that its class rules do not give gets a red label, like the gold one for set by hand: **Outside of class rules**, with "GM must approve" on hover.
+
+## Decision
+
+### Building for a campaign
+
+**New character asks For which campaign?** (Library › Characters). The choices:
+- the player's joined campaigns;
+- the GM's own campaigns, for a pre-generated character;
+- **No campaign**.
+
+Starting from a joined campaign's Sheets tab, or from Your sheet for <PC> (ADR 0078), picks that campaign without asking.
+
+**The character remembers it**, in `builtFor: { campaignId, name }`. Level up and the rules check use the same content later.
+
+**With No campaign,** the builder reads the player's whole Library, with their choice of edition, as today.
+
+**A character linked to another campaign** (built for no campaign, or for a different one) is checked against the linked campaign's setting. It is never refused.
+
+### The setting
+
+**Where it lives.** `CampaignSettings.characterContent`. It travels with the campaign's edition settings, in the table connection and in the player pack.
+
+**Where it is changed.** A new **Edit details** on the campaign's header. The campaign has no editor for its details today: its rules show only as a badge, and `allowLegacy` has no control. Edit details holds:
+- the name;
+- the rules: `preferredEdition`, and `allowLegacy` (Include legacy options);
+- **Player Character Content**: the setting, its book list, and Approve automatically (below);
+- a line for what is shared ("3 books and 12 homebrew records shared"), with **Change sharing**, which opens Shared sources.
+
+Sharing itself keeps its one home on Shared sources and the Books tab (ADR 0067), following the rule that a control lives in one place.
+
+**What "the SRD" means below:** the campaign's `preferredEdition`, plus the SRD 5.1 options when `allowLegacy` is on.
+
+| Setting | What the builder offers |
+| --- | --- |
+| **Shared content and players' own content** (the default) | The SRD, what the GM shares (books, collections, homebrew) and the player's own imported books. |
+| **Shared content only** | The SRD and what the GM shares. |
+| **Shared content, players' own content and homebrew** | All of the default, plus the player's own homebrew. |
+| **Only these books** | Only the books the GM lists. |
+
+**Only these books, in detail:**
+
+- **What can be listed:** SRD 5.2.1, SRD 5.1, the campaign's books and the GM's shared homebrew.
+- **Nothing outside the list is offered,** not even the SRD unless it is listed. A setting book that replaces SRD classes or species therefore stands alone.
+- **The panel shows what the list gives** (so many classes, species, backgrounds, feats and spells). It warns when the list holds no class, species or background, because a character cannot be finished without one.
+- **A listed book the campaign does not share** has **Share it too**.
+- **A player with no copy of a listed book** (neither the shared copy nor their own, matched as ADR 0060 matches a player's own copy) is told: "This campaign builds from <book>. Ask your GM to share it, or import your copy."
+- **Let players ask for anything else** is a checkbox here, off by default.
+
+### Asked every time a campaign is started
+
+**When the GM is asked.** Starting a campaign asks for the setting, with the default selected in advance:
+- **New campaign** (blank): a step after the name.
+- **Import a Trifold campaign** (`.trifold-campaign`, ADR 0015): a step in the import that shows the setting the file carries, selected in advance, to keep or change.
+- **A Game Master campaign XML** that makes a new campaign: the same step as a blank start.
+
+**Older campaigns.** A campaign with no setting reads as the default until the GM changes it in Edit details. The GM is not asked again.
+
+**Books the GM doesn't have, on import.** Book keys come from book names (`bookKey`), so they carry between Libraries. The import step names any book the file's setting relies on that this Library does not have:
+- a book on its Only these books list: "Players can't build from Book B until it is in your Library."
+- a book it shares: "Shared with players, but not in your Library: Book B. It is shared once you import it."
+
+The import's existing count of references that do not resolve (ADR 0015) stays as it is.
+
+**Changing it later.** In Edit details, at any time. A change applies to each character's next build or level up, and the check runs again on what characters already have.
+
+**The rules engine** (2024 or 2014) follows the campaign's `preferredEdition`.
+
+### What the GM approves
+
+Two things wait for the GM. Both show on the PC card with **Approve** and **Decline**, and the answer reaches the player through the table connection:
+
+- **An option from outside the setting.** Where asking is allowed, the builder and Level up show the other options after the allowed ones, marked **Ask your GM**. Picking one does not stop the build: the character is finished and usable, and the option is marked **Waiting for your GM**.
+- **Something outside the class rules**: a finding of the rules check (ADR 0085), such as hit points above what the class can give, or a save the class does not grant.
+
+**How it travels.** Requests go with the sheet share (ADR 0078), so a character built at home from a player pack asks at the next session. Approvals are kept in the campaign, by PC and by what they approve (`characterContent.approvals`).
+
+**A declined option or finding stays on the sheet,** because nothing of the player's is deleted. It shows as "Declined by your GM" until the player changes it.
+
+**The label.** Something outside the class rules shows in red (`--danger`), the way a number set by hand shows in gold (`--warn`, ADR 0084):
+- **The text.** "Outside of class rules" for screen readers, and in a `title` with "GM must approve" on hover.
+- **No campaign.** For a character built for no campaign, the hover says only "Outside of class rules", and the player can keep it as it is.
+- **Both at once.** A number that is both set by hand and outside the class rules shows red.
+- **Approved.** It goes back to the normal colour and is listed under Approved in the check's panel.
+
+**Approve automatically.** A switch in Player Character Content, off by default, like Accept sheet updates automatically (ADR 0071).
+- It approves findings that are outside the class rules as they arrive.
+- Each is marked "Approved automatically" in the check's panel and on the PC card, where the GM can still decline it.
+- It does not approve options from outside the setting. What players build from is the setting's job.
+
+### Players' homebrew: Send to your GM
+
+On a homebrew record, in a joined campaign, **Send to your GM** sends the record to the GM's Trifold, which lists it on Shared sources to read, with Accept and Decline.
+
+- **Accepted,** it becomes the GM's homebrew, shared with the campaign. Every player then sees the same version, and the GM can edit it.
+- **The player's own copy** is untouched either way.
+- **A record copied from an imported book** shows the user-content warning first (ADR 0060).
+- **It works under every setting,** Only these books included.
+
+### Where each option came from
+
+`SheetRef` gains `from`: the origin (`srd`, `shared`, `own` or `homebrew`) and the book's name.
+
+- **The rules check** reads it to find options from outside the campaign's content.
+- **The GM's side** reads it for options from books the GM does not have: "From <player>'s own copy of <book>: not checked."
+- **PLAYER-MODE's A character that leaves the campaign** uses it too: a shared option that is gone shows its name and "from <campaign>, no longer available".
+
+### Not enforcement
+
+Like ADR 0060, this is a product boundary. The files are plain JSON and the app is open source. What the GM can rely on is the check: it runs on the GM's side on every shared sheet, so an option outside the setting shows on the PC card however the sheet was made.
+
+### Table messages
+
+**New fields and messages:**
+- the setting and the approvals, in the campaign information the table sends;
+- a content request, carried in the sheet share;
+- `homebrewOffer`, from player to GM.
+
+**Protocol version.** A table from before them should reject them as bad messages without harm, as ADR 0078 found for `sheetShare`. If that holds when this is built, `TABLE_PROTOCOL` stays at 1.
+
+## Consequences
+
+- **The builder reaches more content.** It offers a campaign's shared books and, by default, the player's own books. A setting book can stand in for the SRD in one campaign.
+- **GMs answer requests on the PC card.** A table that does not want to can pick a wider setting.
+- **A homebrew record a player sends becomes the GM's.**
+- **The files change slightly.** Campaign files gain `settings.characterContent`, an optional field, so campaigns stay at their schema version. The player pack carries it.
+- **No block list.** Banning single options is not part of this; Only these books covers the case that prompted it.
+
+## Order of work (after ADR 0085's first three PRs)
+
+1. **The setting and the content sets:**
+   - Edit details on the campaign, holding the setting with Only these books, the rules and the name;
+   - the setting asked on a new campaign and on both imports, with the missing books named;
+   - the content set it gives;
+   - For which campaign? in New character, and `builtFor`;
+   - `SheetRef.from`;
+   - the check's "outside this campaign" finding.
+2. **Approvals:** Ask your GM, Outside of class rules in red, and Approve automatically.
+3. **Send to your GM.**

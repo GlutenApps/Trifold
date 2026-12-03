@@ -1,0 +1,141 @@
+# ADR 0085 — Character rules from any book: class definitions, the build log and the rules check
+
+**Status:** accepted, 2026-12-03 (Ian). Not built yet; the order of work is at the end. Amends `docs/BUILDER.md` ("Not in the first version": imported classes and multiclassing) and ADR 0073 (an imported sheet has no `build`, so no Level up). Which books a character may use is ADR 0086.
+
+## Context
+
+A review of the character system (Ian, 2026-12-03) found:
+
+- **The builder and Level up read only the bundled SRD.** `builder/options.ts` asks the compendium for `srd-2024` or `srd-2014` alone. A book the DM imports never reaches them.
+- **Imported classes would not read correctly as they are.** Imported XML classes arrive with a hit die, skill choices, features by level, slots by level and counters (`DATA-FORMATS.md` §2.12). `readClass` reads the SRD snapshot's own fields instead (`casterType`, `table:<column>`, separate subclass records). Widening the source filter alone would give an imported caster no slots, and, if a file folds its subclasses into the class as optional features, Level up would add every subclass's features.
+- **Level up reaches few characters.** It needs `character.build`, so a character imported from a PDF or made by hand never levels.
+- **Level up adds choices as text only.** Fighting Style, Weapon Mastery, Expertise, Invocations, Metamagic and a wizard's new spellbook spells are pasted as text, and nothing is picked or applied.
+- **Limited uses are never set.** No use counts for Rage, Second Wind or Channel Divinity, though the class table columns are in the snapshot.
+- **Two arithmetic bugs.**
+  - A Constitution increase is not applied to earlier levels' hit points.
+  - A 2024 general feat taken at an ASI level loses its +1 to an ability.
+- **An imported sheet is checked only against its own arithmetic.** The overrides, shown as set by hand, are the only check. Nothing compares the sheet with its class:
+  - hit points above what the class can give;
+  - saves the class does not grant;
+  - slots wrong for the level;
+  - missing features.
+- **A class with no record is treated like a known one.** The example was an Artificer: it gets the generic numbers and nothing else, exactly as a Fighter does.
+
+## Decision
+
+### 1. Level up's arithmetic, fixed first
+
+Its own PR, with no schema change.
+
+- **Constitution.** Raising it, by an ASI or a feat, raises max HP by the modifier's change times the character level.
+- **A feat's increase.** A feat taken at an ASI level applies its +1. The player picks the ability among those the feat's text names ("Increase your Strength or Dexterity score by 1"). A feat that names none gives none.
+
+### 2. Class definitions from any source
+
+**The definition.** One `ClassDefinition` type in `packages/rules/src/character/` holds:
+- the hit die and saving throws;
+- the skill choice, and armour, weapon and tool training;
+- starting equipment;
+- features by level, each marked plain or a choice (`choose n from …`);
+- slots by level;
+- cantrips, and prepared or known spells, by level;
+- limited uses by level, read from counters or table columns;
+- ASI levels;
+- the subclass level, and subclasses with their features by level.
+
+Species, backgrounds and feats get one typed option each in the same way.
+
+**One adapter per source reads into it:**
+
+- **The SRD snapshot** (2024 and 2014): today's `readClass`, `readSubclass` and their kin, plus limited uses from the class table columns (`table:Rages` and the like).
+- **Imported XML:**
+  - slots from each level's `<slots>`, whose first number is cantrips;
+  - limited uses from `<counter>`;
+  - features from `<feature>`;
+  - subclasses grouped from the optional features. **(verify)** Before writing the grouping, confirm with a real file how a file names subclass features. Tolerate both plausible shapes: a name prefix ("Champion: Improved Critical") and a `<subclass>` element.
+- **Homebrew** class records: read as XML-shaped records are.
+
+**Rules for every adapter:**
+- Slots by level from the record win over the caster-type table.
+- A record no adapter can read leaves that step to the sheet with a warning, as now. It never throws.
+
+**Content sets.** The builder, Level up and the rules check take a **content set** (ADR 0086): a list of sources and books. They read every definition in it, not only the SRD.
+
+### 3. The build log
+
+`build` becomes a log with one entry per level. An entry holds:
+- the level;
+- the class, by ref;
+- the hit points gained;
+- the picks: the subclass, an ASI or a feat (with the feat's ability), the spells, and each choice feature's picks (Expertise skills, a fighting style, weapon masteries, invocations).
+
+Every ref keeps where it came from (`SheetRef.from`, ADR 0086). The sheet stays the result, with its overrides on top.
+
+**What the log makes possible:**
+- **Choice features become picks.** The builder and Level up offer the definition's `choose n from …`. The pick changes the sheet where it can: Expertise marks its skills, and a fighting style adds its feat. A choice the definition cannot describe stays as text for the sheet, as now.
+- **Limited uses** come from the definition, at the builder and at every Level up.
+- **Hit points are worked out from the log**: the first level's maximum, plus each level's gain, plus Constitution times the level. A Constitution change follows on its own, and a max HP set by hand stays an override.
+- **Multiclassing**, built last. Each entry names its class, so Level up can add a level in another one, with:
+  - the edition's multiclass prerequisites checked;
+  - spell slots from the multiclass table;
+  - the proficiencies the multiclass rules give.
+
+**Older files.** An older `build` reads as a log: one entry per level, with the hit points it kept and the improvements at their levels. `build` only gains fields, so there is no schema version bump.
+
+### 4. A log for a character that has none
+
+**The offer.** A Trifold character with no `build` whose classes are in its content set gets an offer to set up Level up (wording to be settled with the DM). It builds a log from the sheet:
+- the class levels from its classes;
+- the hit points so far as one entry marked "as imported";
+- the subclass, by name;
+- the features matched by name to the definition's.
+
+**What it changes.** Nothing on the sheet. After it, Level up works as it does for a builder character.
+
+**A class with no definition** gets no offer, only a line: "Level up needs the Artificer class, which isn't in this character's books. Add the level by hand."
+
+### 5. The rules check
+
+**The function.** `checkCharacter(character, definitions)` in `packages/rules` is pure: it takes a character and the definitions of its content set, and returns findings. Each finding has a kind, what it is about, what the rules give and what the sheet has. It never changes the sheet or blocks anything.
+
+**What it finds:**
+- max HP above the most the classes, levels and Constitution can give (every hit die at its maximum), or below the least;
+- saves the first class does not grant;
+- slots other than the classes and levels give;
+- more ASIs or feats than the levels grant;
+- a subclass taken before its level;
+- features the level should have that are missing, and class features from a later level;
+- options from outside the character's content set (ADR 0086).
+
+**A class, species or background with no definition** gives one finding: "Artificer isn't in this character's books: class checks skipped." The generic numbers (proficiency by level, saves, skills, spell save DC) still work.
+
+**Where it runs:**
+- on the sheet: a quiet count beside Edit, with the list in a panel;
+- on the PDF preview, before Create character;
+- after Level up;
+- on the GM's side, on a shared sheet (ADR 0078), on the PC card.
+
+**Approving a finding.** A finding can be approved: a DM ruling, a magic item, an option from another book. Either way it stops counting.
+- **In a campaign,** the GM approves it, or it is approved automatically (ADR 0086). The approval is kept in the campaign.
+- **For a character built for no campaign,** the player keeps it as it is, and that is kept on the character.
+
+**Two labels, kept apart:**
+- **Set by hand**, in gold, as today: a number the sheet's own arithmetic does not give.
+- **Outside of class rules**, in red, with "GM must approve" on hover in a campaign: something on the sheet the class rules do not give (ADR 0086, What the GM approves).
+
+## Consequences
+
+- **Adding a book adds its options.** Its classes, subclasses, species, backgrounds, feats and spells reach the builder, Level up and the check, for every character whose content set includes it.
+- **Imported and hand-made characters can level up** once their class has a definition.
+- **The check follows the character's edition.** A 2014 character is checked against 2014 definitions.
+- **Some tables stay in code.** Point buy, the standard array, the proficiency bonus by level and the multiclass slot table are rules tables per edition, and a book cannot change them. A table that plays them differently sets those numbers by hand.
+- **The XML subclass grouping waits on a real file** (marked verify).
+
+## Order of work (one PR each)
+
+1. Level up's two arithmetic fixes.
+2. The rules check against the SRD definitions, on the sheet and the PDF preview.
+3. Definitions and adapters for imported and homebrew records, and content sets. ADR 0086's first PR follows this one.
+4. The build log, choice features and limited uses.
+5. A log for a character that has none.
+6. Multiclassing.

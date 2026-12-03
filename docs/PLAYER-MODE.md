@@ -345,6 +345,10 @@ A player opens the file (or **Join a campaign › From a file**): the campaign a
 
 A pack is a file that can be forwarded and never expires. Binding its content to a campaign inside Trifold is a product boundary, not protection, which is why imported sources are opt-in per export.
 
+### Player Character Content
+
+Planned (ADR 0086): each campaign says what its players' characters are built from, and the builder reads only that. The GM is asked when a campaign is started or imported, and can change it in the campaign's Edit details; the default is shared content plus the players' own books, and the other choices are shared content only, also the players' homebrew, or only these books (which can leave the SRD out for a setting book). New character asks which campaign a character is for, players ask for options outside the setting, the GM approves each on the PC card along with anything shown in red as Outside of class rules, and **Send to your GM** turns a player's homebrew record into the GM's shared homebrew. The rules check (ADR 0085) runs on the GM's side, so an option outside the setting shows however a sheet was made.
+
 ### A character that leaves the campaign
 
 A character built with shared content keeps working when it is unlinked or the campaign is left, like a paper sheet after the book is handed back (ground rule 6: nothing of the player's is deleted).
@@ -428,7 +432,7 @@ Built (ADR 0073): **Import from PDF** and **Update from PDF…**. The current D&
 
 **The builder** is a guided flow that writes a sheet: species, class, background, ability scores (standard array, point buy, or rolled), equipment, spells, review. A **Level up** flow handles HP, new features, subclass, ASI or feat, and spells.
 
-The data gap is the real work. Class records today are for browsing: per-level features as text, plus slots and counters (`DATA-FORMATS.md` §2.12). A builder needs structured progression: choices, proficiencies, subclass levels, ASI levels, spells known or prepared. Add a typed rules layer in `packages/rules/src/character/`, starting with the SRD 5.2.1 classes, species, backgrounds and feats, written from the SRD text fetched at build time and nothing else (ground rule 3). Imported classes work in the sheet by manual entry until the layer can describe them.
+The data gap is the real work. Class records today are for browsing: per-level features as text, plus slots and counters (`DATA-FORMATS.md` §2.12). A builder needs structured progression: choices, proficiencies, subclass levels, ASI levels, spells known or prepared. Add a typed rules layer in `packages/rules/src/character/`, starting with the SRD 5.2.1 classes, species, backgrounds and feats, written from the SRD text fetched at build time and nothing else (ground rule 3). Imported classes work in the sheet by manual entry until the layer can describe them. Planned (ADR 0085): class definitions read from any source through adapters, a per-level build log, Level up for characters without one, and a rules check that compares any character with its class.
 
 ### Editions
 
@@ -495,6 +499,7 @@ One feature per PR (`CLAUDE.md`), and each phase updates its own docs and ADR as
 7. **Character builder, 2024** (parallel with 6). Its own short spec first, then the SRD 5.2.1 rules data, legacy options, the creation flow and the Level up flow.
 8. **Character builder, 2014.** The SRD 5.1 rules data and the 2014 branches of both flows.
 9. **Docs and tests throughout.** The ADRs with their index and decision log rows (the Players and User content rows change); `DESIGN.md` §1 (it opens by calling the app a DM console), §1.1, §1.2, §4.1, §4.2, §4.4, §5.2, §6.5, §8 and §10 (the PDF import leaves Later); `PLAYER-CONNECTOR.md`; `CLAUDE.md` ground rule 1 and the repo layout; `docs/README.md`; and the user guide (joining from the app, the player console, characters). A smoke spec runs a second app instance with its own user-data folder and Library against the first one's table server.
+10. **Characters from any book.** ADR 0085: Level up's arithmetic fixes, the rules check, class definitions from imported and homebrew records, the build log, a log for characters without one, then multiclassing. ADR 0086: Player Character Content, approvals and Send to your GM, after ADR 0085's third PR.
 
 ## Schedule to release (Ian, 2026-11-23)
 
