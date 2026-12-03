@@ -288,7 +288,8 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
   const castRef = useRef<HTMLSelectElement>(null);
   const switched = useRef(false);
 
-  useEffect(() => {
+  // Measured before the first paint, so a wide panel never shows the narrow layout's tabs first.
+  useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => setWidth(el.clientWidth));

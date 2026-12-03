@@ -385,8 +385,9 @@ export function SheetView({
   const switched = useRef(false);
   const hasBar = !!live || !!rolls || !!(resources && sheet);
 
-  // The sheet's own width decides whether abilities are pinned or a tab, as the CSS does.
-  useEffect(() => {
+  // The sheet's own width decides whether abilities are pinned or a tab, as the CSS does. It is
+  // measured before the first paint, so a wide panel never shows the narrow layout's tabs first.
+  useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => setWidth(el.clientWidth));

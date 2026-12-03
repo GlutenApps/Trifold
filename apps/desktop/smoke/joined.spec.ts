@@ -116,6 +116,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // A blank sheet opens in its editing state (ADR 0084). A narrow one (CI's screens are
     // narrow) keeps abilities under an Abilities tab.
     const editor = page.getByTestId('sheet-editor');
+    await expect(editor).toBeVisible();
     const editAbilities = editor.getByRole('tab', { name: 'Abilities' });
     if (await editAbilities.isVisible()) await editAbilities.click();
     await editor.getByRole('spinbutton', { name: 'Dexterity', exact: true }).fill('16');
