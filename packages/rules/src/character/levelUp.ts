@@ -1,6 +1,7 @@
 import type { Ability, CharacterBuild, ClassRecord, Sheet, SheetRef } from '@trifold/schema';
 import { spellSlots, type ClassOption } from './build2024';
 import { spellSlots2014 } from './build2014';
+import { scoreModifier } from './derive';
 
 /**
  * Level up for a character the guided builder made (docs/BUILDER.md): one level in its class,
@@ -35,11 +36,67 @@ export function readSubclass(record: ClassRecord): SubclassOption | null {
   };
 }
 
-/** An ability score improvement: +2 to one, or +1 to two; or a feat instead. */
+/**
+ * An ability score improvement: +2 to one, or +1 to two; or a feat instead, with the ability
+ * its own increase raises when it has one (ADR 0085).
+ */
 export type Improvement =
   | { kind: 'plus2'; ability: Ability }
   | { kind: 'plus1'; abilities: [Ability, Ability] }
-  | { kind: 'feat'; feat: SheetRef; text: string };
+  | { kind: 'feat'; feat: SheetRef; text: string; ability?: Ability; max?: number };
+
+const ABILITY_WORDS: ReadonlyArray<[string, Ability]> = [
+  ['strength', 'str'],
+  ['dexterity', 'dex'],
+  ['constitution', 'con'],
+  ['intelligence', 'int'],
+  ['wisdom', 'wis'],
+  ['charisma', 'cha'],
+];
+
+/**
+ * A feat's own ability increase, read from its text (ADR 0085): "Increase your Strength or
+ * Dexterity score by 1, to a maximum of 20" gives those two; "Increase one ability score of your
+ * choice by 1" gives all six. The cap is the text's, 20 when it names none. Null for a feat
+ * whose text raises no score by 1, and for the Ability Score Improvement feat's own +2.
+ */
+export function featIncrease(text: string): { abilities: Ability[]; max: number } | null {
+  const m =
+    /increase (your [a-z ,]+? scores?|one ability score of your choice) by 1\b([^.]*)/i.exec(text);
+  if (!m) return null;
+  const which = m[1]!.toLowerCase();
+  const abilities = which.startsWith('one ability')
+    ? ABILITY_WORDS.map(([, a]) => a)
+    : ABILITY_WORDS.filter(([w]) => which.includes(w)).map(([, a]) => a);
+  if (!abilities.length) return null;
+  const max = Number(/maximum of (\d+)/i.exec(m[2] ?? '')?.[1] ?? 20);
+  return { abilities, max };
+}
+
+/** The scores after an improvement; none above 20, or a feat's own cap. */
+export function improvedAbilities(
+  abilities: Readonly<Record<Ability, number>>,
+  imp: Improvement | undefined,
+): Record<Ability, number> {
+  const out = { ...abilities };
+  const raise = (a: Ability, n: number, cap = 20) => (out[a] = Math.min(cap, out[a] + n));
+  if (imp?.kind === 'plus2') raise(imp.ability, 2);
+  if (imp?.kind === 'plus1') imp.abilities.forEach((a) => raise(a, 1));
+  if (imp?.kind === 'feat' && imp.ability) raise(imp.ability, 1, imp.max ?? 20);
+  return out;
+}
+
+/**
+ * Hit points a Constitution change adds at a level (ADR 0085): its modifier's change for every
+ * level, the new one included, since the level's own hit points used the old modifier.
+ */
+export function constitutionHitPoints(
+  before: Readonly<Record<Ability, number>>,
+  after: Readonly<Record<Ability, number>>,
+  level: number,
+): number {
+  return (scoreModifier(after.con) - scoreModifier(before.con)) * level;
+}
 
 export interface LevelUpChoices {
   sheet: Sheet;
@@ -67,11 +124,8 @@ export function builtLevel(sheet: Pick<Sheet, 'classes'>): number {
 
 export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: CharacterBuild } {
   const level = Math.min(20, builtLevel(c.sheet) + 1);
-  const abilities = { ...c.sheet.abilities };
-  const raise = (a: Ability, n: number) => (abilities[a] = Math.min(20, abilities[a] + n));
   const imp = c.improvement;
-  if (imp?.kind === 'plus2') raise(imp.ability, 2);
-  if (imp?.kind === 'plus1') imp.abilities.forEach((a) => raise(a, 1));
+  const abilities = improvedAbilities(c.sheet.abilities, imp);
 
   const features = [...c.sheet.features];
   for (const f of c.cls.features(level)) {
@@ -119,7 +173,12 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     ...c.sheet,
     classes,
     abilities,
-    maxHp: Math.min(999, c.sheet.maxHp + Math.max(1, c.hitPoints)),
+    maxHp: Math.min(
+      999,
+      c.sheet.maxHp +
+        Math.max(1, c.hitPoints) +
+        constitutionHitPoints(c.sheet.abilities, abilities, level),
+    ),
     features,
     // A 2014 build follows the 2014 slots (half casters from 2nd level, the warlock's table).
     slots:
@@ -149,7 +208,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
               level,
               detail:
                 imp.kind === 'feat'
-                  ? imp.feat.name
+                  ? `${imp.feat.name}${imp.ability ? ` (+1 ${imp.ability})` : ''}`
                   : imp.kind === 'plus2'
                     ? `+2 ${imp.ability}`
                     : `+1 ${imp.abilities[0]}, +1 ${imp.abilities[1]}`,

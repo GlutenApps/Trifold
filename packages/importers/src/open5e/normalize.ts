@@ -627,6 +627,28 @@ export function tableRows(markdown: string): Array<[string, string]> {
   return out;
 }
 
+const ABILITY_NAMES = [
+  'Strength',
+  'Dexterity',
+  'Constitution',
+  'Intelligence',
+  'Wisdom',
+  'Charisma',
+];
+
+/**
+ * A class's saving throws from its core traits row, "Strength and Constitution", in the order
+ * written; null when the row names no ability, so the caller falls back.
+ */
+export function savesFromCoreTraits(row: string): string[] | null {
+  const lower = row.toLowerCase();
+  const found = ABILITY_NAMES.map((a) => ({ a, at: lower.indexOf(a.toLowerCase()) }))
+    .filter((x) => x.at >= 0)
+    .sort((x, y) => x.at - y.at)
+    .map((x) => x.a);
+  return found.length ? found : null;
+}
+
 /**
  * A class's skill choice from its core traits: "Choose 2: Arcana, History, or Religion" is two
  * of those three; "Choose any 3 skills" is three of all of them (`from` empty). Skill names are
@@ -749,7 +771,11 @@ export function normalizeClass(raw: O5eClass, ctx: Open5eContext): CompendiumRec
   const core = new Map(
     tableRows((raw.features ?? []).find((f) => f.feature_type === 'CORE_TRAITS_TABLE')?.desc ?? ''),
   );
-  const saves = (raw.saving_throws ?? []).map((s) => s.name ?? '').filter(Boolean);
+  // Saves from the core traits table's own words, the SRD text: Open5e's `saving_throws` field
+  // is wrong for some 2024 classes (Fighter, Monk). It is the fallback for a class with no table.
+  const saves =
+    savesFromCoreTraits(core.get('Saving Throw Proficiencies') ?? '') ??
+    (raw.saving_throws ?? []).map((s) => s.name ?? '').filter(Boolean);
   const skills = skillChoice(core.get('Skill Proficiencies') ?? '', SKILL_NAMES_2024) ?? null;
   if (core.size && !skills) ctx.warn(`class ${raw.key}: skill proficiencies not read`);
   // SRD 5.1 classes keep the same facts in a proficiencies feature and an equipment list.

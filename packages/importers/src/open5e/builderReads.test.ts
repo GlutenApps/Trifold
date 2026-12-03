@@ -47,6 +47,25 @@ describe.skipIf(records.length === 0)('the builder reads the bundled SRD 5.2.1',
       expect(option!.equipment.length, c.displayName).toBeGreaterThanOrEqual(2);
       expect(option!.subclassLevel, c.displayName).toBe(3);
     }
+    // Each class's saves as its core traits table writes them (Open5e's own field differs for the
+    // Fighter and the Monk).
+    const saves = Object.fromEntries(
+      classes.map((c) => [c.displayName, [...readClass(c)!.saves].sort().join(' ')]),
+    );
+    expect(saves).toEqual({
+      Barbarian: 'con str',
+      Bard: 'cha dex',
+      Cleric: 'cha wis',
+      Druid: 'int wis',
+      Fighter: 'con str',
+      Monk: 'dex str',
+      Paladin: 'cha wis',
+      Ranger: 'dex str',
+      Rogue: 'dex int',
+      Sorcerer: 'cha con',
+      Warlock: 'cha wis',
+      Wizard: 'int wis',
+    });
   });
 
   it('reads every background and species', () => {

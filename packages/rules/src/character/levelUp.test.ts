@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet, type CharacterBuild, type ClassRecord } from '@trifold/schema';
 import type { ClassOption } from './build2024';
-import { builtLevel, levelUpSheet, readSubclass } from './levelUp';
+import { builtLevel, featIncrease, levelUpSheet, readSubclass } from './levelUp';
 
 const fighter: ClassOption = {
   key: 'fighter',
@@ -145,6 +145,90 @@ describe('Level up (docs/BUILDER.md)', () => {
     expect(feat.sheet.features.map((f) => [f.name, f.from, f.text])).toEqual([
       ['Alert', 'Fighter 4', 'You gain a bonus to Initiative.'],
     ]);
+  });
+
+  it('raises max HP for every level when Constitution’s modifier goes up (ADR 0085)', () => {
+    // Con 15 (+2) to 16 (+3) at 4th level: the level's 8, and 1 more for each of the 4 levels.
+    const out = levelUpSheet({
+      sheet: sheet(3),
+      build,
+      cls: fighter,
+      hitPoints: 8,
+      improvement: { kind: 'plus1', abilities: ['con', 'str'] },
+    });
+    expect(out.sheet.abilities.con).toBe(16);
+    expect(out.sheet.maxHp).toBe(12 + 8 + 4);
+    expect(out.build.hitPoints).toEqual([8]);
+    // A score that goes up without moving the modifier adds nothing.
+    const even = levelUpSheet({
+      sheet: Sheet.parse({ ...sheet(3), abilities: { ...sheet(3).abilities, con: 14 } }),
+      build,
+      cls: fighter,
+      hitPoints: 8,
+      improvement: { kind: 'plus1', abilities: ['con', 'str'] },
+    });
+    expect(even.sheet.maxHp).toBe(12 + 8);
+  });
+
+  it('applies a feat’s own +1, capped by its text, and notes it in the build (ADR 0085)', () => {
+    const grappler =
+      'You’ve trained in grappling. Ability Score Increase. Increase your Strength or Dexterity score by 1, to a maximum of 20.';
+    const out = levelUpSheet({
+      sheet: sheet(3),
+      build,
+      cls: fighter,
+      hitPoints: 8,
+      improvement: {
+        kind: 'feat',
+        feat: { kind: 'feat', key: 'grappler', name: 'Grappler' },
+        text: grappler,
+        ability: 'str',
+        max: 20,
+      },
+    });
+    expect(out.sheet.abilities.str).toBe(18);
+    expect(out.build.improvements).toEqual([{ level: 4, detail: 'Grappler (+1 str)' }]);
+    const conFeat = levelUpSheet({
+      sheet: sheet(3),
+      build,
+      cls: fighter,
+      hitPoints: 8,
+      improvement: {
+        kind: 'feat',
+        feat: { kind: 'feat', key: 'tough-ish', name: 'Hardy' },
+        text: 'Increase your Constitution score by 1.',
+        ability: 'con',
+      },
+    });
+    expect(conFeat.sheet.abilities.con).toBe(16);
+    expect(conFeat.sheet.maxHp).toBe(12 + 8 + 4);
+  });
+
+  it('reads a feat’s increase from the SRD’s wording', () => {
+    expect(
+      featIncrease('Increase your Strength or Dexterity score by 1, to a maximum of 20.'),
+    ).toEqual({ abilities: ['str', 'dex'], max: 20 });
+    expect(
+      featIncrease(
+        'Increase your Intelligence, Wisdom, or Charisma score by 1, to a maximum of 20.',
+      ),
+    ).toEqual({ abilities: ['int', 'wis', 'cha'], max: 20 });
+    expect(
+      featIncrease('Increase one ability score of your choice by 1, to a maximum of 30.'),
+    ).toEqual({ abilities: ['str', 'dex', 'con', 'int', 'wis', 'cha'], max: 30 });
+    expect(featIncrease('Increase your Constitution score by 1.')).toEqual({
+      abilities: ['con'],
+      max: 20,
+    });
+    // The Ability Score Improvement feat's own +2 or +1/+1 is the improvement itself.
+    expect(
+      featIncrease(
+        'Increase one ability score of your choice by 2, or increase two ability scores of your choice by 1.',
+      ),
+    ).toBeNull();
+    expect(
+      featIncrease('You gain a bonus to Initiative equal to your Proficiency Bonus.'),
+    ).toBeNull();
   });
 
   it('adds spells and follows the class’s slots', () => {
