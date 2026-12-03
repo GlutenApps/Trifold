@@ -66,7 +66,8 @@ export interface Srd2014Options {
   items: Map<string, ItemRecord>;
 }
 
-async function recordsOf(kind: RecordKind, source = SRD_2024): Promise<CompendiumRecord[]> {
+/** A bundled SRD's records of one kind, read whole through the compendium API. */
+export async function recordsOf(kind: RecordKind, source = SRD_2024): Promise<CompendiumRecord[]> {
   const found = await window.trifold.compendium.search({
     kind,
     sourceIds: [source],

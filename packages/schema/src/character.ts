@@ -311,6 +311,11 @@ export const Sheet = z.object({
     .optional(),
   /** Numbers the player set by hand over what the sheet works out. */
   overrides: z.partialRecord(DerivedKey, int.min(-20).max(99)).default({}),
+  /**
+   * Rules check findings (ADR 0085) kept as they are, by finding id: no longer shown as Outside
+   * of class rules. A finding whose number changes gets a new id and shows again.
+   */
+  kept: z.array(z.string().max(300)).max(200).optional(),
 });
 export type Sheet = z.infer<typeof Sheet>;
 

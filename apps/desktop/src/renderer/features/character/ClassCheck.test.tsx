@@ -1,0 +1,131 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Sheet, type Character, type CompendiumRecord } from '@trifold/schema';
+import { SheetView } from './SheetView';
+
+const feature = (name: string) => ({
+  name,
+  text: '',
+  optional: false,
+  rolls: [],
+  modifiers: [],
+});
+
+/** The SRD 5.2.1 Fighter as the snapshot holds it, cut to its first two levels. */
+const records = [
+  {
+    schemaVersion: 1,
+    sourceId: 'srd-2024',
+    edition: '2024',
+    tags: [],
+    id: 'c1',
+    kind: 'class',
+    key: 'fighter',
+    name: 'Fighter',
+    displayName: 'Fighter',
+    data: {
+      hd: 10,
+      proficiency: 'Strength, Constitution, Athletics, Perception',
+      numSkills: 2,
+      levels: [
+        { level: 1, scoreImprovement: false, features: [feature('Second Wind')], counters: [] },
+        { level: 2, scoreImprovement: false, features: [feature('Action Surge')], counters: [] },
+      ],
+      extra: { casterType: ['NONE'], primaryAbility: ['Strength'], equipment: [] },
+    },
+  },
+] as unknown as CompendiumRecord[];
+
+const character = (over: Partial<Sheet> = {}): Character => ({
+  schemaVersion: 1,
+  id: 'K1',
+  name: 'Tamsin',
+  kind: 'trifold',
+  edition: '2024',
+  numbers: {
+    classText: '',
+    level: 1,
+    maxHp: 10,
+    ac: 10,
+    initiativeBonus: 0,
+    speed: 30,
+    passives: { perception: 10, insight: 10, investigation: 10 },
+    saves: {},
+  },
+  sheet: Sheet.parse({
+    classes: [{ name: 'Fighter', level: 2 }],
+    abilities: { str: 16, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+    maxHp: 30,
+    saves: ['str', 'con', 'wis'],
+    features: [
+      { id: 'f1', name: 'Second Wind' },
+      { id: 'f2', name: 'Action Surge' },
+    ],
+    ...over,
+  }),
+  notes: '',
+  createdAt: '2026-12-03T00:00:00.000Z',
+  updatedAt: '2026-12-03T00:00:00.000Z',
+});
+
+beforeEach(() => {
+  vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
+    rows: records
+      .filter((r) => r.kind === q.kind && (q.sourceIds ?? []).includes(r.sourceId))
+      .map((r) => ({ id: r.id }) as never),
+    total: 0,
+    tookMs: 0,
+  }));
+  vi.mocked(window.trifold.compendium.get).mockImplementation(
+    async (id) => records.find((r) => r.id === id) ?? null,
+  );
+});
+
+describe('the rules check on the sheet (ADR 0085)', () => {
+  it('counts what is outside the class rules, marks it in red, and lists it', async () => {
+    const user = userEvent.setup();
+    render(<SheetView character={character()} />);
+    // Fighter 2, Con +2: at most 24 HP; a Wisdom save no Fighter has.
+    const count = await screen.findByRole('button', { name: '2 outside of class rules' });
+    expect(screen.getByText('(outside of class rules)', { selector: '.sh-vital *' })).toBeTruthy();
+    expect(screen.getAllByTitle('Outside of class rules')).toHaveLength(2);
+    await user.click(count);
+    const list = screen.getByTestId('class-check');
+    expect(list).toHaveTextContent('Max HP 30 A Fighter 2 with Constitution +2 has at most 24.');
+    expect(list).toHaveTextContent(
+      'Wisdom save Proficiency a Fighter does not give: its saves are Strength and Constitution.',
+    );
+    // Read-only here: no Keep as is.
+    expect(within(list).queryByRole('button', { name: /^Keep/ })).toBeNull();
+  });
+
+  it('keeps a finding as it is, and checks it again', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(<SheetView character={character()} resources={{ onChange }} />);
+    await user.click(await screen.findByRole('button', { name: '2 outside of class rules' }));
+    await user.click(screen.getByRole('button', { name: 'Keep Wisdom save as is' }));
+    const kept = onChange.mock.calls[0]![0] as Sheet;
+    expect(kept.kept).toEqual(['save.wis']);
+    rerender(<SheetView character={character({ kept: ['save.wis'] })} resources={{ onChange }} />);
+    expect(screen.getByRole('button', { name: '1 outside of class rules' })).toBeTruthy();
+    expect(screen.getAllByTitle('Outside of class rules')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Check Wisdom save again' }));
+    expect((onChange.mock.calls[1]![0] as Sheet).kept).toEqual([]);
+  });
+
+  it('says a class it has no definition for is not checked', async () => {
+    const user = userEvent.setup();
+    render(
+      <SheetView
+        character={character({ classes: [{ name: 'Artificer', subclass: '', level: 3 }] })}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Class rules not checked' }));
+    expect(screen.getByTestId('class-check')).toHaveTextContent(
+      'Artificer Not among the classes Trifold checks against, so its class rules are not checked.',
+    );
+    expect(screen.queryAllByTitle('Outside of class rules')).toHaveLength(0);
+  });
+});

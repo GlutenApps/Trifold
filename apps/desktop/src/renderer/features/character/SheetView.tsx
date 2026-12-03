@@ -22,6 +22,9 @@ import {
   SKILL_NAMES,
   slotsAt,
   tableNumbers,
+  outsideClassRules,
+  type Finding,
+  type FindingTarget,
   type RollMode,
 } from '@trifold/rules';
 import { ulid } from 'ulid';
@@ -37,6 +40,7 @@ import { d20, damageDice, rollFromSheet, type SheetRollOptions } from './sheetRo
 import { toggleItem, useAttunementNeeded } from './itemFacts';
 import { AddPanel, ItemEditor, UpcastMenu, type Added } from './SheetEdit';
 import { spellFacts, useSpellFacts } from './spellFacts';
+import { useClassCheck } from './classCheck';
 
 /**
  * A character's sheet to read and use at the table (docs/PLAYER-MODE.md, "My characters and
@@ -121,6 +125,88 @@ function SetNum({ set, children }: { set?: boolean | undefined; children: ReactN
       {children}
       <span className="sr-only"> (set by hand)</span>
     </span>
+  );
+}
+
+/**
+ * Something the class rules do not give (ADR 0085, ADR 0086): red, the way set by hand is gold,
+ * and said for screen readers. Red wins where a number is both.
+ */
+function OffNum({ off, children }: { off?: boolean | undefined; children: ReactNode }) {
+  if (!off) return <>{children}</>;
+  return (
+    <span className="off" title="Outside of class rules">
+      {children}
+      <span className="sr-only"> (outside of class rules)</span>
+    </span>
+  );
+}
+
+/**
+ * The rules check's list (ADR 0085): what is outside the class rules, each with what the rules
+ * give and Keep as is; what was kept, with Check again; and the classes that are not checked.
+ */
+function ClassCheckList({
+  outside,
+  kept,
+  notes,
+  onKeep,
+  onClose,
+}: {
+  outside: Finding[];
+  kept: Finding[];
+  notes: Finding[];
+  /** Absent where the sheet cannot be changed (a preview, the GM's copy). */
+  onKeep: ((id: string, keep: boolean) => void) | null;
+  onClose(): void;
+}) {
+  const row = (f: Finding, keep: boolean | null) => (
+    <li key={f.id} className="sh-check-row">
+      <span className="sh-check-text">
+        <strong className={keep === null ? undefined : keep ? 'off' : undefined}>{f.about}</strong>{' '}
+        <span className="muted">{f.rules}</span>
+      </span>
+      {keep !== null && onKeep && (
+        <button
+          type="button"
+          className="chrome-btn xs"
+          aria-label={keep ? `Keep ${f.about} as is` : `Check ${f.about} again`}
+          title={keep ? 'Keep as is' : 'Check again'}
+          onClick={() => onKeep(f.id, keep)}
+        >
+          <Icon name={keep ? 'checklist' : 'undo'} />
+        </button>
+      )}
+    </li>
+  );
+  return (
+    <section className="sh-check" aria-label="Class rules" data-testid="class-check">
+      <div className="sh-check-head">
+        <h3>{outside.length ? 'Outside of class rules' : 'Class rules'}</h3>
+        <button
+          type="button"
+          className="chrome-btn xs"
+          aria-label="Close class rules"
+          title="Close"
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      {outside.length > 0 && <ul className="sh-check-list">{outside.map((f) => row(f, true))}</ul>}
+      {kept.length > 0 && (
+        <>
+          <h4 className="small muted">Kept as is</h4>
+          <ul className="sh-check-list">{kept.map((f) => row(f, false))}</ul>
+        </>
+      )}
+      {notes.length > 0 && (
+        <>
+          <h4 className="small muted">Not checked</h4>
+          <ul className="sh-check-list">{notes.map((f) => row(f, null))}</ul>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -372,6 +458,18 @@ export function SheetView({
   const t = tableNumbers(character);
   const sheet = character.kind === 'trifold' ? character.sheet : undefined;
   const n = sheet ? deriveSheet(sheet) : null;
+  // The rules check (ADR 0085): findings not kept are marked in red where the sheet shows them.
+  const findings = useClassCheck(character);
+  const outside = outsideClassRules(findings, sheet?.kept);
+  const keptFindings = findings.filter((f) => f.outside && sheet?.kept?.includes(f.id));
+  const unchecked = findings.filter((f) => !f.outside);
+  const offAt = (t: FindingTarget) =>
+    outside.some(
+      (f) =>
+        f.target?.type === t.type &&
+        (t.type !== 'save' || (f.target.type === 'save' && f.target.ability === t.ability)),
+    );
+  const [checkOpen, setCheckOpen] = useState(false);
   const [mode, setMode] = useState<RollMode>('normal');
   const [problem, setProblem] = useState<string | null>(null);
   const [event, setEvent] = useState<(SheetEvent & { at: number }) | null>(null);
@@ -421,10 +519,21 @@ export function SheetView({
       }
     : null;
   const save = sheet && resources ? resources.onChange : null;
+  const keep =
+    save &&
+    ((id: string, on: boolean) => {
+      const now = latestSheet();
+      if (!now) return;
+      const kept = (now.kept ?? []).filter((k) => k !== id);
+      save({ ...now, kept: on ? [...kept, id] : kept });
+    });
   const say = (e: SheetEvent) => setEvent({ ...e, at: Date.now() });
   // An equip or attune reads the item's record first (toggleItem), then saves the latest sheet.
   const latest = useRef(sheet);
   latest.current = sheet;
+  function latestSheet() {
+    return latest.current;
+  }
   const needAttune = useAttunementNeeded(sheet?.equipment ?? []);
   const toggle = (id: string, field: 'equipped' | 'attuned') =>
     save && void toggleItem(() => latest.current, save, id, field);
@@ -625,8 +734,10 @@ export function SheetView({
                 </>
               )}
               <span className={`sh-abil-save${trained ? ' trained' : ''}`}>
-                <ProfMark trained={trained ? 'proficient' : undefined} />
-                Save
+                <OffNum off={offAt({ type: 'save', ability: a })}>
+                  <ProfMark trained={trained ? 'proficient' : undefined} />
+                  Save
+                </OffNum>
                 {bonus === undefined ? (
                   <span className="sh-ro">—</span>
                 ) : (
@@ -875,7 +986,9 @@ export function SheetView({
                           max > 0 && (
                             <>
                               <span className="sh-lvl-count">
-                                {left} of {max} slots
+                                <OffNum off={offAt({ type: 'slots' })}>
+                                  {left} of {max} slots
+                                </OffNum>
                               </span>
                               <Pips
                                 label={`Level ${level} slot`}
@@ -1250,6 +1363,31 @@ export function SheetView({
         </div>
         <div className="sh-actions">
           <SheetLink character={character} />
+          {findings.length > 0 && (
+            <button
+              type="button"
+              className={`btn sh-check-btn${outside.length ? ' off' : ''}`}
+              aria-expanded={checkOpen}
+              aria-label={
+                outside.length
+                  ? `${outside.length} outside of class rules`
+                  : unchecked.length && !keptFindings.length
+                    ? 'Class rules not checked'
+                    : 'Class rules'
+              }
+              title={
+                outside.length
+                  ? `${outside.length} outside of class rules`
+                  : unchecked.length && !keptFindings.length
+                    ? 'Not checked against class rules'
+                    : 'Class rules'
+              }
+              onClick={() => setCheckOpen((o) => !o)}
+            >
+              <Icon name="warning" />
+              {outside.length > 0 && outside.length}
+            </button>
+          )}
           {onEdit && (
             <button
               type="button"
@@ -1263,6 +1401,16 @@ export function SheetView({
           )}
         </div>
       </header>
+
+      {checkOpen && findings.length > 0 && (
+        <ClassCheckList
+          outside={outside}
+          kept={keptFindings}
+          notes={unchecked}
+          onKeep={keep || null}
+          onClose={() => setCheckOpen(false)}
+        />
+      )}
 
       {hasBar && (
         <div ref={barRef} className={`turnbar${live ? '' : ' no-live'}`}>
@@ -1353,7 +1501,7 @@ export function SheetView({
         />
         <Vital
           label="Max HP"
-          value={t.maxHp}
+          value={<OffNum off={offAt({ type: 'maxHp' })}>{t.maxHp}</OffNum>}
           extra={
             tableHp &&
             tableHp.max !== t.maxHp && (

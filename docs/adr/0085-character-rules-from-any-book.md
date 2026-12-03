@@ -131,6 +131,17 @@ Every ref keeps where it came from (`SheetRef.from`, ADR 0086). The sheet stays 
 - **Some tables stay in code.** Point buy, the standard array, the proficiency bonus by level and the multiclass slot table are rules tables per edition, and a book cannot change them. A table that plays them differently sets those numbers by hand.
 - **The XML subclass grouping waits on a real file** (marked verify).
 
+## Built so far
+
+- **The rules check against the SRD** (item 2). `checkSheet` in `packages/rules/src/character/check.ts` checks against the bundled SRD's classes and subclasses for the character's edition, read once a session (`classCheck.ts`).
+  - **Where it runs:** wherever a sheet is read, in Library › Characters, the Sheets tab, the GM's read-only copy, the builder's review and the PDF preview.
+  - **How it shows:** findings are red (`--danger`) on max HP, saves and spell slots. The warning beside Edit counts them and opens the list.
+  - **Keeping a finding:** **Keep as is** writes its id to `sheet.kept`, and **Check again** takes it out. Until ADR 0086's approvals, the player keeps findings on a character in a campaign too.
+  - **Features not looked for:** those a sheet names by the option chosen (Fighting Style, Weapon Mastery, Expertise, Metamagic, Eldritch Invocations, Mystic Arcanum, Pact Boon, Magical Secrets, Epic Boon), and headings (Spellcasting, Pact Magic, Ability Score Improvement, "<Class> Subclass"). Names match with small misspellings allowed, because the SRD text has some ("Studdied Attacks").
+  - **Not checked yet:** slots for several classes (the multiclass table), and the number of ASIs or feats, which needs the build log (item 4).
+- **Found while building it.** Open5e's `saving_throws` field gives the 2024 Fighter and Monk the wrong saves; the snapshot now takes them from each class's Core Traits table. A Fighter or Monk the builder made before that has the wrong saves, and the check shows them in red.
+- **Level up's arithmetic fixes** (item 1) are on their own branch: a Constitution increase counts for every level, and a feat's own +1 is asked for and applied.
+
 ## Order of work (one PR each)
 
 1. Level up's two arithmetic fixes.

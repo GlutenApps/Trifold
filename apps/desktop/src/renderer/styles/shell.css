@@ -3501,6 +3501,60 @@ button.sh-vital.rolls:hover .sh-v-label {
   color: var(--warn);
 }
 
+/* Outside of class rules (ADR 0085, ADR 0086): red, the way set by hand is gold. Red wins. */
+.sh .off,
+.sh .off .set {
+  color: var(--danger);
+}
+
+.sh .sh-check-btn.off {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* The rules check's list, under the header. */
+.sh-check {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+.sh-check-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sh-check-head h3 {
+  margin: 0;
+}
+
+.sh-check h4 {
+  margin: 8px 0 2px;
+}
+
+.sh-check-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sh-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.sh-check-text {
+  flex: 1;
+  min-width: 0;
+}
+
 /* An action a row doesn't have (a cantrip's Prepare) keeps its place, so the others line up. */
 .row-slot {
   display: inline-block;
