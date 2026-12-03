@@ -30,6 +30,7 @@ export * from './character/build2024';
 export * from './character/buildSheet';
 export * from './character/equipment';
 export * from './character/levelUp';
+export * from './character/check';
 export * from './character/resources';
 export * from './character/build2014';
 export * from './character/buildSheet2014';

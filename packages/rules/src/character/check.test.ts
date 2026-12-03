@@ -1,0 +1,273 @@
+import { describe, expect, it } from 'vitest';
+import { Sheet } from '@trifold/schema';
+import type { ClassOption } from './build2024';
+import { checkSheet, outsideClassRules, type CheckDefinitions } from './check';
+import type { SubclassOption } from './levelUp';
+
+/** Class definitions as the SRD 5.2.1 writes them (feature names only; one SRD typo kept). */
+const byLevel =
+  (table: Record<number, string[]>) =>
+  (level: number): Array<{ name: string; text: string }> =>
+    (table[level] ?? []).map((name) => ({ name, text: '' }));
+
+const fighter: ClassOption = {
+  key: 'fighter',
+  name: 'Fighter',
+  hitDie: 10,
+  saves: ['str', 'con'],
+  skills: { choose: 2, from: ['Athletics'] },
+  armor: '',
+  weapons: '',
+  tools: '',
+  equipment: [],
+  primaryAbility: 'Strength',
+  casterType: 'NONE',
+  subclassLevel: 3,
+  asiLevels: [4],
+  column: () => '',
+  features: byLevel({
+    1: ['Fighting Style', 'Second Wind', 'Weapon Mastery'],
+    2: ['Action Surge', 'Tactical Mind'],
+    3: ['Fighter Subclass'],
+    4: ['Ability Score Improvement'],
+    5: ['Extra Attack', 'Tactical Shift'],
+    13: ['Studdied Attacks'],
+  }),
+};
+const wizard: ClassOption = {
+  ...fighter,
+  key: 'wizard',
+  name: 'Wizard',
+  hitDie: 6,
+  saves: ['int', 'wis'],
+  casterType: 'FULL',
+  features: byLevel({ 1: ['Arcane Recovery', 'Ritual Adept', 'Spellcasting'], 2: ['Scholar'] }),
+};
+const paladin: ClassOption = {
+  ...fighter,
+  key: 'paladin',
+  name: 'Paladin',
+  saves: ['wis', 'cha'],
+  casterType: 'HALF',
+  features: byLevel({ 1: ['Lay on Hands'], 2: ['Divine Smite'] }),
+};
+const champion: SubclassOption = {
+  key: 'champion',
+  name: 'Champion',
+  of: 'Fighter',
+  features: byLevel({ 3: ['Improved Critical', 'Remarkable Athlete'] }),
+};
+const defs: CheckDefinitions = { classes: [fighter, wizard, paladin], subclasses: [champion] };
+
+const feature = (name: string, text = '') => ({ name, text });
+const FIGHTER_3 = [
+  feature('Fighting Style: Defense'),
+  feature('Second Wind (1/Short Rest)'),
+  feature('Weapon Mastery'),
+  feature('Action Surge'),
+  feature('Tactical Mind'),
+  feature('Improved Critical'),
+  feature('Remarkable Athlete'),
+];
+
+const sheet = (over: Record<string, unknown>) =>
+  Sheet.parse({
+    classes: [{ name: 'Fighter', subclass: 'Champion', level: 3 }],
+    abilities: { str: 16, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+    maxHp: 28,
+    saves: ['str', 'con'],
+    ...over,
+    features: ((over['features'] as Array<{ name: string; text: string }>) ?? FIGHTER_3).map(
+      (f, i) => ({ id: `f${i}`, ...f }),
+    ),
+  });
+
+const kinds = (s: Sheet, edition: '2024' | '2014' = '2024') =>
+  checkSheet(s, defs, edition).map((f) => f.kind);
+
+describe('the rules check (ADR 0085)', () => {
+  it('finds nothing on a sheet its class rules give', () => {
+    expect(checkSheet(sheet({}), defs, '2024')).toEqual([]);
+  });
+
+  it('checks max HP against every level’s die, with Constitution', () => {
+    // Fighter 3, Con +2: at most 3 × 12 = 36; at least 12 + 2 × 3 = 18.
+    expect(kinds(sheet({ maxHp: 36 }))).toEqual([]);
+    const high = checkSheet(sheet({ maxHp: 40 }), defs, '2024');
+    expect(high).toEqual([
+      expect.objectContaining({
+        kind: 'hitPoints',
+        about: 'Max HP 40',
+        rules: 'A Fighter 3 with Constitution +2 has at most 36.',
+        outside: true,
+        target: { type: 'maxHp' },
+      }),
+    ]);
+    expect(checkSheet(sheet({ maxHp: 17 }), defs, '2024')[0]?.rules).toBe(
+      'A Fighter 3 with Constitution +2 has at least 18.',
+    );
+    // A Tough-like feature allows two more a level.
+    const tough = sheet({ maxHp: 42, features: [...FIGHTER_3, feature('Tough')] });
+    expect(kinds(tough)).toEqual([]);
+    const dwarf = sheet({
+      maxHp: 39,
+      features: [
+        ...FIGHTER_3,
+        feature(
+          'Dwarven Toughness',
+          'Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level.',
+        ),
+      ],
+    });
+    expect(kinds(dwarf)).toEqual([]);
+  });
+
+  it('checks saves against the first class, allowing ones a feature gives', () => {
+    const wis = checkSheet(sheet({ saves: ['str', 'con', 'wis'] }), defs, '2024');
+    expect(wis).toEqual([
+      expect.objectContaining({
+        id: 'save.wis',
+        about: 'Wisdom save',
+        rules: 'Proficiency a Fighter does not give: its saves are Strength and Constitution.',
+        target: { type: 'save', ability: 'wis' },
+      }),
+    ]);
+    const noCon = checkSheet(sheet({ saves: ['str'] }), defs, '2024');
+    expect(noCon.map((f) => f.id)).toEqual(['save-missing.con']);
+    expect(noCon[0]?.rules).toBe(
+      'Not proficient, though every Fighter is: its saves are Strength and Constitution.',
+    );
+    // A feature that names the saves, or lets the player pick one.
+    const slippery = sheet({
+      saves: ['str', 'con', 'wis', 'cha'],
+      features: [
+        ...FIGHTER_3,
+        feature('Slippery Mind', 'You gain proficiency in Wisdom and Charisma saving throws.'),
+      ],
+    });
+    expect(kinds(slippery)).toEqual([]);
+    const resilient = sheet({
+      saves: ['str', 'con', 'dex'],
+      features: [...FIGHTER_3, feature('Resilient (Dexterity)')],
+    });
+    expect(kinds(resilient)).toEqual([]);
+  });
+
+  it('checks a single caster’s slots, by edition, and leaves others alone', () => {
+    const wiz = (level: number, slots: number[]) =>
+      sheet({
+        classes: [{ name: 'Wizard', level }],
+        saves: ['int', 'wis'],
+        maxHp: 6 + (level - 1) * 4,
+        slots,
+        features: [feature('Arcane Recovery'), feature('Ritual Adept'), feature('Scholar')],
+      });
+    expect(kinds(wiz(3, [4, 2]))).toEqual([]);
+    const off = checkSheet(wiz(3, [4, 3]), defs, '2024');
+    expect(off).toEqual([
+      expect.objectContaining({
+        kind: 'slots',
+        rules: 'A Wizard 3 has 4 1st, 2 2nd; the sheet has 4 1st, 3 2nd.',
+        target: { type: 'slots' },
+      }),
+    ]);
+    // A Fighter with slots (a subclass or an item gives them) is not checked.
+    expect(kinds(sheet({ slots: [2] }))).toEqual([]);
+    // 2014 half casters have no slots at 1st level; 2024 ones have two.
+    const pal = (slots: number[]) =>
+      sheet({
+        classes: [{ name: 'Paladin', level: 1 }],
+        saves: ['wis', 'cha'],
+        maxHp: 12,
+        slots,
+        features: [feature('Lay on Hands')],
+      });
+    expect(kinds(pal([]), '2014')).toEqual([]);
+    expect(kinds(pal([2]), '2024')).toEqual([]);
+    expect(kinds(pal([]), '2024')).toEqual(['slots']);
+  });
+
+  it('finds a subclass taken before its level', () => {
+    const early = checkSheet(
+      sheet({
+        classes: [{ name: 'Fighter', subclass: 'Champion', level: 2 }],
+        maxHp: 20,
+        features: FIGHTER_3.slice(0, 5),
+      }),
+      defs,
+      '2024',
+    );
+    expect(early).toEqual([
+      expect.objectContaining({
+        kind: 'subclassLevel',
+        about: 'Champion',
+        rules: 'A Fighter chooses a subclass at level 3; this one is level 2.',
+      }),
+    ]);
+  });
+
+  it('finds features the levels give that the sheet does not list, allowing near misses', () => {
+    const missing = checkSheet(
+      sheet({ features: FIGHTER_3.filter((f) => f.name !== 'Action Surge') }),
+      defs,
+      '2024',
+    );
+    expect(missing).toEqual([
+      expect.objectContaining({
+        kind: 'missingFeatures',
+        about: 'Fighter features',
+        rules: 'Not on the sheet: Action Surge. A Fighter 3 has it.',
+      }),
+    ]);
+    // The SRD's "Studdied Attacks" is the sheet's "Studied Attacks".
+    const thirteen = sheet({
+      classes: [{ name: 'Fighter', subclass: 'Champion', level: 13 }],
+      maxHp: 120,
+      features: [
+        ...FIGHTER_3,
+        feature('Extra Attack'),
+        feature('Tactical Shift'),
+        feature('Studied Attacks'),
+      ],
+    });
+    expect(kinds(thirteen)).toEqual([]);
+  });
+
+  it('finds a class feature from a later level', () => {
+    const one = checkSheet(
+      sheet({
+        classes: [{ name: 'Fighter', level: 1 }],
+        maxHp: 12,
+        features: [...FIGHTER_3.slice(0, 3), feature('Action Surge')],
+      }),
+      defs,
+      '2024',
+    );
+    expect(one).toEqual([
+      expect.objectContaining({
+        kind: 'laterFeature',
+        about: 'Action Surge',
+        rules: 'A Fighter feature from level 2; this Fighter is level 1.',
+      }),
+    ]);
+  });
+
+  it('notes a class it has no definition for, and checks nothing without definitions', () => {
+    const artificer = sheet({ classes: [{ name: 'Artificer', level: 3 }], saves: ['con', 'int'] });
+    const found = checkSheet(artificer, defs, '2024');
+    expect(found).toEqual([
+      expect.objectContaining({ id: 'unknown.artificer', kind: 'unknownClass', outside: false }),
+    ]);
+    expect(outsideClassRules(found, [])).toEqual([]);
+    expect(checkSheet(sheet({ maxHp: 300 }), { classes: [], subclasses: [] }, '2024')).toEqual([]);
+  });
+
+  it('leaves out findings kept as they are, by id', () => {
+    const found = checkSheet(sheet({ maxHp: 40, saves: ['str', 'con', 'wis'] }), defs, '2024');
+    expect(found).toHaveLength(2);
+    expect(outsideClassRules(found, ['save.wis']).map((f) => f.kind)).toEqual(['hitPoints']);
+    // A different number is a different finding.
+    const higher = checkSheet(sheet({ maxHp: 44 }), defs, '2024');
+    expect(outsideClassRules(higher, [found[0]!.id])).toHaveLength(1);
+  });
+});
