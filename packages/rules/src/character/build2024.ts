@@ -76,6 +76,11 @@ export interface ClassOption {
   column(name: string, level: number): string;
   /** The class's own features gained at a level. */
   features(level: number): Array<{ name: string; text: string }>;
+  /**
+   * Its own slot table, by slot level (1st first), from a book that writes one (ADR 0085): it
+   * wins over the caster type's table. Absent for the SRD's classes.
+   */
+  slots?(level: number): number[];
 }
 
 /** A class record as the builder reads it; null when it has no core traits (manual entry). */
@@ -367,10 +372,11 @@ const HALF_CASTER: readonly (readonly number[])[] = [
  * from its own table columns ("Spell Slots" of "Slot Level"); a non-caster has none.
  */
 export function spellSlots(
-  option: Pick<ClassOption, 'casterType' | 'column'>,
+  option: Pick<ClassOption, 'casterType' | 'column' | 'slots'>,
   level: number,
 ): number[] {
   const l = Math.min(20, Math.max(1, level));
+  if (option.slots) return option.slots(l);
   if (option.casterType === 'FULL') return [...FULL_CASTER[l - 1]!];
   if (option.casterType === 'HALF') return [...HALF_CASTER[l - 1]!];
   if (option.casterType === 'PACT') {

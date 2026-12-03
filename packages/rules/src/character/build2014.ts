@@ -267,11 +267,12 @@ export function spellCounts2014(
  * 1st level, and a warlock's slot level follows its level (the SRD 5.1 table's Slot Level).
  */
 export function spellSlots2014(
-  cls: Pick<ClassOption, 'casterType' | 'column'>,
+  cls: Pick<ClassOption, 'casterType' | 'column' | 'slots'>,
   level: number,
   slots2024: readonly number[],
 ): number[] {
   const l = Math.min(20, Math.max(1, level));
+  if (cls.slots) return cls.slots(l);
   if (cls.casterType === 'HALF' && l === 1) return [];
   if (cls.casterType === 'PACT') {
     const count = Number(cls.column('Spell Slots', l)) || 0;

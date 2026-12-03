@@ -80,10 +80,16 @@ function sameName(a: string, b: string): boolean {
   return allowed > 0 && distance(a, b) <= allowed;
 }
 
-/** The sheet lists a feature: by its name, a longer name that starts with it, or a near miss. */
+/**
+ * The sheet lists a feature: by its name, a longer name that starts with it, or a near miss. A
+ * part of a feature ("Channel Divinity: Turn Undead") may be listed by the part's name alone.
+ */
 function listed(sheetKeys: readonly string[], name: string): boolean {
-  const key = normalizeKey(name);
-  return sheetKeys.some((k) => sameName(k, key) || k.startsWith(`${key} `));
+  const names = [name, ...(name.includes(':') ? [name.slice(name.lastIndexOf(':') + 1)] : [])];
+  return names.some((n) => {
+    const key = normalizeKey(n);
+    return !!key && sheetKeys.some((k) => sameName(k, key) || k.startsWith(`${key} `));
+  });
 }
 
 function findClass(c: Sheet['classes'][number], defs: CheckDefinitions): ClassOption | undefined {
@@ -265,15 +271,20 @@ export function checkSheet(
   if (known.length === 1 && rows.length === 1) {
     const { row, cls } = known[0]!;
     const base = spellSlots(cls, row.level);
-    const expected = trimmed(edition === '2014' ? spellSlots2014(cls, row.level, base) : base);
+    let expected = trimmed(edition === '2014' ? spellSlots2014(cls, row.level, base) : base);
+    // A class with no slots of its own may cast through its subclass, when the book says how.
+    const subclass = findSubclass(cls, row.subclass.trim(), defs);
+    const subclassSlots = expected.length ? undefined : subclass?.slots;
+    if (subclassSlots) expected = trimmed(subclassSlots(row.level));
     const have = trimmed(sheet.slots);
-    // A class with no slots of its own may still cast through a subclass or an item.
+    // Otherwise a subclass or an item may still give slots: they are not checked.
     if (expected.length && expected.join(',') !== have.join(',')) {
+      const who = subclassSlots && subclass ? `${subclass.name} ${cls.name}` : cls.name;
       out.push({
         id: `slots.${have.join('-')}`,
         kind: 'slots',
         about: 'Spell slots',
-        rules: `A ${cls.name} ${row.level} has ${slotsText(expected)}; the sheet has ${slotsText(have)}.`,
+        rules: `A ${who} ${row.level} has ${slotsText(expected)}; the sheet has ${slotsText(have)}.`,
         outside: true,
         target: { type: 'slots' },
       });
