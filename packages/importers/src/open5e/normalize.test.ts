@@ -9,6 +9,7 @@ import {
   normalizeOpen5e,
   normalizeRulesets,
   rulesetDocument,
+  savesFromCoreTraits,
   type Open5eContext,
   skillChoice,
   proficiencyLines,
@@ -304,6 +305,39 @@ describe('class core traits (docs/BUILDER.md)', () => {
     });
     expect(skillChoice('Choose any 3 skills', skills)).toEqual({ choose: 3, from: [] });
     expect(skillChoice('Two skills', skills)).toBeNull();
+  });
+
+  it('takes saves from the core traits row, not Open5e’s saving_throws field', () => {
+    expect(savesFromCoreTraits('Strength and Constitution')).toEqual(['Strength', 'Constitution']);
+    expect(savesFromCoreTraits('Dexterity and Charisma')).toEqual(['Dexterity', 'Charisma']);
+    expect(savesFromCoreTraits('')).toBeNull();
+    // Open5e's field gives the 2024 Fighter Dexterity and Strength; its table says otherwise.
+    const raw = sample.classes.find((r) => r.key === 'srd-2024_wizard')! as O5eBase & {
+      saving_throws: Array<{ name: string }>;
+      features: Array<{ feature_type: string; desc: string }>;
+    };
+    const wrongField = {
+      ...raw,
+      saving_throws: [{ name: 'Dexterity' }, { name: 'Strength' }],
+      features: raw.features.map((f) =>
+        f.feature_type === 'CORE_TRAITS_TABLE'
+          ? {
+              ...f,
+              desc: f.desc.replace(
+                '|Saving Throw Proficiencies|Intelligence and Wisdom|',
+                '|Saving Throw Proficiencies|Strength and Constitution|',
+              ),
+            }
+          : f,
+      ),
+    };
+    const fighterish = normalizeOpen5e('classes', wrongField, ctx2024);
+    if (fighterish.kind !== 'class') throw new Error('kind');
+    expect(fighterish.data.proficiency).toMatch(/^Strength, Constitution, Arcana/);
+    // A class with no table (SRD 5.1) keeps the field.
+    const legacy = get('classes', 'srd_wizard', ctx2014);
+    if (legacy.kind !== 'class') throw new Error('kind');
+    expect(legacy.data.proficiency).toMatch(/^Intelligence, Wisdom/);
   });
 
   it('splits starting equipment into its options', () => {
