@@ -112,8 +112,13 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await page.getByTestId('new-character').getByLabel('Character name').fill('Sam’s rogue');
     await page.getByRole('radio', { name: /Blank sheet/ }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.getByRole('spinbutton', { name: 'Dexterity', exact: true }).fill('16');
-    await expect(page.getByRole('spinbutton', { name: 'AC', exact: true })).toHaveValue('13');
+    // A blank sheet opens in its editing state (ADR 0084). A narrow one (CI's screens are
+    // narrow) keeps abilities under an Abilities tab.
+    const editor = page.getByTestId('sheet-editor');
+    const editAbilities = editor.getByRole('tab', { name: 'Abilities' });
+    if (await editAbilities.isVisible()) await editAbilities.click();
+    await editor.getByRole('spinbutton', { name: 'Dexterity', exact: true }).fill('16');
+    await expect(editor.getByRole('button', { name: 'AC 13, Dex' })).toBeVisible();
     await expect(async () => {
       const [file] = await readdir(join(playerLibrary, 'characters'));
       const saved = JSON.parse(await readFile(join(playerLibrary, 'characters', file!), 'utf8'));
@@ -159,11 +164,14 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // Hit die maximum (d10) plus Con (15: +2) at 1st level.
     await expect(builder.getByTestId('builder-review').getByLabel('Numbers')).toContainText('12');
     await builder.getByRole('button', { name: 'Finish' }).click();
-    await expect(page.getByTestId('trifold-sheet')).toBeVisible();
+    // A filled sheet opens to read; Edit turns it into its editing state (ADR 0084).
+    await expect(page.getByTestId('sheet-view')).toContainText('Fighter 1 · Human · Soldier');
+    await page.getByRole('button', { name: 'Edit Tamsin' }).click();
+    // Level up: Fighter 2, fixed hit points (d10: 6, plus Con +2), beside the classes.
+    await page.getByRole('button', { name: /^Who they are/ }).click();
     await expect(page.getByRole('textbox', { name: 'Class 1', exact: true })).toHaveValue(
       'Fighter',
     );
-    // Level up: Fighter 2, fixed hit points (d10: 6, plus Con +2).
     await page.getByRole('button', { name: 'Level up' }).click();
     await expect(page.getByTestId('level-up')).toContainText('Level up to Fighter 2');
     await expect(page.getByTestId('levelup-hp')).toContainText('+8 HP, 20 in all');
@@ -206,7 +214,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(pdfImport.getByRole('textbox', { name: 'Name' })).toHaveValue('Orrin Vale');
     await expect(pdfImport.getByTestId('sheet-view')).toContainText('Wizard 1 · Dwarf · Sage');
     await pdfImport.getByRole('button', { name: 'Create character' }).click();
-    await expect(page.getByTestId('trifold-sheet')).toBeVisible();
+    await expect(page.getByTestId('sheet-view')).toContainText('Orrin Vale');
     await page.getByRole('button', { name: 'Back to characters' }).click();
     await expect(page.getByTestId('character-row').filter({ hasText: 'Orrin Vale' })).toContainText(
       'Wizard 1 · AC 12 · 8 HP',
@@ -389,10 +397,13 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(page.getByTestId('sheet-answer')).toContainText('kept the numbers they have');
     await page.getByRole('button', { name: 'Edit Sam’s rogue' }).click();
     await page
-      .getByTestId('sheet-editing')
+      .getByTestId('sheet-editor')
       .getByRole('textbox', { name: 'Character name' })
       .fill('Brannoc Hale');
-    await page.getByRole('button', { name: 'Done' }).click();
+    await page
+      .getByRole('region', { name: 'Editing' })
+      .getByRole('button', { name: 'Done', exact: true })
+      .click();
     await expect(offerRow).toContainText(/AC \d+ → 13/, { timeout: 15_000 });
     await expect(offerRow).not.toContainText('Name Brannoc');
     await offerRow.getByRole('button', { name: 'Accept Brannoc Hale’s new numbers' }).click();

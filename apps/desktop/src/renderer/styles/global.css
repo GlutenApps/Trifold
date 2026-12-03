@@ -354,6 +354,12 @@ button.btn[aria-pressed='true'] {
   border-color: var(--accent);
 }
 
+/* Hovering a pressed button keeps it pressed: its fill stays, so its text stays readable. */
+button.btn[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--text);
+}
+
 button.btn.small {
   min-height: var(--control-h-compact);
   padding: 0 8px;

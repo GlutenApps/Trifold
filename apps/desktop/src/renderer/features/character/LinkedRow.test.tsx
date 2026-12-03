@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
 import type { Character, CompendiumRecord } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { SheetView } from './SheetView';
-import { TrifoldSheet } from './TrifoldSheet';
+import { SheetEditor } from './SheetEditor';
 
 /** A sheet's rows linked to compendium records open to show the record's text (ADR 0073). */
 
@@ -110,23 +110,25 @@ describe('linked rows on a sheet', () => {
 });
 
 describe('linked rows on the sheet being edited', () => {
-  it('shows the text under the row from its Read button', async () => {
+  it('opens the text under the row, as on the sheet', async () => {
     useCharacterStore.setState({ characters: [character], openId: 'K1' });
     const user = userEvent.setup();
-    render(<TrifoldSheet character={character} />);
-    expect(screen.queryByRole('button', { name: 'Read Quick Clothier' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Read Fire Bolt' }));
+    render(<SheetEditor character={character} onDone={() => {}} />);
+    expect(screen.getByText('Quick Clothier').closest('button')).toBeNull();
+    const cantrips = within(screen.getByTestId('edit-level-0'));
+    await user.click(cantrips.getByRole('button', { name: 'Fire Bolt' }));
     expect(await screen.findByTestId('linked-record')).toHaveTextContent('You hurl a mote of fire');
-    await user.click(screen.getByRole('button', { name: 'Read Fire Bolt' }));
+    await user.click(cantrips.getByRole('button', { name: 'Fire Bolt' }));
     expect(screen.queryByTestId('linked-record')).toBeNull();
   });
 
-  it('drops the link when the row is renamed to something else', async () => {
+  it('drops the link when the row is renamed to something else, and says so', async () => {
     useCharacterStore.setState({ characters: [character], openId: 'K1' });
     const user = userEvent.setup();
-    render(<TrifoldSheet character={character} />);
-    const name = screen.getByRole('textbox', { name: 'Spell 1 name' });
-    await user.type(name, 's');
+    render(<SheetEditor character={character} onDone={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Change Fire Bolt' }));
+    await user.type(screen.getByRole('textbox', { name: 'Fire Bolt name' }), 's');
     expect(useCharacterStore.getState().characters[0]!.sheet!.spells[0]!.ref).toBeUndefined();
+    expect(screen.getByText(/no longer linked to Fire Bolt/)).toBeInTheDocument();
   });
 });

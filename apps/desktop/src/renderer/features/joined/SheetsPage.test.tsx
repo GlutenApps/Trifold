@@ -199,7 +199,7 @@ describe('Sheets (ADR 0069)', () => {
       title: 'Bren’s sheet',
     });
     await user.click(screen.getByRole('button', { name: 'Edit Bren' }));
-    expect(screen.getByTestId('trifold-sheet')).toBeInTheDocument();
+    expect(screen.getByTestId('sheet-editor')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByTestId('sheet-view')).toBeInTheDocument();
   });

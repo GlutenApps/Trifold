@@ -19,11 +19,14 @@ The chrome bars (`.tabs`, `.dock-tabs`, `.dh`, `.fly-head`, `.strip`, `.web-bar`
 | Class | Gives you |
 |---|---|
 | `btn` | Text button at the current tier (30, or 26 in chrome) |
-| `btn small` | Compact text button (26) inside panel content. Use it only for an inline confirm strip, a segmented choice inside a drawer or pop-up, or a hint action in an empty state. Never mix it with regular controls on one line. |
+| `btn small` | Compact text button (26) inside panel content. Use it only for an inline confirm strip, a segmented choice inside a drawer or pop-up, a hint action in an empty state, or a section heading's Add or Set by hand in the sheet's editing state (ADR 0084). Never mix it with regular controls on one line. |
 | `chrome-btn` | Square icon button at the current tier |
 | `chrome-btn xs` | Row-tier icon button (22) |
 | `icon-toolbar` | A bordered group of `chrome-btn`s, exactly one control tall |
 | `seg` | Joined text buttons (segmented choice); all the same class |
+| `Stepper` | A count changed by − and + or typed: an `icon-toolbar` holding two 24 px-wide `chrome-btn`s and a borderless number field at the toolbar's inner height (ADR 0084). Use the component; don't rebuild it |
+| Set-by-hand field | A number field at the row tier (22 px), only for a worked-out number inside a list row while its section's **Set by hand** toggle is on (ADR 0084) |
+| `title-field` | A text field that edits a title at the title's own size: the character name in the sheet's editing state (18 px). The one field with a larger font |
 
 There is no smaller text button: no `btn tiny`.
 
@@ -90,9 +93,11 @@ Nothing clickable is smaller than 20 × 20 px, and anything used during combat i
 ## 8. Rows and lists
 
 - **Row actions are always on screen, quiet until the row is in use** (ADR 0020). Wrap them in `.row-actions`: they rest at the `--quiet` opacity and come up to full when the row is hovered, holds focus or is selected; the rule is in `responsive.css` and covers every list, so never hide or reveal actions per feature. A toggle that is on (`aria-pressed`) stays full, so its state reads at rest; use that instead of a separate status badge.
-- **No exceptions:** every list uses the same quiet actions, the Encounters list included. Each action keeps its place on every row: when one does not apply (Delete for the fight in progress), it stays in its slot, disabled, with a `title` that says why, rather than disappearing and shifting the others. A disabled icon button is grey, at the fainter `--disabled` opacity, with a not-allowed pointer, so it never passes for a quiet one.
+- **No exceptions:** every list uses the same quiet actions, the Encounters list included. Each action keeps its place on every row: when one does not apply (Delete for the fight in progress), it stays in its slot, disabled, with a `title` that says why, rather than disappearing and shifting the others. A disabled icon button is grey, at the fainter `--disabled` opacity, with a not-allowed pointer, so it never passes for a quiet one. An action that can never apply to that kind of row (Prepare on a cantrip, which no class prepares) is not shown at all: an empty `.row-slot` keeps its place (ADR 0084).
 - Row actions are `chrome-btn xs`, icon-only. A row that needs words for its action (Restore, Show) is a sign the action belongs in the selected item's inspector, or it gets a `title` and an icon.
 - Rows of the same kind look the same everywhere: if PC rows have row actions, NPC rows do too.
+- **Columns, not piles** (ADR 0084). Every row in a list has the same cells in the same places, so the eye can run down a column. Numbers sit in fixed-width columns (a grid with set widths, never `auto` or `space-between`), and a cell a row doesn't use keeps its width. Lists that sit together share their columns: the passives use the skills' columns, so their numbers sit under the skills' numbers.
+- **A number set by hand** over what the app works out is shown in the warning colour (gold), with "set by hand" for screen readers and the worked-out value in its `title`. No pencil or other mark beside it. Setting numbers by hand is one **Set by hand** toggle per section, not a control on every line.
 
 ## 9. Common actions
 

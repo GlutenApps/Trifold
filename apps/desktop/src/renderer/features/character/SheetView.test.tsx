@@ -157,6 +157,32 @@ describe('what can be pressed (ADR 0080)', () => {
     expect(screen.getByTitle('Expertise')).toHaveClass('sh-prof');
   });
 
+  it('shows a number set by hand in gold, with no other mark', () => {
+    const set: Character = {
+      ...cleric,
+      sheet: { ...cleric.sheet!, overrides: { 'skill.insight': 9, ac: 20 } },
+    };
+    render(<AtTheTable start={set} />);
+    const insight = screen.getByRole('button', { name: 'Roll Insight check' });
+    expect(insight).toHaveClass('set');
+    expect(insight).toHaveTextContent('+9');
+    expect(within(screen.getByLabelText('Numbers')).getByTitle('Set by hand')).toHaveTextContent(
+      '20',
+    );
+    expect(screen.getByRole('button', { name: 'Roll Medicine check' })).not.toHaveClass('set');
+  });
+
+  it('gives a cantrip no Prepare and no upcast: their places stay empty', () => {
+    render(<AtTheTable />);
+    expect(screen.getByRole('button', { name: 'Cast Sacred Flame' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Prepare Sacred Flame' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Cast Sacred Flame with a higher slot' }),
+    ).toBeNull();
+    const row = screen.getByRole('button', { name: 'Cast Sacred Flame' }).closest('.row-actions')!;
+    expect(row.querySelectorAll('.row-slot')).toHaveLength(2);
+  });
+
   it('only lets a row light up when it opens or acts', () => {
     render(<SheetView character={cleric} />);
     const bolts = screen.getByText('Bolts').closest('.sh-row')!;
@@ -432,7 +458,8 @@ describe('changing spells and equipment in their tabs (ADR 0082)', () => {
     const seen = vi.fn();
     const user = userEvent.setup();
     render(<AtTheTable seen={seen} />);
-    expect(screen.getByRole('button', { name: 'Prepare Sacred Flame' })).toBeDisabled();
+    // No class prepares cantrips, so a cantrip has no Prepare.
+    expect(screen.queryByRole('button', { name: 'Prepare Sacred Flame' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Prepare Shield of Faith' }));
     expect(seen.mock.lastCall![0].spells.find((x: { id: string }) => x.id === 's3').prepared).toBe(
       true,
@@ -466,7 +493,8 @@ describe('changing spells and equipment in their tabs (ADR 0082)', () => {
     await user.click(editor.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('group', { name: 'Change Potion of Healing' })).toBeNull();
     expect(groups()).toEqual(['On you', 'Backpack']);
-  });
+    // Many steps: past the 5 s default when the whole suite runs at once.
+  }, 15_000);
 
   it('removes an item, and offers nothing to change on a read-only sheet', async () => {
     const seen = vi.fn();

@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { classLine } from '@trifold/rules';
 import type { Character } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { Icon } from '../shell/icons';
 import { ExternalForm } from './ExternalForm';
 import { FormsSection } from './Forms';
-import { TrifoldSheet } from './TrifoldSheet';
+import { SheetEditor } from './SheetEditor';
+import { SheetView } from './SheetView';
 
 /**
- * One character, open for editing (ADR 0068): its name, edition, Export and Delete above, and
- * the External character's table numbers or the Trifold character's sheet below. Every change is
- * saved a moment after it is made; leaving writes what is pending.
+ * One character in Library › Characters (ADR 0068): Back, Export and Delete in a bar above, then
+ * a Trifold character's sheet, which Edit turns into its editing state and Done turns back
+ * (ADR 0084), or an External character's name, rules and table numbers. Every change is saved a
+ * moment after it is made; leaving writes what is pending.
  */
 
 /** Inline confirm for deleting a character: the player types DELETE, as for a campaign. */
@@ -67,35 +70,53 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
   const [deleting, setDeleting] = useState(false);
   const [exported, setExported] = useState<string | null>(null);
   const id = character.id;
+  const sheet = character.kind === 'trifold' ? character.sheet : undefined;
+  // A character made by hand opens ready to fill in; one with something on it opens to read.
+  const [editing, setEditing] = useState(
+    () => !!sheet && !sheet.species && !sheet.background && !classLine(sheet),
+  );
 
-  // Leaving the editor writes what is pending.
+  // Made a Trifold character from an External one: open its new sheet ready to fill in.
+  const wasKind = useRef(character.kind);
+  useEffect(() => {
+    if (wasKind.current === 'external' && character.kind === 'trifold') setEditing(true);
+    wasKind.current = character.kind;
+  }, [character.kind]);
+
+  // Leaving the character writes what is pending.
   useEffect(() => () => void flush(id), [flush, id]);
 
   return (
     <section className="character-editor" data-testid="character-editor">
-      <div className="row character-head">
+      <div className="lib-bar">
         <button type="button" className="btn" aria-label="Back to characters" onClick={onBack}>
           <Icon name="left" />
           Characters
         </button>
-        <input
-          type="text"
-          className="grow character-name"
-          aria-label="Character name"
-          maxLength={80}
-          value={character.name}
-          onChange={(e) => change(id, { name: e.target.value })}
-        />
-        <select
-          aria-label="Rules"
-          value={character.edition}
-          title="The rules this character is played under"
-          onChange={(e) => change(id, { edition: e.target.value as Character['edition'] })}
-        >
-          <option value="2024">2024 rules</option>
-          <option value="2014">Legacy rules</option>
-        </select>
-        <span className="row-actions">
+        {character.kind === 'external' ? (
+          <>
+            <input
+              type="text"
+              className="grow character-name"
+              aria-label="Character name"
+              maxLength={80}
+              value={character.name}
+              onChange={(e) => change(id, { name: e.target.value })}
+            />
+            <select
+              aria-label="Rules"
+              value={character.edition}
+              title="The rules this character is played under"
+              onChange={(e) => change(id, { edition: e.target.value as Character['edition'] })}
+            >
+              <option value="2024">2024 rules</option>
+              <option value="2014">Legacy rules</option>
+            </select>
+          </>
+        ) : (
+          <span className="grow" />
+        )}
+        <span className="icon-toolbar">
           <button
             type="button"
             className="chrome-btn"
@@ -110,6 +131,7 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
             className="chrome-btn danger"
             aria-label={`Delete ${character.name}`}
             title="Delete this character"
+            aria-expanded={deleting}
             onClick={() => setDeleting(true)}
           >
             <Icon name="trash" />
@@ -128,12 +150,27 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
           onCancel={() => setDeleting(false)}
         />
       )}
-      {character.kind === 'external' ? (
-        <ExternalForm character={character} />
+      {character.kind === 'external' || !sheet ? (
+        <>
+          <ExternalForm character={character} />
+          <FormsSection character={character} />
+        </>
+      ) : editing ? (
+        <SheetEditor
+          character={character}
+          onDone={() => {
+            setEditing(false);
+            void flush(id);
+          }}
+        />
       ) : (
-        <TrifoldSheet character={character} />
+        <SheetView
+          character={character}
+          onEdit={() => setEditing(true)}
+          // Resources (ADR 0074) are tracked here too: pips, rests and slots save the sheet.
+          resources={{ onChange: (next) => change(id, { sheet: next }) }}
+        />
       )}
-      <FormsSection character={character} />
     </section>
   );
 }

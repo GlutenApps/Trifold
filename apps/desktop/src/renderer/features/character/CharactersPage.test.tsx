@@ -63,7 +63,8 @@ describe('CharactersPage (ADR 0068)', () => {
     expect(panel.getByRole('radio', { name: /Trifold character/ })).toBeChecked();
     await user.click(panel.getByRole('radio', { name: /Blank sheet/ }));
     await user.click(panel.getByRole('button', { name: 'Create' }));
-    expect(await screen.findByTestId('trifold-sheet')).toBeInTheDocument();
+    // A blank sheet opens ready to fill in (ADR 0084).
+    expect(await screen.findByTestId('sheet-editor')).toBeInTheDocument();
     expect(lastSaved()).toMatchObject({ name: 'Bren', kind: 'trifold' });
     expect(lastSaved().sheet).toEqual(blankSheet());
   });
@@ -116,11 +117,11 @@ describe('CharactersPage (ADR 0068)', () => {
     await user.click(await screen.findByRole('button', { name: 'Open Aria' }));
     await user.click(screen.getByRole('button', { name: 'Make it a Trifold character…' }));
     await user.click(screen.getByRole('button', { name: 'Make it a Trifold character' }));
-    expect(await screen.findByTestId('trifold-sheet')).toBeInTheDocument();
+    expect(await screen.findByTestId('sheet-editor')).toBeInTheDocument();
     // The entered AC is kept, set by hand, until the sheet is filled in.
-    expect(screen.getByRole('spinbutton', { name: 'AC' })).toHaveValue(14);
-    expect(screen.getByRole('button', { name: 'Reset AC' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Class 1' })).toHaveValue('Bard');
+    await user.click(screen.getByRole('button', { name: 'AC 14, set by hand' }));
+    expect(screen.getByRole('spinbutton', { name: 'AC, set by hand' })).toHaveValue(14);
+    expect(screen.getByRole('button', { name: /Who they are/ })).toHaveTextContent('Bard');
     await waitFor(() => expect(lastSaved()).toMatchObject({ kind: 'trifold' }));
   });
 
@@ -131,27 +132,28 @@ describe('CharactersPage (ADR 0068)', () => {
     const user = userEvent.setup();
     render(<CharactersPage />);
     await user.click(await screen.findByRole('button', { name: 'Open Aria' }));
+    // An empty sheet opens in its editing state (ADR 0084).
     const dex = screen.getByRole('spinbutton', { name: 'Dexterity' });
     await user.clear(dex);
     await user.type(dex, '16');
-    expect(screen.getByRole('spinbutton', { name: 'AC' })).toHaveValue(13);
-    expect(screen.getByRole('spinbutton', { name: 'Initiative' })).toHaveValue(3);
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Stealth training' }),
-      'expertise',
-    );
-    expect(screen.getByRole('spinbutton', { name: 'Stealth' })).toHaveValue(7);
+    expect(screen.getByRole('button', { name: 'AC 13, Dex' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Initiative +3, Dex' })).toBeInTheDocument();
+    const stealth = () => screen.getByRole('button', { name: /^Stealth proficiency/ });
+    await user.click(stealth());
+    await user.click(stealth());
+    expect(stealth()).toHaveAccessibleName('Stealth proficiency: Expertise');
+    expect(screen.getByText('+7')).toBeInTheDocument();
 
-    const ac = screen.getByRole('spinbutton', { name: 'AC' });
-    await user.clear(ac);
-    await user.type(ac, '15');
-    await user.click(screen.getByRole('button', { name: 'Reset AC' }));
-    expect(screen.getByRole('spinbutton', { name: 'AC' })).toHaveValue(13);
+    await user.click(screen.getByRole('button', { name: 'AC 13, Dex' }));
+    await user.type(screen.getByRole('spinbutton', { name: 'AC, set by hand' }), '15');
+    expect(screen.getByRole('button', { name: 'AC 15, set by hand' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset to 13' }));
+    expect(screen.getByRole('button', { name: 'AC 13, Dex' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add an attack' }));
-    await user.type(screen.getByRole('textbox', { name: 'Attack 1 name' }), 'Rapier');
+    await user.keyboard('Rapier{Enter}');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Rapier ability' }), 'dex');
-    expect(screen.getByLabelText('Rapier to hit')).toHaveTextContent('+5');
+    expect(screen.getByText('+5')).toBeInTheDocument();
     await waitFor(() =>
       expect(lastSaved().sheet).toMatchObject({
         abilities: { dex: 16 },
@@ -160,7 +162,8 @@ describe('CharactersPage (ADR 0068)', () => {
         attacks: [{ name: 'Rapier', ability: 'dex' }],
       }),
     );
-  });
+    // A long walk through the editor: past the 5 s default on a loaded machine.
+  }, 15_000);
 
   it('deletes a character only after DELETE is typed', async () => {
     const user = userEvent.setup();

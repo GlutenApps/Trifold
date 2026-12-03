@@ -6,7 +6,7 @@ import { blankSheet } from '@trifold/rules';
 import type { Character } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { CharactersPage } from './CharactersPage';
-import { TrifoldSheet } from './TrifoldSheet';
+import { SheetEditor } from './SheetEditor';
 
 /** Import from PDF (ADR 0073): read, preview, then create or replace; nothing written before. */
 
@@ -72,7 +72,8 @@ describe('Import from PDF', () => {
     expect(window.trifold.characters.save).not.toHaveBeenCalled();
 
     await user.click(panel.getByRole('button', { name: 'Create character' }));
-    expect(await screen.findByTestId('trifold-sheet')).toBeInTheDocument();
+    // A filled-in sheet opens to read, with Edit.
+    expect(await screen.findByTestId('sheet-view')).toBeInTheDocument();
     expect(lastSaved()).toMatchObject({
       name: 'Orrin Vale',
       kind: 'trifold',
@@ -152,7 +153,7 @@ describe('Update from PDF', () => {
     useCharacterStore.setState({ characters: [character], openId: 'K1' });
     vi.mocked(window.trifold.characters.readPdf).mockResolvedValue(preview);
     const user = userEvent.setup();
-    const { rerender } = render(<TrifoldSheet character={character} />);
+    const { rerender } = render(<SheetEditor character={character} onDone={() => {}} />);
     await user.click(screen.getByRole('button', { name: 'Update from PDF…' }));
     const panel = within(screen.getByTestId('pdf-import'));
     await user.click(panel.getByRole('button', { name: 'Choose PDF…' }));
@@ -164,7 +165,7 @@ describe('Update from PDF', () => {
     expect(next.build).toBeUndefined();
     // The player's own notes stay.
     expect(next.notes).toBe('My own notes.');
-    rerender(<TrifoldSheet character={next} />);
+    rerender(<SheetEditor character={next} onDone={() => {}} />);
     expect(screen.queryByTestId('pdf-import')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Level up' })).toBeNull();
   });

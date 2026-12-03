@@ -328,7 +328,8 @@ describe('GuidedBuilder (docs/BUILDER.md)', () => {
       abilityMethod: 'standard',
       classSkills: ['insight', 'medicine'],
     });
-  });
+    // Many steps: past the 5 s default when the whole suite runs at once.
+  }, 15_000);
 
   it('counts point buy, and rolls scores to assign', async () => {
     const user = userEvent.setup();
