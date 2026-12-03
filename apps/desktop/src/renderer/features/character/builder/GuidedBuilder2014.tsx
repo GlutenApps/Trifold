@@ -20,6 +20,7 @@ import type { Ability, Character, CharacterBuild, Skill } from '@trifold/schema'
 import { SheetView } from '../SheetView';
 import { signed } from '../fields';
 import { useBuilderOptions, type BuilderOptions } from './options';
+import { bookOf } from '../classDefinitions';
 
 /**
  * The guided builder for the 2014 rules (docs/BUILDER.md, phase 8), from the bundled SRD 5.1:
@@ -276,6 +277,7 @@ function Steps({
                     <strong>{c.name}</strong>
                     <span className="muted small">
                       d{c.hitDie} · saves {c.saves.map((a) => ABILITY_NAMES[a]).join(', ')}
+                      {bookOf(c) ? ` · ${bookOf(c)}` : ''}
                     </span>
                   </span>
                 </label>
@@ -294,6 +296,7 @@ function Steps({
                 {subclasses.map((s) => (
                   <option key={s.option.key} value={s.option.key}>
                     {s.option.name}
+                    {bookOf(s.option) ? ` · ${bookOf(s.option)}` : ''}
                   </option>
                 ))}
               </select>

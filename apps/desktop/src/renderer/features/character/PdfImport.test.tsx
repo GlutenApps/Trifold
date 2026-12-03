@@ -115,7 +115,74 @@ describe('Import from PDF', () => {
 });
 
 describe('Update from PDF', () => {
-  it('replaces the sheet of a Trifold character after a preview, and drops the build record', async () => {
+  const builtWizard = (level: number): Character => ({
+    schemaVersion: 1,
+    id: 'K1',
+    name: 'Orrin',
+    kind: 'trifold',
+    edition: '2024',
+    numbers: {
+      classText: '',
+      level: 1,
+      maxHp: 10,
+      ac: 10,
+      initiativeBonus: 0,
+      speed: 30,
+      passives: { perception: 10, insight: 10, investigation: 10 },
+      saves: {},
+    },
+    sheet: {
+      ...blankSheet(),
+      classes: [{ name: 'Wizard', subclass: '', level }],
+      maxHp: 6 + 4 * (level - 1),
+      kept: ['hp'],
+    },
+    build: {
+      edition: '2024',
+      class: { kind: 'class', key: 'wizard', name: 'Wizard' },
+      size: 'Medium',
+      classSkills: [],
+      hitPoints: Array.from({ length: level - 1 }, () => 4),
+      improvements: [{ level: 4, detail: '+2 int' }],
+    },
+    notes: '',
+    createdAt: '2026-11-23T00:00:00.000Z',
+    updatedAt: '2026-11-23T00:00:00.000Z',
+  });
+
+  it('names the levels added in Trifold that the PDF lacks, and keeps the rest of the log', async () => {
+    const character = builtWizard(5);
+    useCharacterStore.setState({ characters: [character], openId: 'K1' });
+    vi.mocked(window.trifold.characters.readPdf).mockResolvedValue({ ...preview, edition: '2024' });
+    const user = userEvent.setup();
+    render(<SheetEditor character={character} onDone={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Update from PDF…' }));
+    const panel = within(screen.getByTestId('pdf-import'));
+    await user.click(panel.getByRole('button', { name: 'Choose PDF…' }));
+    expect(panel.getByTestId('pdf-levels-replaced')).toHaveTextContent(
+      'Replaces 2 levels added in Trifold: Wizard 4 and 5.',
+    );
+    await user.click(panel.getByRole('button', { name: 'Replace sheet' }));
+    const next = useCharacterStore.getState().characters[0]!;
+    // Wizard 3 agrees with the log's first levels: they stay, the ASI at 4 goes.
+    expect(next.build).toMatchObject({ hitPoints: [4, 4], improvements: [] });
+    // A finding kept as it is stays kept.
+    expect(next.sheet?.kept).toEqual(['hp']);
+  });
+
+  it('says nothing about levels when the PDF has every level added here', async () => {
+    const character = builtWizard(3);
+    useCharacterStore.setState({ characters: [character], openId: 'K1' });
+    vi.mocked(window.trifold.characters.readPdf).mockResolvedValue({ ...preview, edition: '2024' });
+    const user = userEvent.setup();
+    render(<SheetEditor character={character} onDone={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Update from PDF…' }));
+    const panel = within(screen.getByTestId('pdf-import'));
+    await user.click(panel.getByRole('button', { name: 'Choose PDF…' }));
+    expect(panel.queryByTestId('pdf-levels-replaced')).toBeNull();
+  });
+
+  it('replaces the sheet of a Trifold character after a preview, and drops a log for other rules', async () => {
     const character: Character = {
       schemaVersion: 1,
       id: 'K1',
@@ -162,11 +229,13 @@ describe('Update from PDF', () => {
     const next = useCharacterStore.getState().characters[0]!;
     expect(next.sheet).toEqual(sheet);
     expect(next.edition).toBe('2014');
+    // The PDF is for the 2014 rules: the 2024 log no longer fits, and Level up builds a new one.
     expect(next.build).toBeUndefined();
     // The player's own notes stay.
     expect(next.notes).toBe('My own notes.');
     rerender(<SheetEditor character={next} onDone={() => {}} />);
     expect(screen.queryByTestId('pdf-import')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Level up' })).toBeNull();
+    // Level up stays: any character can level up (ADR 0085 §4).
+    expect(screen.getByRole('button', { name: 'Level up' })).toBeInTheDocument();
   });
 });

@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import type { PdfSheetPreview } from '@trifold/api';
-import { errorMessage, type Character, type CharacterEdition } from '@trifold/schema';
+import { levelsReplaced } from '@trifold/rules';
+import {
+  errorMessage,
+  type Character,
+  type CharacterBuild,
+  type CharacterEdition,
+  type Sheet,
+} from '@trifold/schema';
 import { SheetView } from './SheetView';
 
 /**
@@ -8,15 +15,25 @@ import { SheetView } from './SheetView';
  * exported, read on this computer into a sheet to look over. Nothing is written until Create
  * character (a new one) or Replace sheet (Update from PDF on a Trifold character).
  */
+/** "Fighter 4 and 5", "Wizard 3, 4 and 5". */
+function levelList(name: string, levels: readonly number[]): string {
+  const nums = levels.map(String);
+  const last = nums.pop();
+  return `${name} ${nums.length ? `${nums.join(', ')} and ${last}` : last}`;
+}
+
 export function PdfImport({
   name,
   mode = 'create',
+  replacing,
   onDone,
   onCancel,
 }: {
   /** The name typed for a new character; empty takes the sheet's. */
   name: string;
   mode?: 'create' | 'replace';
+  /** The sheet and log Replace sheet replaces, to name the levels added here it would undo. */
+  replacing?: { sheet: Sheet; build?: CharacterBuild | undefined };
   onDone(preview: PdfSheetPreview, name: string, edition: CharacterEdition): void;
   onCancel(): void;
 }) {
@@ -45,6 +62,11 @@ export function PdfImport({
 
   const finalName = chosenName.trim() || preview?.name || 'Unnamed character';
   const overridden = preview ? Object.keys(preview.sheet.overrides).length : 0;
+  // Levels Level up added here that the PDF does not have (ADR 0085 §4).
+  const lost =
+    preview && replacing
+      ? levelsReplaced(replacing.sheet, replacing.build, preview.sheet)
+      : { name: '', levels: [] };
   const shown: Character | null = preview
     ? {
         schemaVersion: 1,
@@ -125,6 +147,14 @@ export function PdfImport({
               </select>
             </label>
           </div>
+          {lost.levels.length > 0 && (
+            <div className="banner warn" role="status" data-testid="pdf-levels-replaced">
+              <span>
+                Replaces {lost.levels.length} level{lost.levels.length === 1 ? '' : 's'} added in
+                Trifold: {levelList(lost.name, lost.levels)}.
+              </span>
+            </div>
+          )}
           {preview.warnings.length > 0 && (
             <div className="banner warn" role="status" data-testid="pdf-warnings">
               <ul>

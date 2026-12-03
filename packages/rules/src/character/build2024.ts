@@ -52,6 +52,19 @@ export function optionGold(option: string): number {
 
 export type CasterType = 'FULL' | 'HALF' | 'PACT' | 'NONE';
 
+/** A feature's limited uses at a level, from a book's counters (ADR 0085): Rage, 3, long rest. */
+export interface LimitedUse {
+  name: string;
+  max: number;
+  reset: 'short' | 'long';
+}
+
+/** A choice a class feature asks for, with its options (ADR 0085): Divine Order, Protector or Thaumaturge. */
+export interface ChoiceFeature {
+  feature: string;
+  options: Array<{ name: string; text: string }>;
+}
+
 export interface ClassOption {
   key: string;
   name: string;
@@ -81,6 +94,14 @@ export interface ClassOption {
    * wins over the caster type's table. Absent for the SRD's classes.
    */
   slots?(level: number): number[];
+  /** The book it comes from, as the record names it, for Level up and the builder to show. */
+  book?: string;
+  /** The compendium source of its record. */
+  sourceId?: string;
+  /** Limited uses at a level, from a book that writes counters (ADR 0085). */
+  uses?(level: number): LimitedUse[];
+  /** Choice features a level asks for, from a book that writes their options (ADR 0085). */
+  choices?(level: number): ChoiceFeature[];
 }
 
 /** A class record as the builder reads it; null when it has no core traits (manual entry). */
@@ -120,6 +141,8 @@ export function readClass(record: ClassRecord): ClassOption | null {
         name: f.name,
         text: f.text,
       })),
+    ...(record.sourceBook ? { book: record.sourceBook } : {}),
+    sourceId: record.sourceId,
   };
 }
 

@@ -3,13 +3,19 @@ import {
   ABILITY_NAMES,
   builtLevel,
   castingAbility2014,
+  currentLog,
   constitutionHitPoints,
   featCategory,
   featIncrease,
+  findClass,
+  findSubclass,
   fixedHitPointsPerLevel,
   improvedAbilities,
+  levelUpBlocked,
   levelUpSheet,
+  logFromSheet,
   maxSpellLevel,
+  normalizeKey,
   scoreModifier,
   spellCounts,
   spellCounts2014,
@@ -18,13 +24,16 @@ import {
   type Improvement,
 } from '@trifold/rules';
 import type { Ability, Character, CharacterBuild, Sheet } from '@trifold/schema';
+import { bookOf } from '../classDefinitions';
 import { useBuilderOptions, type BuilderOptions } from './options';
 
 /**
- * Level up (docs/BUILDER.md), on a character the guided builder made: one level in its class.
- * Hit points fixed or rolled, the new features listed, the subclass at its level, an ability
- * score improvement or a feat at ASI levels, and the new cantrips and prepared spells; spell
- * slots follow the class. Nothing changes until Level up is pressed.
+ * Level up (docs/BUILDER.md, ADR 0085): one level in a character's class, from whichever book
+ * defines it. Hit points fixed or rolled, the new features listed, the subclass at its level, an
+ * option for each choice feature, an ability score improvement or a feat at ASI levels, and the
+ * new cantrips and prepared spells; spell slots and limited uses follow the class. A character
+ * the builder did not make gets its log built from the sheet the first time (ADR 0085 §4).
+ * Nothing changes until Level up is pressed.
  */
 
 const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -42,11 +51,11 @@ export function LevelUpPanel({
   if (error) {
     return (
       <p className="small join-problem" role="alert">
-        Level up could not read the SRD: {error}
+        Level up could not read the class rules: {error}
       </p>
     );
   }
-  if (!options) return <p className="muted small">Reading the SRD…</p>;
+  if (!options) return <p className="muted small">Reading the class rules…</p>;
   return (
     <LevelUpBody character={character} options={options} onApply={onApply} onClose={onClose} />
   );
@@ -64,9 +73,11 @@ function LevelUpBody({
   onClose(): void;
 }) {
   const sheet = character.sheet!;
-  const build = character.build!;
-  // A 2014 build levels from the SRD 5.1's classes, spells and feats (docs/BUILDER.md, phase 8).
-  const legacy = build.edition === '2014';
+  // The character's log, while it still fits the sheet's class (ADR 0085 §4).
+  const build = currentLog(sheet, character.build);
+  // A 2014 character levels from the 2014 classes and the SRD 5.1's spells and feats
+  // (docs/BUILDER.md, phase 8).
+  const legacy = (build?.edition ?? character.edition) === '2014';
   const lists = legacy
     ? options.srd2014
     : {
@@ -75,11 +86,19 @@ function LevelUpBody({
         spells: options.spells,
         feats: options.feats,
       };
-  const cls = lists.classes.find((c) => c.option.key === build.class.key);
+  const row = sheet.classes.find((c) => normalizeKey(c.name));
+  const defined = findClass(
+    build ? { name: build.class.name, ref: build.class } : (row ?? { name: '' }),
+    {
+      classes: lists.classes.map((c) => c.option),
+    },
+  );
+  const cls = lists.classes.find((c) => c.option === defined);
   const level = builtLevel(sheet) + 1;
   const [hpMode, setHpMode] = useState<'fixed' | 'roll'>('fixed');
   const [rolled, setRolled] = useState<number | null>(null);
-  const [subclassKey, setSubclassKey] = useState(build.subclass?.key ?? '');
+  const [subclassKey, setSubclassKey] = useState('');
+  const [picks, setPicks] = useState<Record<string, string>>({});
   const [impKind, setImpKind] = useState<'plus2' | 'plus1' | 'feat'>('plus2');
   const [a1, setA1] = useState<Ability | ''>('');
   const [a2, setA2] = useState<Ability | ''>('');
@@ -91,9 +110,11 @@ function LevelUpBody({
     return (
       <div className="banner warn" role="alert">
         <span>
-          Level up needs the {build.class.name} class from the bundled{' '}
-          {legacy ? 'SRD 5.1' : '2024 SRD'}, which this Library does not have switched on. Add the
-          level by hand on the sheet.
+          {levelUpBlocked(
+            sheet,
+            build,
+            lists.classes.map((c) => c.option),
+          ) ?? 'Level up could not find this character’s class. Add the level by hand.'}
         </span>
         <button type="button" className="btn small" onClick={onClose}>
           Close
@@ -107,10 +128,25 @@ function LevelUpBody({
   const fixed = fixedHitPointsPerLevel(option.hitDie, con);
   const hitPoints = hpMode === 'fixed' ? fixed : rolled === null ? null : Math.max(1, rolled + con);
   const atSubclass = option.subclassLevel === level;
-  const subclasses = lists.subclasses.filter((s) => s.option.of === option.name);
-  const subclass =
-    subclasses.find((s) => s.option.key === subclassKey) ??
-    (build.subclass ? subclasses.find((s) => s.option.key === build.subclass!.key) : undefined);
+  const subclasses = lists.subclasses.filter(
+    (s) => normalizeKey(s.option.of) === normalizeKey(option.name),
+  );
+  // The subclass the character has: the log's, or the one the sheet names.
+  const current = build?.subclass
+    ? subclasses.find((s) => s.option.key === build.subclass!.key)
+    : row?.subclass.trim()
+      ? subclasses.find(
+          (s) =>
+            s.option ===
+            findSubclass(option, row.subclass, { subclasses: subclasses.map((x) => x.option) }),
+        )
+      : undefined;
+  const subclass = subclasses.find((s) => s.option.key === subclassKey) ?? current;
+  const choices = option.choices?.(level) ?? [];
+  const picked = choices.flatMap((c) => {
+    const o = c.options.find((x) => x.name === picks[c.feature]);
+    return o ? [{ feature: c.feature, option: o }] : [];
+  });
   const atAsi = option.asiLevels.includes(level);
   const feats = lists.feats.filter(
     (f) =>
@@ -181,15 +217,22 @@ function LevelUpBody({
       !known.has(s.key) &&
       (s.data.level === 0 ? more.cantrips > 0 : more.prepared > 0 && s.data.level <= top),
   );
+  // Features already on the sheet (one imported from a PDF may list them) are not added again.
+  const onSheet = new Set(sheet.features.map((f) => normalizeKey(f.name)));
   const newFeatures = [
     ...option
       .features(level)
       .filter((f) => !/^(ability score improvement|.* subclass(es)?)$/i.test(f.name)),
     ...(subclass ? subclass.option.features(level) : []),
-  ];
+  ].filter((f) => !onSheet.has(normalizeKey(f.name)));
+  const book = bookOf(option);
 
   const ready =
-    hitPoints !== null && (!atSubclass || !!subclass) && (!atAsi || !!improvement) && level <= 20;
+    hitPoints !== null &&
+    (!atSubclass || !!subclass) &&
+    (!atAsi || !!improvement) &&
+    picked.length === choices.length &&
+    level <= 20;
 
   return (
     <section
@@ -201,6 +244,7 @@ function LevelUpBody({
         <strong>
           Level up to {option.name} {level}
         </strong>
+        {book && <span className="muted small">{book}</span>}
       </div>
 
       <fieldset className="builder-increase">
@@ -245,6 +289,24 @@ function LevelUpBody({
         <p className="small">New features: {newFeatures.map((f) => f.name).join(', ')}</p>
       )}
 
+      {choices.map((c) => (
+        <label key={c.feature} className="field">
+          {c.feature}
+          <select
+            aria-label={c.feature}
+            value={picks[c.feature] ?? ''}
+            onChange={(e) => setPicks((p) => ({ ...p, [c.feature]: e.target.value }))}
+          >
+            <option value="">Choose one…</option>
+            {c.options.map((o) => (
+              <option key={o.name} value={o.name}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+
       {atSubclass && (
         <label className="field">
           Subclass
@@ -254,11 +316,15 @@ function LevelUpBody({
             onChange={(e) => setSubclassKey(e.target.value)}
           >
             <option value="">Choose a subclass…</option>
-            {subclasses.map((s) => (
-              <option key={s.option.key} value={s.option.key}>
-                {s.option.name}
-              </option>
-            ))}
+            {subclasses.map((s) => {
+              const from = bookOf(s.option);
+              return (
+                <option key={s.option.key} value={s.option.key}>
+                  {s.option.name}
+                  {from ? ` · ${from}` : ''}
+                </option>
+              );
+            })}
           </select>
         </label>
       )}
@@ -399,11 +465,15 @@ function LevelUpBody({
             if (hitPoints === null) return;
             const out = levelUpSheet({
               sheet,
-              build,
+              // A character the builder did not make gets its log from the sheet (ADR 0085 §4).
+              build:
+                build ??
+                logFromSheet(sheet, character.edition, cls.ref, current ? current.ref : undefined),
               cls: option,
               hitPoints,
-              ...(subclass && (atSubclass || build.subclass) ? { subclass } : {}),
+              ...(subclass && (atSubclass || current) ? { subclass } : {}),
               ...(improvement ? { improvement } : {}),
+              ...(picked.length ? { picks: picked } : {}),
               spells: spellKeys.flatMap((k) => {
                 const r = lists.spells.find((x) => x.key === k);
                 return r

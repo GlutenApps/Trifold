@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sheet, type Character, type CharacterBuild, type CompendiumRecord } from '@trifold/schema';
+import { useSourcesStore } from '../../../stores/sourcesStore';
 import { LevelUpPanel } from './LevelUpPanel';
 
 const header = { schemaVersion: 1, sourceId: 'srd-2024', edition: '2024', tags: [] };
@@ -88,6 +89,58 @@ const records = [
   },
 ] as unknown as CompendiumRecord[];
 
+const opt = (name: string, text: string) => ({ ...feature(name, text), optional: true });
+/**
+ * A Fighter from an imported book, written the XML way (ADR 0085, DATA-FORMATS.md §2.12): its
+ * own features under a level prefix, a choice with two options, and a counter. The book, the
+ * choice and every text are made up.
+ */
+const bookFighter = {
+  schemaVersion: 1,
+  sourceId: 'xml-1',
+  sourceBook: 'Test Book',
+  edition: '2024',
+  tags: [],
+  id: 'x1',
+  kind: 'class',
+  key: 'fighter',
+  name: 'Fighter [5.5e]',
+  displayName: 'Fighter',
+  data: {
+    hd: 10,
+    proficiency: 'Strength, Constitution, Athletics, Perception',
+    numSkills: 2,
+    levels: [
+      {
+        level: 1,
+        scoreImprovement: false,
+        features: [feature('Level 1: Second Wind', 'Heal yourself.')],
+        counters: [],
+      },
+      {
+        level: 2,
+        scoreImprovement: false,
+        features: [
+          feature('Level 2: Action Surge', 'One more action.'),
+          feature('Level 2: Stance', 'Pick a stance.'),
+          opt('Level 2: Stance: Guarded', 'Stand firm.'),
+          opt('Level 2: Stance: Bold', 'Press on.'),
+        ],
+        counters: [{ name: 'Action Surge', value: 1, reset: 'S' }],
+      },
+      {
+        level: 3,
+        scoreImprovement: false,
+        features: [feature('Level 3: Fighter Subclass', 'Choose a subclass.')],
+        counters: [],
+      },
+    ],
+    extra: {},
+  },
+} as unknown as CompendiumRecord;
+
+let shown: CompendiumRecord[] = records;
+
 const build: CharacterBuild = {
   edition: '2024',
   class: { kind: 'class', key: 'fighter', name: 'Fighter' },
@@ -129,13 +182,18 @@ const character = (level: number): Character => ({
 });
 
 beforeEach(() => {
+  shown = records;
+  // A new list of sources forgets the class definitions read for the last test.
+  useSourcesStore.setState({ sources: [] });
   vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
-    rows: records.filter((r) => r.kind === q.kind).map((r) => ({ id: r.id }) as never),
+    rows: shown
+      .filter((r) => r.kind === q.kind && (!q.sourceIds || q.sourceIds.includes(r.sourceId)))
+      .map((r) => ({ id: r.id, sourceId: r.sourceId }) as never),
     total: 0,
     tookMs: 0,
   }));
   vi.mocked(window.trifold.compendium.get).mockImplementation(
-    async (id) => records.find((r) => r.id === id) ?? null,
+    async (id) => shown.find((r) => r.id === id) ?? null,
   );
 });
 
@@ -216,5 +274,60 @@ describe('Level up (docs/BUILDER.md)', () => {
     expect(screen.queryByTestId('levelup-hp')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Roll' }));
     expect(screen.getByTestId('levelup-hp')).toHaveTextContent(/^\+\d+ HP/);
+  });
+});
+
+describe('Level up for every character (ADR 0085 §4)', () => {
+  const imported = (): Character => {
+    const c = character(1);
+    return {
+      ...c,
+      build: undefined,
+      sheet: Sheet.parse({
+        classes: [{ name: 'Fighter', level: 1 }],
+        abilities: { str: 17, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+        maxHp: 12,
+        features: [{ id: 'a', name: 'Second Wind', from: 'Fighter 1' }],
+      }),
+    };
+  };
+
+  it('levels a character with no log from a book’s class: a pick, limited uses, its book', async () => {
+    shown = [...records, bookFighter];
+    const onApply = vi.fn();
+    const user = userEvent.setup();
+    render(<LevelUpPanel character={imported()} onApply={onApply} onClose={() => {}} />);
+    expect(await screen.findByText('Level up to Fighter 2')).toBeInTheDocument();
+    expect(screen.getByText('Test Book')).toBeInTheDocument();
+    expect(screen.getByText('New features: Action Surge, Stance')).toBeInTheDocument();
+    const apply = screen.getByRole('button', { name: 'Level up' });
+    expect(apply).toBeDisabled();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Stance' }), 'Guarded');
+    await user.click(apply);
+    const [sheet, build] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+    expect(sheet.features.map((f) => [f.name, f.uses?.max ?? null])).toEqual([
+      ['Second Wind', null],
+      ['Action Surge', 1],
+      ['Stance', null],
+      ['Stance: Guarded', null],
+    ]);
+    expect(build).toMatchObject({
+      class: { kind: 'class', key: 'fighter', name: 'Fighter' },
+      asImported: { level: 1, maxHp: 12 },
+      hitPoints: [8],
+      picks: [{ level: 2, feature: 'Stance', option: 'Guarded' }],
+    });
+  });
+
+  it('says why when no book defines the class', async () => {
+    const c = imported();
+    const artificer = {
+      ...c,
+      sheet: { ...c.sheet!, classes: [{ name: 'Artificer', subclass: '', level: 1 }] },
+    };
+    render(<LevelUpPanel character={artificer} onApply={() => {}} onClose={() => {}} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Level up needs the Artificer class, which isn't in this character's books.",
+    );
   });
 });

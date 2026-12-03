@@ -92,15 +92,20 @@ function listed(sheetKeys: readonly string[], name: string): boolean {
   });
 }
 
-function findClass(c: Sheet['classes'][number], defs: CheckDefinitions): ClassOption | undefined {
+/** A sheet's class row's definition, by its record's key or its name (Level up uses it too). */
+export function findClass(
+  c: Pick<Sheet['classes'][number], 'name' | 'ref'>,
+  defs: Pick<CheckDefinitions, 'classes'>,
+): ClassOption | undefined {
   const keys = [c.ref?.key, normalizeKey(c.name)].filter((k): k is string => !!k);
   return defs.classes.find((o) => keys.includes(o.key) || keys.includes(normalizeKey(o.name)));
 }
 
-function findSubclass(
-  cls: ClassOption,
+/** A class's subclass by the name a sheet gives it; a name in brackets may be left off. */
+export function findSubclass(
+  cls: Pick<ClassOption, 'name'>,
   name: string,
-  defs: CheckDefinitions,
+  defs: Pick<CheckDefinitions, 'subclasses'>,
 ): SubclassOption | undefined {
   const key = normalizeKey(name);
   if (!key) return undefined;

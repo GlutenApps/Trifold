@@ -326,25 +326,34 @@ export const SheetUrl = z
   .regex(/^https?:\/\/\S+$/i);
 
 /**
- * The choices the guided builder made (docs/BUILDER.md), kept so Level up can follow them.
- * Records are named by kind, key and name. Editing the sheet by hand never needs it.
+ * The choices the guided builder made (docs/BUILDER.md), kept so Level up can follow them; or,
+ * for a character imported or made by hand, the log Level up built from its sheet on first use
+ * (ADR 0085 §4), which starts at `asImported` and has no background, species or scores of its
+ * own. Records are named by kind, key and name. Editing the sheet by hand never needs it.
  */
 export const CharacterBuild = z.object({
   edition: CharacterEdition,
   class: SheetRef,
-  background: SheetRef,
-  species: SheetRef,
+  background: SheetRef.optional(),
+  species: SheetRef.optional(),
   size: z.enum(['Small', 'Medium']).default('Medium'),
-  abilityMethod: z.enum(['standard', 'pointBuy', 'rolled']),
+  abilityMethod: z.enum(['standard', 'pointBuy', 'rolled']).optional(),
+  /**
+   * Where a log built from a sheet starts (ADR 0085 §4): the class level and max HP the sheet
+   * had. `hitPoints` then holds only the levels gained after it.
+   */
+  asImported: z.object({ level: int.min(1).max(20), maxHp: int.min(1).max(999) }).optional(),
   /** The scores before the background's increase. */
-  baseScores: z.object({
-    str: int.min(1).max(30),
-    dex: int.min(1).max(30),
-    con: int.min(1).max(30),
-    int: int.min(1).max(30),
-    wis: int.min(1).max(30),
-    cha: int.min(1).max(30),
-  }),
+  baseScores: z
+    .object({
+      str: int.min(1).max(30),
+      dex: int.min(1).max(30),
+      con: int.min(1).max(30),
+      int: int.min(1).max(30),
+      wis: int.min(1).max(30),
+      cha: int.min(1).max(30),
+    })
+    .optional(),
   /** The background's increase (2024); absent from a 2014 build, whose race raises scores. */
   increase: z
     .union([
@@ -366,6 +375,17 @@ export const CharacterBuild = z.object({
   improvements: z
     .array(z.object({ level: int.min(1).max(20), detail: z.string().max(120) }))
     .default([]),
+  /** Options picked for a class's choice features, by level (ADR 0085): Divine Order: Protector. */
+  picks: z
+    .array(
+      z.object({
+        level: int.min(1).max(20),
+        feature: z.string().max(120),
+        option: z.string().max(120),
+      }),
+    )
+    .max(100)
+    .optional(),
 });
 export type CharacterBuild = z.infer<typeof CharacterBuild>;
 
