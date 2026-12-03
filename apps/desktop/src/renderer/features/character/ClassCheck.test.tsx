@@ -35,6 +35,40 @@ const records = [
       extra: { casterType: ['NONE'], primaryAbility: ['Strength'], equipment: [] },
     },
   },
+  {
+    // A class from an imported book, written the XML way (made up: our own name and text).
+    schemaVersion: 1,
+    sourceId: 'xml-1',
+    edition: '2024',
+    tags: [],
+    id: 'x1',
+    kind: 'class',
+    key: 'lamplighter',
+    name: 'Lamplighter [5.5e]',
+    displayName: 'Lamplighter',
+    data: {
+      hd: 8,
+      proficiency: 'Dexterity, Wisdom, Insight, Perception',
+      numSkills: 1,
+      levels: [
+        {
+          level: 1,
+          scoreImprovement: false,
+          features: [feature('Level 1: Kindle')],
+          counters: [],
+        },
+        {
+          level: 1,
+          scoreImprovement: false,
+          features: [
+            { ...feature('Becoming a Lamplighter as a Level 1 Character'), optional: true },
+          ],
+          counters: [],
+        },
+      ],
+      extra: {},
+    },
+  },
 ] as unknown as CompendiumRecord[];
 
 const character = (over: Partial<Sheet> = {}): Character => ({
@@ -72,7 +106,7 @@ const character = (over: Partial<Sheet> = {}): Character => ({
 beforeEach(() => {
   vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
     rows: records
-      .filter((r) => r.kind === q.kind && (q.sourceIds ?? []).includes(r.sourceId))
+      .filter((r) => r.kind === q.kind && (!q.sourceIds || q.sourceIds.includes(r.sourceId)))
       .map((r) => ({ id: r.id }) as never),
     total: 0,
     tookMs: 0,
@@ -113,6 +147,24 @@ describe('the rules check on the sheet (ADR 0085)', () => {
     expect(screen.getAllByTitle('Outside of class rules')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Check Wisdom save again' }));
     expect((onChange.mock.calls[1]![0] as Sheet).kept).toEqual([]);
+  });
+
+  it('checks a class from an imported book', async () => {
+    const user = userEvent.setup();
+    render(
+      <SheetView
+        character={character({
+          classes: [{ name: 'Lamplighter', subclass: '', level: 1 }],
+          maxHp: 10,
+          saves: ['dex', 'wis', 'cha'],
+          features: [{ id: 'f1', name: 'Kindle', from: '', text: '' }],
+        })}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: '1 outside of class rules' }));
+    expect(screen.getByTestId('class-check')).toHaveTextContent(
+      'Charisma save Proficiency a Lamplighter does not give: its saves are Dexterity and Wisdom.',
+    );
   });
 
   it('says a class it has no definition for is not checked', async () => {

@@ -15,6 +15,8 @@ export interface SubclassOption {
   /** The class it belongs to, by name. */
   of: string;
   features(level: number): Array<{ name: string; text: string }>;
+  /** A casting subclass's slot table, from a book that writes one (ADR 0085). */
+  slots?(level: number): number[];
 }
 
 /** A subclass record (a class record with `subclassOf`) as Level up reads it. */

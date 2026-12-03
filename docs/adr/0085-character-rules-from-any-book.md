@@ -133,7 +133,7 @@ Every ref keeps where it came from (`SheetRef.from`, ADR 0086). The sheet stays 
 
 ## Built so far
 
-- **The rules check against the SRD** (item 2). `checkSheet` in `packages/rules/src/character/check.ts` checks against the bundled SRD's classes and subclasses for the character's edition, read once a session (`classCheck.ts`).
+- **The rules check against the SRD** (item 2). `checkSheet` in `packages/rules/src/character/check.ts` checks against the bundled SRD's classes and subclasses for the character's edition (`classCheck.ts`).
   - **Where it runs:** wherever a sheet is read, in Library › Characters, the Sheets tab, the GM's read-only copy, the builder's review and the PDF preview.
   - **How it shows:** findings are red (`--danger`) on max HP, saves and spell slots. The warning beside Edit counts them and opens the list.
   - **Keeping a finding:** **Keep as is** writes its id to `sheet.kept`, and **Check again** takes it out. Until ADR 0086's approvals, the player keeps findings on a character in a campaign too.
@@ -141,6 +141,11 @@ Every ref keeps where it came from (`SheetRef.from`, ADR 0086). The sheet stays 
   - **Not checked yet:** slots for several classes (the multiclass table), and the number of ASIs or feats, which needs the build log (item 4).
 - **Found while building it.** Open5e's `saving_throws` field gives the 2024 Fighter and Monk the wrong saves; the snapshot now takes them from each class's Core Traits table. A Fighter or Monk the builder made before that has the wrong saves, and the check shows them in red.
 - **Level up's arithmetic fixes** (item 1) are on their own branch: a Constitution increase counts for every level, and a feat's own +1 is asked for and applied.
+- **Classes from imported books and homebrew** (item 3, its first half). The check reads every class the compendium shows for the character's edition. Where a key has several records, it takes the one the compendium lists (homebrew, then starred, then imported, then the SRD, and the DM's pick among duplicates). A record it cannot read falls back to the SRD's.
+  - **The adapter** is `readImportedClass` in `packages/rules/src/character/importedClass.ts`, and `readClassDefinitions` picks it for any record written the XML way (a level in several blocks, a `Level N:` prefix, or an optional feature). Homebrew copied from an imported class reads the same way; homebrew copied from the SRD reads as the SRD does.
+  - **The subclass shape, verified** on a real file of 25 classes (it stays git-ignored in `fixtures/local/`): neither shape this ADR guessed. A subclass is declared by an optional feature `<Class> Subclass: <Name>`, and its features end in its name in brackets, which can nest (`Level 3: Curving Shot (Arcane Archer (Legacy))`). A feature with no bracket goes with its block's subclass. DATA-FORMATS.md §2.12 has the details.
+  - **The definition** is still `ClassOption` and `SubclassOption`, not a new `ClassDefinition` type. Each gains an optional slot table (`slots`), which wins over the caster type's, so a casting subclass such as an imported Eldritch Knight has its slots checked.
+  - **Still to do in item 3:** limited uses from `<counter>`, the builder and Level up reading imported classes, and content sets (ADR 0086).
 
 ## Order of work (one PR each)
 

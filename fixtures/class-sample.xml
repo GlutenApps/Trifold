@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Trifold test fixture: classes written the way imported books write them (DATA-FORMATS.md §2.12),
+  for the class definitions ADR 0085 reads. Class, subclass and feature names are from the System
+  Reference Document 5.2.1, except the subclasses marked (Test), which are made up to exercise the
+  shapes the SRD has no example of: a bracketed subclass name, a feature with no bracket, and a
+  casting subclass's slots. All text is our own and abbreviated. Numbers are illustrative.
+-->
+<compendium version="5" auto_indent="NO">
+  <class>
+    <name>Cleric [5.5e]</name>
+    <hd>8</hd>
+    <proficiency>Wisdom, Charisma, History, Insight, Medicine, Persuasion, Religion</proficiency>
+    <numSkills>2</numSkills>
+    <spellAbility>Wisdom</spellAbility>
+    <slotsReset>L</slotsReset>
+    <autolevel level="1">
+      <feature optional="YES">
+        <name>Becoming a Cleric as a Level 1 Character</name>
+        <text>Core traits, as text.</text>
+      </feature>
+      <feature>
+        <name>Level 1: Spellcasting</name>
+        <text>You cast spells.</text>
+      </feature>
+      <feature>
+        <name>Level 1: Divine Order</name>
+        <text>Pick one order.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 1: Divine Order: Protector</name>
+        <text>One choice.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 1: Divine Order: Thaumaturge</name>
+        <text>The other choice.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="1">
+      <slots>3,2</slots>
+    </autolevel>
+    <autolevel level="2">
+      <feature>
+        <name>Level 2: Channel Divinity</name>
+        <text>Divine energy, a few times a rest.</text>
+      </feature>
+      <feature>
+        <name>Level 2: Channel Divinity: Divine Spark</name>
+        <text>One use of it.</text>
+      </feature>
+      <feature>
+        <name>Level 2: Channel Divinity: Turn Undead</name>
+        <text>Another use of it.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="2">
+      <slots>3,3</slots>
+    </autolevel>
+    <autolevel level="3">
+      <feature>
+        <name>Level 3: Cleric Subclass</name>
+        <text>Choose a subclass.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="3">
+      <slots>3,4,2</slots>
+    </autolevel>
+    <autolevel level="3">
+      <feature optional="YES">
+        <name>Cleric Subclass: Life Domain</name>
+        <text>The subclass, introduced.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 3: Disciple of Life (Life Domain)</name>
+        <text>Healing does more.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 3: Preserve Life (Life Domain)</name>
+        <text>A use of Channel Divinity.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="3">
+      <feature optional="YES">
+        <name>Cleric Subclass: Life Domain (Test)</name>
+        <text>A made-up variant with a bracketed name.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 3: Disciple of Life (Life Domain (Test))</name>
+        <text>The variant's feature.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 3:  Mending Word</name>
+        <text>A feature written with no bracket: its autolevel says whose it is.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="4" scoreImprovement="YES">
+      <feature>
+        <name>Level 4: Ability Score Improvement</name>
+        <text>Raise scores, or take a feat.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="6">
+      <feature optional="YES">
+        <name>Level 6: Blessed Healer (Life Domain)</name>
+        <text>Healing others heals you.</text>
+      </feature>
+    </autolevel>
+  </class>
+  <class>
+    <name>Fighter [5.5e]</name>
+    <hd>10</hd>
+    <proficiency>Strength, Constitution, Acrobatics, Athletics, History, Insight, Perception</proficiency>
+    <numSkills>2</numSkills>
+    <autolevel level="1">
+      <feature>
+        <name>Level 1: Fighting Style</name>
+        <text>Take a fighting style feat.</text>
+      </feature>
+      <feature>
+        <name>Level 1: Second Wind</name>
+        <text>Heal yourself as a bonus action.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="2">
+      <feature>
+        <name>Level 2: Action Surge</name>
+        <text>One more action.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="3">
+      <slots optional="YES">2,2</slots>
+    </autolevel>
+    <autolevel level="3">
+      <feature>
+        <name>Level 3 : Fighter Subclass</name>
+        <text>Choose a subclass.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="3">
+      <feature optional="YES">
+        <name>Fighter Subclass: Champion</name>
+        <text>The subclass, introduced.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 3: Improved Critical (Champion)</name>
+        <text>Critical hits on a 19.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 3: Remarkable Athlete (Champion)</name>
+        <text>Better at athletics.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="3">
+      <feature optional="YES">
+        <name>Fighter Subclass: Spellblade (Test)</name>
+        <text>A made-up casting subclass.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 3: Spellcasting (Spellblade (Test))</name>
+        <text>You cast a few spells.</text>
+      </feature>
+    </autolevel>
+    <autolevel level="4">
+      <slots optional="YES">2,3</slots>
+    </autolevel>
+  </class>
+</compendium>

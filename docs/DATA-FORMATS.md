@@ -185,7 +185,18 @@ Fields: `name`, `hd`, `proficiency` (comma list of saves and skill options), `nu
 - `slots` (optional `optional="YES"`), the same list as §2.6;
 - `counter` with `name`, `value`, `reset` (`L`/`S`) and **(observed)** `subclass`, naming the subclass the counter belongs to.
 
-An `autolevel` with a level outside 1–20 warns and is skipped. Subclass features are optional features named `<Subclass>: <Feature>`, and choice groups (`Fighting Style: …`, `Metamagic: …`) use the same prefix. Classes are for browsing: the class page lists each level's features in file order, with optional ones badged.
+An `autolevel` with a level outside 1–20 warns and is skipped. The class page lists each level's features in file order, with optional ones badged.
+
+**Classes as rules (ADR 0085, observed on a real file of 25 classes).** The rules check reads a class written this way into its definitions (`readImportedClass` in `packages/rules/src/character/importedClass.ts`):
+- A level is written in many `autolevel` blocks: the class's own, then one or more for each subclass. They are merged by level.
+- The class's own features are not optional and are named `Level N: <Feature>` (sometimes `Level N : …`); the prefix is dropped. Optional features named `Becoming a <Class> as a …` hold the core traits as text and are skipped.
+- A subclass is declared by an optional feature `<Class> Subclass: <Name>`, with no level prefix. A not-optional `Level N: <Class> Subclass` gives the level it is chosen at.
+- A subclass's features are optional and end in the subclass's name in brackets, which can nest: `Level 3: Curving Shot (Arcane Archer (Legacy))` is the `Arcane Archer (Legacy)` subclass's `Curving Shot`. The bracket group is read balanced, from the end, and must name a declared subclass. A few have no bracket; they go with the subclass their block's other features name, and are left out when it names none.
+- A choice is an optional `Level N: <Feature>: <Option>` beside the not-optional `Level N: <Feature>`. Options, and the parts of a class feature (`Channel Divinity: Turn Undead` beside `Channel Divinity`), are not features of their own.
+- `slots` not optional are the class's table, cantrips first. `slots optional="YES"`, in blocks with no features, belong to a casting subclass: they go to each subclass with a `Spellcasting` or `Pact Magic` feature. A level with no `slots` keeps the last level's.
+- One slot level at a time is read as Pact Magic; a table that reaches spell level ceil(level ÷ 2) by 3rd level or later as a full caster; any other as a half caster.
+
+`fixtures/class-sample.xml` has each of these.
 
 ### 2.13 `<feat>` and `<background>`
 
