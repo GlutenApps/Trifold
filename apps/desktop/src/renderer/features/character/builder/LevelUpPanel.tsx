@@ -24,6 +24,7 @@ import {
   spellSlots2014,
   type Improvement,
   spellOnClassList,
+  featureHitPoints,
 } from '@trifold/rules';
 import type { Ability, Character, CharacterBuild, Sheet } from '@trifold/schema';
 import { bookOf, useContentFor } from '../classDefinitions';
@@ -265,6 +266,12 @@ function LevelUpBody({
     improvedAbilities(sheet.abilities, improvement ?? undefined),
     total,
   );
+  // What Tough and the like add for the new level (ADR 0085 §3).
+  const featureTotal = (classes: Sheet['classes']) =>
+    featureHitPoints({ classes, features: sheet.features }).reduce((n, f) => n + f.hp, 0);
+  const featureHp =
+    featureTotal([...sheet.classes, { name: option.name, subclass: '', level: 1 }]) -
+    featureTotal(sheet.classes);
 
   // New spells this level: the class table's counts now, less what the sheet already has.
   const casting = legacy ? castingAbility2014(option.name) : null;
@@ -409,9 +416,9 @@ function LevelUpBody({
         )}
         {hitPoints !== null && (
           <span className="small" data-testid="levelup-hp">
-            +{hitPoints + conHp} HP
+            +{hitPoints + conHp + featureHp} HP
             {conHp > 0 ? ` (${conHp} from the higher Constitution)` : ''},{' '}
-            {sheet.maxHp + hitPoints + conHp} in all
+            {sheet.maxHp + hitPoints + conHp + featureHp} in all
           </span>
         )}
       </fieldset>
@@ -599,6 +606,8 @@ function LevelUpBody({
               classRef: cls.ref,
               definitions: { classes: definitions },
               hitPoints,
+              // The die before Constitution, for the worked-out max HP (ADR 0085 §3).
+              roll: hpMode === 'fixed' || rolled === null ? option.hitDie / 2 + 1 : rolled,
               ...(subclass && (atSubclass || currentSub) ? { subclass } : {}),
               ...(improvement ? { improvement } : {}),
               ...(picked?.length ? { picks: picked } : {}),

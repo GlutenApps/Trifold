@@ -84,6 +84,8 @@ describe('the guided builder writes a sheet (docs/BUILDER.md)', () => {
     });
     // Hit die maximum plus Con at 1st level.
     expect(sheet.maxHp).toBe(10);
+    // The die goes in the hit point log, so Constitution changes follow (ADR 0085 item 4c).
+    expect(sheet.hpLog).toEqual({ rolls: [8] });
     expect(sheet.speed).toBe(30);
     expect(sheet.spellcastingAbility).toBe('wis');
     expect(sheet.otherProficiencies).toContain('Armor: Light and Medium armor and Shields');

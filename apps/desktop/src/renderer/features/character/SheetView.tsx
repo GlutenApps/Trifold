@@ -1605,7 +1605,13 @@ export function SheetView({
         />
         <Vital
           label="Max HP"
-          value={<OffNum off={offAt({ type: 'maxHp' })}>{t.maxHp}</OffNum>}
+          value={
+            offAt({ type: 'maxHp' }) ? (
+              <OffNum off={offAt({ type: 'maxHp' })}>{t.maxHp}</OffNum>
+            ) : (
+              <SetNum set={n?.maxHp.overridden}>{t.maxHp}</SetNum>
+            )
+          }
           extra={
             tableHp &&
             tableHp.max !== t.maxHp && (

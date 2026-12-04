@@ -14,6 +14,7 @@ import {
   deriveSheet,
   levelUpBlocked,
   rebuildLog,
+  workedOutHitPoints,
 } from '@trifold/rules';
 import type { Character, DerivedKey, Sheet } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
@@ -223,11 +224,15 @@ function ByHandField({
   derived,
   sign,
   onSet,
+  min = -20,
+  max = 99,
 }: {
   label: string;
   derived: { value: number; base: number; overridden: boolean };
   sign: boolean;
   onSet(v: number | undefined): void;
+  min?: number;
+  max?: number;
 }) {
   const show = (v: number) => (sign ? signed(v) : String(v));
   return (
@@ -237,8 +242,8 @@ function ByHandField({
         <NumField
           label={`${label}, set by hand`}
           value={derived.overridden ? derived.value : undefined}
-          min={-20}
-          max={99}
+          min={min}
+          max={max}
           optional
           placeholder={String(derived.base)}
           onChange={onSet}
@@ -290,7 +295,7 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
     ? levelUpBlocked(sheet, character.build, definitions.classes)
     : 'Reading the class rules…';
   const [updating, setUpdating] = useState(false);
-  const [tile, setTile] = useState<'ac' | 'initiative' | null>(null);
+  const [tile, setTile] = useState<'ac' | 'maxHp' | 'initiative' | null>(null);
   const [group, setGroup] = useState<Group>('actions');
   const [adding, setAdding] = useState<'defence' | 'attack' | 'item' | 'spell' | null>(null);
   const [width, setWidth] = useState(0);
@@ -378,6 +383,8 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
       : worn.body || worn.shield
         ? 'armour setting'
         : 'Dex';
+  const hp = sheet.hpLog ? workedOutHitPoints(sheet) : null;
+  const hpBadge = n.maxHp.overridden ? 'set by hand' : 'worked out';
   const classes = sheet.classes;
   const setClass = (i: number, patch: Partial<Sheet['classes'][number]>, label: string) =>
     ed.set({ classes: classes.map((c, j) => (j === i ? { ...c, ...patch } : c)) }, label);
@@ -662,8 +669,9 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
                 <h3>In a fight</h3>
               </div>
               <p className="ed-hint">
-                AC and Initiative are worked out: press one to see where it comes from or set it by
-                hand.
+                {hp
+                  ? 'AC, Max HP and Initiative are worked out: press one to see where it comes from or set it by hand.'
+                  : 'AC and Initiative are worked out: press one to see where it comes from or set it by hand.'}
               </p>
               <div className="sh-vitals ed-vitals" role="group" aria-label="Numbers">
                 <button
@@ -679,16 +687,34 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
                   </span>
                   <span className={`sh-v-val${n.ac.overridden ? ' set' : ''}`}>{n.ac.value}</span>
                 </button>
-                <label className="sh-vital ed-vin">
-                  <span className="sh-v-label">Max HP</span>
-                  <NumField
-                    label="Max HP"
-                    value={sheet.maxHp}
-                    min={1}
-                    max={999}
-                    onChange={(v) => v !== undefined && ed.set({ maxHp: v }, 'changed max HP')}
-                  />
-                </label>
+                {hp ? (
+                  <button
+                    type="button"
+                    className="sh-vital rolls"
+                    aria-expanded={tile === 'maxHp'}
+                    aria-label={`Max HP ${n.maxHp.value}, ${hpBadge}`}
+                    onClick={() => setTile(tile === 'maxHp' ? null : 'maxHp')}
+                  >
+                    <span className="sh-v-label">
+                      Max HP
+                      <span className="badge">{hpBadge}</span>
+                    </span>
+                    <span className={`sh-v-val${n.maxHp.overridden ? ' set' : ''}`}>
+                      {n.maxHp.value}
+                    </span>
+                  </button>
+                ) : (
+                  <label className="sh-vital ed-vin">
+                    <span className="sh-v-label">Max HP</span>
+                    <NumField
+                      label="Max HP"
+                      value={sheet.maxHp}
+                      min={1}
+                      max={999}
+                      onChange={(v) => v !== undefined && ed.set({ maxHp: v }, 'changed max HP')}
+                    />
+                  </label>
+                )}
                 <button
                   type="button"
                   className="sh-vital rolls"
@@ -818,6 +844,54 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
                     derived={n.ac}
                     sign={false}
                     onSet={(v) => ed.override('ac', v, 'set AC by hand')}
+                  />
+                </EditPanel>
+              )}
+              {tile === 'maxHp' && hp && (
+                <EditPanel title="Max HP" onDone={() => setTile(null)}>
+                  <ul className="small" data-testid="max-hp-parts">
+                    {hp.base && (
+                      <li>
+                        {hp.base.levels === 1 ? 'Level 1' : `Levels 1 to ${hp.base.levels}`}, as the
+                        sheet had {hp.base.levels === 1 ? 'it' : 'them'} before Level up:{' '}
+                        {hp.base.hp + hp.constitution * hp.base.levels}
+                      </li>
+                    )}
+                    {hp.rolls.length > 0 && (
+                      <li>
+                        Hit dice {hp.rolls.join(', ')}, with Constitution {signed(hp.constitution)}{' '}
+                        a level:{' '}
+                        {hp.rolls.reduce((t, r) => t + Math.max(1, r + hp.constitution), 0)}
+                      </li>
+                    )}
+                    {hp.features.map((f) => (
+                      <li key={f.name}>
+                        {f.name}: +{f.hp}
+                      </li>
+                    ))}
+                    <li>
+                      <strong>Worked out: {hp.total}</strong>
+                    </li>
+                  </ul>
+                  {hp.uncounted > 0 && (
+                    <p className="small warn-text" data-testid="max-hp-uncounted">
+                      {hp.uncounted === 1 ? '1 level' : `${hp.uncounted} levels`} on the sheet{' '}
+                      {hp.uncounted === 1 ? 'is' : 'are'} not in the build log, so{' '}
+                      {hp.uncounted === 1 ? 'its' : 'their'} hit points are not counted. Use Level
+                      up for new levels, or set max HP by hand.
+                    </p>
+                  )}
+                  <p className="small muted">
+                    Constitution, new levels and Tough change it on their own. Set it by hand for
+                    anything else that raises it.
+                  </p>
+                  <ByHandField
+                    label="Max HP"
+                    derived={n.maxHp}
+                    sign={false}
+                    min={1}
+                    max={999}
+                    onSet={(v) => ed.override('maxHp', v, 'set max HP by hand')}
                   />
                 </EditPanel>
               )}

@@ -17,7 +17,7 @@ import {
 import { skillKey } from './buildSheet';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
-import { blankSheet, scoreModifier } from './derive';
+import { blankSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
 import { equipmentToSheet, optionItems, type EquipmentLine } from './equipment';
 import type { SubclassOption } from './levelUp';
 
@@ -119,6 +119,8 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
     skills,
     otherProficiencies: proficiencies.join('\n'),
     maxHp: hitPointsAtFirstLevel(c.cls.hitDie, scoreModifier(abilities.con)),
+    // Max HP worked out from here on (ADR 0085 §3): the first level's die at its maximum.
+    hpLog: { rolls: [c.cls.hitDie] },
     speed: c.race.speed,
     spellcastingAbility: casting,
     equipment: gear.equipment,
@@ -165,5 +167,6 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
       ? { picks: c.picks.map((p) => ({ level: 1, feature: p.feature, option: p.option.name })) }
       : {}),
   };
-  return { sheet, build };
+  // An origin feat such as Tough counts from the start.
+  return { sheet: withWorkedOutMaxHp(sheet), build };
 }

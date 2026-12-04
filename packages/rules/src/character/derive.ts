@@ -97,6 +97,8 @@ export interface Derived {
 export interface SheetNumbers {
   level: number;
   proficiencyBonus: Derived;
+  /** Typed, unless the sheet has a hit point log (ADR 0085 §3), which works it out. */
+  maxHp: Derived;
   modifiers: Record<Ability, number>;
   saves: Record<Ability, Derived>;
   skills: Record<Skill, Derived>;
@@ -187,9 +189,16 @@ export function deriveSheet(sheet: Sheet): SheetNumbers {
   const spellAttack =
     casting || o.spellAttack !== undefined ? make('spellAttack', pb + castMod) : null;
 
+  const worked = workedOutHitPoints(sheet);
+  const maxHp = worked
+    ? make('maxHp', worked.total)
+    : { value: sheet.maxHp, base: sheet.maxHp, overridden: false };
+  maxHp.value = clamp(maxHp.value, 1, 999);
+
   return {
     level,
     proficiencyBonus,
+    maxHp,
     modifiers,
     saves,
     skills,
@@ -202,6 +211,100 @@ export function deriveSheet(sheet: Sheet): SheetNumbers {
     spellSaveDc,
     spellAttack,
   };
+}
+
+/** What a feature adds to max HP, by name: Tough, Dwarven Toughness, Draconic Resilience. */
+export interface FeatureHitPoints {
+  name: string;
+  hp: number;
+}
+
+/**
+ * Hit points features add, worked out exactly where the rule is known: twice the character level
+ * for Tough (or a feature that says so), one a level for Dwarven Toughness, one a Sorcerer level
+ * for Draconic Resilience. Anything else that raises max HP is set by hand.
+ */
+export function featureHitPoints(sheet: Pick<Sheet, 'classes' | 'features'>): FeatureHitPoints[] {
+  const level = characterLevel(sheet);
+  const sorcerer = sheet.classes
+    .filter((c) => /^sorcerer$/i.test(c.name.trim()))
+    .reduce((n, c) => n + c.level, 0);
+  const out: FeatureHitPoints[] = [];
+  for (const f of sheet.features) {
+    const name = f.name.trim();
+    const text = `${f.text ?? ''}`;
+    if (
+      /^tough$/i.test(name) ||
+      /increases by (?:an amount equal to )?twice your (?:character )?level/i.test(text)
+    ) {
+      out.push({ name, hp: 2 * level });
+    } else if (/^dwarven toughness$/i.test(name)) {
+      out.push({ name, hp: level });
+    } else if (/^draconic resilience$/i.test(name)) {
+      out.push({ name, hp: sorcerer || level });
+    }
+  }
+  return out;
+}
+
+/** Max HP from a sheet's hit point log, piece by piece, as the editor explains it. */
+export interface HitPointsWorkedOut {
+  /** The levels counted before the log's dice, and their hit points less Constitution. */
+  base: { levels: number; hp: number } | null;
+  /** Each level's die after them. */
+  rolls: number[];
+  constitution: number;
+  /** What Constitution adds over every level counted (at least 1 a level with the die). */
+  fromDiceAndCon: number;
+  features: FeatureHitPoints[];
+  /** Levels on the sheet the log does not count (negative: more counted than the sheet has). */
+  uncounted: number;
+  total: number;
+}
+
+/** Null for a sheet without a hit point log: its max HP is typed. */
+export function workedOutHitPoints(
+  sheet: Pick<Sheet, 'classes' | 'features' | 'abilities' | 'hpLog'>,
+): HitPointsWorkedOut | null {
+  const log = sheet.hpLog;
+  if (!log) return null;
+  const con = scoreModifier(sheet.abilities.con);
+  const base = log.base ?? null;
+  const fromBase = base ? base.hp + con * base.levels : 0;
+  const fromRolls = log.rolls.reduce((n, r) => n + Math.max(1, r + con), 0);
+  const features = featureHitPoints(sheet);
+  const counted = (base?.levels ?? 0) + log.rolls.length;
+  return {
+    base,
+    rolls: [...log.rolls],
+    constitution: con,
+    fromDiceAndCon: fromBase + fromRolls,
+    features,
+    uncounted: characterLevel(sheet) - counted,
+    total: clamp(fromBase + fromRolls + features.reduce((n, f) => n + f.hp, 0), 1, 999),
+  };
+}
+
+/**
+ * A hit point log for a sheet that has none (Level up's first use, ADR 0085 §4): its max HP so
+ * far as the levels whose dice are not known, less Constitution and features, so the worked-out
+ * number starts where the typed one was.
+ */
+export function hpLogFromSheet(
+  sheet: Pick<Sheet, 'classes' | 'features' | 'abilities' | 'maxHp' | 'overrides'>,
+): NonNullable<Sheet['hpLog']> {
+  const level = characterLevel(sheet);
+  const con = scoreModifier(sheet.abilities.con);
+  const features = featureHitPoints(sheet).reduce((n, f) => n + f.hp, 0);
+  const hp = clamp(sheet.maxHp - con * level - features, -300, 999);
+  return { base: { levels: level, hp }, rolls: [] };
+}
+
+/** The sheet with `maxHp` kept as the worked-out number, for a sheet with a hit point log. */
+export function withWorkedOutMaxHp<T extends Sheet>(sheet: T): T {
+  if (!sheet.hpLog) return sheet;
+  const value = deriveSheet(sheet).maxHp.value;
+  return value === sheet.maxHp ? sheet : { ...sheet, maxHp: value };
 }
 
 /** A piece of armour that counts toward AC, and where it comes from. */
@@ -262,7 +365,7 @@ export function tableNumbers(
   return {
     classText: classLine(sheet).slice(0, 80),
     level: n.level,
-    maxHp: clamp(sheet.maxHp, 1, 999),
+    maxHp: clamp(n.maxHp.value, 1, 999),
     ac: clamp(n.ac.value, 0, 40),
     initiativeBonus: clamp(n.initiative.value, -10, 20),
     speed: clamp(n.speed.value, 0, 200),

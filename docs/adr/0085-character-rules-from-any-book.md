@@ -1,6 +1,6 @@
 # ADR 0085 — Character rules from any book: class definitions, the build log and the rules check
 
-**Status:** accepted, 2026-12-03 (Ian). Built, items 1 to 6, apart from item 4c's max HP worked out from the log and the check on the number of ASIs or feats; the order of work is at the end. Amends `docs/BUILDER.md` ("Not in the first version": imported classes and multiclassing) and ADR 0073 (an imported sheet has no `build`, so no Level up, and Update from PDF drops `build`). Which books a character may use is ADR 0086.
+**Status:** accepted, 2026-12-03 (Ian). Built, items 1 to 6; the order of work is at the end. Amends `docs/BUILDER.md` ("Not in the first version": imported classes and multiclassing) and ADR 0073 (an imported sheet has no `build`, so no Level up, and Update from PDF drops `build`). Which books a character may use is ADR 0086.
 
 ## Context
 
@@ -151,7 +151,7 @@ Nothing else on the sheet changes. Findings from the rules check do not block Le
   - **How it shows:** findings are red (`--danger`) on max HP, saves and spell slots. The warning beside Edit counts them and opens the list.
   - **Keeping a finding:** **Keep as is** writes its id to `sheet.kept`, and **Check again** takes it out. Until ADR 0086's approvals, the player keeps findings on a character in a campaign too.
   - **Features not looked for:** those a sheet names by the option chosen (Fighting Style, Weapon Mastery, Expertise, Metamagic, Eldritch Invocations, Mystic Arcanum, Pact Boon, Magical Secrets, Epic Boon), and headings (Spellcasting, Pact Magic, Ability Score Improvement, "<Class> Subclass"). Names match with small misspellings allowed, because the SRD text has some ("Studdied Attacks").
-  - **Not checked yet:** the number of ASIs or feats, which needs the build log (item 4). Slots for several classes follow the multiclass rules since item 6.
+  - **The number of ASIs or feats** is checked against the build log since item 4c (below). Slots for several classes follow the multiclass rules since item 6.
 - **Level up for every character, decided** (item 5, 2026-12-03): no question at import and no setup step; Level up builds the log from the sheet on first use; a multiclass character is asked its starting class once; Update from PDF rebuilds the log and names the Trifold levels it would replace.
 - **Level up for every character, built** (item 5, for one class), before item 4: the log is today's `build` with three optional additions rather than one entry per level. `background`, `species`, `abilityMethod` and `baseScores` became optional, and `asImported` (the level and max HP a log built from a sheet starts at) and `picks` were added: no schema bump.
   - `logFromSheet`, `rebuildLog`, `levelsReplaced` and `levelUpBlocked` in `packages/rules/src/character/levelUp.ts`. Level up never adds a feature the sheet already lists, by key.
@@ -182,6 +182,12 @@ Nothing else on the sheet changes. Findings from the rules check do not block Le
   - **The rules** (`packages/rules/src/character/multiclass.ts`): the prerequisites are 13 in the primary ability of the new class and every current one, from a 2024 class's primary ability or the SRD 5.1's prerequisites table read from its rule text. Spell slots follow one casting class's own table, or for several the multiclass table at the full casters' levels plus half the half casters' (2024 rounds up, 2014 down), with Pact Magic's added at their own level. The rules check uses the same slots for a sheet with several classes.
   - **Update from PDF** names the replaced levels class by class ("Fighter 4, Wizard 2"), from `levelClasses`.
   - **Not done:** a new class's proficiencies. The 2024 snapshot does not hold each class's multiclass list, so Level up says to add them on the sheet rather than guess; saving throws and starting equipment are rightly not added. A casting subclass from a book has its own table when it is the only caster, and is not counted among several.
+
+- **Max HP worked out, and the ASI count** (item 4c, 2026-12-04). Max HP is worked out like AC for a sheet with a hit point log, and set by hand on top as an override.
+  - **Where the log lives:** on the sheet, not in `build`, as optional `sheet.hpLog`: `rolls`, each level's die (the fixed value or the roll, without Constitution), and `base`, the levels whose dice are not known with their hit points less Constitution and features. `overrides.maxHp` sets it by hand. No schema bump. It sits on the sheet because the number is the sheet's: AC's pieces are there too, and a log built from a sheet starts where the typed number was.
+  - **Who writes it:** the builders (the 1st level's die) and Level up (each level's; on a sheet with none, it first keeps the sheet's typed max HP as `base`, so nothing jumps). A sheet with no log keeps max HP as typed, and Update from PDF's sheet has none.
+  - **The number** (`workedOutHitPoints`, `deriveSheet(...).maxHp` in `derive.ts`): `base` plus Constitution for its levels, plus each die with Constitution (at least 1 a level), plus Tough or a feature that says "twice your level", Dwarven Toughness and Draconic Resilience. `maxHp` keeps the result (`withWorkedOutMaxHp`), so the tracker, the table and older readers see it. A Constitution change, a level and Tough follow on their own. Levels on the sheet the log does not count (added by hand) are named in the editor and add nothing.
+  - **The ASI count:** with the log, the check counts the improvements taken at the levels the log added against the class levels that give one (`asiLevels`), and an extra one is a finding outside the class rules ("2 ability score improvements or feats taken", "The levels in the build log give 1 (Fighter 4)"). Levels before the log starts are not counted either way.
 
 ## Order of work (one PR each)
 

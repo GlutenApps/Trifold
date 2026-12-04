@@ -197,6 +197,50 @@ describe('worked-out numbers', () => {
     await user.click(screen.getByRole('button', { name: 'Reset to 16' }));
     expect(sheet().overrides.ac).toBeUndefined();
   });
+
+  it('works out max HP from the hit point log, follows Constitution, and sets it by hand', async () => {
+    // Fighter 2, Con 14 (+2): 10 and 6 from the dice, 2 more a level.
+    const user = setup(
+      make({
+        classes: [{ name: 'Fighter', subclass: '', level: 2 }],
+        maxHp: 20,
+        hpLog: { rolls: [10, 6] },
+      }),
+    );
+    expect(screen.queryByRole('spinbutton', { name: 'Max HP' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Max HP 20, worked out' }));
+    expect(screen.getByTestId('max-hp-parts')).toHaveTextContent(
+      'Hit dice 10, 6, with Constitution +2 a level: 20',
+    );
+    await user.click(screen.getByRole('button', { name: 'More Constitution' }));
+    await user.click(screen.getByRole('button', { name: 'More Constitution' }));
+    expect(sheet().maxHp).toBe(22);
+    expect(screen.getByRole('button', { name: 'Max HP 22, worked out' })).toBeInTheDocument();
+    await user.type(screen.getByRole('spinbutton', { name: 'Max HP, set by hand' }), '30');
+    expect(sheet().overrides.maxHp).toBe(30);
+    expect(screen.getByRole('button', { name: 'Max HP 30, set by hand' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset to 22' }));
+    expect(sheet().overrides.maxHp).toBeUndefined();
+    expect(sheet().maxHp).toBe(22);
+  });
+
+  it('says which levels the log does not count', async () => {
+    const user = setup(
+      make({ classes: [{ name: 'Fighter', subclass: '', level: 3 }], hpLog: { rolls: [10] } }),
+    );
+    await user.click(screen.getByRole('button', { name: /^Max HP 12/ }));
+    expect(screen.getByTestId('max-hp-uncounted')).toHaveTextContent(
+      '2 levels on the sheet are not in the build log',
+    );
+  });
+
+  it('keeps max HP as typed on a sheet with no hit point log', async () => {
+    const user = setup(make({ maxHp: 14 }));
+    const field = screen.getByRole('spinbutton', { name: 'Max HP' });
+    await user.clear(field);
+    await user.type(field, '17');
+    expect(sheet().maxHp).toBe(17);
+  });
 });
 
 describe('chips', () => {

@@ -8,11 +8,15 @@ import {
   characterLevel,
   classLine,
   deriveSheet,
+  featureHitPoints,
+  hpLogFromSheet,
   parseClassLine,
   proficiencyForLevel,
   scoreModifier,
   sheetFromNumbers,
   tableNumbers,
+  withWorkedOutMaxHp,
+  workedOutHitPoints,
 } from './derive';
 
 /** A 5th-level fighter, written as a player would fill the sheet in. */
@@ -199,5 +203,95 @@ describe('AC from what is worn (docs/CHARACTER-SHEET.md, item 1)', () => {
     expect(
       attunedCount(withGear([{ id: 'a', attuned: true }, { id: 'b' }, { id: 'c', attuned: true }])),
     ).toBe(2);
+  });
+});
+
+describe('max HP worked out (ADR 0085 item 4c)', () => {
+  // A 3rd-level fighter with Con 14 (+2): 10 at 1st level, then 6 and 4.
+  const logged = (over: Record<string, unknown> = {}) =>
+    Sheet.parse({
+      classes: [{ name: 'Fighter', level: 3 }],
+      abilities: { str: 16, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+      maxHp: 10,
+      hpLog: { rolls: [10, 6, 4] },
+      ...over,
+    });
+
+  it('adds each level’s die and Constitution, and follows Constitution', () => {
+    const hp = workedOutHitPoints(logged())!;
+    expect(hp).toMatchObject({ fromDiceAndCon: 26, uncounted: 0, total: 26 });
+    expect(deriveSheet(logged()).maxHp).toEqual({ value: 26, base: 26, overridden: false });
+    const tougher = logged({ abilities: { ...logged().abilities, con: 16 } });
+    expect(deriveSheet(tougher).maxHp.value).toBe(29);
+    // A level never gives less than 1, whatever Constitution takes away.
+    const frail = logged({
+      abilities: { ...logged().abilities, con: 3 },
+      hpLog: { rolls: [10, 1, 2] },
+    });
+    expect(workedOutHitPoints(frail)!.total).toBe(6 + 1 + 1);
+  });
+
+  it('adds what Tough, Dwarven Toughness and Draconic Resilience give', () => {
+    const features = [
+      { id: 'a', name: 'Tough' },
+      { id: 'b', name: 'Dwarven Toughness' },
+    ];
+    expect(
+      featureHitPoints({
+        classes: [{ name: 'Fighter', subclass: '', level: 3 }],
+        features,
+      } as Sheet),
+    ).toEqual([
+      { name: 'Tough', hp: 6 },
+      { name: 'Dwarven Toughness', hp: 3 },
+    ]);
+    expect(deriveSheet(logged({ features })).maxHp.value).toBe(26 + 9);
+    const sorcerer = featureHitPoints({
+      classes: [
+        { name: 'Fighter', subclass: '', level: 2 },
+        { name: 'Sorcerer', subclass: '', level: 3 },
+      ],
+      features: [{ id: 'c', name: 'Draconic Resilience' }],
+    } as Sheet);
+    expect(sorcerer).toEqual([{ name: 'Draconic Resilience', hp: 3 }]);
+  });
+
+  it('counts the levels it knows, and says how many it does not', () => {
+    const more = logged({ classes: [{ name: 'Fighter', level: 5 }] });
+    expect(workedOutHitPoints(more)).toMatchObject({ uncounted: 2, total: 26 });
+  });
+
+  it('is set by hand over the worked-out number, and is typed without a log', () => {
+    const byHand = logged({ overrides: { maxHp: 40 } });
+    expect(deriveSheet(byHand).maxHp).toEqual({ value: 40, base: 26, overridden: true });
+    const now = '2026-11-23T00:00:00.000Z';
+    const c = Character.parse({
+      schemaVersion: 1,
+      id: 'c1',
+      name: 'Aria',
+      createdAt: now,
+      updatedAt: now,
+      kind: 'trifold',
+      sheet: byHand,
+    });
+    expect(tableNumbers(c).maxHp).toBe(40);
+    const typed = logged({ hpLog: undefined, maxHp: 31 });
+    expect(workedOutHitPoints(typed)).toBeNull();
+    expect(deriveSheet(typed).maxHp).toEqual({ value: 31, base: 31, overridden: false });
+  });
+
+  it('starts a log where a typed sheet is, and keeps maxHp as the worked-out number', () => {
+    const typed = logged({ hpLog: undefined, maxHp: 31, features: [{ id: 'a', name: 'Tough' }] });
+    // 31 less Constitution (2 × 3) and Tough (6).
+    const log = hpLogFromSheet(typed);
+    expect(log).toEqual({ base: { levels: 3, hp: 19 }, rolls: [] });
+    const withLog = Sheet.parse({ ...typed, hpLog: log });
+    expect(deriveSheet(withLog).maxHp.value).toBe(31);
+    // Constitution goes up by one modifier: 3 more, kept in maxHp.
+    const raised = withWorkedOutMaxHp(
+      Sheet.parse({ ...withLog, abilities: { ...withLog.abilities, con: 16 } }),
+    );
+    expect(raised.maxHp).toBe(34);
+    expect(withWorkedOutMaxHp(typed)).toBe(typed);
   });
 });

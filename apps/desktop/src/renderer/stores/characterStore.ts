@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { ulid } from 'ulid';
-import { blankSheet, sheetFromNumbers } from '@trifold/rules';
+import { blankSheet, sheetFromNumbers, withWorkedOutMaxHp } from '@trifold/rules';
 import type { PdfSheetPreview } from '@trifold/api';
 import {
   errorMessage,
@@ -208,7 +208,12 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
 
     change(id, patch) {
       set((s) => ({
-        characters: s.characters.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        characters: s.characters.map((c) => {
+          if (c.id !== id) return c;
+          const next = { ...c, ...patch };
+          // A worked-out max HP (ADR 0085 §3) follows Constitution, levels and Tough as they change.
+          return next.sheet?.hpLog ? { ...next, sheet: withWorkedOutMaxHp(next.sheet) } : next;
+        }),
       }));
       const pending = timers.get(id);
       if (pending) window.clearTimeout(pending);

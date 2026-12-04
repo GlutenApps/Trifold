@@ -513,3 +513,29 @@ describe('Multiclassing (ADR 0085 item 6)', () => {
     ]);
   });
 });
+
+describe('max HP from the hit point log (ADR 0085 item 4c)', () => {
+  it('starts a log from a typed sheet and adds the level’s die', () => {
+    // Fighter 3 with max HP 12, Con 15 (+2): the log keeps 12 for levels 1 to 3, less 2 × 3.
+    const out = levelUpSheet({ sheet: sheet(3), build, cls: fighter, hitPoints: 8, roll: 6 });
+    expect(out.sheet.hpLog).toEqual({ base: { levels: 3, hp: 6 }, rolls: [6] });
+    expect(out.sheet.maxHp).toBe(20);
+  });
+
+  it('works the die back from the hit points when no roll is given', () => {
+    const out = levelUpSheet({ sheet: sheet(3), build, cls: fighter, hitPoints: 9 });
+    expect(out.sheet.hpLog?.rolls).toEqual([7]);
+    expect(out.sheet.maxHp).toBe(21);
+  });
+
+  it('adds to a log already there, and keeps a max HP set by hand', () => {
+    const logged = Sheet.parse({ ...sheet(1), maxHp: 12, hpLog: { rolls: [10] } });
+    const out = levelUpSheet({ sheet: logged, build, cls: fighter, hitPoints: 8, roll: 6 });
+    expect(out.sheet.hpLog).toEqual({ rolls: [10, 6] });
+    expect(out.sheet.maxHp).toBe(20);
+    const byHand = Sheet.parse({ ...logged, overrides: { maxHp: 30 } });
+    const kept = levelUpSheet({ sheet: byHand, build, cls: fighter, hitPoints: 8, roll: 6 });
+    expect(kept.sheet.maxHp).toBe(30);
+    expect(kept.sheet.overrides?.maxHp).toBe(30);
+  });
+});

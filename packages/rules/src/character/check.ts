@@ -1,8 +1,14 @@
-import type { Ability, CharacterEdition, FindingApproval, Sheet } from '@trifold/schema';
+import type {
+  Ability,
+  CharacterBuild,
+  CharacterEdition,
+  FindingApproval,
+  Sheet,
+} from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import { spellSlots, type ClassOption } from './build2024';
 import { SUBCLASS_FEATURE_2014, spellSlots2014 } from './build2014';
-import { ABILITY_NAMES, characterLevel, classLine, scoreModifier } from './derive';
+import { ABILITY_NAMES, characterLevel, classLine, deriveSheet, scoreModifier } from './derive';
 import type { SubclassOption } from './levelUp';
 import { multiclassSlots } from './multiclass';
 
@@ -26,6 +32,8 @@ export type FindingKind =
   | 'missingFeatures'
   | 'laterFeature'
   | 'unknownClass'
+  /** More ability score improvements or feats in the build log than its classes give (item 4c). */
+  | 'improvements'
   /** An option not in the campaign's Player Character Content (ADR 0086, `contentCheck.ts`). */
   | 'outsideContent'
   /** A player's own option the GM's Library cannot read (ADR 0086). */
@@ -182,6 +190,8 @@ export function checkSheet(
   sheet: Sheet,
   defs: CheckDefinitions,
   edition: CharacterEdition,
+  /** The build log, for the count of ability score improvements or feats (ADR 0085 item 4c). */
+  build?: CharacterBuild,
 ): Finding[] {
   if (!defs.classes.length) return [];
   const out: Finding[] = [];
@@ -219,7 +229,7 @@ export function checkSheet(
       }
     });
     max += hitPointAllowance(sheet, level);
-    const hp = sheet.maxHp;
+    const hp = deriveSheet(sheet).maxHp.value;
     const withCon = `Constitution ${signed(con)}`;
     if (hp > max) {
       out.push({
@@ -399,7 +409,65 @@ export function checkSheet(
     });
   }
 
+  if (build && allKnown) {
+    const counted = improvementsCounted(sheet, build, known);
+    if (counted && counted.taken > counted.allowed) {
+      const what = (n: number) =>
+        `${n} ability score improvement${n === 1 ? '' : 's'} or feat${n === 1 ? '' : 's'}`;
+      out.push({
+        id: `asi.${counted.taken}.${counted.allowed}`,
+        kind: 'improvements',
+        about: `${what(counted.taken)} taken`,
+        rules: counted.allowed
+          ? `The levels in the build log give ${what(counted.allowed)}${counted.at.length ? ` (${andList(counted.at)})` : ''}.`
+          : 'The levels in the build log give none.',
+        outside: true,
+      });
+    }
+  }
+
   return out;
+}
+
+/**
+ * Ability score improvements or feats in a build log against the levels it covers (ADR 0085 item
+ * 4c): each level after where the log starts, in its class, counts where that class level is one
+ * of the class's ASI levels. Levels before the log (a sheet's at Level up's first use) are not
+ * known, so they are not counted either way. Null when a level's class is not among the sheet's.
+ */
+function improvementsCounted(
+  sheet: Sheet,
+  build: CharacterBuild,
+  known: ReadonlyArray<{ row: Sheet['classes'][number]; cls: ClassOption }>,
+): { taken: number; allowed: number; at: string[] } | null {
+  const start = build.asImported?.level ?? 1;
+  const keys = build.hitPoints.map((_, i) => build.levelClasses?.[i] ?? build.class.key);
+  const byKey = (key: string) =>
+    known.find(
+      (k) =>
+        normalizeKey(k.cls.key) === normalizeKey(key) ||
+        normalizeKey(k.cls.name) === normalizeKey(key),
+    );
+  // Each class's level where the log starts: the sheet's level less the levels the log adds.
+  const level = new Map<string, number>();
+  for (const k of known) {
+    const added = keys.filter((key) => byKey(key) === k).length;
+    level.set(k.cls.key, k.row.level - added);
+  }
+  let allowed = 0;
+  const at: string[] = [];
+  for (const key of keys) {
+    const k = byKey(key);
+    if (!k) return null;
+    const now = (level.get(k.cls.key) ?? 0) + 1;
+    level.set(k.cls.key, now);
+    if (k.cls.asiLevels.includes(now)) {
+      allowed += 1;
+      at.push(`${k.cls.name} ${now}`);
+    }
+  }
+  const taken = build.improvements.filter((i) => i.level > start).length;
+  return { taken, allowed, at };
 }
 
 /** The findings still outside the class rules: those not kept as they are. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Sheet } from '@trifold/schema';
+import { Sheet, type CharacterBuild } from '@trifold/schema';
 import type { ClassOption } from './build2024';
 import {
   autoApprove,
@@ -360,5 +360,75 @@ describe('the GM’s answers to findings (ADR 0086)', () => {
     expect(next).toHaveLength(MAX_APPROVALS);
     expect(next[0]!.id).toBe('old.1');
     expect(next.at(-1)!.id).toBe('hp');
+  });
+});
+
+describe('ability score improvements against the build log (ADR 0085 item 4c)', () => {
+  const FIGHTER_5 = [
+    ...FIGHTER_3,
+    feature('Ability Score Improvement'),
+    feature('Extra Attack'),
+    feature('Tactical Shift'),
+  ];
+  const fifth = sheet({
+    classes: [{ name: 'Fighter', subclass: 'Champion', level: 5 }],
+    maxHp: 44,
+    features: FIGHTER_5,
+  });
+  const log = (over: Partial<CharacterBuild>): CharacterBuild => ({
+    edition: '2024',
+    class: { kind: 'class', key: 'fighter', name: 'Fighter' },
+    size: 'Medium',
+    classSkills: [],
+    hitPoints: [10, 6, 6, 6, 6],
+    improvements: [],
+    ...over,
+  });
+  const asi = (b: CharacterBuild) =>
+    checkSheet(fifth, defs, '2024', b).filter((f) => f.kind === 'improvements');
+
+  it('finds nothing while the log takes no more than its levels give', () => {
+    expect(asi(log({ improvements: [{ level: 4, detail: 'Strength +2' }] }))).toEqual([]);
+    expect(asi(log({}))).toEqual([]);
+  });
+
+  it('finds one taken at a level that gives none', () => {
+    const found = asi(
+      log({
+        improvements: [
+          { level: 4, detail: 'Strength +2' },
+          { level: 5, detail: 'Alert' },
+        ],
+      }),
+    );
+    expect(found).toEqual([
+      expect.objectContaining({
+        id: 'asi.2.1',
+        about: '2 ability score improvements or feats taken',
+        rules: 'The levels in the build log give 1 ability score improvement or feat (Fighter 4).',
+        outside: true,
+      }),
+    ]);
+  });
+
+  it('counts only the levels the log adds to an imported sheet', () => {
+    // Levels 1 to 3 were the sheet's; the log added 4 and 5.
+    const imported = { asImported: { level: 3, maxHp: 28 }, hitPoints: [6, 6] };
+    expect(asi(log({ ...imported, improvements: [{ level: 4, detail: 'Strength +2' }] }))).toEqual(
+      [],
+    );
+    expect(
+      asi(
+        log({
+          ...imported,
+          improvements: [
+            { level: 4, detail: 'Strength +2' },
+            { level: 5, detail: 'Alert' },
+          ],
+        }),
+      ).map((f) => f.id),
+    ).toEqual(['asi.2.1']);
+    // Without the build the check cannot count, so it says nothing.
+    expect(checkSheet(fifth, defs, '2024').some((f) => f.kind === 'improvements')).toBe(false);
   });
 });

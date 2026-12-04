@@ -36,7 +36,7 @@ export function useClassCheck(
   const edition = character.edition;
   return useMemo(() => {
     if (!sheet || !defs) return [];
-    const found = checkSheet(sheet, defs, edition);
+    const found = checkSheet(sheet, defs, edition, build);
     if (forCampaign === null || !keys) return found;
     const outside = contentFindings(sheetOptions(sheet, build), {
       keys: {
