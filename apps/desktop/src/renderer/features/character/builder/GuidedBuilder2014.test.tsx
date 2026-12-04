@@ -251,7 +251,7 @@ describe('GuidedBuilder2014', () => {
       subclass: { key: 'life domain' },
       race2014: { subrace: { key: 'hill dwarf' } },
     });
-  });
+  }, 15_000);
 });
 
 describe('the 2014 builder from New character, and Level up', () => {

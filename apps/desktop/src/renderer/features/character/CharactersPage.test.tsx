@@ -52,6 +52,41 @@ describe('CharactersPage (ADR 0068)', () => {
     );
   });
 
+  it('adds a picture from the card, and takes it off', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<CharactersPage />);
+    await user.click(await screen.findByRole('button', { name: 'Add a picture of Aria' }));
+    await waitFor(() =>
+      expect(lastSaved()?.portrait).toBe('characters/portraits/01J0000000000000000000PICT.png'),
+    );
+    expect(container.querySelector('.card-picture img')).toHaveAttribute(
+      'src',
+      'trifold-media://library/characters/portraits/01J0000000000000000000PICT.png',
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove the picture of Aria' }));
+    await waitFor(() => expect(lastSaved()).not.toHaveProperty('portrait'));
+    expect(container.querySelector('.card-picture img')).toBeNull();
+  });
+
+  it('duplicates a character from its card, and deletes one after DELETE', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.trifold.characters.duplicate).mockResolvedValueOnce(
+      external({ id: 'C2', name: 'Aria (copy)' }),
+    );
+    render(<CharactersPage />);
+    await user.click(await screen.findByRole('button', { name: 'Duplicate Aria' }));
+    expect(window.trifold.characters.duplicate).toHaveBeenCalledWith('C1');
+    expect(await screen.findByRole('button', { name: 'Open Aria (copy)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete Aria (copy)…' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'Type DELETE to delete Aria (copy)' }),
+      'DELETE',
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete character' }));
+    await waitFor(() => expect(window.trifold.characters.remove).toHaveBeenCalledWith('C2'));
+    expect(screen.queryByRole('button', { name: 'Open Aria (copy)' })).toBeNull();
+  });
+
   it('makes a Trifold character and opens it on its sheet', async () => {
     vi.mocked(window.trifold.characters.list).mockResolvedValue([]);
     const user = userEvent.setup();

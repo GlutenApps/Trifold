@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CampaignSummary } from '@trifold/api';
+import { mediaUrl, type CampaignSummary } from '@trifold/api';
 import {
   DEFAULT_CHARACTER_CONTENT,
   FILTER_FROM,
@@ -16,6 +16,7 @@ import { PlayingSection } from '../joined/PlayingSection';
 import { deleteCampaign, switchCampaign } from '../shell/campaignFlow';
 import { Icon } from '../shell/icons';
 import { CampaignExportPanel, useCampaignPackageImport } from './CampaignPackages';
+import { CardPicture, LibraryCard } from './LibraryCard';
 import { UpdatePrompt } from '../settings/Updates';
 
 /**
@@ -241,6 +242,7 @@ export function CampaignsPage() {
   const current = useCampaignStore((s) => s.current);
   const importXml = useCampaignStore((s) => s.importXml);
   const importing = useCampaignStore((s) => s.importing);
+  const setCover = useCampaignStore((s) => s.setCover);
   const lastImport = useCampaignStore((s) => s.lastImport);
   const error = useCampaignStore((s) => s.error);
   const clearError = useCampaignStore((s) => s.clearError);
@@ -356,69 +358,81 @@ export function CampaignsPage() {
           {running.map((c) => {
             const isCurrent = current?.campaign.id === c.id;
             return (
-              <div key={c.id} className={`card campaign-card${isCurrent ? ' live' : ''}`}>
-                <div className="row">
-                  <strong className="campaign-card-name">{c.name}</strong>
-                  <span className="spacer" />
-                  {/* A campaign not opened since this was recorded shows when it changed. */}
-                  <span className="muted small">
-                    {c.openedAt
-                      ? `opened ${openedAgo(c.openedAt)}`
-                      : `updated ${new Date(c.updatedAt).toLocaleDateString()}`}
-                  </span>
-                </div>
-                <p className="muted small">
-                  {c.pcCount} PCs · {c.encounterCount} encounters
-                </p>
-                <div className="row">
-                  <button
-                    type="button"
-                    className="btn primary"
-                    onClick={() => switchCampaign(c.id)}
-                  >
-                    {isCurrent ? 'Back to console' : 'Open'}
-                  </button>
-                  {isCurrent && (
+              <LibraryCard
+                key={c.id}
+                name={c.name}
+                live={isCurrent}
+                // A campaign not opened since this was recorded shows when it changed.
+                when={
+                  c.openedAt
+                    ? `opened ${openedAgo(c.openedAt)}`
+                    : `updated ${new Date(c.updatedAt).toLocaleDateString()}`
+                }
+                detail={`${c.pcCount} PCs · ${c.encounterCount} encounters`}
+                picture={
+                  <CardPicture
+                    name={c.name}
+                    src={c.cover ? mediaUrl(c.slug, c.cover) : null}
+                    glyph="campaign"
+                    onChoose={() => void setCover(c.id)}
+                    onRemove={() => void setCover(c.id, true)}
+                  />
+                }
+                actions={
+                  <>
                     <button
                       type="button"
-                      className="btn"
-                      disabled={importing}
-                      title="Merge a Game Master campaign XML, or a Fight Club GM export, into this campaign"
-                      onClick={() => void importXml('merge')}
+                      className="btn primary"
+                      onClick={() => switchCampaign(c.id)}
                     >
-                      Import Game Master XML…
+                      {isCurrent ? 'Back to console' : 'Open'}
                     </button>
-                  )}
-                  <span className="spacer" />
-                  <button
-                    type="button"
-                    className="chrome-btn"
-                    title="Export campaign…"
-                    aria-label={`Export ${c.name}…`}
-                    aria-expanded={exporting === c.id}
-                    onClick={() => setExporting(exporting === c.id ? null : c.id)}
-                  >
-                    <Icon name="send" />
-                  </button>
-                  {deleting !== c.id && (
+                    {isCurrent && (
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={importing}
+                        title="Merge a Game Master campaign XML, or a Fight Club GM export, into this campaign"
+                        onClick={() => void importXml('merge')}
+                      >
+                        Import Game Master XML…
+                      </button>
+                    )}
+                  </>
+                }
+                tools={
+                  <>
                     <button
                       type="button"
-                      className="chrome-btn danger"
-                      title="Delete campaign…"
-                      aria-label={`Delete ${c.name}…`}
-                      onClick={() => setDeleting(c.id)}
+                      className="chrome-btn"
+                      title="Export campaign…"
+                      aria-label={`Export ${c.name}…`}
+                      aria-expanded={exporting === c.id}
+                      onClick={() => setExporting(exporting === c.id ? null : c.id)}
                     >
-                      <Icon name="trash" />
+                      <Icon name="export" />
                     </button>
-                  )}
-                </div>
+                    {deleting !== c.id && (
+                      <button
+                        type="button"
+                        className="chrome-btn danger"
+                        title="Delete campaign…"
+                        aria-label={`Delete ${c.name}…`}
+                        onClick={() => setDeleting(c.id)}
+                      >
+                        <Icon name="trash" />
+                      </button>
+                    )}
+                  </>
+                }
+              >
                 {exporting === c.id && (
                   <CampaignExportPanel campaign={c} onClose={() => setExporting(null)} />
                 )}
                 {deleting === c.id && (
                   <DeleteCampaignConfirm campaign={c} onCancel={() => setDeleting(null)} />
                 )}
-              </div>
+              </LibraryCard>
             );
           })}
         </div>

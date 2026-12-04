@@ -53,6 +53,36 @@ describe('CampaignsPage delete', () => {
   });
 });
 
+describe('CampaignsPage cards', () => {
+  it('adds a picture to a campaign, shows it and takes it off', async () => {
+    const user = userEvent.setup();
+    const cover = 'tokens/cover-01J0000000000000000000COVR.png';
+    window.trifold.campaigns.list = vi.fn(async () => [{ ...summary, cover }]);
+    const { container } = render(<CampaignsPage />);
+    await user.click(screen.getByRole('button', { name: 'Add a picture of Sunken Keep' }));
+    expect(window.trifold.art.setCampaignCover).toHaveBeenCalledWith('c1');
+    await waitFor(() =>
+      expect(container.querySelector('.card-picture img')).toHaveAttribute(
+        'src',
+        `trifold-media://library/campaigns/sunken-keep/tokens/${cover.split('/')[1]}`,
+      ),
+    );
+    window.trifold.campaigns.list = vi.fn(async () => [summary]);
+    await user.click(screen.getByRole('button', { name: 'Remove the picture of Sunken Keep' }));
+    expect(window.trifold.art.removeCampaignCover).toHaveBeenCalledWith('c1');
+    await waitFor(() => expect(container.querySelector('.card-picture img')).toBeNull());
+  });
+
+  it('exports from the card with the Export icon', async () => {
+    const user = userEvent.setup();
+    render(<CampaignsPage />);
+    const exporting = screen.getByRole('button', { name: 'Export Sunken Keep…' });
+    expect(exporting).toHaveAttribute('title', 'Export campaign…');
+    await user.click(exporting);
+    expect(exporting).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
 describe('CampaignsPage create', () => {
   it('opens one panel with a blank campaign, a Trifold file and a Game Master file', async () => {
     const user = userEvent.setup();

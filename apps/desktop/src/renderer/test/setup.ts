@@ -384,6 +384,10 @@ export function installBridgeMock(): TrifoldBridge {
       save: vi.fn(async (c: Character) => c),
       remove: vi.fn(async () => undefined),
       exportFile: vi.fn(async () => null),
+      duplicate: vi.fn(async (id: string) => {
+        throw new Error(`not mocked: duplicate ${id}`);
+      }),
+      choosePortrait: vi.fn(async () => 'characters/portraits/01J0000000000000000000PICT.png'),
       importFile: vi.fn(async () => null),
       readPdf: vi.fn(async () => null),
     },
@@ -434,6 +438,8 @@ export function installBridgeMock(): TrifoldBridge {
       setToken: vi.fn(async () => 'tokens/art.png'),
       setCharacter: vi.fn(async () => 'tokens/portrait.png'),
       removeCharacter: vi.fn(async () => undefined),
+      setCampaignCover: vi.fn(async () => 'tokens/cover-01J0000000000000000000COVR.png'),
+      removeCampaignCover: vi.fn(async () => undefined),
       chooseFolder: vi.fn(async () => null),
     },
     sessions: {

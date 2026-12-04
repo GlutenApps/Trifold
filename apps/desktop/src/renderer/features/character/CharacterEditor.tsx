@@ -16,7 +16,7 @@ import { SheetView } from './SheetView';
  */
 
 /** Inline confirm for deleting a character: the player types DELETE, as for a campaign. */
-function DeleteCharacterConfirm({
+export function DeleteCharacterConfirm({
   character,
   onDelete,
   onCancel,
@@ -124,7 +124,7 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
             title="Export: save a copy as a file"
             onClick={() => void exportFile(id).then((path) => setExported(path))}
           >
-            <Icon name="send" />
+            <Icon name="export" />
           </button>
           <button
             type="button"

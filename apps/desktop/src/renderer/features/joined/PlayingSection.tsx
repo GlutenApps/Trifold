@@ -3,6 +3,7 @@ import { matchesCampaignFilter, openedAgo } from '@trifold/rules';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { CardPicture, LibraryCard } from '../library/LibraryCard';
 
 /**
  * Library › Campaigns › Playing (docs/PLAYER-MODE.md, "The campaign list"): the campaigns this
@@ -32,26 +33,24 @@ export function PlayingSection({ filter = '' }: { filter?: string }) {
         {shown.map((j) => {
           const title = j.campaignName || 'Unnamed campaign';
           return (
-            <div
+            <LibraryCard
               key={j.campaignId}
-              className={`card campaign-card${current?.campaignId === j.campaignId ? ' live' : ''}`}
-            >
-              <div className="row">
-                <strong className="campaign-card-name">{title}</strong>
-                <span className="spacer" />
-                <span className="muted small">
-                  {j.openedAt ? `opened ${openedAgo(j.openedAt)}` : 'not opened yet'}
-                </span>
-              </div>
-              <p className="muted small">
-                {j.displayName ? `Playing as ${j.displayName}` : 'No name set'}
-                {j.claimed ? ' · character picked' : ''}
-                {' · '}
-                {j.lastLiveAt
-                  ? `last at the table ${new Date(j.lastLiveAt).toLocaleDateString()}`
-                  : 'not at the table yet'}
-              </p>
-              <div className="row">
+              name={title}
+              live={current?.campaignId === j.campaignId}
+              when={j.openedAt ? `opened ${openedAgo(j.openedAt)}` : 'not opened yet'}
+              detail={
+                <>
+                  {j.displayName ? `Playing as ${j.displayName}` : 'No name set'}
+                  {j.claimed ? ' · character picked' : ''}
+                  {' · '}
+                  {j.lastLiveAt
+                    ? `last at the table ${new Date(j.lastLiveAt).toLocaleDateString()}`
+                    : 'not at the table yet'}
+                </>
+              }
+              // A joined campaign's picture is the GM's to choose; it shows the campaign glyph.
+              picture={<CardPicture name={title} src={null} glyph="campaign" />}
+              actions={
                 <button
                   type="button"
                   className="btn primary"
@@ -60,8 +59,9 @@ export function PlayingSection({ filter = '' }: { filter?: string }) {
                 >
                   {current?.campaignId === j.campaignId ? 'Back to console' : 'Open'}
                 </button>
-                <span className="spacer" />
-                {leaving === j.campaignId ? (
+              }
+              tools={
+                leaving === j.campaignId ? (
                   <InlineConfirm
                     name={title}
                     verb="Leave"
@@ -82,9 +82,9 @@ export function PlayingSection({ filter = '' }: { filter?: string }) {
                   >
                     <Icon name="door" />
                   </button>
-                )}
-              </div>
-            </div>
+                )
+              }
+            />
           );
         })}
       </div>
