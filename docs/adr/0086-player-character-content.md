@@ -1,6 +1,6 @@
 # ADR 0086 — Player Character Content: what a campaign's characters are built from
 
-**Status:** accepted, 2026-12-03 (Ian). Being built: what is built so far, and the order of work, are at the end.
+**Status:** accepted, 2026-12-03 (Ian). Built: what was built, and the order of work, are at the end.
 
 - **Builds on:** ADR 0060 and ADR 0067 (shared content, by book).
 - **Uses:** ADR 0085's content sets and rules check.
@@ -181,7 +181,7 @@ Like ADR 0060, this is a product boundary. The files are plain JSON and the app 
   - **The GM's side.** The table server holds offers in memory (at most 20, until answered or the table stops) and lists them in its status. Shared sources shows them under **Sent by players**, each to read, with **Accept** and **Decline**.
   - **Accept** saves a copy as the GM's homebrew (a new id, nothing pointing into the player's Library) and adds it to the campaign's shared homebrew, so every player has the same version and the GM can edit it. The player's own copy is untouched either way.
   - **Not told back.** The player sees "Sent to your GM"; an accepted record then arrives as shared content. No answer message is sent.
-- **Still to come:** "from <campaign>, no longer available" for a character that leaves the campaign (PLAYER-MODE), which also reads `from`: `DESIGN.md` §10 item 3.
+- **"From <campaign>, no longer available"** for a character that leaves the campaign (PLAYER-MODE), which also reads `from`: a linked row whose shared record is gone says so in place of its text, naming the character's `builtFor` campaign (or the book), and how to bring it back.
 
 ## Order of work (after ADR 0085's first three PRs)
 

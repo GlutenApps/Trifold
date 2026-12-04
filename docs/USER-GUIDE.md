@@ -272,6 +272,8 @@ Characters are cards, like campaigns: each has a picture, **Open**, **Export** (
 
 The campaign is now under **Playing** on the Campaigns page, with **Open** and **Leave**. If your Trifold and your GM's cannot play together, Join a campaign says which one needs an update instead of offering Join. A GM can also send you a **player pack** before the first session: **Join a campaign › From a file** opens it, with what your GM shares.
 
+Leaving a campaign, or your GM no longer sharing a book, leaves your characters as they are: every option keeps its name and every number stays. Opening a spell, feature or item that came from the campaign's shared content then says it is from that campaign and no longer available, in place of its text; rejoining, or importing your own copy of the book, brings the text back.
+
 ### The player console
 
 **Open** a campaign under Playing for the player console. Its tabs and tools work like a GM's console, arranged for a player:
