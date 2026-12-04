@@ -262,7 +262,7 @@ Spells, items and features that Trifold found in your compendium open to show th
 
 **Forms.** For a wild shape or any other transformation, add creatures under **Forms** on the character, or press **Pin as a form** (the paw) on a creature's page in the compendium while you are in a campaign. Each form is a tab on the Sheets tab, beside your character, to read; your HP and token stay your own.
 
-Characters are cards, like campaigns: each has a picture, **Open**, **Export** (an arrow rising out of a tray), **Duplicate** and **Delete**. Press the picture square to give the character a picture; the small **×** in its corner takes it off. **Duplicate** makes a copy named "… (copy)" with its own copy of the picture, linked to no joined campaign: handy for trying another build. **Export**, on the card or beside the character's name in its editor, saves it as a file with its picture inside, and **New character › Character file** reads one back, in this Library or another.
+Characters are cards, like campaigns: each has a picture, **Open**, **Export** (an arrow rising out of a tray), **Duplicate** and **Delete**. Press the picture square to give the character a picture; the small **×** in its corner takes it off. The same picture leads the character's sheet when you open it, beside the name, reading or editing, and can be changed there too. **Duplicate** makes a copy named "… (copy)" with its own copy of the picture, linked to no joined campaign: handy for trying another build. **Export**, on the card or beside the character's name in its editor, saves it as a file with its picture inside, and **New character › Character file** reads one back, in this Library or another.
 
 ### Joining a table
 
@@ -271,6 +271,8 @@ Characters are cards, like campaigns: each has a picture, **Open**, **Export** (
 3. Enter **Your name at the table** and press **Join**.
 
 The campaign is now under **Playing** on the Campaigns page, with **Open** and **Leave**. If your Trifold and your GM's cannot play together, Join a campaign says which one needs an update instead of offering Join. A GM can also send you a **player pack** before the first session: **Join a campaign › From a file** opens it, with what your GM shares.
+
+Leaving a campaign, or your GM no longer sharing a book, leaves your characters as they are: every option keeps its name and every number stays. Opening a spell, feature or item that came from the campaign's shared content then says it is from that campaign and no longer available, in place of its text; rejoining, or importing your own copy of the book, brings the text back.
 
 ### The player console
 
@@ -355,9 +357,9 @@ Settings is one page of sections, most used first.
 
 **Restore.** Open **Backups in this Library** to see the zips; each has a restore icon, and **Restore from file…** takes any backup zip, including one from your copy folder on a new computer. Restoring **replaces** the Library with the backup rather than merging; a zip of the current state is written first and kept for 30 days.
 
-**Campaign export.** The export icon on a campaign card opens its options. **State** is **As it is now** (everything, including a fight in progress) or **Fresh start** (keeps notes, maps, token positions, encounters and NPCs; resets HP, the dead and fights in progress). Tick **Party**, **Homebrew it uses** and **Console layout** as needed. Leaving the party out also leaves out the PCs' tokens on the maps, anything they summoned and their places in encounters, and puts away a fight in progress that a PC is in. Then **Export…** writes `<campaign name>.trifold-campaign`. Imported compendium sources and scene music are never included.
+**Campaign export.** The export icon on a campaign card opens its options. **State** is **As it is now** (everything, including a fight in progress) or **Fresh start** (keeps notes, maps, token positions, encounters and NPCs; resets HP, the dead and fights in progress). Tick **Party**, **Homebrew it uses** and **Console layout** as needed. Leaving the party out also leaves out the PCs' tokens on the maps, anything they summoned and their places in encounters, and puts away a fight in progress that a PC is in. Then **Export…** writes `<campaign name>.trifold-campaign`. The creature art of every creature the campaign uses goes with it, so its tokens look the same in the other Library. Imported compendium sources and scene music are never included.
 
-**Campaign import.** **Create campaign › Trifold campaign file › Choose Trifold file…** on the Campaigns page picks a `.trifold-campaign` file, shows what it holds and offers **Import**. It shows the Player Character Content the file carries, picked in advance, to keep or change, and names any book the campaign relies on that your Library does not have: one on its Only these books list, or one it shares with players. If the Library already has that campaign, choose **Replace…** (a backup is written first) or **Import as a copy**.
+**Campaign import.** **Create campaign › Trifold campaign file › Choose Trifold file…** on the Campaigns page picks a `.trifold-campaign` file, shows what it holds and offers **Import**. It shows the Player Character Content the file carries, picked in advance, to keep or change, and names any book the campaign relies on that your Library does not have: one on its Only these books list, or one it shares with players. If the Library already has that campaign, choose **Replace…** (a backup is written first) or **Import as a copy**. Creature art in the file is added where your Library has none for that creature; art you already have is kept.
 
 **Logs.** Trifold writes `trifold-<date>.log` in the Library's `logs` folder, or in the app's own data folder before a Library is open.
 

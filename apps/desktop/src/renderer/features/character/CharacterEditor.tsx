@@ -3,6 +3,7 @@ import { classLine } from '@trifold/rules';
 import type { Character } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { Icon } from '../shell/icons';
+import { CharacterPicture } from './CharacterPicture';
 import { ExternalForm } from './ExternalForm';
 import { FormsSection } from './Forms';
 import { SheetEditor } from './SheetEditor';
@@ -10,7 +11,7 @@ import { SheetView } from './SheetView';
 
 /**
  * One character in Library › Characters (ADR 0068): Back, Export and Delete in a bar above, then
- * a Trifold character's sheet, which Edit turns into its editing state and Done turns back
+ * its picture leading the header, then a Trifold character's sheet, which Edit turns into its editing state and Done turns back
  * (ADR 0084), or an External character's name, rules and table numbers. Every change is saved a
  * moment after it is made; leaving writes what is pending.
  */
@@ -83,6 +84,9 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
     wasKind.current = character.kind;
   }, [character.kind]);
 
+  // The picture leads the sheet's header, as it leads the character's card.
+  const picture = <CharacterPicture character={character} size="head" />;
+
   // Leaving the character writes what is pending.
   useEffect(() => () => void flush(id), [flush, id]);
 
@@ -93,29 +97,7 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
           <Icon name="left" />
           Characters
         </button>
-        {character.kind === 'external' ? (
-          <>
-            <input
-              type="text"
-              className="grow character-name"
-              aria-label="Character name"
-              maxLength={80}
-              value={character.name}
-              onChange={(e) => change(id, { name: e.target.value })}
-            />
-            <select
-              aria-label="Rules"
-              value={character.edition}
-              title="The rules this character is played under"
-              onChange={(e) => change(id, { edition: e.target.value as Character['edition'] })}
-            >
-              <option value="2024">2024 rules</option>
-              <option value="2014">Legacy rules</option>
-            </select>
-          </>
-        ) : (
-          <span className="grow" />
-        )}
+        <span className="grow" />
         <span className="icon-toolbar">
           <button
             type="button"
@@ -152,12 +134,33 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
       )}
       {character.kind === 'external' || !sheet ? (
         <>
+          <div className="character-id-row">
+            {picture}
+            <input
+              type="text"
+              className="grow character-name"
+              aria-label="Character name"
+              maxLength={80}
+              value={character.name}
+              onChange={(e) => change(id, { name: e.target.value })}
+            />
+            <select
+              aria-label="Rules"
+              value={character.edition}
+              title="The rules this character is played under"
+              onChange={(e) => change(id, { edition: e.target.value as Character['edition'] })}
+            >
+              <option value="2024">2024 rules</option>
+              <option value="2014">Legacy rules</option>
+            </select>
+          </div>
           <ExternalForm character={character} />
           <FormsSection character={character} />
         </>
       ) : editing ? (
         <SheetEditor
           character={character}
+          picture={picture}
           onDone={() => {
             setEditing(false);
             void flush(id);
@@ -166,6 +169,7 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
       ) : (
         <SheetView
           character={character}
+          picture={picture}
           onEdit={() => setEditing(true)}
           // Resources (ADR 0074) are tracked here too: pips, rests and slots save the sheet.
           resources={{ onChange: (next) => change(id, { sheet: next }) }}

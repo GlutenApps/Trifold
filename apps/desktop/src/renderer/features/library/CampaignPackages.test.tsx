@@ -47,6 +47,7 @@ describe('Export campaign (ADR 0015)', () => {
       pcs: 2,
       homebrew: 7,
       importedRecords: 23,
+      art: 4,
     });
     vi.mocked(window.trifold.campaigns.exportTo).mockResolvedValue(
       'D:\\Sunken Keep.trifold-campaign',
@@ -56,6 +57,9 @@ describe('Export campaign (ADR 0015)', () => {
     expect(await screen.findByText('Homebrew it uses (7 records)')).toBeInTheDocument();
     expect(screen.getByTestId('export-imported-note')).toHaveTextContent(
       '23 records from imported sources are not included',
+    );
+    expect(screen.getByTestId('export-art-note')).toHaveTextContent(
+      '4 creature pictures from Creature art go with it',
     );
 
     await user.click(screen.getByRole('radio', { name: 'Fresh start' }));
@@ -81,6 +85,7 @@ describe('Import campaign (ADR 0015)', () => {
       mode: 'new',
       homebrewAdded: 3,
       homebrewKept: 0,
+      artAdded: 2,
       unresolved: 23,
       safety: null,
     });
@@ -100,7 +105,7 @@ describe('Import campaign (ADR 0015)', () => {
       ),
     );
     expect(await screen.findByTestId('campaign-package-result')).toHaveTextContent(
-      'Imported Sunken Keep · 3 homebrew records added · 23 records this Library does not have',
+      'Imported Sunken Keep · 3 homebrew records added · 2 creature pictures added · 23 records this Library does not have',
     );
   });
 
@@ -112,6 +117,7 @@ describe('Import campaign (ADR 0015)', () => {
       mode: 'replace',
       homebrewAdded: 0,
       homebrewKept: 1,
+      artAdded: 0,
       unresolved: 0,
       safety: '2026-11-07-120000-pre-restore.zip',
     });
@@ -188,6 +194,7 @@ describe('Player Character Content on import (ADR 0086)', () => {
       mode: 'new',
       homebrewAdded: 0,
       homebrewKept: 0,
+      artAdded: 0,
       unresolved: 0,
       safety: null,
     });

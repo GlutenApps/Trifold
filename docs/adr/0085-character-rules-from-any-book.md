@@ -1,6 +1,6 @@
 # ADR 0085 — Character rules from any book: class definitions, the build log and the rules check
 
-**Status:** accepted, 2026-12-03 (Ian). Built, items 1 to 6, apart from item 4c's max HP worked out from the log and the check on the number of ASIs or feats; the order of work is at the end. Amends `docs/BUILDER.md` ("Not in the first version": imported classes and multiclassing) and ADR 0073 (an imported sheet has no `build`, so no Level up, and Update from PDF drops `build`). Which books a character may use is ADR 0086.
+**Status:** accepted, 2026-12-03 (Ian). Built, items 1 to 6, apart from item 4c's max HP worked out from the log and the check on the number of ASIs or feats (`DESIGN.md` §10 item 4); the order of work is at the end. Amends `docs/BUILDER.md` ("Not in the first version": imported classes and multiclassing) and ADR 0073 (an imported sheet has no `build`, so no Level up, and Update from PDF drops `build`). Which books a character may use is ADR 0086.
 
 ## Context
 

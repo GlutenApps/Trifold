@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  libraryUrl,
-  type CampaignSummary,
-  type JoinedSummary,
-  type PdfSheetPreview,
-} from '@trifold/api';
+import { type CampaignSummary, type JoinedSummary, type PdfSheetPreview } from '@trifold/api';
 import {
   FILTER_FROM,
   classLine,
@@ -18,8 +13,9 @@ import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { Icon } from '../shell/icons';
 import { ChoiceRows, ChoiceTiles, Step, type Tile } from '../shell/Steps';
-import { CardPicture, LibraryCard } from '../library/LibraryCard';
+import { LibraryCard } from '../library/LibraryCard';
 import { CharacterEditor, DeleteCharacterConfirm } from './CharacterEditor';
+import { CharacterPicture } from './CharacterPicture';
 import { GuidedBuilder } from './builder/GuidedBuilder';
 import { GuidedBuilder2014 } from './builder/GuidedBuilder2014';
 import { PdfImport } from './PdfImport';
@@ -489,7 +485,6 @@ export function CharactersPage() {
   const exportFile = useCharacterStore((s) => s.exportFile);
   const duplicate = useCharacterStore((s) => s.duplicate);
   const remove = useCharacterStore((s) => s.remove);
-  const setPortrait = useCharacterStore((s) => s.setPortrait);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   /** Where the last export from a card went, by character. */
@@ -568,15 +563,7 @@ export function CharactersPage() {
                     <span className="badge">{c.edition === '2014' ? 'Legacy' : '2024'}</span>
                   </>
                 }
-                picture={
-                  <CardPicture
-                    name={c.name}
-                    src={c.portrait ? libraryUrl(c.portrait) : null}
-                    glyph="person"
-                    onChoose={() => void setPortrait(c.id)}
-                    onRemove={() => void setPortrait(c.id, true)}
-                  />
-                }
+                picture={<CharacterPicture character={c} />}
                 actions={
                   <button
                     type="button"
