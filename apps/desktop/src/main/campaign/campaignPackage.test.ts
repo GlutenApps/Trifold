@@ -207,6 +207,7 @@ describe('CampaignPackager', () => {
       pcs: 1,
       homebrew: 1,
       importedRecords: 1,
+      art: 0,
     });
     expect((await a.packager.preview(campaignId, options({ party: false }))).pcs).toBe(0);
   });
@@ -394,6 +395,69 @@ describe('CampaignPackager', () => {
       sourceId: `campaign:${copy.campaign.slug}`,
     });
     expect((await creatures.list()).map((r) => r.id)).toEqual([grik.id]);
+  });
+
+  it('duplicates a campaign in its Library, without what ties it to players', async () => {
+    const slug = await a.campaigns.slugFor(campaignId);
+    const [pc] = (await a.campaigns.bundleOf(slug)).pcs;
+    await a.campaigns.savePc({
+      ...pc!,
+      approvals: [{ id: 'hp.40.30', answer: 'approved', at: nowIso() }],
+    });
+    await writeFile(join(a.root, 'campaigns', slug, 'players.json'), '{"devices":[]}');
+
+    const result = await a.packager.duplicate(campaignId);
+    expect(result.mode).toBe('copy');
+    expect(result.campaign).toMatchObject({ name: 'Sunken Keep (copy)' });
+    expect(result.campaign.id).not.toBe(campaignId);
+    expect(result.campaign.slug).not.toBe(slug);
+    const copy = await a.campaigns.bundleOf(result.campaign.slug);
+    expect(copy.pcs[0]).toMatchObject({ name: 'Thora', currentHp: 9 });
+    expect(copy.pcs[0]!.id).not.toBe('PC1');
+    expect(copy.pcs[0]).not.toHaveProperty('approvals');
+    expect(copy.encounters[0]).toMatchObject({ name: 'Bridge ambush' });
+    const dir = join(a.root, 'campaigns', result.campaign.slug);
+    expect(await readFile(join(dir, 'images', 'bridge.png'), 'utf8')).toBe('png-bridge');
+    expect(await readFile(join(dir, 'tokens', 'thora.png'), 'utf8')).toBe('png-thora');
+    await expect(readFile(join(dir, 'players.json'), 'utf8')).rejects.toThrow();
+    // The original is as it was.
+    const original = await a.campaigns.bundleOf(slug);
+    expect(original.campaign.name).toBe('Sunken Keep');
+    expect(original.pcs[0]).toMatchObject({ id: 'PC1', approvals: [{ id: 'hp.40.30' }] });
+    expect((await a.campaigns.list()).map((c) => c.name).sort()).toEqual([
+      'Sunken Keep',
+      'Sunken Keep (copy)',
+    ]);
+  });
+
+  it('carries the creature art of the creatures the campaign uses, and keeps a Library’s own (ADR 0033)', async () => {
+    await a.store.writeBytes(`art/monster/${goblin.key}.png`, Buffer.from('png-goblin'));
+    await a.store.writeBytes('art/monster/owlbear.png', Buffer.from('png-owlbear'));
+    expect((await a.packager.preview(campaignId, options())).art).toBe(1);
+    const file = join(out, 'keep.trifold-campaign');
+    await a.packager.exportTo(campaignId, options(), file);
+    const { names } = await import('../backups').then((m) => m.readZipSummary(file));
+    // The goblin is in an encounter; nothing names the owlbear.
+    expect(names.filter((n) => n.startsWith('art/'))).toEqual([`art/monster/${goblin.key}.png`]);
+
+    const result = await b.packager.importFrom(file, 'new');
+    expect(result.artAdded).toBe(1);
+    expect(await readFile(join(b.root, 'art', 'monster', `${goblin.key}.png`), 'utf8')).toBe(
+      'png-goblin',
+    );
+
+    // A Library with its own art for the creature keeps it.
+    const c = await library();
+    try {
+      await c.store.writeBytes(`art/monster/${goblin.key}.png`, Buffer.from('png-ours'));
+      const again = await c.packager.importFrom(file, 'new');
+      expect(again.artAdded).toBe(0);
+      expect(await readFile(join(c.root, 'art', 'monster', `${goblin.key}.png`), 'utf8')).toBe(
+        'png-ours',
+      );
+    } finally {
+      await rm(c.root, { recursive: true, force: true });
+    }
   });
 
   it('keeps the Library’s own homebrew when an import carries a different version', async () => {

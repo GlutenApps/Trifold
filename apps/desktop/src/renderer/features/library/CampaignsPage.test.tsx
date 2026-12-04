@@ -81,6 +81,25 @@ describe('CampaignsPage cards', () => {
     await user.click(exporting);
     expect(exporting).toHaveAttribute('aria-expanded', 'true');
   });
+
+  it('duplicates from the card, and the copy joins the list', async () => {
+    const user = userEvent.setup();
+    const copy = { ...summary, id: 'c2', slug: 'sunken-keep-2', name: 'Sunken Keep (copy)' };
+    vi.mocked(window.trifold.campaigns.duplicate).mockResolvedValueOnce(copy);
+    window.trifold.campaigns.list = vi.fn(async () => [summary, copy]);
+    render(<CampaignsPage />);
+    await user.click(screen.getByRole('button', { name: 'Duplicate Sunken Keep' }));
+    expect(window.trifold.campaigns.duplicate).toHaveBeenCalledWith('c1');
+    expect(await screen.findByText('Sunken Keep (copy)')).toBeInTheDocument();
+  });
+
+  it('says why a duplicate failed', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.trifold.campaigns.duplicate).mockRejectedValueOnce(new Error('Disk full'));
+    render(<CampaignsPage />);
+    await user.click(screen.getByRole('button', { name: 'Duplicate Sunken Keep' }));
+    expect(await screen.findByText(/Disk full/)).toBeInTheDocument();
+  });
 });
 
 describe('CampaignsPage create', () => {

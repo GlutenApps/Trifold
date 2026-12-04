@@ -359,11 +359,14 @@ export function installBridgeMock(): TrifoldBridge {
       importXml: vi.fn(async () => {
         throw new Error('not mocked');
       }),
-      exportPreview: vi.fn(async () => ({ pcs: 0, homebrew: 0, importedRecords: 0 })),
+      exportPreview: vi.fn(async () => ({ pcs: 0, homebrew: 0, importedRecords: 0, art: 0 })),
       exportTo: vi.fn(async () => null),
       exportForPlayers: vi.fn(async () => null),
       choosePackage: vi.fn(async () => null),
       importPackage: vi.fn(async () => {
+        throw new Error('not mocked');
+      }),
+      duplicate: vi.fn(async () => {
         throw new Error('not mocked');
       }),
       sample: vi.fn(async () => ({ available: false, present: false, name: null })),

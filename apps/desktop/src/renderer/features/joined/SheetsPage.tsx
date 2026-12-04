@@ -8,6 +8,7 @@ import { Icon } from '../shell/icons';
 import { ExternalForm } from '../character/ExternalForm';
 import { SheetView } from '../character/SheetView';
 import { SheetEditor } from '../character/SheetEditor';
+import { CharacterPicture } from '../character/CharacterPicture';
 import { GuidedBuilder } from '../character/builder/GuidedBuilder';
 import { GuidedBuilder2014 } from '../character/builder/GuidedBuilder2014';
 import { PdfImport } from '../character/PdfImport';
@@ -287,6 +288,7 @@ export function SheetsPage() {
         editing && character.kind === 'trifold' && character.sheet ? (
           <SheetEditor
             character={character}
+            picture={<CharacterPicture character={character} size="head" />}
             onDone={() => {
               setEditing(false);
               void flush(character.id);
@@ -295,6 +297,7 @@ export function SheetsPage() {
         ) : editing ? (
           <div className="sheets-editing" data-testid="sheet-editing">
             <div className="row character-head">
+              <CharacterPicture character={character} size="head" />
               <input
                 type="text"
                 className="grow character-name"
@@ -313,6 +316,7 @@ export function SheetsPage() {
         ) : (
           <SheetView
             character={character}
+            picture={<CharacterPicture character={character} size="head" />}
             onEdit={() => setEditing(true)}
             live={view && me ? <LiveStatus creature={me} /> : undefined}
             tableHp={view && me?.hp ? { max: me.hp.max } : undefined}

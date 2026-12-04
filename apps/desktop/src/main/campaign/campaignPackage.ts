@@ -1,4 +1,5 @@
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, join, posix } from 'node:path';
 import { ulid } from 'ulid';
 import yauzl from 'yauzl';
@@ -39,12 +40,14 @@ import {
   Note,
   NPC,
   PCCard,
+  RecordKind,
   Scene,
   ShellLayout,
   type FileKind,
   type RecordRef,
 } from '@trifold/schema';
 import { parseManifest, readZipSummary, type BackupService } from '../backups';
+import { ART_KEY, creatureArtPath } from '../artPaths';
 import { writeFileAtomic } from '../library/atomicWrite';
 import type { LibraryStore } from '../library/LibraryStore';
 import { errorMessage, type Logger } from '../log';
@@ -156,7 +159,26 @@ export class CampaignPackager {
       pcs: prepared.pcs.length,
       homebrew: homebrewIdsIn(prepared).length,
       importedRecords: importedSourceRefs(prepared).length,
+      art: (await this.artOf(prepared)).length,
     };
+  }
+
+  /**
+   * Creature art (ADR 0033) the campaign uses: the Library-wide picture of every creature it
+   * names, by key, whatever its source. Paths in the Library, which are also their paths in the
+   * export.
+   */
+  private async artOf(prepared: CampaignParts): Promise<string[]> {
+    const keys = new Set(recordRefsIn(prepared).map((r) => r.key));
+    const out: string[] = [];
+    for (const key of keys) {
+      if (!ART_KEY.test(key)) continue;
+      for (const kind of RecordKind.options) {
+        const path = creatureArtPath(kind, key);
+        if (await isFile(this.deps.store.resolvePath(path))) out.push(path);
+      }
+    }
+    return out;
   }
 
   /** The books a campaign shares, named as this Library names them (else by key). */
@@ -200,6 +222,11 @@ export class CampaignPackager {
         json(`homebrew/${homebrewFile(id)}`, record);
         homebrew += 1;
       }
+    }
+
+    // Creature art goes with the campaign, so its tokens look the same in the other Library.
+    for (const path of await this.artOf(prepared)) {
+      addFileLazily(zip, this.deps.store.resolvePath(path), path);
     }
 
     const layout = options.layout ? this.deps.store.getSettings().workspace.consoles[slug] : null;
@@ -299,7 +326,35 @@ export class CampaignPackager {
     return { ...base, manifest, existing, problem: null };
   }
 
-  async importFrom(path: string, requested: CampaignPackageMode): Promise<CampaignPackageResult> {
+  /**
+   * Duplicate (DESIGN.md §10 item 5): the campaign copied within this Library, as Import as a
+   * copy makes one from its own export: new ids and its own folder, named "… (copy)", with its
+   * pictures, creatures and console layout. What ties it to players stays behind: devices and
+   * claims (`players.json`, which an export never carries), and each PC's shared sheet with the
+   * GM's answers to it.
+   */
+  async duplicate(campaignId: string): Promise<CampaignPackageResult> {
+    const dir = await mkdtemp(join(tmpdir(), 'trifold-duplicate-'));
+    try {
+      const file = join(dir, 'campaign.trifold-campaign');
+      const options = CampaignExportOptions.parse({
+        state: 'asIs',
+        party: true,
+        homebrew: false,
+        layout: true,
+      });
+      await this.exportTo(campaignId, options, file);
+      return await this.importFrom(file, 'copy', { duplicate: true });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  async importFrom(
+    path: string,
+    requested: CampaignPackageMode,
+    opts: { duplicate?: boolean } = {},
+  ): Promise<CampaignPackageResult> {
     const checked = await this.inspect(path);
     if (checked.problem) throw new Error(checked.problem);
     const existing = checked.existing;
@@ -372,6 +427,13 @@ export class CampaignPackager {
       }
       slug = await this.deps.campaigns.freeSlug(parts.campaign.name);
     }
+    if (opts.duplicate) {
+      // A duplicate starts with no players: their shared sheets and the answers to them stay.
+      parts = {
+        ...parts,
+        pcs: parts.pcs.map(({ playerSheet: _sheet, approvals: _answers, ...pc }) => pc),
+      };
+    }
     parts = { ...parts, campaign: { ...parts.campaign, slug } };
     // References to the creatures follow the campaign to its folder's source id.
     const newSource = campaignSourceId(slug);
@@ -415,6 +477,19 @@ export class CampaignPackager {
       homebrewAdded += 1;
     }
 
+    // Creature art (ADR 0033): added where this Library has none; its own art is kept.
+    let artAdded = 0;
+    for (const [name, data] of files) {
+      const match = /^art\/([a-z]+)\/([^/]+)\.png$/.exec(name);
+      if (!match) continue;
+      const kind = RecordKind.safeParse(match[1]);
+      if (!kind.success || !ART_KEY.test(match[2]!)) continue;
+      const path = creatureArtPath(kind.data, match[2]!);
+      if (await isFile(store.resolvePath(path))) continue;
+      await store.writeBytes(path, data);
+      artAdded += 1;
+    }
+
     if (files.has(LAYOUT)) {
       // A layout is not a versioned file of its own: it is validated as part of library.json.
       let layout: ShellLayout | null = null;
@@ -445,9 +520,9 @@ export class CampaignPackager {
     const summary = (await this.deps.campaigns.list()).find((c) => c.id === parts.campaign.id);
     if (!summary) throw new Error('The imported campaign could not be read back');
     logger.info(
-      `campaign "${summary.name}" imported (${mode}) into ${dir}: ${homebrewAdded} homebrew added, ${homebrewKept} kept, ${unresolved} unresolved`,
+      `campaign "${summary.name}" ${opts.duplicate ? 'duplicated' : `imported (${mode})`} into ${dir}: ${homebrewAdded} homebrew added, ${homebrewKept} kept, ${artAdded} creature art added, ${unresolved} unresolved`,
     );
-    return { campaign: summary, mode, homebrewAdded, homebrewKept, unresolved, safety };
+    return { campaign: summary, mode, homebrewAdded, homebrewKept, artAdded, unresolved, safety };
   }
 }
 
@@ -462,4 +537,12 @@ function swapStrings<T>(value: T, map: ReadonlyMap<string, string>): T {
     return v;
   };
   return swap(value) as T;
+}
+
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
 }

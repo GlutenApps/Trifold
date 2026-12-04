@@ -897,6 +897,8 @@ export interface CampaignExportPreview {
   homebrew: number;
   /** Records from sources the DM imported: referenced, never bundled. */
   importedRecords: number;
+  /** Creature art (ADR 0033) of the creatures the campaign uses, which goes with it. */
+  art: number;
 }
 
 /** A `.trifold-campaign` file picked for import, read before anything is written. */
@@ -920,6 +922,8 @@ export interface CampaignPackageResult {
   homebrewAdded: number;
   /** Homebrew already in this Library with different content; the Library's version was kept. */
   homebrewKept: number;
+  /** Creature art (ADR 0033) this Library had none of; art it already had was kept. */
+  artAdded: number;
   /** Records the campaign refers to that this Library does not have. */
   unresolved: number;
   /** The backup written before a Replace. */
@@ -1402,6 +1406,11 @@ export interface TrifoldApi {
       mode: CampaignPackageMode,
       options?: CampaignStartOptions,
     ): Promise<CampaignPackageResult>;
+    /**
+     * Duplicate (DESIGN.md §10 item 5): copies a campaign in this Library under new ids, named
+     * "… (copy)", without its players' devices, claims and shared sheets.
+     */
+    duplicate(campaignId: string): Promise<CampaignSummary>;
     /** Whether this build has the sample campaign and whether this Library has it (ADR 0016). */
     sample(): Promise<SampleCampaignStatus>;
     /**
@@ -1812,6 +1821,7 @@ export const API_METHODS = {
     'exportForPlayers',
     'choosePackage',
     'importPackage',
+    'duplicate',
     'sample',
     'addSample',
   ],

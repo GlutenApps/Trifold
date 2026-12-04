@@ -252,7 +252,7 @@ Spell, item, feat, species, background, class, condition and rule records keep t
 
 ### 6.3 Campaign management
 
-- The Library's Campaigns page lists campaigns; one is open at a time. The Campaign tab has five sub-tabs: **Party**, **NPCs**, **Companions**, **Notes** and **Sessions**.
+- The Library's Campaigns page lists campaigns; one is open at a time. **Duplicate** on a campaign card copies it in the Library under new ids and its own folder, named "… (copy)", with its pictures, creatures and console layout, and without what ties it to players: devices and claims (`players.json`) and each PC's shared sheet with the GM's answers to it. It is Import as a copy of the campaign's own export, done in one step. The Campaign tab has five sub-tabs: **Party**, **NPCs**, **Companions**, **Notes** and **Sessions**.
 - **Notes** are a tree of folders beside the open note (ADR 0010): find in notes (a phrase, with snippets that open the note at that hit), new note (blank or from a template), new folder, collapse, and drag to reorder or into a folder. The open note is formatted text, stored as markdown, and saves itself as it is edited. A narrow panel shows the list or the note, not both. Global search finds every note that names something (§6.9).
 - **NPCs** can wrap a stat block (any monster record) and carry a portrait, role, location and notes. A named NPC carries HP and whether it lives from fight to fight. Any creature in an encounter or a running fight can become one with **Track as NPC**, and the NPCs tab shows carried HP with Restore (ADR 0012).
 - **PC and NPC forms** use the homebrew editors' titled sections, shown in place of the tab's list. A short **Required** section comes first: Name, Max HP and AC for a PC (empty until typed; Save waits for all three), Name for an NPC. The rest are **Optional** sections, folded on a new card and open on edit when they hold something: for a PC *Basics* (player, class, level, initiative bonus, speed), *Senses* (passive Perception, Insight, Investigation), *Combat* (spell save DC, saving throws, and current and temp HP when editing) and *Notes*; for an NPC *Basics* (role, location, alive), *Stat block* (a compendium creature, found by name) and *Notes*. A new form has **Save and add another**, the quick way to enter a party. Every row has Edit and Delete.
@@ -368,7 +368,7 @@ An **Audio source** toggle at the top of the Music tool chooses "This computer" 
   - **Set art…** on a map token asks **This token** or **Every <name>**. This token copies the image into the campaign for that one token. Every copy saves the art for the creature: compendium creatures in the Library's `art/` folder, shared by every campaign; PCs and NPCs in their campaign's `tokens/` folder. It shows on every token of that creature, existing or placed later, and on its compendium page, PC card or NPC. A token's own art wins over its creature's, and custom art wins over generated tokens. Remove goes back to the generated token.
   - **Library › Images** lists everything that can be a token: compendium creatures (homebrew included) and every campaign's PCs and NPCs. Search, filters for **needs art**, type, source and campaign; add, replace or remove art per row. **Add from folder** matches files to rows by file name (case-insensitive, punctuation stripped, edition tags ignored) and lists matches and misses before applying. Items, spells and other kinds have no art.
   - **Size.** Every image added this way is shrunk to fit 512 × 512 and saved as PNG (transparency kept); the original is not kept, so backups stay small (about 150–400 KB an image).
-  - Campaign export carries PC, NPC and token art from the campaign's `tokens/` folder, but not the Library's creature art **(not built)**.
+  - Campaign export carries PC, NPC and token art from the campaign's `tokens/` folder, and the Library's creature art for every creature the campaign names (in its encounters, NPCs, scenes and campaign creatures), at the same `art/<kind>/<key>.png` path. Import adds the art a Library has none of and keeps the art it has.
 
 ### 6.9 Global search and deep links
 
@@ -512,40 +512,52 @@ Around that core the app also has the console shell with layouts, global search 
 - **Beta:** Windows only, on itch.io, once the Windows build is code-signed. Mac testers stay on GitHub Releases.
 - **1.0:** macOS notarization (Developer ID, hardened runtime) and a public Mac release.
 
-### Beta
+### What comes next
 
-The beta's list, in priority order, with each item's state:
+One list, in the order it is built (ADR 0087, set by Ian on 2026-12-04). It replaces the beta table and the Later list (ADR 0029); new ideas join it at the end of group 3 or in group 5 until they are ordered. Sizes are rough: S a day or so, M a few days, L a week or more.
 
-| #   | Item                                                                     | State                                        |
-| --- | ------------------------------------------------------------------------ | -------------------------------------------- |
-| 1   | Windows code signing, so SmartScreen stops warning (`RELEASING.md`)      | Next                                         |
-| 2   | Opt-in update check, in-app updates on Windows (ADR 0034, ADR 0045)      | Built                                        |
-| 3   | Edit a creature where it is and choose at Save (§6.2, ADR 0035)          | Built                                        |
-| 4   | Replace references (§6.2)                                                | Built                                        |
-| 5   | Per-campaign sources (§6.1, ADR 0036)                                    | Built                                        |
-| 6   | Encounter assistant (§6.4)                                               | On hold, to see whether quick scale is enough |
-| 7   | Fog of war, shapes (§6.5)                                                | Built                                        |
-| 8   | CR scaler (§6.2, ADR 0038)                                               | Built                                        |
-| 9   | Movement ruler (§6.5)                                                    | Built                                        |
-| 10  | Session log (§6.3, ADR 0040)                                             | Built                                        |
-| 11  | Rules in the compendium (§6.7, ADR 0041)                                 | Built, without the 2024 Rules Glossary       |
-| 12  | Creature art (§6.8, ADR 0033)                                            | Built; campaign export leaves it out         |
-| 13  | XML export of homebrew or any source (§6.2, `DATA-FORMATS.md` §2.15)    | Planned                                      |
-| 14  | Player connector (§6.5, ADR 0043, `PLAYER-CONNECTOR.md`)                 | Built                                        |
-| 15  | Player mode (§6.10, `PLAYER-MODE.md`)                                    | Built behind a flag; acceptance on two computers next |
+Built from the beta list: the opt-in update check and in-app updates on Windows, editing a creature where it is, replace references, per-campaign sources, fog of war (shapes), the CR scaler, the movement ruler, the session log, rules in the compendium, creature art, the player connector and player mode.
 
-### Later
+**1. Finish what is half done**
 
-May come after the beta; new ideas land here first. Not in priority order.
+1. **The picture in the character editor.** A character's picture is set and shown on its card (Library › Characters); the editor's bar shows it too, and can change it. S
+2. **Creature art in campaign export** (§6.8, ADR 0033). An exported campaign leaves its creatures' art out today; it goes in the file and comes back on import. S–M
+3. **"No longer available"** for a character that leaves a campaign (ADR 0086, `PLAYER-MODE.md` A character that leaves the campaign): a shared option that is gone shows its name and "from <campaign>, no longer available". S
+4. **Max HP from the build log, and the count of ASIs or feats in the rules check** (ADR 0085 item 4c). M
+5. **Duplicating a campaign**: a **Duplicate** icon on a campaign card, as characters have, that copies the campaign folder under a new id and name ("… (copy)"), its pictures included, and leaves out what ties it to players: claims, joined players and the table's links. Asked for by Ian, 2026-12-04, alongside character Duplicate (built). M
 
-- Fog of war with a freehand brush and soft edges.
-- Subclass editors (subclasses need a data model first).
-- Hex grids.
-- Optional open third-party content (§6.1), each document's license checked and shipped with its notices.
-- Archiving campaigns: an **Archive** action on a campaign card (running or playing) that takes a finished campaign out of the Campaigns page and the top bar's switcher until **Show archived** brings it back. Nothing is deleted. Recent-first order, the switcher's five most recent and the filter (built) cover most Libraries; this is for one with dozens of campaigns.
-- Duplicating a campaign: a **Duplicate** icon on a campaign card, as characters have, that copies the campaign folder under a new id and name ("… (copy)"), its pictures included, and leaves out what ties it to players: claims, joined players and the table's links. Asked for by Ian, 2026-12-04, alongside character Duplicate (built).
+**2. Before the public beta** (mostly decisions; alongside group 1)
 
-Ambience and effects layers, stingers and ducking, `[[links]]` between notes, drag-and-drop art on records, and pre-filling PCs from an online character service are out of scope (ADR 0029). Importing a player's exported PDF sheet left this list: it is built with player characters (ADR 0073).
+6. **Windows code signing**, so SmartScreen stops warning (`RELEASING.md`). Waits on the decision about the licence and the signing service.
+7. **A legal review** of sharing a GM's imported, non-SRD books with players (`PLAYER-MODE.md` Open questions).
+8. **A beta release** with the Library UI pass, so testers' feedback can reorder groups 3 and 4.
+
+**3. Features**
+
+9. **XML export of homebrew or any source** (§6.2, `DATA-FORMATS.md` §2.15). M
+10. **Table rolls in both consoles**: a dedicated place to show them rather than only the roll log, and a GM-only setting (`PLAYER-MODE.md` Table rolls). M
+11. **Private handouts or messages** between the GM and one player (`PLAYER-MODE.md` schedule item 15). M
+12. **A player's own token art**, from their character's picture (`PLAYER-MODE.md` schedule item 15). S–M
+13. **Archiving campaigns**: an **Archive** action on a campaign card (running or playing) that takes a finished campaign out of the Campaigns page and the top bar's switcher until **Show archived** brings it back. Nothing is deleted. Recent-first order, the switcher's five most recent and the filter (built) cover most Libraries; this is for one with dozens of campaigns. S–M
+
+**4. When what they need arrives** (a file, a report or a machine)
+
+14. **The Fight Club GM export** checked against a real file (§11, `DATA-FORMATS.md` §3.3).
+15. **The 2024 encounter budget and CR tables** checked against the published rules (§7.4, §11).
+16. **Mixed-DPI displays for the player window on macOS**, checked by hand (§11, ADR 0006).
+17. **Manual PDF field matching**, if real sheets fail to import (`PLAYER-MODE.md` schedule item 14). M
+18. **The encounter assistant** (§6.4), if quick scale turns out not to be enough.
+
+**5. Large, and later**
+
+19. **The 2024 Rules Glossary** in the compendium. The SRD 5.2.1 has it; the snapshot it is fetched from does not, so it needs its own build-time step (ADR 0041). M–L
+20. **Fog of war with a freehand brush and soft edges.** M–L
+21. **Hex grids.** L
+22. **Subclass editors** (subclasses need a data model first). L
+23. **Optional open third-party content** (§6.1), each document's license checked and shipped with its notices. L
+24. **Remote play** (`PLAYER-MODE.md` Part 4, paused): off-site players over peer-to-peer connections, with its own ADR and the open questions there settled first. XL
+
+Ambience and effects layers, stingers and ducking, `[[links]]` between notes, drag-and-drop art on records, and pre-filling PCs from an online character service are out of scope (ADR 0029). Importing a player’s exported PDF sheet, once in Later, is built with player characters (ADR 0073).
 
 ---
 

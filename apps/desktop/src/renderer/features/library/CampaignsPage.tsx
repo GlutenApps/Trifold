@@ -314,6 +314,7 @@ export function CampaignsPage() {
   const importXml = useCampaignStore((s) => s.importXml);
   const importing = useCampaignStore((s) => s.importing);
   const setCover = useCampaignStore((s) => s.setCover);
+  const duplicate = useCampaignStore((s) => s.duplicate);
   const lastImport = useCampaignStore((s) => s.lastImport);
   const error = useCampaignStore((s) => s.error);
   const clearError = useCampaignStore((s) => s.clearError);
@@ -482,6 +483,15 @@ export function CampaignsPage() {
                       onClick={() => setExporting(exporting === c.id ? null : c.id)}
                     >
                       <Icon name="export" />
+                    </button>
+                    <button
+                      type="button"
+                      className="chrome-btn"
+                      title="Duplicate: a copy without its players"
+                      aria-label={`Duplicate ${c.name}`}
+                      onClick={() => void duplicate(c.id)}
+                    >
+                      <Icon name="duplicate" />
                     </button>
                     {deleting !== c.id && (
                       <button
