@@ -5,13 +5,21 @@ import type { BookSummary, CampaignBundle, SourceSummary } from '@trifold/api';
 import type { CompendiumRecord } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
+import { useTableStore } from '../../stores/tableStore';
 import {
+  asOwnHomebrew,
   canShareRecord,
   madeFromUserContent,
   playerFacingCount,
+  SendToGm,
   SharedTab,
   ShareToggle,
 } from './SharedTab';
+
+const table = vi.hoisted(() => ({
+  current: null as null | { conn: { link: string; send: unknown } },
+}));
+vi.mock('../joined/PlayerTable', () => ({ usePlayerTableIfAny: () => table.current }));
 
 const source = (id: string, extra: Partial<SourceSummary> = {}): SourceSummary =>
   ({
@@ -220,5 +228,116 @@ describe('ShareToggle', () => {
     useCampaignStore.setState({ current: null });
     render(<ShareToggle record={lantern} />);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+/** A player's homebrew feat, made up for the test. */
+const wick = {
+  schemaVersion: 1,
+  id: 'homebrew:feat:01PLAYER',
+  kind: 'feat',
+  key: 'wick of sam',
+  name: 'Wick of Sam',
+  displayName: 'Wick of Sam',
+  sourceId: 'homebrew',
+  sourceBook: 'Homebrew',
+  edition: '2024',
+  tags: [],
+  basedOn: { recordId: 'x1', sourceId: 'S1' },
+  data: {
+    prerequisite: '',
+    text: 'A light that never gutters.',
+    rolls: [],
+    modifiers: [],
+    extra: {},
+  },
+} as unknown as CompendiumRecord;
+
+describe('Send to your GM (ADR 0086)', () => {
+  beforeEach(() => {
+    table.current = null;
+    useSourcesStore.setState({ sources: [] });
+  });
+
+  it('sends a homebrew record from a player’s Trifold at the table, once', async () => {
+    const user = userEvent.setup();
+    const send = vi.fn();
+    table.current = { conn: { link: 'open', send } };
+    render(<SendToGm record={wick} />);
+    await user.click(screen.getByRole('button', { name: 'Send to your GM' }));
+    expect(send).toHaveBeenCalledWith({ type: 'homebrewOffer', record: wick });
+    expect(screen.getByRole('status')).toHaveTextContent('Sent to your GM');
+  });
+
+  it('asks first for one made from a book marked as user content', async () => {
+    const user = userEvent.setup();
+    const send = vi.fn();
+    table.current = { conn: { link: 'open', send } };
+    useSourcesStore.setState({ sources: [source('S1')] });
+    render(<SendToGm record={wick} />);
+    await user.click(screen.getByRole('button', { name: 'Send to your GM' }));
+    expect(screen.getByRole('group', { name: 'Send Wick of Sam?' })).toHaveTextContent(
+      'Made from Book S1, marked as user content',
+    );
+    expect(send).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not offered away from the table, or for a creature', () => {
+    table.current = { conn: { link: 'closed', send: vi.fn() } };
+    const { rerender } = render(<SendToGm record={wick} />);
+    expect(screen.queryByRole('button', { name: 'Send to your GM' })).toBeNull();
+    table.current = { conn: { link: 'open', send: vi.fn() } };
+    rerender(<SendToGm record={{ ...wick, kind: 'monster' } as CompendiumRecord} />);
+    expect(screen.queryByRole('button', { name: 'Send to your GM' })).toBeNull();
+  });
+
+  it('makes an accepted record the GM’s homebrew, pointing nowhere in the player’s Library', () => {
+    const own = asOwnHomebrew(wick);
+    expect(own.id).toMatch(/^homebrew:feat:/);
+    expect(own.id).not.toBe(wick.id);
+    expect(own).not.toHaveProperty('basedOn');
+    expect(own).toMatchObject({ sourceId: 'homebrew', displayName: 'Wick of Sam' });
+  });
+
+  it('lists what players sent on Shared sources, to read, accept or decline', async () => {
+    const user = userEvent.setup();
+    open();
+    useTableStore.setState({
+      status: {
+        state: 'on',
+        campaignId: 'C1',
+        homebrewOffers: [
+          { requestId: 'r1', label: 'Sam', record: wick },
+          { requestId: 'r2', label: 'Mira', record: { ...wick, displayName: 'Ember Oath' } },
+        ],
+      } as never,
+    });
+    vi.mocked(window.trifold.homebrew.save).mockImplementation(async (r) => r);
+    render(<SharedTab />);
+    const sent = await screen.findByTestId('sent-by-players');
+    expect(sent).toHaveTextContent('Wick of Sam feat from Sam');
+    await user.click(within(sent).getByRole('button', { name: 'Read Wick of Sam' }));
+    expect(within(sent).getByTestId('sent-record')).toHaveTextContent(
+      'A light that never gutters.',
+    );
+
+    await user.click(within(sent).getByRole('button', { name: 'Accept Wick of Sam' }));
+    const saved = vi.mocked(window.trifold.homebrew.save).mock.calls[0]![0];
+    expect(saved).toMatchObject({ sourceId: 'homebrew', displayName: 'Wick of Sam' });
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({
+        settings: expect.objectContaining({
+          shared: expect.objectContaining({ homebrewIds: [saved.id] }),
+        }),
+      }),
+    );
+    expect(window.trifold.table.answerHomebrew).toHaveBeenCalledWith('r1', true);
+
+    await user.click(within(sent).getByRole('button', { name: 'Decline Ember Oath' }));
+    expect(window.trifold.table.answerHomebrew).toHaveBeenCalledWith('r2', false);
+    expect(window.trifold.homebrew.save).toHaveBeenCalledTimes(1);
+    useTableStore.setState({ status: null });
   });
 });

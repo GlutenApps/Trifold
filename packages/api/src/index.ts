@@ -1005,6 +1005,11 @@ export interface TableStatus {
   }>;
   /** Accept sheet updates automatically: saved in players.json, off by default. */
   sheets?: { autoAccept: boolean };
+  /**
+   * Homebrew players sent with Send to your GM (ADR 0086), oldest first, held in memory until the
+   * GM accepts or declines each: the record to read, and who sent it.
+   */
+  homebrewOffers?: Array<{ requestId: string; label: string; record: CompendiumRecord }>;
   /** Lock movement: everyone's, and `kind:id` of single creatures. */
   movement: { all: boolean; creatures: string[] };
 }
@@ -1170,6 +1175,11 @@ export interface TrifoldApi {
     answerSheet(requestId: string, accept: boolean): Promise<TableStatus>;
     /** Accept sheet updates automatically, saved in the campaign's players.json. */
     setSheetAutoAccept(on: boolean): Promise<TableStatus>;
+    /**
+     * A player's homebrew sent with Send to your GM (ADR 0086), answered: the console has saved
+     * an accepted one as the GM's homebrew already; either way it leaves the list.
+     */
+    answerHomebrew(requestId: string, accept: boolean): Promise<TableStatus>;
     /**
      * The console made the PC card a player asked for (ADR 0072): it goes to the device that
      * asked, as a claim.
@@ -1721,6 +1731,7 @@ export const API_METHODS = {
     'answerSheet',
     'setSheetAutoAccept',
     'grantNewPc',
+    'answerHomebrew',
   ],
   joined: [
     'list',
