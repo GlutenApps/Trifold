@@ -196,6 +196,28 @@ describe('the rules check (ADR 0085)', () => {
     expect(kinds(pal([]), '2024')).toEqual(['slots']);
   });
 
+  it('checks several classes’ slots by the multiclass rules (ADR 0085 item 6)', () => {
+    const multi = (slots: number[]) =>
+      sheet({
+        classes: [
+          { name: 'Wizard', level: 3 },
+          { name: 'Paladin', level: 3 },
+        ],
+        saves: ['int', 'wis'],
+        slots,
+      });
+    const slotFindings = (s: Sheet, edition: '2024' | '2014') =>
+      checkSheet(s, defs, edition).filter((f) => f.kind === 'slots');
+    // Wizard 3 + half of Paladin 3: 5th level in 2024 (rounded up), 4th in 2014.
+    expect(slotFindings(multi([4, 3, 2]), '2024')).toEqual([]);
+    expect(slotFindings(multi([4, 3]), '2014')).toEqual([]);
+    expect(slotFindings(multi([4, 3]), '2024')).toEqual([
+      expect.objectContaining({
+        rules: 'A Wizard 3 / Paladin 3 has 4 1st, 3 2nd, 2 3rd; the sheet has 4 1st, 3 2nd.',
+      }),
+    ]);
+  });
+
   it('finds a subclass taken before its level', () => {
     const early = checkSheet(
       sheet({

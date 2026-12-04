@@ -386,3 +386,91 @@ describe('Level up for every character (ADR 0085 §4)', () => {
     );
   });
 });
+
+describe('Multiclassing (ADR 0085 item 6)', () => {
+  const plainClass = (id: string, key: string, name: string, hd: number, primary: string) =>
+    ({
+      ...header,
+      id,
+      kind: 'class',
+      key,
+      name,
+      displayName: name,
+      data: {
+        hd,
+        proficiency: 'Dexterity, Intelligence, Acrobatics, Stealth',
+        numSkills: 2,
+        levels: [],
+        extra: { casterType: ['NONE'], primaryAbility: [primary], equipment: [] },
+      },
+    }) as unknown as CompendiumRecord;
+
+  it('takes a first level in a new class the scores allow, and names what another needs', async () => {
+    shown = [
+      ...records,
+      plainClass('c3', 'rogue', 'Rogue', 8, 'Dexterity'),
+      plainClass('c4', 'wizard', 'Wizard', 6, 'Intelligence'),
+    ];
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<LevelUpPanel character={character(3)} onApply={onApply} onClose={() => undefined} />);
+    await screen.findByText('Level up to Fighter 4');
+    const into = screen.getByRole('combobox', { name: 'Level up in' });
+    const wizard = [...into.querySelectorAll('option')].find((o) => o.value === 'new:wizard')!;
+    expect(wizard).toBeDisabled();
+    expect(wizard.textContent).toBe('Wizard 1 (needs Wizard: Intelligence 13)');
+    await user.selectOptions(into, 'new:rogue');
+    expect(screen.getByText('Level up to Rogue 1')).toBeInTheDocument();
+    expect(screen.getByTestId('levelup-new-class')).toHaveTextContent(
+      'A new class gives only some of its starting proficiencies',
+    );
+    // d8 fixed is 5, plus Con +2.
+    expect(screen.getByTestId('levelup-hp')).toHaveTextContent('+7 HP');
+    await user.click(screen.getByRole('button', { name: 'Level up' }));
+    const [sheet, next] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+    expect(sheet.classes.map((c) => [c.name, c.level])).toEqual([
+      ['Fighter', 3],
+      ['Rogue', 1],
+    ]);
+    expect(next).toMatchObject({
+      class: { key: 'fighter' },
+      classes: [{ class: { key: 'rogue', name: 'Rogue' } }],
+      levelClasses: ['fighter', 'rogue'],
+    });
+  });
+
+  it('asks once which class a sheet with several started in, and keeps the answer', async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    const c: Character = {
+      ...character(3),
+      build: undefined,
+      sheet: Sheet.parse({
+        classes: [
+          { name: 'Wizard', subclass: '', level: 1 },
+          { name: 'Fighter', subclass: '', level: 3 },
+        ],
+        abilities: { str: 17, dex: 13, con: 15, int: 13, wis: 12, cha: 10 },
+        maxHp: 30,
+      }),
+    };
+    render(<LevelUpPanel character={c} onApply={onApply} onClose={() => undefined} />);
+    expect(await screen.findByText('Which class did this character start in?')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Level up' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Fighter 3' }));
+    expect(screen.getByText('Level up to Fighter 4')).toBeInTheDocument();
+    // The Wizard is on the sheet but in none of its books.
+    const into = screen.getByRole('combobox', { name: 'Level up in' });
+    expect(into.querySelector('option[value="row:0"]')).toBeDisabled();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'First ability' }), 'dex');
+    await user.click(screen.getByRole('button', { name: 'Level up' }));
+    const [sheet, next] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+    expect(sheet.classes.map((r) => r.level)).toEqual([1, 4]);
+    expect(next).toMatchObject({
+      class: { key: 'fighter' },
+      classes: [{ class: { name: 'Wizard' } }],
+      asImported: { level: 4, maxHp: 30 },
+      levelClasses: ['fighter'],
+    });
+  });
+});
