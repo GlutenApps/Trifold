@@ -23,7 +23,7 @@ The document has four parts: **Part 1**, player mode on the local network; **Par
 ## Read first
 
 - `CLAUDE.md`, especially ground rule 1 (network uses), rule 2 (files-first, `LibraryStore` only) and rule 7 (scope).
-- `docs/DESIGN.md` §1 and §1.2 (what the app is, non-goals), §4.1, §4.2 and §4.4 (architecture, Library layout, boundaries), §5.2 (PC card), §6.5 (Presenter, which holds the player connector), §8 (content policy), §9 (UX notes), §10 Later.
+- `docs/DESIGN.md` §1 and §1.2 (what the app is, non-goals), §4.1, §4.2 and §4.4 (architecture, Library layout, boundaries), §5.2 (PC card), §6.5 (Presenter, which holds the player connector), §8 (content policy), §9 (UX notes), §10 What comes next (the one ordered list, ADR 0087).
 - `docs/PLAYER-CONNECTOR.md`, all of it. Server and addresses, Transport, Server-side filtering, Who owns what and Stored data matter most.
 - ADR 0004 (stage, dock, strip), 0011 (web tabs), 0017 (search), 0029 (holds the PDF sheet import in Later), 0036 (per-campaign sources), 0043 (local table server), 0046 (go live: phones show only what the TV shows).
 - Code: `apps/desktop/src/main/table/` (`hub.ts`, `listen.ts`, `mdns.ts`, `players.ts`), `apps/desktop/src/web/` (all of it), `apps/desktop/src/renderer/features/players/` (`snapshot.ts`, `applyIntent.ts`, `PlayerDevices.tsx`), `features/shell/` (`AppShell.tsx`, `Stage.tsx`, `Dock.tsx`, `LiveStrip.tsx`, `majors.tsx`, `minors.tsx`), `packages/rules/src/table/` (`types.ts`, `view.ts`, `network.ts`), `packages/schema/src/library.ts`, `campaign.ts`, `packages/schema/migrations/index.ts`, `apps/desktop/src/main/media.ts`.
@@ -378,7 +378,7 @@ New messages `roll {expression, label?}` from the player and `rolled {…}` from
 
 Built (ADR 0059): the switch at the top of a player's Dice pop-up, a Table or Private badge beside the strip's pool, `roll {expression}` and `rolled {roll}`, the roll made in the GM's table server by `rollForTable` (`packages/rules/src/table/rolls.ts`), and both roll logs showing it with the source `table` and the character's name. The label is the expression; a player's own label is left for later. Rolls from a stat block in the player's compendium stay private.
 
-Later, not in this plan: a dedicated place in both consoles to show table rolls; a GM-only setting; rolls from the phone page.
+Later, not in this plan: a dedicated place in both consoles to show table rolls and a GM-only setting (`DESIGN.md` §10 item 10); rolls from the phone page.
 
 ---
 
@@ -527,8 +527,8 @@ What is left of Parts 1 to 3, and what a player needs beyond them, in order. Ite
 | 12 | The `TRIFOLD_PLAYER_MODE` flag removed, and a release | S | Flag removed by Ian's call on 2026-11-24, ahead of item 11; released as the 0.5.0-beta.1 pre-release |
 | **F** | **After release** | | |
 | 13 | Character builder, 2014 (phase 8) | L | Built (docs/BUILDER.md) |
-| 14 | Manual PDF field matching, if real sheets fail to import | M | |
-| 15 | Optional: private handouts or messages between the GM and one player; a player's own token art | M each | |
+| 14 | Manual PDF field matching, if real sheets fail to import | M | `DESIGN.md` §10 item 17 |
+| 15 | Optional: private handouts or messages between the GM and one player; a player's own token art | M each | `DESIGN.md` §10 items 11 and 12 |
 
 Part 4 (remote play) stays paused until after release.
 
@@ -563,7 +563,7 @@ Done when these pass on Windows 11 and macOS, along with `pnpm test`, `typecheck
 
 # Part 4: Remote play (paused)
 
-Not to be built until Parts 1 to 3 are built and working. This part records the design so far and what has been decided, so the work in Part 1 does not close it off. It gets its own ADR and its own pass against the code before anyone starts.
+Not to be built until Parts 1 to 3 are built and working (`DESIGN.md` §10 item 24). This part records the design so far and what has been decided, so the work in Part 1 does not close it off. It gets its own ADR and its own pass against the code before anyone starts.
 
 ## The design in brief
 
