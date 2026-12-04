@@ -1,0 +1,118 @@
+import {
+  choiceWeapon,
+  featCategory,
+  SKILL_NAMES,
+  type ChoiceContext,
+  type ChoiceFeature,
+  type ChoicePick,
+} from '@trifold/rules';
+import type { CharacterBuild, FeatRecord, ItemRecord, Sheet } from '@trifold/schema';
+import { refOf } from './options';
+
+/**
+ * A class's choice features (ADR 0085): a select for each option to pick, in the builder's
+ * Features step and in Level up. A feature that asks for two has two selects, and an option
+ * picked in one is not offered in the other.
+ */
+
+/** The options picked, by feature: one name per select, '' while unpicked. */
+export type PicksByFeature = Record<string, string[]>;
+
+/** What the SRD's choices pick from: the content set's feats and weapons, and the character's skills. */
+export function choiceContext(
+  feats: readonly FeatRecord[],
+  items: ReadonlyMap<string, ItemRecord>,
+  skills: Sheet['skills'],
+  build?: Pick<CharacterBuild, 'picks'> | null,
+): ChoiceContext {
+  return {
+    feats: feats.map((f) => ({
+      name: f.displayName,
+      text: f.data.text,
+      ref: refOf(f),
+      fightingStyle: featCategory(f) === 'fightingStyle',
+    })),
+    weapons: [...items.values()].flatMap((r) => {
+      const w = choiceWeapon({ name: r.displayName, ...r.data });
+      return w ? [w] : [];
+    }),
+    skills: (Object.keys(skills) as Array<keyof typeof SKILL_NAMES>)
+      .filter((k) => skills[k] === 'proficient' && SKILL_NAMES[k])
+      .map((k) => SKILL_NAMES[k]),
+    taken: build?.picks ?? [],
+  };
+}
+
+/** The picks as Level up and the builder take them; null until every select has an option. */
+export function picksOf(
+  choices: readonly ChoiceFeature[],
+  picks: PicksByFeature,
+): ChoicePick[] | null {
+  const out: ChoicePick[] = [];
+  for (const c of choices) {
+    const names = picks[c.feature] ?? [];
+    for (let i = 0; i < (c.choose ?? 1); i += 1) {
+      const option = c.options.find((o) => o.name === names[i]);
+      if (!option) return null;
+      out.push({ feature: c.feature, option, ...(c.of ? { of: c.of } : {}) });
+    }
+  }
+  return out;
+}
+
+export function ClassChoices({
+  choices,
+  picks,
+  onChange,
+}: {
+  choices: readonly ChoiceFeature[];
+  picks: PicksByFeature;
+  onChange(picks: PicksByFeature): void;
+}) {
+  return (
+    <>
+      {choices.map((c) => {
+        const n = c.choose ?? 1;
+        const names = picks[c.feature] ?? [];
+        return Array.from({ length: n }, (_, i) => {
+          const label = n > 1 ? `${c.feature} ${i + 1}` : c.feature;
+          const value = names[i] ?? '';
+          const others = new Set(names.filter((_, j) => j !== i));
+          const text = c.options.find((o) => o.name === value)?.text;
+          return (
+            <div key={label} className="class-choice">
+              <label className="field">
+                {label}
+                <select
+                  aria-label={label}
+                  value={value}
+                  onChange={(e) => {
+                    const next = [...names];
+                    next[i] = e.target.value;
+                    onChange({ ...picks, [c.feature]: next });
+                  }}
+                >
+                  <option value="">
+                    {c.of === 'expertise'
+                      ? 'Choose a skill…'
+                      : c.of === 'weapon'
+                        ? 'Choose a weapon…'
+                        : 'Choose one…'}
+                  </option>
+                  {c.options
+                    .filter((o) => !others.has(o.name))
+                    .map((o) => (
+                      <option key={o.name} value={o.name}>
+                        {o.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {text && <p className="small muted class-choice-text">{text}</p>}
+            </div>
+          );
+        });
+      })}
+    </>
+  );
+}

@@ -275,6 +275,61 @@ describe('Level up (docs/BUILDER.md)', () => {
     await user.click(screen.getByRole('button', { name: 'Roll' }));
     expect(screen.getByTestId('levelup-hp')).toHaveTextContent(/^\+\d+ HP/);
   });
+
+  it('asks for an SRD class’s choice: one more weapon mastery, not one taken (ADR 0085)', async () => {
+    const weapon = (id: string, name: string, properties: string[]) => ({
+      ...header,
+      id,
+      kind: 'item',
+      key: name.toLowerCase(),
+      name,
+      displayName: name,
+      data: {
+        typeCode: 'M',
+        magic: false,
+        dmg1: '1d8',
+        properties,
+        rolls: [],
+        modifiers: [],
+        extra: {},
+      },
+    });
+    const fighter = records[0] as CompendiumRecord & { data: { extra: Record<string, string[]> } };
+    shown = [
+      {
+        ...fighter,
+        data: {
+          ...fighter.data,
+          extra: { ...fighter.data.extra, 'table:Weapon Mastery': ['3', '3', '3', '4'] },
+        },
+      } as CompendiumRecord,
+      ...records.slice(1),
+      weapon('w1', 'Longsword', ['V', 'M']),
+      weapon('w2', 'Rapier', ['F', 'M']),
+    ] as CompendiumRecord[];
+    const c = character(3);
+    c.build = { ...build, picks: [{ level: 1, feature: 'Weapon Mastery', option: 'Longsword' }] };
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<LevelUpPanel character={c} onApply={onApply} onClose={() => undefined} />);
+    await screen.findByText('Level up to Fighter 4');
+    const mastery = screen.getByRole('combobox', { name: 'Weapon Mastery' });
+    expect([...mastery.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Choose a weapon…',
+      'Rapier',
+    ]);
+    await user.selectOptions(mastery, 'Rapier');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'First ability' }), 'dex');
+    await user.click(screen.getByRole('button', { name: 'Level up' }));
+    const [sheet, next] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+    expect(sheet.features.find((f) => f.name === 'Weapon Mastery')?.text).toBe(
+      'Weapons mastered: Rapier',
+    );
+    expect(next.picks).toEqual([
+      { level: 1, feature: 'Weapon Mastery', option: 'Longsword' },
+      { level: 4, feature: 'Weapon Mastery', option: 'Rapier' },
+    ]);
+  });
 });
 
 describe('Level up for every character (ADR 0085 §4)', () => {

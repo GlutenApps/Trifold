@@ -171,6 +171,11 @@ Nothing else on the sheet changes. Findings from the rules check do not block Le
   - **One rest each:** a feature that brings back one use on a short rest and all on a long rest is counted as a long rest one, and the player taps the one back by hand. Bardic Inspiration turns to a short rest at 5th level.
   - **Not counted:** pools that are not uses (Lay on Hands' hit points), and features whose uses come with a choice made later (Eldritch Invocations, a subclass's own). An SRD subclass's uses wait for the choice features (item 4's next part).
 
+- **The SRD classes' choice features** (item 4, its second part). `srdChoices` in `packages/rules/src/character/srdChoices.ts` names each SRD class's choices by key and edition, with the picks each level adds; `applyPicks` writes them. The builders' **Features** step asks for the 1st-level ones, and Level up for the rest, through one picker (`ClassChoices.tsx`).
+  - **Where the options come from:** the feature's own text, where it lists them under headings or in bold (Divine Order, Primal Order, the 2014 Fighting Style, Metamagic and Pact Boon); the content set's Fighting Style feats (2024, with a Paladin's or Ranger's own option); the skills the character is proficient in without Expertise; the content set's weapons, as the class may master them (a Barbarian's melee weapons, a Rogue's Simple and Finesse or Light ones), counted from the Weapon Mastery column where the table has one.
+  - **What a pick does:** Expertise marks the skill; Weapon Mastery names the weapons at the top of the feature's text; any other adds a feature "<Feature>: <Option>" with the option's text, and a Fighting Style feat's ref. Each pick is kept in `build.picks`, and an option picked once is not offered again.
+  - **Not asked for:** the 2024 Metamagic and Eldritch Invocations, whose options the snapshot does not hold (they stay as text); the 2014 Rogue's thieves' tools Expertise; a subclass's choices (the Champion's Additional Fighting Style); swapping a choice later (a Fighting Style feat on a new Fighter level, a weapon after a Long Rest), which stays an edit on the sheet. An imported book's class offers only its own choices.
+
 ## Order of work (one PR each)
 
 1. Level up's two arithmetic fixes.

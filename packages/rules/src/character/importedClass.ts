@@ -168,8 +168,9 @@ function casterTypeOf(rows: Map<number, number[]>): CasterType {
 export function readImportedClass(record: ClassRecord): ClassDefinitions | null {
   const read = readClass(record);
   if (!read) return null;
-  // A book's class counts its uses by its own counters, never the SRD class of its key's.
-  const { uses: _srdUses, ...base } = read;
+  // A book's class counts its uses and offers its choices from its own record, never the SRD
+  // class of its key's.
+  const { uses: _srdUses, choices: _srdChoices, ...base } = read;
   const levels = [...record.data.levels].sort((a, b) => a.level - b.level);
 
   // The subclasses, from their declarations.

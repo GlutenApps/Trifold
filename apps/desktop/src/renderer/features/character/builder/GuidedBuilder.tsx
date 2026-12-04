@@ -23,6 +23,7 @@ import { signed } from '../fields';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
 import { bookOf } from '../classDefinitions';
 import { BuildingFor, AskYourGm } from './BuildingFor';
+import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
 
 /**
  * The guided builder (docs/BUILDER.md): a 2024-rules character by choosing, in the SRD's order:
@@ -33,12 +34,16 @@ import { BuildingFor, AskYourGm } from './BuildingFor';
 
 const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const ALL_SKILLS = Object.keys(SKILL_NAMES) as Skill[];
-type Step = 'class' | 'origin' | 'abilities' | 'equipment' | 'spells' | 'review';
-/** The steps in order; Spells only for a class that casts at 1st level. */
+type Step = 'class' | 'origin' | 'abilities' | 'features' | 'equipment' | 'spells' | 'review';
+/**
+ * The steps in order; Features only for a class with a choice at 1st level (ADR 0085), Spells
+ * only for a class that casts at 1st level.
+ */
 const STEPS: Array<{ id: Step; label: string }> = [
   { id: 'class', label: 'Class' },
   { id: 'origin', label: 'Origin' },
   { id: 'abilities', label: 'Ability scores' },
+  { id: 'features', label: 'Features' },
   { id: 'equipment', label: 'Equipment' },
   { id: 'spells', label: 'Spells' },
   { id: 'review', label: 'Review' },
@@ -113,6 +118,8 @@ function BuilderSteps({
   const [step, setStep] = useState<Step>('class');
   const [classKey, setClassKey] = useState('');
   const [classSkills, setClassSkills] = useState<Skill[]>([]);
+  /** The options picked for the class's 1st-level choice features (ADR 0085). */
+  const [choicePicks, setChoicePicks] = useState<PicksByFeature>({});
   const [backgroundKey, setBackgroundKey] = useState('');
   const [speciesKey, setSpeciesKey] = useState('');
   /** Legacy options (docs/BUILDER.md): SRD 5.1 backgrounds and species, used the 2024 way. */
@@ -168,7 +175,18 @@ function BuilderSteps({
       )
     : [];
   const casts = counts.cantrips + counts.prepared > 0 && classSpells.length > 0;
-  const steps = STEPS.filter((x) => x.id !== 'spells' || casts);
+  // The class's choices at 1st level, from the skills its background and class give so far.
+  const skillsSoFar = Object.fromEntries(
+    [...(background?.option.skills ?? []).map(skillKey), ...classSkills]
+      .filter((k): k is Skill => !!k)
+      .map((k) => [k, 'proficient' as const]),
+  );
+  const choices =
+    cls?.option.choices?.(1, choiceContext(options.feats, options.items, skillsSoFar)) ?? [];
+  const picks = picksOf(choices, choicePicks);
+  const steps = STEPS.filter(
+    (x) => (x.id !== 'spells' || casts) && (x.id !== 'features' || choices.length > 0),
+  );
   const order = steps.map((x) => x.id);
   const species = speciesList.find((s) => pickKey(s.option) === speciesKey);
   const pool = useMemo(
@@ -206,6 +224,7 @@ function BuilderSteps({
     class: !!cls && classSkills.length === cls.option.skills.choose,
     origin: !!background && !!species && (!background.option.legacy || !!originFeat),
     abilities: !!baseScores && !!increase && (method !== 'pointBuy' || spent <= POINT_BUY_BUDGET),
+    features: !!picks,
     equipment: true,
     spells: true,
     review: true,
@@ -240,6 +259,7 @@ function BuilderSteps({
           increase,
           classSkills,
           languages,
+          ...(picks?.length ? { picks } : {}),
           classEquipment: classKit || cls.option.equipment[0] || '',
           backgroundEquipment: backgroundKit || background.option.equipment[0] || '',
           items: options.items,
@@ -299,6 +319,7 @@ function BuilderSteps({
                     onChange={() => {
                       setClassKey(c.key);
                       setClassSkills([]);
+                      setChoicePicks({});
                       setSpellKeys([]);
                     }}
                   />
@@ -660,6 +681,15 @@ function BuilderSteps({
               }).join(' · ')}
             </p>
           )}
+        </div>
+      )}
+
+      {step === 'features' && cls && (
+        <div className="builder-step" data-testid="builder-features">
+          <p className="muted small">
+            {cls.option.name} asks you to choose at 1st level. Each choice is written on your sheet.
+          </p>
+          <ClassChoices choices={choices} picks={choicePicks} onChange={setChoicePicks} />
         </div>
       )}
 

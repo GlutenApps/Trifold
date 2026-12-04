@@ -26,6 +26,7 @@ import {
 } from '@trifold/rules';
 import type { Ability, Character, CharacterBuild, Sheet } from '@trifold/schema';
 import { bookOf, useContentFor } from '../classDefinitions';
+import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
 import { ASK_TITLE } from './BuildingFor';
 
@@ -88,6 +89,7 @@ function LevelUpBody({
         subclasses: options.subclasses,
         spells: options.spells,
         feats: options.feats,
+        items: options.items,
       };
   const row = sheet.classes.find((c) => normalizeKey(c.name));
   const defined = findClass(
@@ -101,7 +103,7 @@ function LevelUpBody({
   const [hpMode, setHpMode] = useState<'fixed' | 'roll'>('fixed');
   const [rolled, setRolled] = useState<number | null>(null);
   const [subclassKey, setSubclassKey] = useState('');
-  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [picks, setPicks] = useState<PicksByFeature>({});
   const [impKind, setImpKind] = useState<'plus2' | 'plus1' | 'feat'>('plus2');
   const [a1, setA1] = useState<Ability | ''>('');
   const [a2, setA2] = useState<Ability | ''>('');
@@ -145,11 +147,11 @@ function LevelUpBody({
         )
       : undefined;
   const subclass = subclasses.find((s) => s.option.key === subclassKey) ?? current;
-  const choices = option.choices?.(level) ?? [];
-  const picked = choices.flatMap((c) => {
-    const o = c.options.find((x) => x.name === picks[c.feature]);
-    return o ? [{ feature: c.feature, option: o }] : [];
-  });
+  // Choice features (ADR 0085): a book's options, or the SRD's from the feats, the weapons and
+  // the skills the character has.
+  const choices =
+    option.choices?.(level, choiceContext(lists.feats, lists.items, sheet.skills, build)) ?? [];
+  const picked = picksOf(choices, picks);
   const atAsi = option.asiLevels.includes(level);
   const feats = lists.feats.filter(
     (f) =>
@@ -234,7 +236,7 @@ function LevelUpBody({
     hitPoints !== null &&
     (!atSubclass || !!subclass) &&
     (!atAsi || !!improvement) &&
-    picked.length === choices.length &&
+    !!picked &&
     level <= 20;
 
   return (
@@ -292,23 +294,7 @@ function LevelUpBody({
         <p className="small">New features: {newFeatures.map((f) => f.name).join(', ')}</p>
       )}
 
-      {choices.map((c) => (
-        <label key={c.feature} className="field">
-          {c.feature}
-          <select
-            aria-label={c.feature}
-            value={picks[c.feature] ?? ''}
-            onChange={(e) => setPicks((p) => ({ ...p, [c.feature]: e.target.value }))}
-          >
-            <option value="">Choose one…</option>
-            {c.options.map((o) => (
-              <option key={o.name} value={o.name}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ))}
+      <ClassChoices choices={choices} picks={picks} onChange={setPicks} />
 
       {atSubclass && (
         <label className="field">
@@ -481,7 +467,7 @@ function LevelUpBody({
               hitPoints,
               ...(subclass && (atSubclass || current) ? { subclass } : {}),
               ...(improvement ? { improvement } : {}),
-              ...(picked.length ? { picks: picked } : {}),
+              ...(picked?.length ? { picks: picked } : {}),
               spells: spellKeys.flatMap((k) => {
                 const r = lists.spells.find((x) => x.key === k);
                 return r

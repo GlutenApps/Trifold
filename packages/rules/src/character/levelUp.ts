@@ -11,6 +11,7 @@ import { spellSlots, type ClassOption, type LimitedUse } from './build2024';
 import { spellSlots2014 } from './build2014';
 import { findClass } from './check';
 import { scoreModifier } from './derive';
+import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 
 /**
@@ -127,8 +128,11 @@ export interface LevelUpChoices {
   improvement?: Improvement;
   /** Cantrips and prepared spells added this level. */
   spells?: ReadonlyArray<{ ref: SheetRef; level: number }>;
-  /** The option picked for each of the level's choice features (ADR 0085). */
-  picks?: ReadonlyArray<{ feature: string; option: { name: string; text: string } }>;
+  /**
+   * The options picked for the level's choice features (ADR 0085), one entry per option: a
+   * feature that asks for two has two.
+   */
+  picks?: readonly ChoicePick[];
 }
 
 /** Features a level lists that are not features to keep on a sheet: the choices made here. */
@@ -313,11 +317,8 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       ref: imp.feat,
     });
   }
-  for (const p of c.picks ?? []) {
-    const name = `${p.feature}: ${p.option.name}`;
-    if (!fresh(name)) continue;
-    features.push({ id: id('feature'), name, from: `${c.cls.name} ${level}`, text: p.option.text });
-  }
+  const skills = { ...c.sheet.skills };
+  applyPicks({ features, skills }, c.picks ?? [], `${c.cls.name} ${level}`, () => id('feature'));
   // Limited uses at the new level, from a book that writes them (ADR 0085).
   applyUses(features, c.cls.uses?.(level, abilities) ?? []);
   if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
@@ -338,6 +339,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     ...c.sheet,
     classes,
     abilities,
+    skills,
     maxHp: Math.min(
       999,
       c.sheet.maxHp +

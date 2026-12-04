@@ -23,6 +23,7 @@ import { signed } from '../fields';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
 import { bookOf } from '../classDefinitions';
 import { BuildingFor, AskYourGm, ASK_TITLE } from './BuildingFor';
+import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
 
 /**
  * The guided builder for the 2014 rules (docs/BUILDER.md, phase 8), from the bundled SRD 5.1:
@@ -33,12 +34,14 @@ import { BuildingFor, AskYourGm, ASK_TITLE } from './BuildingFor';
 
 const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const ALL_SKILLS = Object.keys(SKILL_NAMES) as Skill[];
-type Step = 'class' | 'race' | 'background' | 'abilities' | 'equipment' | 'spells' | 'review';
+type Step =
+  'class' | 'race' | 'background' | 'abilities' | 'features' | 'equipment' | 'spells' | 'review';
 const STEPS: Array<{ id: Step; label: string }> = [
   { id: 'class', label: 'Class' },
   { id: 'race', label: 'Race' },
   { id: 'background', label: 'Background' },
   { id: 'abilities', label: 'Ability scores' },
+  { id: 'features', label: 'Features' },
   { id: 'equipment', label: 'Equipment' },
   { id: 'spells', label: 'Spells' },
   { id: 'review', label: 'Review' },
@@ -114,6 +117,8 @@ function Steps({
   const [classKey, setClassKey] = useState('');
   const [subclassKey, setSubclassKey] = useState('');
   const [classSkills, setClassSkills] = useState<Skill[]>([]);
+  /** The options picked for the class's 1st-level choice features (ADR 0085). */
+  const [choicePicks, setChoicePicks] = useState<PicksByFeature>({});
   const [raceKey, setRaceKey] = useState('');
   const [subraceKey, setSubraceKey] = useState('');
   const [chosen, setChosen] = useState<Ability[]>([]);
@@ -177,7 +182,17 @@ function Steps({
     : [];
   const spellPicks = counts.spellbook || counts.spells;
   const casts = counts.cantrips + spellPicks > 0 && classSpells.length > 0;
-  const steps = STEPS.filter((s) => s.id !== 'spells' || casts);
+  // The class's choices at 1st level, from the skills its background and class give so far.
+  const skillsSoFar = Object.fromEntries(
+    [...(background?.option.skills ?? []).map(skillKey), ...classSkills]
+      .filter((k): k is Skill => !!k)
+      .map((k) => [k, 'proficient' as const]),
+  );
+  const choices = cls?.option.choices?.(1, choiceContext(o.feats, o.items, skillsSoFar)) ?? [];
+  const choicesPicked = picksOf(choices, choicePicks);
+  const steps = STEPS.filter(
+    (s) => (s.id !== 'spells' || casts) && (s.id !== 'features' || choices.length > 0),
+  );
   const order = steps.map((s) => s.id);
   const raiseable = race ? ABILITIES.filter((a) => !race.option.increase.fixed[a]) : [];
 
@@ -190,6 +205,7 @@ function Steps({
       chosen.length === race.option.increase.choose,
     background: !!background,
     abilities: !!baseScores && (method !== 'pointBuy' || spent <= POINT_BUY_BUDGET),
+    features: !!choicesPicked,
     equipment: true,
     spells: true,
     review: true,
@@ -220,6 +236,7 @@ function Steps({
           classSkills,
           languages: languages || race.option.languages,
           classPicks: picks,
+          ...(choicesPicked?.length ? { picks: choicesPicked } : {}),
           ...(backgroundKit ? { backgroundKit } : {}),
           items: o.items,
           spells: spellKeys.flatMap((key, i) => {
@@ -286,6 +303,7 @@ function Steps({
                       setClassKey(c.key);
                       setSubclassKey('');
                       setClassSkills([]);
+                      setChoicePicks({});
                       setPicks([]);
                       setSpellKeys([]);
                     }}
@@ -592,6 +610,15 @@ function Steps({
               ).join(' · ')}
             </p>
           )}
+        </div>
+      )}
+
+      {step === 'features' && cls && (
+        <div className="builder-step" data-testid="builder-features">
+          <p className="muted small">
+            {cls.option.name} asks you to choose at 1st level. Each choice is written on your sheet.
+          </p>
+          <ClassChoices choices={choices} picks={choicePicks} onChange={setChoicePicks} />
         </div>
       )}
 

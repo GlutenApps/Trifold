@@ -31,6 +31,7 @@ export * from './character/build2024';
 export * from './character/buildSheet';
 export * from './character/equipment';
 export * from './character/levelUp';
+export * from './character/srdChoices';
 export * from './character/check';
 export * from './character/contentCheck';
 export * from './character/importedClass';
