@@ -207,6 +207,7 @@ describe('CampaignPackager', () => {
       pcs: 1,
       homebrew: 1,
       importedRecords: 1,
+      art: 0,
     });
     expect((await a.packager.preview(campaignId, options({ party: false }))).pcs).toBe(0);
   });
@@ -394,6 +395,36 @@ describe('CampaignPackager', () => {
       sourceId: `campaign:${copy.campaign.slug}`,
     });
     expect((await creatures.list()).map((r) => r.id)).toEqual([grik.id]);
+  });
+
+  it('carries the creature art of the creatures the campaign uses, and keeps a Library’s own (ADR 0033)', async () => {
+    await a.store.writeBytes(`art/monster/${goblin.key}.png`, Buffer.from('png-goblin'));
+    await a.store.writeBytes('art/monster/owlbear.png', Buffer.from('png-owlbear'));
+    expect((await a.packager.preview(campaignId, options())).art).toBe(1);
+    const file = join(out, 'keep.trifold-campaign');
+    await a.packager.exportTo(campaignId, options(), file);
+    const { names } = await import('../backups').then((m) => m.readZipSummary(file));
+    // The goblin is in an encounter; nothing names the owlbear.
+    expect(names.filter((n) => n.startsWith('art/'))).toEqual([`art/monster/${goblin.key}.png`]);
+
+    const result = await b.packager.importFrom(file, 'new');
+    expect(result.artAdded).toBe(1);
+    expect(await readFile(join(b.root, 'art', 'monster', `${goblin.key}.png`), 'utf8')).toBe(
+      'png-goblin',
+    );
+
+    // A Library with its own art for the creature keeps it.
+    const c = await library();
+    try {
+      await c.store.writeBytes(`art/monster/${goblin.key}.png`, Buffer.from('png-ours'));
+      const again = await c.packager.importFrom(file, 'new');
+      expect(again.artAdded).toBe(0);
+      expect(await readFile(join(c.root, 'art', 'monster', `${goblin.key}.png`), 'utf8')).toBe(
+        'png-ours',
+      );
+    } finally {
+      await rm(c.root, { recursive: true, force: true });
+    }
   });
 
   it('keeps the Library’s own homebrew when an import carries a different version', async () => {

@@ -39,12 +39,14 @@ import {
   Note,
   NPC,
   PCCard,
+  RecordKind,
   Scene,
   ShellLayout,
   type FileKind,
   type RecordRef,
 } from '@trifold/schema';
 import { parseManifest, readZipSummary, type BackupService } from '../backups';
+import { ART_KEY, creatureArtPath } from '../artPaths';
 import { writeFileAtomic } from '../library/atomicWrite';
 import type { LibraryStore } from '../library/LibraryStore';
 import { errorMessage, type Logger } from '../log';
@@ -156,7 +158,26 @@ export class CampaignPackager {
       pcs: prepared.pcs.length,
       homebrew: homebrewIdsIn(prepared).length,
       importedRecords: importedSourceRefs(prepared).length,
+      art: (await this.artOf(prepared)).length,
     };
+  }
+
+  /**
+   * Creature art (ADR 0033) the campaign uses: the Library-wide picture of every creature it
+   * names, by key, whatever its source. Paths in the Library, which are also their paths in the
+   * export.
+   */
+  private async artOf(prepared: CampaignParts): Promise<string[]> {
+    const keys = new Set(recordRefsIn(prepared).map((r) => r.key));
+    const out: string[] = [];
+    for (const key of keys) {
+      if (!ART_KEY.test(key)) continue;
+      for (const kind of RecordKind.options) {
+        const path = creatureArtPath(kind, key);
+        if (await isFile(this.deps.store.resolvePath(path))) out.push(path);
+      }
+    }
+    return out;
   }
 
   /** The books a campaign shares, named as this Library names them (else by key). */
@@ -200,6 +221,11 @@ export class CampaignPackager {
         json(`homebrew/${homebrewFile(id)}`, record);
         homebrew += 1;
       }
+    }
+
+    // Creature art goes with the campaign, so its tokens look the same in the other Library.
+    for (const path of await this.artOf(prepared)) {
+      addFileLazily(zip, this.deps.store.resolvePath(path), path);
     }
 
     const layout = options.layout ? this.deps.store.getSettings().workspace.consoles[slug] : null;
@@ -415,6 +441,19 @@ export class CampaignPackager {
       homebrewAdded += 1;
     }
 
+    // Creature art (ADR 0033): added where this Library has none; its own art is kept.
+    let artAdded = 0;
+    for (const [name, data] of files) {
+      const match = /^art\/([a-z]+)\/([^/]+)\.png$/.exec(name);
+      if (!match) continue;
+      const kind = RecordKind.safeParse(match[1]);
+      if (!kind.success || !ART_KEY.test(match[2]!)) continue;
+      const path = creatureArtPath(kind.data, match[2]!);
+      if (await isFile(store.resolvePath(path))) continue;
+      await store.writeBytes(path, data);
+      artAdded += 1;
+    }
+
     if (files.has(LAYOUT)) {
       // A layout is not a versioned file of its own: it is validated as part of library.json.
       let layout: ShellLayout | null = null;
@@ -445,9 +484,9 @@ export class CampaignPackager {
     const summary = (await this.deps.campaigns.list()).find((c) => c.id === parts.campaign.id);
     if (!summary) throw new Error('The imported campaign could not be read back');
     logger.info(
-      `campaign "${summary.name}" imported (${mode}) into ${dir}: ${homebrewAdded} homebrew added, ${homebrewKept} kept, ${unresolved} unresolved`,
+      `campaign "${summary.name}" imported (${mode}) into ${dir}: ${homebrewAdded} homebrew added, ${homebrewKept} kept, ${artAdded} creature art added, ${unresolved} unresolved`,
     );
-    return { campaign: summary, mode, homebrewAdded, homebrewKept, unresolved, safety };
+    return { campaign: summary, mode, homebrewAdded, homebrewKept, artAdded, unresolved, safety };
   }
 }
 
@@ -462,4 +501,12 @@ function swapStrings<T>(value: T, map: ReadonlyMap<string, string>): T {
     return v;
   };
   return swap(value) as T;
+}
+
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
 }

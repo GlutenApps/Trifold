@@ -149,6 +149,13 @@ export function CampaignExportPanel({
           the same sources. Scene music is never included.
         </p>
       )}
+      {preview && preview.art > 0 && (
+        <p className="muted small" data-testid="export-art-note">
+          {plural(preview.art, 'creature picture')} from Creature art{' '}
+          {preview.art === 1 ? 'goes' : 'go'} with it; a Library that has its own art for a creature
+          keeps it.
+        </p>
+      )}
       {message && <p className="muted small">{message}</p>}
       <div className="row">
         <span className="spacer" />
@@ -175,6 +182,7 @@ function resultText(r: CampaignPackageResult): string {
     r.homebrewKept
       ? `${plural(r.homebrewKept, 'homebrew record')} already here kept as they were`
       : null,
+    r.artAdded ? `${plural(r.artAdded, 'creature picture')} added` : null,
     r.unresolved ? `${plural(r.unresolved, 'record')} this Library does not have` : null,
     r.safety ? `a backup was written first (${r.safety})` : null,
   ];
