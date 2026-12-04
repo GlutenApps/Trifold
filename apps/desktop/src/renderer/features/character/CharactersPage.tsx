@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import type { CampaignSummary, JoinedSummary } from '@trifold/api';
 import { tableNumbers } from '@trifold/rules';
 import type { Character } from '@trifold/schema';
+import { useCampaignStore } from '../../stores/campaignStore';
 import { useCharacterStore } from '../../stores/characterStore';
+import { useJoinedStore } from '../../stores/joinedStore';
 import { Icon } from '../shell/icons';
 import { CharacterEditor } from './CharacterEditor';
 import { GuidedBuilder } from './builder/GuidedBuilder';
@@ -47,8 +50,55 @@ export function NewCharacterPanel({
   /** How a Trifold character starts (docs/BUILDER.md): guided builder, blank sheet or a PDF. */
   const [start, setStart] = useState<'guided' | 'blank' | 'pdf'>(initialStart);
   /** The guided builder's rules (docs/BUILDER.md): 2024, or 2014 from the SRD 5.1. */
-  const [rules, setRules] = useState<Character['edition']>('2024');
   const [busy, setBusy] = useState(false);
+  // For which campaign? (ADR 0086): its Player Character Content is what the builder offers.
+  // From a joined campaign it is that campaign, without asking.
+  const joinedOpen = useJoinedStore((s) => s.current);
+  const gmOpen = useCampaignStore((s) => s.current?.campaign ?? null);
+  const [running, setRunning] = useState<CampaignSummary[]>([]);
+  const [playing, setPlaying] = useState<JoinedSummary[]>([]);
+  useEffect(() => {
+    if (forJoined) return;
+    let live = true;
+    void Promise.all([
+      window.trifold.campaigns.list().catch(() => [] as CampaignSummary[]),
+      window.trifold.joined.list().catch(() => [] as JoinedSummary[]),
+    ]).then(([gm, joined]) => {
+      if (!live) return;
+      setRunning(gm);
+      setPlaying(joined);
+    });
+    return () => {
+      live = false;
+    };
+  }, [forJoined]);
+  const [forId, setForId] = useState(() =>
+    forJoined ? (joinedOpen?.campaignId ?? '') : (gmOpen?.id ?? joinedOpen?.campaignId ?? ''),
+  );
+  /** The guided builder's rules (docs/BUILDER.md): the campaign's, until changed. */
+  const [rules, setRules] = useState<Character['edition']>(() =>
+    (forJoined || !gmOpen ? joinedOpen?.preferredEdition : gmOpen.preferredEdition) === '2014'
+      ? '2014'
+      : '2024',
+  );
+  const builtFor = ((): Character['builtFor'] | null => {
+    if (forJoined) {
+      return joinedOpen
+        ? { campaignId: joinedOpen.campaignId, name: joinedOpen.campaignName }
+        : null;
+    }
+    const joined = playing.find((j) => j.campaignId === forId);
+    if (joined) return { campaignId: joined.campaignId, name: joined.campaignName };
+    const own = running.find((c) => c.id === forId);
+    return own ? { campaignId: own.id, name: own.name } : null;
+  })();
+  const chooseCampaign = (id: string) => {
+    setForId(id);
+    const edition =
+      playing.find((j) => j.campaignId === id)?.preferredEdition ??
+      running.find((c) => c.id === id)?.preferredEdition;
+    if (edition) setRules(edition);
+  };
   return (
     <form
       className="card campaign-create"
@@ -60,19 +110,19 @@ export function NewCharacterPanel({
         e.preventDefault();
         if (kind === 'trifold' && start === 'pdf') {
           // Import from PDF (ADR 0073): an empty name takes the sheet's.
-          startBuilding(name.trim(), forJoined, 'pdf');
+          startBuilding(name.trim(), forJoined, 'pdf', '2024', builtFor);
           onGuided?.();
           onClose();
           return;
         }
         if (kind === 'trifold' && start === 'guided') {
-          startBuilding(name.trim() || 'Unnamed character', forJoined, 'guided', rules);
+          startBuilding(name.trim() || 'Unnamed character', forJoined, 'guided', rules, builtFor);
           onGuided?.();
           onClose();
           return;
         }
         setBusy(true);
-        void create(kind, name).then((made) => {
+        void create(kind, name, kind === 'trifold' ? builtFor : null).then((made) => {
           setBusy(false);
           if (made) {
             onCreated?.(made);
@@ -126,6 +176,39 @@ export function NewCharacterPanel({
             </span>
           </label>
         </fieldset>
+        {kind === 'trifold' && !forJoined && (
+          <label className="field character-campaign">
+            For which campaign?
+            <select
+              aria-label="For which campaign?"
+              value={builtFor ? forId : ''}
+              onChange={(e) => chooseCampaign(e.target.value)}
+            >
+              {playing.length > 0 && (
+                <optgroup label="Campaigns you play in">
+                  {playing.map((j) => (
+                    <option key={j.campaignId} value={j.campaignId}>
+                      {j.campaignName || 'Unnamed campaign'}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {running.length > 0 && (
+                <optgroup label="Your campaigns, for a pre-generated character">
+                  {running.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <option value="">No campaign: build from your whole Library</option>
+            </select>
+            <span className="muted small">
+              The builder offers what the campaign’s Player Character Content allows.
+            </span>
+          </label>
+        )}
         {kind === 'trifold' && (
           <fieldset className="character-kinds character-starts">
             <legend className="small">Start with</legend>
@@ -234,6 +317,7 @@ export function CharactersPage() {
     return (
       <Builder
         name={building.name}
+        builtFor={building.builtFor}
         onCancel={cancelBuilding}
         onFinish={(sheet, build) =>
           void createBuilt(building.name, sheet, build).then((made) => made && open(made.id))

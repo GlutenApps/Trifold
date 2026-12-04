@@ -97,6 +97,31 @@ describe('opening a player pack', () => {
     return { service, joined: new JoinedStore(store), shared };
   }
 
+  it('carries the campaign’s Player Character Content to the player (ADR 0086)', async () => {
+    const { service, joined } = await setup();
+    const path = join(dir, 'only.trifold-players');
+    const characterContent = {
+      mode: 'onlyBooks' as const,
+      books: [{ kind: 'srd' as const, key: 'srd-2014', name: 'SRD 5.1' }],
+      letPlayersAsk: true,
+    };
+    await writePlayerPack(
+      path,
+      { ...manifest(), preferredEdition: '2014', allowLegacy: false, characterContent },
+      { hash: 'h1', records: [] },
+    );
+    expect((await readPlayerPack(path)).manifest.characterContent).toEqual(characterContent);
+    await service.openPack(path, 'Sam');
+    expect(await joined.get('C1')).toMatchObject({
+      preferredEdition: '2014',
+      allowLegacy: false,
+      characterContent,
+    });
+    expect((await service.list())[0]).toMatchObject({ preferredEdition: '2014', characterContent });
+    expect(await service.contentContext('C1')).toMatchObject({ homebrewIds: [] });
+    expect(await service.contentContext('nobody')).toBeNull();
+  });
+
   it('joins the campaign and keeps its content, then takes a newer pack and refuses an older one', async () => {
     const { service, joined, shared } = await setup();
     const first = join(dir, 'first.trifold-players');
@@ -130,6 +155,9 @@ describe('opening a player pack', () => {
       records: [feat('bold', 'Bold'), feat('sly', 'Sly')],
     });
     expect(await service.openPack(newer, 'Someone else')).toMatchObject({ ok: true, records: 2 });
+    // The campaign's rules and setting (ADR 0086): none in the first pack, the newer one's kept.
+    expect(await joined.get('C1')).toMatchObject({ preferredEdition: '2024', allowLegacy: true });
+    expect((await joined.get('C1'))?.characterContent).toBeUndefined();
     // Joined already: the name stays the player's.
     expect((await joined.get('C1'))?.displayName).toBe('Sam');
 

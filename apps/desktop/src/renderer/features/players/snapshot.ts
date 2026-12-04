@@ -41,6 +41,8 @@ export interface SnapshotInput {
     summonable?: CampaignSettings['summonable'];
     /** What the DM shares with players (ADR 0060). */
     shared?: CampaignSettings['shared'];
+    /** The campaign's rules and Player Character Content (ADR 0086). */
+    rules?: TableSnapshot['rules'];
   };
   pcs: readonly PCCard[];
   npcs: readonly NPC[];
@@ -270,6 +272,7 @@ export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
   return {
     campaignId: input.campaign.id,
     campaignName: input.campaign.name,
+    ...(input.campaign.rules ? { rules: input.campaign.rules } : {}),
     // Main reads the shared content; this only says when to look again.
     sharedKey: JSON.stringify([
       input.campaign.shared ?? null,

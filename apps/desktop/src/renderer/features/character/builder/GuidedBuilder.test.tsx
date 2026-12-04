@@ -236,7 +236,15 @@ const records = [
 
 beforeEach(() => {
   vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
-    rows: records.filter((r) => r.kind === q.kind).map((r) => ({ id: r.id }) as never),
+    // As main answers: by kind, and by source or edition when asked.
+    rows: records
+      .filter(
+        (r) =>
+          r.kind === q.kind &&
+          (!q.sourceIds || q.sourceIds.includes(r.sourceId)) &&
+          (!q.edition || q.edition === 'all' || r.edition === q.edition),
+      )
+      .map((r) => ({ id: r.id }) as never),
     total: 0,
     tookMs: 0,
   }));
@@ -246,6 +254,31 @@ beforeEach(() => {
 });
 
 describe('GuidedBuilder (docs/BUILDER.md)', () => {
+  it('reads the content set of the campaign it is built for, and names a listed book the player lacks (ADR 0086)', async () => {
+    vi.mocked(window.trifold.joined.booksMissing).mockResolvedValueOnce(['Book B']);
+    vi.mocked(window.trifold.compendium.search).mockClear();
+    render(
+      <GuidedBuilder
+        name="Wren"
+        builtFor={{ campaignId: 'j1', name: 'Greyford' }}
+        onCancel={() => undefined}
+        onFinish={() => undefined}
+      />,
+    );
+    expect(await screen.findByTestId('building-for')).toHaveTextContent(
+      'For Greyford: what its Player Character Content allows.',
+    );
+    expect(
+      await screen.findByText(
+        'This campaign builds from Book B. Ask your GM to share it, or import your copy.',
+      ),
+    ).toBeInTheDocument();
+    expect(window.trifold.joined.booksMissing).toHaveBeenCalledWith('j1');
+    const calls = vi.mocked(window.trifold.compendium.search).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every(([q]) => q.contentFor === 'j1')).toBe(true);
+  });
+
   it('walks class, origin and ability scores to a sheet, writing nothing before Finish', async () => {
     const user = userEvent.setup();
     const onFinish = vi.fn();
@@ -409,6 +442,6 @@ describe('GuidedBuilder (docs/BUILDER.md)', () => {
       tookMs: 0,
     } as never);
     render(<GuidedBuilder name="Wren" onCancel={() => undefined} onFinish={() => undefined} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('switched off or missing');
+    expect(await screen.findByRole('alert')).toHaveTextContent('may be switched off');
   });
 });

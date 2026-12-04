@@ -15,13 +15,14 @@ import type {
   TablePeekResult,
 } from '@trifold/api';
 import {
+  CharacterContent,
   JoinedCampaignId,
   type JoinedCampaign,
   type Note,
   type PinnedRoll,
   type PlayerSheet,
 } from '@trifold/schema';
-import { fitSheetShare, tableUrl, whoMustUpdate } from '@trifold/rules';
+import { bookKey, fitSheetShare, tableUrl, whoMustUpdate } from '@trifold/rules';
 import type { LibrarySession } from '../library/session';
 import { errorMessage, type Logger } from '../log';
 import type { FoundTable } from '../table/mdns';
@@ -90,6 +91,25 @@ export interface JoinedServiceOptions {
 }
 
 /** What the renderer sees of a joined campaign: never the device token, only that there is one. */
+/**
+ * The campaign's rules and setting from a table or a player pack (ADR 0086), checked: they came
+ * from another computer. Whatever does not parse is left as it was.
+ */
+export function campaignRules(
+  raw: unknown,
+): Partial<Pick<JoinedCampaign, 'preferredEdition' | 'allowLegacy' | 'characterContent'>> {
+  if (!raw || typeof raw !== 'object') return {};
+  const r = raw as Record<string, unknown>;
+  const content = CharacterContent.safeParse(r['characterContent']);
+  return {
+    ...(r['preferredEdition'] === '2014' || r['preferredEdition'] === '2024'
+      ? { preferredEdition: r['preferredEdition'] }
+      : {}),
+    ...(typeof r['allowLegacy'] === 'boolean' ? { allowLegacy: r['allowLegacy'] } : {}),
+    ...(content.success ? { characterContent: content.data } : {}),
+  };
+}
+
 export function summarize(joined: JoinedCampaign): JoinedSummary {
   return {
     campaignId: joined.campaignId,
@@ -100,6 +120,9 @@ export function summarize(joined: JoinedCampaign): JoinedSummary {
     lastLiveAt: joined.lastLiveAt,
     openedAt: joined.openedAt,
     claimed: !!joined.deviceToken,
+    ...(joined.preferredEdition ? { preferredEdition: joined.preferredEdition } : {}),
+    ...(joined.allowLegacy !== undefined ? { allowLegacy: joined.allowLegacy } : {}),
+    ...(joined.characterContent ? { characterContent: joined.characterContent } : {}),
   };
 }
 
@@ -279,6 +302,37 @@ export class JoinedService {
       .catch((err: unknown) => {
         this.opts.logger.warn(`joined: shared content did not sync: ${errorMessage(err)}`);
       });
+  }
+
+  /**
+   * What a content set reads for a character built for a joined campaign (ADR 0086): the
+   * campaign's setting and rules, and its shared records that are the GM's homebrew, by id.
+   * Null when this Library has not joined it.
+   */
+  async contentContext(
+    campaignId: string,
+  ): Promise<{ joined: JoinedCampaign; homebrewIds: string[] } | null> {
+    if (!this.opts.session.store) return null;
+    const joined = await this.store()
+      .get(campaignId)
+      .catch(() => null);
+    if (!joined) return null;
+    const content = joined.characterContent;
+    const wantsHomebrew =
+      content?.mode === 'onlyBooks' && content.books.some((b) => b.kind === 'homebrew');
+    const homebrewIds = wantsHomebrew
+      ? (await this.store().sharedRecords(sharedSourceId(campaignId)))
+          .filter((r) => r.sharedFrom?.sourceName === 'Homebrew')
+          .map((r) => r.id)
+      : [];
+    return { joined, homebrewIds };
+  }
+
+  /** The books a joined campaign's shared content holds records of, as `bookKey`s. */
+  async sharedBookKeys(campaignId: string): Promise<Set<string>> {
+    if (!this.opts.session.store) return new Set();
+    const records = await this.store().sharedRecords(sharedSourceId(campaignId));
+    return new Set(records.flatMap((r) => (r.sourceBook ? [bookKey(r.sourceBook)] : [])));
   }
 
   private store(): JoinedStore {
@@ -522,13 +576,15 @@ export class JoinedService {
     }
     await this.writes;
     const existing = await store.get(manifest.campaignId);
-    const joined =
+    const made =
       existing ??
       (await store.join({
         campaignId: manifest.campaignId,
         campaignName: manifest.campaignName.trim().slice(0, 200),
         displayName,
       }));
+    // The campaign's rules and setting (ADR 0086), as the pack says them.
+    const joined = (await store.update(made.campaignId, campaignRules(manifest))) ?? made;
     this.joinedIds.add(joined.campaignId);
     const records = cleanShared(manifest.campaignId, pack.records);
     await store.writeShared(
@@ -743,10 +799,13 @@ export class JoinedService {
         current.token = token;
         this.save('the claim', (store) => store.update(current.campaignId, { deviceToken: token }));
       },
-      onCampaign: (campaignName, appVersion) => {
+      onCampaign: (campaignName, appVersion, rules) => {
         current.tableVersion = appVersion;
         this.save('the campaign’s name', (store) =>
-          store.update(current.campaignId, { campaignName: campaignName.trim().slice(0, 200) }),
+          store.update(current.campaignId, {
+            campaignName: campaignName.trim().slice(0, 200),
+            ...campaignRules(rules),
+          }),
         );
       },
     });

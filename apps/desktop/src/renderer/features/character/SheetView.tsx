@@ -442,8 +442,14 @@ export function SheetView({
   tableHp,
   resources,
   rolls,
+  contentFor,
 }: {
   character: Character;
+  /**
+   * The campaign whose Player Character Content the check reads (ADR 0086): the GM's campaign for
+   * a player's shared sheet. Absent, the character's own (`useContentFor`).
+   */
+  contentFor?: string | null;
   /** Absent for a preview (Import from PDF), which has nothing to edit yet. */
   onEdit?(): void;
   /** Resources to track at the table (ADR 0074): saves the sheet, and sends a hit die's healing. */
@@ -459,7 +465,7 @@ export function SheetView({
   const sheet = character.kind === 'trifold' ? character.sheet : undefined;
   const n = sheet ? deriveSheet(sheet) : null;
   // The rules check (ADR 0085): findings not kept are marked in red where the sheet shows them.
-  const findings = useClassCheck(character);
+  const findings = useClassCheck(character, contentFor);
   const outside = outsideClassRules(findings, sheet?.kept);
   const keptFindings = findings.filter((f) => f.outside && sheet?.kept?.includes(f.id));
   const unchecked = findings.filter((f) => !f.outside);

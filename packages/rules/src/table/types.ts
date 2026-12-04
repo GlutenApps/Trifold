@@ -1,7 +1,7 @@
 import type { AreaOutline } from '../areaShapes';
 import type { TableRoll } from './rolls';
 import type { FogShapeLike } from '../fog';
-import type { PlayerSheet, TableNumbers } from '@trifold/schema';
+import type { CharacterContent, PlayerSheet, TableNumbers } from '@trifold/schema';
 
 /**
  * A player's character's table numbers offered to the GM's PC card (docs/PLAYER-MODE.md, Sheet
@@ -221,9 +221,20 @@ export interface TableOverlays {
   counters: TableCounter[];
 }
 
+/**
+ * A campaign's rules and Player Character Content (ADR 0086), sent to a player's Trifold when it
+ * connects: what its builder reads for a character built for the campaign.
+ */
+export interface TableCampaignRules {
+  preferredEdition: '2024' | '2014';
+  allowLegacy: boolean;
+  characterContent?: CharacterContent;
+}
+
 export interface TableSnapshot {
   campaignId: string;
   campaignName: string;
+  rules?: TableCampaignRules;
   /**
    * Changes whenever what the campaign shares with its players may have (ADR 0060): the DM's
    * choices and which NPCs point at which stat blocks. Main reads the content itself.
@@ -366,6 +377,8 @@ export type ServerMessage =
       /** The table's protocol and app version (ADR 0076); absent from tables older than the check. */
       protocol?: number;
       appVersion?: string;
+      /** The campaign's rules and setting (ADR 0086); absent from tables older than the setting. */
+      rules?: TableCampaignRules;
     }
   | ({ type: 'state' } & ClientView)
   /** A new device token, sent once right after a first claim. */

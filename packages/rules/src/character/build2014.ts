@@ -43,6 +43,13 @@ export function readRaceIncrease(text: string): RaceIncrease {
     const a = ABILITY_WORD[m[1]!.toLowerCase()];
     if (a) fixed[a] = (fixed[a] ?? 0) + Number(m[2]);
   }
+  // A book's race writes them short (DATA-FORMATS.md §2.11): "Con +2, Wis +1".
+  if (!Object.keys(fixed).length) {
+    for (const m of text.matchAll(/\b(str|dex|con|int|wis|cha)[a-z]*\s*\+\s*(\d)/gi)) {
+      const a = m[1]!.toLowerCase() as Ability;
+      fixed[a] = (fixed[a] ?? 0) + Number(m[2]);
+    }
+  }
   const pick = /(\w+) other ability scores? of your choice increases? by 1/i.exec(text);
   const words: Record<string, number> = { one: 1, two: 2, three: 3 };
   const choose = pick ? (words[pick[1]!.toLowerCase()] ?? (Number(pick[1]) || 0)) : 0;
@@ -100,15 +107,21 @@ export function readRaces2014(records: readonly SpeciesRecord[]): Race2014[] {
   const out: Race2014[] = [];
   for (const r of records) {
     if (r.data.extra['subspeciesOf']) continue;
-    const speed = Number(/(\d+)\s*feet/i.exec(trait(r, 'speed'))?.[1] ?? 0);
+    // A book's race gives speed, size, increases and languages as fields (DATA-FORMATS.md §2.11).
+    const speed = Number(
+      /(\d+)\s*feet/i.exec(trait(r, 'speed'))?.[1] ??
+        /^\s*(\d+)/.exec(r.data.speed ?? '')?.[1] ??
+        0,
+    );
     if (!speed) continue;
+    const size = trait(r, 'size') || r.data.size || '';
     out.push({
       key: r.key,
       name: r.displayName,
-      size: /\bsmall\b/i.test(trait(r, 'size')) ? 'Small' : 'Medium',
+      size: /\bsmall\b/i.test(size) || size.trim().toUpperCase() === 'S' ? 'Small' : 'Medium',
       speed,
-      increase: readRaceIncrease(trait(r, 'ability score increase')),
-      languages: trait(r, 'languages'),
+      increase: readRaceIncrease(trait(r, 'ability score increase') || r.data.ability || ''),
+      languages: trait(r, 'languages') || r.data.languages || '',
       traits: traitsOf(r),
       subraces: (subraces.get(r.key) ?? []).sort((a, b) => a.name.localeCompare(b.name)),
     });

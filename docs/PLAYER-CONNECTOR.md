@@ -170,7 +170,7 @@ a connection dot.
 
 | Server sends | Meaning |
 | --- | --- |
-| `campaign` | Which campaign this is, and the DM's clock (for the break timer); also the table's `protocol` and `appVersion` (ADR 0076), which a player's Trifold compares before it says anything |
+| `campaign` | Which campaign this is, and the DM's clock (for the break timer); also the table's `protocol` and `appVersion` (ADR 0076), which a player's Trifold compares before it says anything, and from ADR 0086 `rules` (`preferredEdition`, `allowLegacy`, `characterContent`), which a player's Trifold keeps in `joined.json` for its builder. The phone page ignores `rules` |
 | `state` | The device's view |
 | `token` | A new device token, once, after a first claim |
 | `error {message}` | A refusal or notice, shown inline |

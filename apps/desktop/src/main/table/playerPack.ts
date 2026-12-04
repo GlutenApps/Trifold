@@ -1,7 +1,7 @@
 import { rename } from 'node:fs/promises';
 import yazl from 'yazl';
 import { z } from 'zod';
-import { IsoDateTime, JoinedCampaignId } from '@trifold/schema';
+import { CharacterContent, IsoDateTime, JoinedCampaignId } from '@trifold/schema';
 import { readAllEntries } from '../campaign/campaignPackage';
 import { writeZipTo } from '../zipWrite';
 import type { SharedContent } from './sharedContent';
@@ -28,6 +28,8 @@ export const PlayerPackManifest = z.object({
   campaignName: z.string().max(200),
   preferredEdition: z.enum(['2024', '2014']).catch('2024'),
   allowLegacy: z.boolean().catch(true),
+  /** Player Character Content (ADR 0086); absent from packs older than the setting. */
+  characterContent: CharacterContent.optional().catch(undefined),
   createdAt: IsoDateTime,
   /** The shared content's hash; a player's Trifold holding the same has nothing to do. */
   hash: z.string().max(64),

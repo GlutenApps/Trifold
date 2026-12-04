@@ -16,6 +16,7 @@ import {
   maxSpellLevel,
   spellCounts,
   spellSlots,
+  spellOnClassList,
   splitList,
   STANDARD_ARRAY,
   withBackgroundIncrease,
@@ -422,5 +423,115 @@ describe('legacy (SRD 5.1) options, used the 2024 way (docs/BUILDER.md)', () => 
         ]),
       ),
     ).toBeNull();
+  });
+});
+
+describe('a book’s backgrounds, species and spells (ADR 0086, DATA-FORMATS.md §2.7, §2.11, §2.13)', () => {
+  const book = { schemaVersion: 1, id: 'b', sourceId: 'xml-1', edition: '2024', tags: [] };
+  const t = (name: string, text = '') => ({ name, text, rolls: [], modifiers: [] });
+
+  it('reads a background whose values are in its traits’ names', () => {
+    const acolyte = {
+      ...book,
+      kind: 'background',
+      key: 'acolyte',
+      name: 'Acolyte [5.5e]',
+      displayName: 'Acolyte',
+      data: {
+        proficiency: 'Insight, Religion',
+        traits: [
+          t('Description', 'Service in a temple.'),
+          t(
+            'Ability Scores: Intelligence, Wisdom, Charisma',
+            'Increase one by 2 and another by 1.',
+          ),
+          t('Feat: Magic Initiate (Cleric)', 'You gain the following benefits.'),
+          t('Tool Proficiency: Calligrapher’s Supplies', 'One tool.'),
+          t(
+            'Starting Equipment',
+            'Choose A or B: (A) Calligrapher’s Supplies, Holy Symbol, 8 GP; or (B) 50 GP',
+          ),
+        ],
+        modifiers: [],
+        extra: {},
+      },
+    } as unknown as BackgroundRecord;
+    expect(readBackground(acolyte)).toEqual({
+      key: 'acolyte',
+      name: 'Acolyte',
+      abilities: ['int', 'wis', 'cha'],
+      feat: 'Magic Initiate (Cleric)',
+      featName: 'Magic Initiate',
+      skills: ['Insight', 'Religion'],
+      tool: 'Calligrapher’s Supplies',
+      equipment: ['A: Calligrapher’s Supplies, Holy Symbol, 8 GP', 'B: 50 GP'],
+    });
+  });
+
+  it('reads a species’ size code, or both sizes from its Size trait, and leaves out its type and story', () => {
+    const species = (size: string, sizeText: string) =>
+      ({
+        ...book,
+        kind: 'species',
+        key: 'human',
+        name: 'Human [5.5e]',
+        displayName: 'Human',
+        data: {
+          size,
+          speed: '30',
+          spells: [],
+          traits: [
+            t('Description', 'Found throughout the multiverse.'),
+            t('Creature Type', 'Humanoid'),
+            ...(sizeText ? [t('Size', sizeText)] : []),
+            t('Resourceful', 'You gain Heroic Inspiration whenever you finish a Long Rest.'),
+          ],
+          extra: {},
+        },
+      }) as unknown as SpeciesRecord;
+    expect(
+      readSpecies(species('M', 'Medium (about 4–7 feet tall) or Small (about 2–4 feet tall)')),
+    ).toEqual({
+      key: 'human',
+      name: 'Human',
+      sizes: ['Small', 'Medium'],
+      speed: 30,
+      traits: [
+        {
+          name: 'Resourceful',
+          text: 'You gain Heroic Inspiration whenever you finish a Long Rest.',
+        },
+      ],
+    });
+    expect(readSpecies(species('S', '')).sizes).toEqual(['Small']);
+    expect(readSpecies(species('M', '')).sizes).toEqual(['Medium']);
+  });
+
+  it('reads an older book race’s speed and size from its fields', () => {
+    const dwarf = {
+      ...book,
+      edition: '2014',
+      kind: 'species',
+      key: 'dwarf',
+      name: 'Dwarf',
+      displayName: 'Dwarf',
+      data: {
+        size: 'M',
+        speed: '25',
+        ability: 'Con +2',
+        spells: [],
+        traits: [t('Darkvision', 'You can see in dim light within 60 feet.')],
+        extra: {},
+      },
+    } as unknown as SpeciesRecord;
+    expect(readLegacySpecies(dwarf)).toMatchObject({ sizes: ['Medium'], speed: 25, legacy: true });
+  });
+
+  it('puts a spell on a class’s list by a plain class entry only', () => {
+    const spell = (classes: string[]) => ({ data: { classes } }) as never;
+    expect(spellOnClassList(spell(['Cleric', 'Paladin']), 'Cleric')).toBe(true);
+    expect(spellOnClassList(spell(['Cleric [5.5e]', 'School: Enchantment']), 'Cleric')).toBe(true);
+    expect(spellOnClassList(spell(['Cleric [5.5e] (Life Domain)']), 'Cleric')).toBe(false);
+    expect(spellOnClassList(spell(['School: Enchantment', 'Wizard [5.5e]']), 'Cleric')).toBe(false);
   });
 });

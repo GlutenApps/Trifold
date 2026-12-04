@@ -177,7 +177,8 @@ export interface LanClientOptions {
   onToken(token: string): void;
   /** The table answered and it is this campaign's; its name as the GM has it now. */
   /** The table said which campaign it is, and its app version when it says (ADR 0076). */
-  onCampaign?(campaignName: string, appVersion?: string): void;
+  /** The table said which campaign it is; `rules` only from a table that knows the setting. */
+  onCampaign?(campaignName: string, appVersion?: string, rules?: unknown): void;
   open?: (url: string, origin: string) => LanSocket;
   /** Tests replace the timers' clock. */
   setTimer?: (run: () => void, ms: number) => unknown;
@@ -268,7 +269,7 @@ export class LanClient {
           JSON.stringify({ type: 'hello', ...(this.token ? { token: this.token } : {}) }),
         );
         this.opts.onLink('open');
-        this.opts.onCampaign?.(msg.campaignName, cleanAppVersion(msg.appVersion));
+        this.opts.onCampaign?.(msg.campaignName, cleanAppVersion(msg.appVersion), msg.rules);
       } else if (!this.ready) {
         return;
       } else if (msg.type === 'token') {

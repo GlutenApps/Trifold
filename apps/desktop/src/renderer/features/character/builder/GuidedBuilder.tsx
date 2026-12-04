@@ -15,12 +15,14 @@ import {
   skillKey,
   STANDARD_ARRAY,
   withBackgroundIncrease,
+  spellOnClassList,
 } from '@trifold/rules';
 import type { Ability, Character, CharacterBuild, Skill } from '@trifold/schema';
 import { SheetView } from '../SheetView';
 import { signed } from '../fields';
 import { useBuilderOptions, type BuilderOptions } from './options';
 import { bookOf } from '../classDefinitions';
+import { BuildingFor } from './BuildingFor';
 
 /**
  * The guided builder (docs/BUILDER.md): a 2024-rules character by choosing, in the SRD's order:
@@ -48,32 +50,35 @@ const abbr = (a: Ability) => a.toUpperCase();
 
 export function GuidedBuilder({
   name,
+  builtFor = null,
   onCancel,
   onFinish,
 }: {
   name: string;
+  /** The campaign it is built for (ADR 0086): its content set is what is offered; null, the whole Library. */
+  builtFor?: Character['builtFor'] | null;
   onCancel(): void;
   onFinish(sheet: Character['sheet'] & object, build: CharacterBuild): void;
 }) {
-  const { options, error } = useBuilderOptions();
+  const { options, error } = useBuilderOptions(builtFor?.campaignId ?? null);
   if (error) {
     return (
       <div className="banner error" role="alert">
-        <span>The builder could not read the SRD: {error}</span>
+        <span>The builder could not read its content: {error}</span>
         <button type="button" className="btn small" onClick={onCancel}>
           Back
         </button>
       </div>
     );
   }
-  if (!options) return <p className="muted">Reading the SRD…</p>;
+  if (!options) return <p className="muted">Reading the classes, species and backgrounds…</p>;
   if (options.classes.length === 0 || options.backgrounds.length === 0) {
     return (
       <div className="banner warn" role="alert">
         <span>
-          The guided builder uses the bundled 2024 SRD, which is switched off or missing in this
-          Library. Switch it on under Library › Compendium › Sources › Files, or start with a blank
-          sheet.
+          {builtFor
+            ? `${builtFor.name}’s Player Character Content gives no 2024 class or background to build from. Ask your GM, or start with a blank sheet.`
+            : 'The guided builder found no 2024 class or background to build from. The bundled 2024 SRD may be switched off: switch it on under Library › Compendium › Sources › Files, or start with a blank sheet.'}
         </span>
         <button type="button" className="btn small" onClick={onCancel}>
           Back
@@ -81,16 +86,26 @@ export function GuidedBuilder({
       </div>
     );
   }
-  return <BuilderSteps name={name} options={options} onCancel={onCancel} onFinish={onFinish} />;
+  return (
+    <BuilderSteps
+      name={name}
+      builtFor={builtFor}
+      options={options}
+      onCancel={onCancel}
+      onFinish={onFinish}
+    />
+  );
 }
 
 function BuilderSteps({
   name,
+  builtFor,
   options,
   onCancel,
   onFinish,
 }: {
   name: string;
+  builtFor: Character['builtFor'] | null;
   options: BuilderOptions;
   onCancel(): void;
   onFinish(sheet: Character['sheet'] & object, build: CharacterBuild): void;
@@ -148,7 +163,7 @@ function BuilderSteps({
   const classSpells = cls
     ? options.spells.filter(
         (s) =>
-          (s.data.classes ?? []).includes(cls.option.name) &&
+          spellOnClassList(s, cls.option.name) &&
           (s.data.level === 0 ? counts.cantrips > 0 : s.data.level <= topLevel),
       )
     : [];
@@ -253,6 +268,7 @@ function BuilderSteps({
           Cancel
         </button>
       </div>
+      <BuildingFor builtFor={builtFor} />
       <div className="subtablist" role="tablist" aria-label="Builder steps">
         {steps.map((s, i) => (
           <button

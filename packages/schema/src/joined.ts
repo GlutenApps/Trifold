@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CharacterContent } from './campaign';
 import { IsoDateTime } from './common';
 
 /**
@@ -49,5 +50,13 @@ export const JoinedCampaign = z.object({
   lastLiveAt: IsoDateTime.nullable().default(null),
   /** When the player last opened this campaign's console, connected or not: the lists' order. */
   openedAt: IsoDateTime.nullable().default(null),
+  /**
+   * The campaign's rules and Player Character Content (ADR 0086), as its table or player pack
+   * last said: what the builder reads for a character built for this campaign. Absent until a
+   * table or pack that knows the setting says; the default applies until then.
+   */
+  preferredEdition: z.enum(['2024', '2014']).optional(),
+  allowLegacy: z.boolean().optional(),
+  characterContent: CharacterContent.optional(),
 });
 export type JoinedCampaign = z.infer<typeof JoinedCampaign>;

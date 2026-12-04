@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sheet, type Character, type CompendiumRecord } from '@trifold/schema';
+import { contentForCharacter } from './classDefinitions';
 import { SheetView } from './SheetView';
 
 const feature = (name: string) => ({
@@ -179,5 +180,26 @@ describe('the rules check on the sheet (ADR 0085)', () => {
       'Artificer Not among the classes Trifold checks against, so its class rules are not checked.',
     );
     expect(screen.queryAllByTitle('Outside of class rules')).toHaveLength(0);
+  });
+});
+
+describe('the campaign a character follows (ADR 0086)', () => {
+  it('is the joined campaign it is linked to, else the one it was built for, else none', () => {
+    const joined = [
+      { campaignId: 'j1', characterId: 'c1' },
+      { campaignId: 'j2', characterId: null },
+    ];
+    const built = { campaignId: 'gm1', name: 'Sunken Keep' };
+    expect(contentForCharacter({ id: 'c1', builtFor: built }, joined)).toBe('j1');
+    expect(contentForCharacter({ id: 'c2', builtFor: built }, joined)).toBe('gm1');
+    expect(contentForCharacter({ id: 'c2' }, joined)).toBeNull();
+  });
+
+  it('checks a sheet in the content set it is given', async () => {
+    render(<SheetView character={character()} contentFor="gm1" />);
+    await screen.findByRole('button', { name: '2 outside of class rules' });
+    expect(
+      vi.mocked(window.trifold.compendium.search).mock.calls.some(([q]) => q.contentFor === 'gm1'),
+    ).toBe(true);
   });
 });

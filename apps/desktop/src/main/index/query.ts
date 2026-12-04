@@ -6,6 +6,7 @@ import {
   recordWords,
   unnamedBookKey,
   unnamedBookSource,
+  type ContentClause,
 } from '@trifold/rules';
 import type { CompendiumRecord } from '@trifold/schema';
 
@@ -217,6 +218,30 @@ export function campaignBooksFilter(
     : { sql: "s.kind NOT IN ('xml', 'open5e')", params: [] };
 }
 
+/**
+ * A content set (ADR 0086, `contentScope` in @trifold/rules) as SQL: a record is in it when every
+ * part of any one clause matches. An empty set matches nothing; null or absent, everything.
+ */
+export function contentFilter(
+  clauses: readonly ContentClause[] | null | undefined,
+): { sql: string; params: string[] } | null {
+  if (!clauses) return null;
+  const params: string[] = [];
+  const list = (values: readonly string[]) => {
+    params.push(...values);
+    return values.map(() => '?').join(', ');
+  };
+  const ors = clauses.flatMap((c) => {
+    const ands: string[] = [];
+    if (c.sourceIds) ands.push(c.sourceIds.length ? `r.source_id IN (${list(c.sourceIds)})` : '0');
+    if (c.sourceKinds) ands.push(c.sourceKinds.length ? `s.kind IN (${list(c.sourceKinds)})` : '0');
+    if (c.bookKeys) ands.push(c.bookKeys.length ? `r.book_key IN (${list(c.bookKeys)})` : '0');
+    if (c.recordIds) ands.push(c.recordIds.length ? `r.id IN (${list(c.recordIds)})` : '0');
+    return ands.length ? [`(${ands.join(' AND ')})`] : [];
+  });
+  return { sql: ors.length ? `(${ors.join(' OR ')})` : '0', params };
+}
+
 // Keeps the unnamed-book key's shape in one place for callers that build it from a source id.
 export { unnamedBookKey };
 
@@ -261,6 +286,11 @@ export function buildSearch(query: CompendiumQuery): SearchSql {
   if (used) {
     where.push(used.sql);
     params.push(...used.params);
+  }
+  const content = contentFilter(query.contentClauses);
+  if (content) {
+    where.push(content.sql);
+    params.push(...content.params);
   }
   if (query.sourceIds && query.sourceIds.length > 0) {
     where.push(`r.source_id IN (${query.sourceIds.map(() => '?').join(', ')})`);

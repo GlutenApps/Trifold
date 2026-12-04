@@ -107,7 +107,14 @@ export class JoinedStore {
     patch: Partial<
       Pick<
         JoinedCampaign,
-        'campaignName' | 'displayName' | 'deviceToken' | 'characterId' | 'sheetAnswered'
+        | 'campaignName'
+        | 'displayName'
+        | 'deviceToken'
+        | 'characterId'
+        | 'sheetAnswered'
+        | 'preferredEdition'
+        | 'allowLegacy'
+        | 'characterContent'
       >
     >,
   ): Promise<JoinedCampaign | null> {

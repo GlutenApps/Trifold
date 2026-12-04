@@ -27,7 +27,14 @@ import { importXmlSource, isStale, reimportSource } from './sources/importXml';
 import { listBooks, with2024Books, withBookSettings } from './sources/books';
 import { deleteBooks, withoutDeletedChoices } from './sources/deleteBooks';
 import { PLAYER_PACK_EXTENSION } from './table/playerPack';
-import { campaignBooks } from '@trifold/rules';
+import {
+  booksInCollections,
+  campaignBooks,
+  characterContentOf,
+  contentScope,
+  type ContentClause,
+} from '@trifold/rules';
+import { sharedSourceId } from './joined/store';
 import { listDuplicates } from './sources/duplicates';
 import { systemPageUrl } from './systemPages';
 import { isWebUrl } from './webTabs';
@@ -124,6 +131,78 @@ export function createApi(ctx: ApiContext): TrifoldApi {
   /** The open campaign's books from the Library's collections (ADR 0062); null for every book. */
   const openCampaignBooks = () =>
     campaignBooks(ctx.session.store?.getSettings().collections ?? [], ctx.session.openCampaignId());
+
+  /** A search's scope for a content set (ADR 0086), worked out from the campaign it is for. */
+  interface ContentSearchScope {
+    contentClauses: ContentClause[] | null;
+    campaignSourceId: string | null;
+    campaignId: string | null;
+    campaignBookKeys: string[] | null;
+  }
+  /** The whole Library: no campaign's sources, every book. */
+  const WHOLE_LIBRARY: ContentSearchScope = {
+    contentClauses: null,
+    campaignSourceId: null,
+    campaignId: null,
+    campaignBookKeys: null,
+  };
+  // The builder asks a dozen searches at once for one campaign: read its setting once for them.
+  const contentScopes = new Map<string, { at: number; scope: Promise<ContentSearchScope> }>();
+  const contentScopeFor = (campaignId: string | null): Promise<ContentSearchScope> => {
+    if (campaignId === null) return Promise.resolve(WHOLE_LIBRARY);
+    const held = contentScopes.get(campaignId);
+    if (held && Date.now() - held.at < 2000) return held.scope;
+    const scope = readContentScope(campaignId);
+    contentScopes.set(campaignId, { at: Date.now(), scope });
+    return scope;
+  };
+  const readContentScope = async (campaignId: string): Promise<ContentSearchScope> => {
+    const collections = ctx.session.store?.getSettings().collections ?? [];
+    const own = (await ctx.session.campaigns?.allCampaigns())?.find(
+      (c) => c.campaign.id === campaignId,
+    )?.campaign;
+    if (own) {
+      const shared = own.settings.shared;
+      return {
+        contentClauses: contentScope(characterContentOf(own.settings), {
+          role: 'gm',
+          edition: own.preferredEdition === '2014' ? '2014' : '2024',
+          allowLegacy: own.allowLegacy,
+          shared: {
+            sourceIds: shared.sourceIds,
+            bookKeys: [
+              ...new Set([
+                ...shared.bookKeys,
+                ...booksInCollections(collections, shared.collectionIds),
+              ]),
+            ],
+          },
+          homebrewIds: shared.homebrewIds,
+        }),
+        campaignSourceId: null,
+        campaignId,
+        campaignBookKeys: campaignBooks(collections, campaignId),
+      };
+    }
+    const joined = await ctx.joined.contentContext(campaignId);
+    if (joined) {
+      const j = joined.joined;
+      return {
+        contentClauses: contentScope(characterContentOf(j), {
+          role: 'player',
+          edition: j.preferredEdition === '2014' ? '2014' : '2024',
+          allowLegacy: j.allowLegacy ?? true,
+          sharedSourceId: sharedSourceId(campaignId),
+          homebrewIds: joined.homebrewIds,
+        }),
+        campaignSourceId: sharedSourceId(campaignId),
+        campaignId: null,
+        campaignBookKeys: null,
+      };
+    }
+    // A campaign this Library no longer has: its character reads the whole Library.
+    return WHOLE_LIBRARY;
+  };
   let importing = false;
   // An imported file's books and clashes (ADR 0028), read once per import of it.
   const reviews = new Map<string, BookReview>();
@@ -334,6 +413,19 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       join: (input) => ctx.joined.join(input),
       leave: (campaignId) => ctx.joined.leave(campaignId),
       linkCharacter: (campaignId, characterId) => ctx.joined.linkCharacter(campaignId, characterId),
+      async booksMissing(campaignId) {
+        const found = await ctx.joined.contentContext(String(campaignId));
+        const content = found?.joined.characterContent;
+        if (!found || content?.mode !== 'onlyBooks') return [];
+        const listed = content.books.filter((b) => b.kind === 'book');
+        if (!listed.length) return [];
+        const store = requireStore();
+        const own = new Set(
+          listBooks(ctx.session.require().index, store.getSettings().books).map((b) => b.key),
+        );
+        const shared = await ctx.joined.sharedBookKeys(found.joined.campaignId);
+        return listed.filter((b) => !own.has(b.key) && !shared.has(b.key)).map((b) => b.name);
+      },
       open: (campaignId) => ctx.joined.open(campaignId),
       async close(campaignId) {
         ctx.joined.close(campaignId);
@@ -843,8 +935,14 @@ export function createApi(ctx: ApiContext): TrifoldApi {
 
     compendium: {
       async search(query) {
-        return ctx.session.require().index.search({
+        const index = ctx.session.require().index;
+        if (query.contentFor !== undefined) {
+          const forId = typeof query.contentFor === 'string' ? query.contentFor : null;
+          return index.search({ ...query, ...(await contentScopeFor(forId)) });
+        }
+        return index.search({
           ...query,
+          contentClauses: null,
           campaignSourceId: scopeSourceId(),
           campaignId: ctx.session.openCampaignId(),
           campaignBookKeys: openCampaignBooks(),

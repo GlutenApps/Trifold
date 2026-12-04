@@ -31,8 +31,12 @@ interface CharacterState {
   error: string | null;
   load(): Promise<void>;
   open(id: string | null): void;
-  /** Makes a character and opens it. */
-  create(kind: Character['kind'], name: string): Promise<Character | null>;
+  /** Makes a character and opens it, built for a campaign when one is given (ADR 0086). */
+  create(
+    kind: Character['kind'],
+    name: string,
+    builtFor?: Character['builtFor'] | null,
+  ): Promise<Character | null>;
   /**
    * A new Trifold character being made (docs/BUILDER.md), by the name it was given: in the
    * guided builder, or by Import from PDF (ADR 0073). `forJoined` links the result to the open
@@ -44,12 +48,15 @@ interface CharacterState {
     way: 'guided' | 'pdf';
     /** The rules the guided builder follows (docs/BUILDER.md): 2024, or 2014 from SRD 5.1. */
     edition: CharacterEdition;
+    /** The campaign it is built for (ADR 0086); null for none, which reads the whole Library. */
+    builtFor: Character['builtFor'] | null;
   } | null;
   startBuilding(
     name: string,
     forJoined: boolean,
     way?: 'guided' | 'pdf',
     edition?: CharacterEdition,
+    builtFor?: Character['builtFor'] | null,
   ): void;
   cancelBuilding(): void;
   /** The builder's Finish: a Trifold character with the sheet and build record it made. */
@@ -92,7 +99,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
 
   /** A new Trifold character made with what the builder or Import from PDF gives it. */
   const createWith = async (name: string, patch: Partial<Character>) => {
-    const made = await get().create('trifold', name);
+    const made = await get().create('trifold', name, get().building?.builtFor ?? null);
     if (!made) return null;
     const next: Character = { ...made, ...patch };
     set((s) => ({
@@ -116,8 +123,8 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
     editingSheet: false,
     building: null,
 
-    startBuilding(name, forJoined, way = 'guided', edition = '2024') {
-      set({ building: { name, forJoined, way, edition } });
+    startBuilding(name, forJoined, way = 'guided', edition = '2024', builtFor = null) {
+      set({ building: { name, forJoined, way, edition, builtFor } });
     },
 
     cancelBuilding() {
@@ -152,7 +159,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
       set({ openId: id });
     },
 
-    async create(kind, name) {
+    async create(kind, name, builtFor = null) {
       const at = nowIso();
       const draft: Character = {
         schemaVersion: 1,
@@ -171,6 +178,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
           saves: {},
         },
         ...(kind === 'trifold' ? { sheet: blankSheet() } : {}),
+        ...(builtFor ? { builtFor } : {}),
         notes: '',
         createdAt: at,
         updatedAt: at,

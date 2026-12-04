@@ -133,7 +133,7 @@ Secondary damage in the same sentence as an attack (`plus 7 (2d6) Fire damage`) 
 
 ### 2.7 `<spell>`
 
-Fields: `name`, `level` (0–9; missing or out of range warns and becomes 0), `school` code (`A` abjuration, `C` conjuration, `D` divination, `EN` enchantment, `EV` evocation, `I` illusion, `N` necromancy, `T` transmutation; may be blank), `ritual` (`YES`), `time`, `range`, `components` (such as `V, S, M (a pinch of salt)`), `duration`, `classes` (comma list; 2024 entries use names like `Wizard [5.5e]`, and some files use the field for lists that are not classes, such as `Maneuver Options [5.5e]`), `text` (repeatable), `roll` (repeatable, with `description` and `level` attributes for scaling), and the rare `modifier` and `special`.
+Fields: `name`, `level` (0–9; missing or out of range warns and becomes 0), `school` code (`A` abjuration, `C` conjuration, `D` divination, `EN` enchantment, `EV` evocation, `I` illusion, `N` necromancy, `T` transmutation; may be blank), `ritual` (`YES`), `time`, `range`, `components` (such as `V, S, M (a pinch of salt)`), `duration`, `classes` (comma list; 2024 entries use names like `Wizard [5.5e]`, and some files use the field for lists that are not classes, such as `Maneuver Options [5.5e]`; **(observed)** it also holds subclass entries such as `Cleric [5.5e] (Life Domain)` and `School: Enchantment`, so the builder counts a spell on a class's list only by a plain class entry, `spellOnClassList`), `text` (repeatable), `roll` (repeatable, with `description` and `level` attributes for scaling), and the rare `modifier` and `special`.
 
 ### 2.8 `<item>`
 
@@ -175,7 +175,7 @@ The book is the first group with the bracketed tag after it, so every page of a 
 
 ### 2.11 `<race>` (species)
 
-Fields: `name`, `size`, `speed` (integer or text), `ability` (such as `Cha +2, Int +1`; empty for 2024 species), `proficiency`, `spellAbility`, `spells`, `languages`, `weapons`, `tools`, `armor`, `resist`, `vulnerable`, `conditionResist`, `conditionImmune`, `speedOther`, `ancestry` (groups subraces under a parent) and repeated `trait` (`name`, `text`, `roll`, `modifier`) with `category="species"|"subspecies"|"description"` **(observed)**. A `displayname` element, when present, is kept in `data.extra`. Trifold only browses species (there is no character builder), so they are stored as name, text and these fields as strings.
+Fields: `name`, `size` (a code, `S` or `M`; a 2024 species that can be either says so in its `Size` trait, such as "Medium (…) or Small (…)", where the code says `M`) **(observed)**, `speed` (integer or text), `ability` (such as `Cha +2, Int +1`; empty for 2024 species), `proficiency`, `spellAbility`, `spells`, `languages`, `weapons`, `tools`, `armor`, `resist`, `vulnerable`, `conditionResist`, `conditionImmune`, `speedOther`, `ancestry` (groups subraces under a parent) and repeated `trait` (`name`, `text`, `roll`, `modifier`) with `category="species"|"subspecies"|"description"` **(observed)**. A `displayname` element, when present, is kept in `data.extra`. Trifold only browses species (there is no character builder), so they are stored as name, text and these fields as strings.
 
 ### 2.12 `<class>`
 
@@ -204,7 +204,7 @@ An `autolevel` with a level outside 1–20 warns and is skipped. The class page 
 
 ### 2.13 `<feat>` and `<background>`
 
-Feat: `name`, `prerequisite`, `text`, `modifier`, `proficiency`, `special`, `roll`. Background: `name`, `proficiency`, `trait` (repeatable `name`, `text`, `roll`, `modifier`, optional `category`), `modifier`, and **(observed)** `ancestry` (grouping).
+Feat: `name`, `prerequisite`, `text`, `modifier`, `proficiency`, `special`, `roll`. Background: `name`, `proficiency`, `trait` (repeatable `name`, `text`, `roll`, `modifier`, optional `category`), `modifier`, and **(observed)** `ancestry` (grouping). **(observed)** A 2024 background puts its values in its traits' names, with the rules text in the trait's `text`: `Ability Scores: Intelligence, Wisdom, Charisma`, `Feat: Magic Initiate (Cleric)`, `Tool Proficiency: …` (or `Tool Proficiencies: …`), and a `Starting Equipment` trait whose text is "Choose A or B: (A) …; or (B) …". Its skills are the `proficiency` field. The builder reads it with `readBackground` (ADR 0086); one with no `Ability Scores` or `Feat` trait is left out.
 
 ### 2.14 `<modifier>` and `<roll>`
 
@@ -390,7 +390,7 @@ On each sync, a source is re-read when its `fileHash`, enabled flag or name diff
 
 ### 5.7 `characters/<id>.json`
 
-A player's character (docs/PLAYER-MODE.md, Part 3; ADR 0068), schema `Character` in `packages/schema/src/character.ts`, file kind `character` at version 1. Characters belong to the Library; a joined campaign links one by id (`joined.json`'s `characterId`).
+A player's character (docs/PLAYER-MODE.md, Part 3; ADR 0068), schema `Character` in `packages/schema/src/character.ts`, file kind `character` at version 1. Characters belong to the Library; a joined campaign links one by id (`joined.json`'s `characterId`). An optional `builtFor` (`{ campaignId, name }`, ADR 0086) names the campaign a character was built for, the GM's own or a joined one: its Player Character Content is what the builder, Level up and the rules check read, unless the character is linked to another joined campaign, whose setting then applies. Absent, the character reads the whole Library.
 
 ```json
 {

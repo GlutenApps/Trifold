@@ -63,6 +63,12 @@ describe('JoinedService: an open campaign', () => {
     campaignName: 'Greyford, renamed',
     now: 1,
     protocol: 1,
+    // The campaign's rules and setting (ADR 0086), kept with the joined campaign.
+    rules: {
+      preferredEdition: '2024',
+      allowLegacy: false,
+      characterContent: { mode: 'sharedOnly', books: [], letPlayersAsk: false },
+    },
   };
 
   const shared: string[] = [];
@@ -164,6 +170,8 @@ describe('JoinedService: an open campaign', () => {
           deviceToken: 'secret',
           campaignName: 'Greyford, renamed',
           addresses: ['192.168.1.23:8130'],
+          allowLegacy: false,
+          characterContent: { mode: 'sharedOnly' },
         });
         expect((await file()).lastLiveAt).not.toBeNull();
         // Opening was recorded too, and no later save dropped it.

@@ -151,7 +151,13 @@ const records = [
 beforeEach(() => {
   vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
     rows: records
-      .filter((r) => r.kind === q.kind && (q.sourceIds ?? []).includes(r.sourceId))
+      // As main answers: by kind, and by source or edition when asked.
+      .filter(
+        (r) =>
+          r.kind === q.kind &&
+          (!q.sourceIds || q.sourceIds.includes(r.sourceId)) &&
+          (!q.edition || q.edition === 'all' || r.edition === q.edition),
+      )
       .map((r) => ({ id: r.id }) as never),
     total: 0,
     tookMs: 0,
