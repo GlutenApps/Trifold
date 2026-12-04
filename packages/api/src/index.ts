@@ -1,4 +1,4 @@
-import type { AreaOutline } from '@trifold/rules';
+import type { AreaOutline, ContentClause } from '@trifold/rules';
 import type {
   Adventure,
   Campaign,
@@ -783,6 +783,15 @@ export interface CompendiumQuery {
    */
   collapse?: boolean;
   preferEdition?: '2024' | '2014';
+  /**
+   * The campaign whose Player Character Content limits the search (ADR 0086): the builder, Level
+   * up and the rules check pass a character's campaign, the GM's own or a joined one, and null
+   * for a character built for no campaign, which reads the whole Library. Absent, a search is
+   * scoped to the open campaign as usual.
+   */
+  contentFor?: string | null;
+  /** The content set main works out from `contentFor`; whatever the renderer sends is replaced. */
+  contentClauses?: ContentClause[] | null;
   limit?: number;
   offset?: number;
 }
@@ -854,6 +863,8 @@ export interface CampaignSummary {
   openedAt?: string | null;
   pcCount: number;
   encounterCount: number;
+  /** Its rules (ADR 0086: the builder's for a character built for it). */
+  preferredEdition?: '2024' | '2014';
 }
 
 /** Everything the console needs when a campaign is open. */
@@ -1226,6 +1237,12 @@ export interface TrifoldApi {
      * null. Resolves to the campaign; throws when it is not joined.
      */
     linkCharacter(campaignId: string, characterId: string | null): Promise<JoinedSummary>;
+    /**
+     * The books a joined campaign builds from (its Only these books list, ADR 0086) that this
+     * Library has neither as shared content nor as the player's own copy, by name. Empty for any
+     * other setting, or a campaign not joined.
+     */
+    booksMissing(campaignId: string): Promise<string[]>;
     /**
      * Opens a joined campaign: main looks for its table and stays connected until `close`. The
      * link and the table's messages arrive as `joinedLink` and `joinedMessage` events. Null when
@@ -1713,6 +1730,7 @@ export const API_METHODS = {
     'join',
     'leave',
     'linkCharacter',
+    'booksMissing',
     'open',
     'close',
     'send',
@@ -1850,6 +1868,13 @@ export interface JoinedSummary {
   openedAt: string | null;
   /** This Library holds a claim at the table: it picked a character there before. */
   claimed: boolean;
+  /**
+   * The campaign's rules and Player Character Content (ADR 0086), as its table or player pack
+   * last said; absent from tables older than the setting.
+   */
+  preferredEdition?: '2024' | '2014';
+  allowLegacy?: boolean;
+  characterContent?: CharacterContent;
 }
 
 /** A table on the local network that Join a campaign can list. */

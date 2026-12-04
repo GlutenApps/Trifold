@@ -809,6 +809,7 @@ export class TableHub {
         now: Date.now(),
         protocol: TABLE_PROTOCOL,
         ...(this.opts.appVersion ? { appVersion: this.opts.appVersion } : {}),
+        ...(this.snapshot?.rules ? { rules: this.snapshot.rules } : {}),
       });
     }
     this.emit();

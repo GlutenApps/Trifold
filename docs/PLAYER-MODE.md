@@ -281,7 +281,8 @@ Trifold Library/
       joined.json               campaign id and name, addresses that last worked (the fallback
                                 when the search is blocked), device token, display name,
                                 linked character id,
-                                joined and last-live dates
+                                joined and last-live dates, and the campaign's rules and
+                                Player Character Content as its table or pack last said
       notes/<id>.json           the player's quick notes
       pinnedRolls/<id>.json     rolls the player pinned
 ```
@@ -335,7 +336,7 @@ On connect, the player's Trifold sends the hashes it holds; the server answers w
 
 Before the first session the GM and players are usually not on the same network, so content cannot wait for the first connection.
 
-**Export for players** on the campaign writes one file, `.trifold-players`, built with the campaign package code (`packages/importers/src/campaign/`, `main/campaign/packages`): the campaign's id and name, its edition settings, the shared content, and the names of the sources the campaign uses.
+**Export for players** on the campaign writes one file, `.trifold-players`, built with the campaign package code (`packages/importers/src/campaign/`, `main/campaign/packages`): the campaign's id and name, its edition settings and Player Character Content (ADR 0086), the shared content, and the names of the sources the campaign uses.
 
 - **Always in a pack:** the GM's shared homebrew and the shared creatures.
 - **Imported sources:** only those the GM ticks at export, with the non-SRD warning. Unticked ones are listed by name so a player who owns one knows to import it.

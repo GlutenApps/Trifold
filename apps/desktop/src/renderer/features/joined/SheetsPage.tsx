@@ -210,6 +210,7 @@ export function SheetsPage() {
       <div className="sheets-page" data-testid="sheets-page">
         <Builder
           name={building.name}
+          builtFor={building.builtFor}
           onCancel={cancelBuilding}
           onFinish={(sheet, build) =>
             void createBuilt(building.name, sheet, build).then(

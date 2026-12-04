@@ -21,17 +21,16 @@ import type {
   SpeciesRecord,
   SpellRecord,
 } from '@trifold/schema';
-import { classDefinitions, currentCampaignId } from '../classDefinitions';
+import { classDefinitions } from '../classDefinitions';
 
 /**
- * What the guided builder offers (docs/BUILDER.md): the classes and subclasses of every book the
- * compendium shows (ADR 0085, `classDefinitions.ts`), and the bundled SRD 5.2.1's backgrounds,
- * species, feats, spells and items, read through `@trifold/rules`. Loaded once per builder
- * through the compendium API; a record the rules layer cannot read is left out.
+ * What the guided builder and Level up offer (docs/BUILDER.md): the classes, subclasses,
+ * backgrounds, species, feats, spells and items of a content set (ADR 0086), read through
+ * `@trifold/rules`. The set is named by the campaign the character is for (`contentFor`): its
+ * Player Character Content gives the SRD, books and homebrew to read; null reads the whole
+ * Library. Loaded once per builder through the compendium API; a record the rules layer cannot
+ * read is left out.
  */
-
-const SRD_2024 = 'srd-2024';
-const SRD_2014 = 'srd-2014';
 
 export interface Offered<T> {
   option: T;
@@ -66,16 +65,24 @@ export interface Srd2014Options {
   items: Map<string, ItemRecord>;
 }
 
-/** A bundled SRD's records of one kind, read whole through the compendium API. */
-export async function recordsOf(kind: RecordKind, source = SRD_2024): Promise<CompendiumRecord[]> {
+/**
+ * A content set's records of one kind and edition, one per key: the highest-priority copy, as
+ * the compendium lists it (ADR 0027).
+ */
+export async function recordsIn(
+  kind: RecordKind,
+  edition: '2024' | '2014',
+  contentFor: string | null,
+): Promise<CompendiumRecord[]> {
   const found = await window.trifold.compendium.search({
     kind,
-    sourceIds: [source],
-    edition: source === SRD_2024 ? '2024' : '2014',
-    limit: 500,
+    edition,
+    contentFor,
+    preferEdition: edition,
+    limit: 2000,
   });
   const records = await Promise.all(found.rows.map((r) => window.trifold.compendium.get(r.id)));
-  return records.filter((r): r is CompendiumRecord => !!r && r.sourceId === source);
+  return records.filter((r): r is CompendiumRecord => !!r && r.kind === kind);
 }
 
 const refOf = (r: CompendiumRecord): SheetRef => ({
@@ -105,8 +112,7 @@ function offeredClasses(defs: CheckDefinitions): {
   };
 }
 
-export async function loadBuilderOptions(): Promise<BuilderOptions> {
-  const campaignId = currentCampaignId();
+export async function loadBuilderOptions(contentFor: string | null): Promise<BuilderOptions> {
   const [
     defs,
     backgrounds,
@@ -121,18 +127,18 @@ export async function loadBuilderOptions(): Promise<BuilderOptions> {
     oldFeats,
     oldItems,
   ] = await Promise.all([
-    classDefinitions('2024', campaignId),
-    recordsOf('background'),
-    recordsOf('species'),
-    recordsOf('feat'),
-    recordsOf('item'),
-    recordsOf('spell'),
-    recordsOf('background', SRD_2014),
-    recordsOf('species', SRD_2014),
-    classDefinitions('2014', campaignId),
-    recordsOf('spell', SRD_2014),
-    recordsOf('feat', SRD_2014),
-    recordsOf('item', SRD_2014),
+    classDefinitions('2024', contentFor),
+    recordsIn('background', '2024', contentFor),
+    recordsIn('species', '2024', contentFor),
+    recordsIn('feat', '2024', contentFor),
+    recordsIn('item', '2024', contentFor),
+    recordsIn('spell', '2024', contentFor),
+    recordsIn('background', '2014', contentFor),
+    recordsIn('species', '2014', contentFor),
+    classDefinitions('2014', contentFor),
+    recordsIn('spell', '2014', contentFor),
+    recordsIn('feat', '2014', contentFor),
+    recordsIn('item', '2014', contentFor),
   ]);
   const oldSpeciesRecords = oldSpecies.filter((r): r is SpeciesRecord => r.kind === 'species');
   const speciesRefs = new Map(oldSpeciesRecords.map((r) => [r.key, refOf(r)]));
@@ -194,18 +200,35 @@ export async function loadBuilderOptions(): Promise<BuilderOptions> {
   };
 }
 
-/** The builder's options, loaded once; null while loading, with an error if it failed. */
-export function useBuilderOptions(): { options: BuilderOptions | null; error: string | null } {
-  const [options, setOptions] = useState<BuilderOptions | null>(null);
-  const [error, setError] = useState<string | null>(null);
+/**
+ * The builder's options for a content set, loaded once per set; null while loading, with an
+ * error if it failed.
+ */
+export function useBuilderOptions(contentFor: string | null): {
+  options: BuilderOptions | null;
+  error: string | null;
+} {
+  const [state, setState] = useState<{
+    key: string | null;
+    options: BuilderOptions | null;
+    error: string | null;
+  }>({ key: null, options: null, error: null });
   useEffect(() => {
     let live = true;
-    loadBuilderOptions()
-      .then((o) => live && setOptions(o))
-      .catch((err: unknown) => live && setError(err instanceof Error ? err.message : String(err)));
+    loadBuilderOptions(contentFor)
+      .then((options) => live && setState({ key: contentFor, options, error: null }))
+      .catch(
+        (err: unknown) =>
+          live &&
+          setState({
+            key: contentFor,
+            options: null,
+            error: err instanceof Error ? err.message : String(err),
+          }),
+      );
     return () => {
       live = false;
     };
-  }, []);
-  return { options, error };
+  }, [contentFor]);
+  return state.key === contentFor ? state : { options: null, error: null };
 }

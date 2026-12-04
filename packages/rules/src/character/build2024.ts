@@ -4,7 +4,9 @@ import type {
   ClassRecord,
   FeatRecord,
   SpeciesRecord,
+  SpellRecord,
 } from '@trifold/schema';
+import { normalizeKey } from '../normalizeKey';
 import { SUBCLASS_FEATURE_2014 } from './build2014';
 
 /**
@@ -170,10 +172,21 @@ export interface BackgroundOption {
 export function readBackground(record: BackgroundRecord): BackgroundOption | null {
   const trait = (category: string) =>
     record.data.traits.find((t) => t.category === category)?.text.trim() ?? '';
-  const abilities = splitList(trait('ability_score'))
+  // A book's background (DATA-FORMATS.md §2.13) puts the value in the trait's name:
+  // "Ability Scores: Intelligence, Wisdom, Charisma", "Feat: Magic Initiate (Cleric)".
+  const named = (label: RegExp) => {
+    for (const t of record.data.traits) {
+      const m = new RegExp(`^\\s*(?:${label.source})\\s*:\\s*(.+)$`, 'i').exec(t.name);
+      if (m) return m[1]!.trim();
+    }
+    return '';
+  };
+  const textOf = (label: RegExp) =>
+    record.data.traits.find((t) => label.test(t.name.trim()))?.text.trim() ?? '';
+  const abilities = splitList(trait('ability_score') || named(/ability scores?/))
     .map((a) => ABILITY_BY_NAME[a.toLowerCase()])
     .filter((a): a is Ability => !!a);
-  const feat = trait('feat');
+  const feat = trait('feat') || named(/feat/);
   if (abilities.length !== 3 || !feat) return null;
   return {
     key: record.key,
@@ -181,9 +194,14 @@ export function readBackground(record: BackgroundRecord): BackgroundOption | nul
     abilities,
     feat,
     featName: feat.replace(/\s*\(.*\)\s*$/, ''),
-    skills: splitList(trait('skill_proficiency') || record.data.proficiency || ''),
-    tool: trait('tool_proficiency'),
-    equipment: equipmentOptions(trait('equipment')),
+    skills: splitList(
+      trait('skill_proficiency') ||
+        named(/skill proficienc(?:y|ies)/) ||
+        record.data.proficiency ||
+        '',
+    ),
+    tool: trait('tool_proficiency') || named(/tool proficienc(?:y|ies)/),
+    equipment: equipmentOptions(trait('equipment') || textOf(/^(starting )?equipment$/i)),
   };
 }
 
@@ -199,16 +217,39 @@ export interface SpeciesOption {
   legacy?: boolean;
 }
 
+/** Traits a species' sheet entry leaves out: they are its size, speed and type, or its story. */
+const SPECIES_SKIP = /^(description|creature type|size|speed)$/i;
+
+/** "Small or Medium" in text, or a book's size code ("S", "M"), as the sizes a species can be. */
+function speciesSizes(...texts: string[]): Array<'Small' | 'Medium'> {
+  for (const text of texts) {
+    const sizes = (['Small', 'Medium'] as const).filter((s) =>
+      new RegExp(`\\b${s}\\b`, 'i').test(text),
+    );
+    if (sizes.length) return [...sizes];
+    const code = text.trim().toUpperCase();
+    if (code === 'S') return ['Small'];
+    if (code === 'M') return ['Medium'];
+  }
+  return ['Medium'];
+}
+
 export function readSpecies(record: SpeciesRecord): SpeciesOption {
-  const size = record.data.size ?? '';
-  const sizes = (['Small', 'Medium'] as const).filter((s) => new RegExp(`\\b${s}\\b`).test(size));
+  const sizeTrait = record.data.traits.find((t) => /^size$/i.test(t.name.trim()))?.text ?? '';
   return {
     key: record.key,
     name: record.displayName,
-    sizes: sizes.length ? [...sizes] : ['Medium'],
+    // A book's Size trait can say "Medium or Small" where its size code says "M".
+    sizes: speciesSizes(sizeTrait, record.data.size ?? ''),
     speed: Number(/(\d+)/.exec(record.data.speed ?? '')?.[1] ?? 30),
     traits: record.data.traits
-      .filter((t) => t.category !== 'size' && t.category !== 'speed')
+      .filter(
+        (t) =>
+          t.category !== 'size' &&
+          t.category !== 'speed' &&
+          t.category !== 'description' &&
+          !SPECIES_SKIP.test(t.name.trim()),
+      )
       .map((t) => ({ name: t.name, text: t.text })),
   };
 }
@@ -248,11 +289,12 @@ const LEGACY_SPECIES_SKIP =
 export function readLegacySpecies(record: SpeciesRecord): SpeciesOption | null {
   const text = (name: string) =>
     record.data.traits.find((t) => t.name.toLowerCase() === name)?.text ?? '';
-  const speedText = text('speed');
-  const speed = Number(/(\d+)\s*feet/i.exec(speedText)?.[1] ?? 0);
-  if (!speed) return null;
-  const sizeText = text('size');
-  const size = /\bsmall\b/i.test(sizeText) ? 'Small' : 'Medium';
+  // A book's race gives its speed and size as fields (DATA-FORMATS.md §2.11).
+  const speed = Number(
+    /(\d+)\s*feet/i.exec(text('speed'))?.[1] ?? /^\s*(\d+)/.exec(record.data.speed ?? '')?.[1] ?? 0,
+  );
+  if (!speed || record.data.extra['subspeciesOf']) return null;
+  const size = speciesSizes(text('size'), record.data.size ?? '')[0]!;
   return {
     key: record.key,
     name: record.displayName,
@@ -430,4 +472,16 @@ export function maxSpellLevel(
   level: number,
 ): number {
   return spellSlots(option, level).length;
+}
+
+/**
+ * Whether a spell is on a class's list. The SRD names the classes; a book's spell names them
+ * with edition tags and adds subclass and school entries (DATA-FORMATS.md §2.7): "Cleric [5.5e]",
+ * "Cleric [5.5e] (Life Domain)", "School: Enchantment". Only a plain class entry counts.
+ */
+export function spellOnClassList(spell: Pick<SpellRecord, 'data'>, className: string): boolean {
+  const want = normalizeKey(className);
+  return (spell.data.classes ?? []).some(
+    (entry) => !/[:(]/.test(entry.replace(/\[[^\]]*\]/g, '')) && normalizeKey(entry) === want,
+  );
 }

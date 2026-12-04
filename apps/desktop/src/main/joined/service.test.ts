@@ -7,7 +7,7 @@ import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
 import type { FoundTable } from '../table/mdns';
 import { peekTable, type LanSocket } from './lanClient';
-import { JoinedService } from './service';
+import { campaignRules, JoinedService } from './service';
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
 
@@ -272,5 +272,23 @@ describe('JoinedService', () => {
     expect(await joined.peek('192.168.1.23:8130')).toEqual({ ok: false, reason: 'noAnswer' });
     expect(discovery.start).not.toHaveBeenCalled();
     expect(sockets.opened).toEqual([]);
+  });
+});
+
+describe('a campaign’s rules from a table or pack (ADR 0086)', () => {
+  it('keeps what parses and leaves out the rest', () => {
+    const characterContent = { mode: 'sharedOnly', books: [], letPlayersAsk: false };
+    expect(
+      campaignRules({ preferredEdition: '2014', allowLegacy: false, characterContent }),
+    ).toEqual({ preferredEdition: '2014', allowLegacy: false, characterContent });
+    expect(
+      campaignRules({
+        preferredEdition: '5e',
+        allowLegacy: 'yes',
+        characterContent: { mode: 'all' },
+      }),
+    ).toEqual({});
+    expect(campaignRules(undefined)).toEqual({});
+    expect(campaignRules('rules')).toEqual({});
   });
 });

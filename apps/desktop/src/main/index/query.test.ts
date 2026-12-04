@@ -8,6 +8,7 @@ import {
   buildPhraseMatch,
   buildSuggest,
   buildTextSearch,
+  contentFilter,
   indexText,
   likeEscape,
   parseEditions,
@@ -270,5 +271,34 @@ describe('splitSnippet', () => {
       after: ' attacks cloud…',
     });
     expect(splitSnippet('plain text')).toEqual({ before: '', match: '', after: 'plain text' });
+  });
+});
+
+describe('a content set in a search (ADR 0086)', () => {
+  it('matches a record by any one clause, every part of that clause', () => {
+    expect(contentFilter(null)).toBeNull();
+    expect(contentFilter([])).toEqual({ sql: '0', params: [] });
+    expect(
+      contentFilter([
+        { sourceIds: ['srd-2024'] },
+        { sourceKinds: ['xml', 'open5e'], bookKeys: ['book b'] },
+        { recordIds: ['h1'] },
+      ]),
+    ).toEqual({
+      sql: '((r.source_id IN (?)) OR (s.kind IN (?, ?) AND r.book_key IN (?)) OR (r.id IN (?)))',
+      params: ['srd-2024', 'xml', 'open5e', 'book b', 'h1'],
+    });
+    // An empty part matches nothing.
+    expect(contentFilter([{ bookKeys: [] }])).toEqual({ sql: '((0))', params: [] });
+  });
+
+  it('binds after the campaign’s books, and in the count too', () => {
+    const q = buildSearch({
+      kind: 'species',
+      campaignBookKeys: ['a book'],
+      contentClauses: [{ sourceIds: ['srd-2024'] }],
+    });
+    expect(q.sql).toContain('(r.source_id IN (?))');
+    expect(q.countParams.slice(-2)).toEqual(['a book', 'srd-2024']);
   });
 });

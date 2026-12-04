@@ -20,7 +20,7 @@ import { useCharacterStore } from '../../stores/characterStore';
 import { Icon } from '../shell/icons';
 import { SubTabs, type SubTab } from '../shell/SubTabs';
 import { LevelUpPanel } from './builder/LevelUpPanel';
-import { useClassDefinitions } from './classDefinitions';
+import { useClassDefinitions, useContentFor } from './classDefinitions';
 import { NumField, signed } from './fields';
 import { PdfImport } from './PdfImport';
 import { scrollParent } from './SheetView';
@@ -283,7 +283,9 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
   const [who, setWho] = useState(empty);
   const [levelling, setLevelling] = useState(false);
   // Level up works on any character whose class its books define (ADR 0085 §4).
-  const definitions = useClassDefinitions(character.edition);
+  // In the content set of the campaign the character plays in (ADR 0086).
+  const contentFor = useContentFor(character);
+  const definitions = useClassDefinitions(character.edition, contentFor);
   const levelUpWhyNot = definitions
     ? levelUpBlocked(sheet, character.build, definitions.classes)
     : 'Reading the class rules…';

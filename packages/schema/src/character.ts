@@ -410,6 +410,17 @@ export const Character = z.object({
    * the character's HP and token are untouched.
    */
   forms: z.array(SheetRef).max(100).optional(),
+  /**
+   * The campaign the character was built for (ADR 0086), the GM's own or a joined one: its Player
+   * Character Content is what the builder, Level up and the rules check read. Absent for a
+   * character built for no campaign, which reads the whole Library.
+   */
+  builtFor: z
+    .object({
+      campaignId: z.string().regex(/^[0-9A-Za-z_-]{1,64}$/),
+      name: z.string().max(200),
+    })
+    .optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

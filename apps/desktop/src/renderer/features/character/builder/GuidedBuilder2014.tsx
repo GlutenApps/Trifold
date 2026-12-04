@@ -15,12 +15,14 @@ import {
   spellCounts2014,
   STANDARD_ARRAY,
   withRaceIncrease,
+  spellOnClassList,
 } from '@trifold/rules';
 import type { Ability, Character, CharacterBuild, Skill } from '@trifold/schema';
 import { SheetView } from '../SheetView';
 import { signed } from '../fields';
 import { useBuilderOptions, type BuilderOptions } from './options';
 import { bookOf } from '../classDefinitions';
+import { BuildingFor } from './BuildingFor';
 
 /**
  * The guided builder for the 2014 rules (docs/BUILDER.md, phase 8), from the bundled SRD 5.1:
@@ -47,31 +49,35 @@ const abbr = (a: Ability) => a.toUpperCase();
 
 export function GuidedBuilder2014({
   name,
+  builtFor = null,
   onCancel,
   onFinish,
 }: {
   name: string;
+  /** The campaign it is built for (ADR 0086): its content set is what is offered; null, the whole Library. */
+  builtFor?: Character['builtFor'] | null;
   onCancel(): void;
   onFinish(sheet: Character['sheet'] & object, build: CharacterBuild): void;
 }) {
-  const { options, error } = useBuilderOptions();
+  const { options, error } = useBuilderOptions(builtFor?.campaignId ?? null);
   if (error) {
     return (
       <div className="banner error" role="alert">
-        <span>The builder could not read the SRD: {error}</span>
+        <span>The builder could not read its content: {error}</span>
         <button type="button" className="btn small" onClick={onCancel}>
           Back
         </button>
       </div>
     );
   }
-  if (!options) return <p className="muted">Reading the SRD…</p>;
+  if (!options) return <p className="muted">Reading the classes, species and backgrounds…</p>;
   if (options.srd2014.classes.length === 0 || options.srd2014.races.length === 0) {
     return (
       <div className="banner warn" role="alert">
         <span>
-          The 2014 builder uses the bundled SRD 5.1, which is switched off or missing in this
-          Library. Switch it on under Library › Compendium, or start with a blank sheet.
+          {builtFor
+            ? `${builtFor.name}’s Player Character Content gives no 2014 class or race to build from. Ask your GM, or start with a blank sheet.`
+            : 'The 2014 builder found no 2014 class or race to build from. The bundled SRD 5.1 may be switched off: switch it on under Library › Compendium, or start with a blank sheet.'}
         </span>
         <button type="button" className="btn small" onClick={onCancel}>
           Back
@@ -79,16 +85,26 @@ export function GuidedBuilder2014({
       </div>
     );
   }
-  return <Steps name={name} options={options} onCancel={onCancel} onFinish={onFinish} />;
+  return (
+    <Steps
+      name={name}
+      builtFor={builtFor}
+      options={options}
+      onCancel={onCancel}
+      onFinish={onFinish}
+    />
+  );
 }
 
 function Steps({
   name,
+  builtFor,
   options,
   onCancel,
   onFinish,
 }: {
   name: string;
+  builtFor: Character['builtFor'] | null;
   options: BuilderOptions;
   onCancel(): void;
   onFinish(sheet: Character['sheet'] & object, build: CharacterBuild): void;
@@ -157,7 +173,7 @@ function Steps({
     ? spellCounts2014(cls.option, 1, casting && scores ? scores[casting] : 10)
     : { cantrips: 0, spells: 0, prepares: false, spellbook: 0 };
   const classSpells = cls
-    ? o.spells.filter((s) => (s.data.classes ?? []).includes(cls.option.name) && s.data.level <= 1)
+    ? o.spells.filter((s) => spellOnClassList(s, cls.option.name) && s.data.level <= 1)
     : [];
   const spellPicks = counts.spellbook || counts.spells;
   const casts = counts.cantrips + spellPicks > 0 && classSpells.length > 0;
@@ -239,6 +255,7 @@ function Steps({
           Cancel
         </button>
       </div>
+      <BuildingFor builtFor={builtFor} />
       <div className="subtablist" role="tablist" aria-label="Builder steps">
         {steps.map((s, i) => (
           <button

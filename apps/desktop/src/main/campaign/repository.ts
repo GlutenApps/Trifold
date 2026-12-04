@@ -150,6 +150,7 @@ export class CampaignRepository {
           updatedAt: campaign.updatedAt,
           pcCount: pcs,
           encounterCount: encounters,
+          preferredEdition: campaign.preferredEdition === '2014' ? '2014' : '2024',
         });
       } catch (err) {
         this.logger.warn(

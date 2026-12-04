@@ -157,7 +157,14 @@ Like ADR 0060, this is a product boundary. The files are plain JSON and the app 
   - **Edit details**, on the campaign header: the name, the rules (`preferredEdition`, and `allowLegacy` as **Include legacy options**), Player Character Content, and a line counting what is shared, with **Change sharing**.
   - **Only these books** lists SRD 5.2.1, SRD 5.1, the Library's books that are on, and Shared homebrew, as `{ kind, key, name }`. It counts what the list gives from each book's counts and the SRDs' search totals (the homebrew is not counted), and warns when the list has no class, species or background. In Edit details, a listed book the campaign does not share has **Share it too**.
   - **Each choice is described in full**, with a help button for what the setting is for, as the DM asked for big questions.
-- **Not yet (item 1's second half):** the content set the setting gives, For which campaign? and `builtFor`, `SheetRef.from`, the check's "outside this campaign" finding, the setting in the table connection and the player pack, and the message to a player who lacks a listed book. **Approve automatically** waits for approvals (item 2).
+- **The content set** (item 1, its second half). `contentScope` in `packages/rules/src/characterContent.ts` turns a campaign's setting into clauses (sources, source kinds, books, records); a record is in the set when every part of one clause matches.
+  - **Where it is read.** A compendium search with `contentFor` (a campaign id, or null for the whole Library) is limited by main to that campaign's set (`contentFilter` in `main/index/query.ts`), scoped to that campaign whether or not it is open. For the GM's own campaign, "shared" is its shared books (collections' books included), sources and homebrew, and "own" is the GM's books the campaign uses; for a joined campaign, "shared" is its shared source and "own" the player's imported books and homebrew. "The SRD" is the campaign's rules' SRD, with SRD 5.1 too when `allowLegacy` is on.
+  - **Who reads it.** The builder (every kind: classes, subclasses, species, backgrounds, feats, spells and items), Level up and the rules check, for the campaign a character follows: the joined campaign it is linked to, else its `builtFor`, else none. A player's sheet on the GM's PC card is checked against the GM's campaign.
+  - **For which campaign?** in New character, for a Trifold character: the campaigns the player plays in, the GM's own (for a pre-generated character), or No campaign. It starts on the open campaign, sets the builder's rules to the campaign's, and is kept as `builtFor`. From a joined campaign it is that campaign, without asking.
+  - **The setting reaches players** in the table's `campaign` message (`rules`: the edition settings and the setting) and in the player pack's manifest, and is kept in `joined.json`.
+  - **A player without a listed book** is told in the builder: "This campaign builds from Book B. Ask your GM to share it, or import your copy." (`joined.booksMissing`: the listed books neither in the shared content nor among the player's own).
+  - **Books' backgrounds and species** are read in their XML shapes, verified on a real compendium (81 of its 83 2024 backgrounds read; it stays outside the repo).
+- **Moved to item 2:** `SheetRef.from` and the check's "outside this campaign" finding, which approvals use. **Approve automatically** waits for approvals too.
 
 ## Order of work (after ADR 0085's first three PRs)
 
@@ -165,8 +172,6 @@ Like ADR 0060, this is a product boundary. The files are plain JSON and the app 
    - Edit details on the campaign, holding the setting with Only these books, the rules and the name;
    - the setting asked on a new campaign and on both imports, with the missing books named;
    - the content set it gives;
-   - For which campaign? in New character, and `builtFor`;
-   - `SheetRef.from`;
-   - the check's "outside this campaign" finding.
-2. **Approvals:** Ask your GM, Outside of class rules in red, and Approve automatically.
+   - For which campaign? in New character, and `builtFor`.
+2. **Approvals:** `SheetRef.from` and the check's "outside this campaign" finding (moved here from item 1, as approvals use them), Ask your GM, Outside of class rules in red, and Approve automatically.
 3. **Send to your GM.**

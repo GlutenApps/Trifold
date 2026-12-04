@@ -4582,6 +4582,21 @@ button.sh-vital.rolls:hover .sh-v-label {
   padding-left: 24px;
 }
 
+/* For which campaign? (ADR 0086), in New character, and the builder's line naming it. */
+.character-campaign {
+  align-items: stretch;
+  text-align: start;
+}
+
+.building-for {
+  display: grid;
+  gap: 4px;
+}
+
+.building-for p {
+  margin: 0;
+}
+
 .guided-builder h2 {
   margin: 0;
   font-size: 16px;

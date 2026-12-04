@@ -8,7 +8,7 @@ A player makes a 2024-rules character in a few minutes by choosing, not typing: 
 
 ## Where the rules come from
 
-Ground rule 3: no game text but the SRD fetched at build time. The builder's game text (class and species features, background traits, equipment lists, spell lists) comes only from bundled SRD 5.2.1 records, parsed at build time. Rules arithmetic lives in `packages/rules` as tables, as the CR and XP tables do: spell slots per level by caster type (Open5e's class table has no slot columns for full and half casters, only the caster type), the point-buy costs and the standard array.
+Ground rule 3: no game text but the SRD fetched at build time. The repo holds none: the builder reads its game text (class and species features, background traits, equipment lists, spell lists) from the records in the Library: the bundled SRD, and imported books and homebrew. Since ADR 0086 it reads the **content set** of the campaign the character is built for, which that campaign's Player Character Content gives; a character built for no campaign reads the whole Library. Rules arithmetic lives in `packages/rules` as tables, as the CR and XP tables do: spell slots per level by caster type (Open5e's class table has no slot columns for full and half casters, only the caster type), the point-buy costs and the standard array.
 
 What the snapshot holds today, and what it needs:
 

@@ -70,6 +70,9 @@ export async function exportPlayerPack(
       campaignName: bundle.campaign.name,
       preferredEdition: bundle.campaign.preferredEdition === '2014' ? '2014' : '2024',
       allowLegacy: bundle.campaign.allowLegacy,
+      ...(bundle.campaign.settings.characterContent
+        ? { characterContent: bundle.campaign.settings.characterContent }
+        : {}),
       createdAt: nowIso(),
       sourcesNotIncluded,
       appVersion,

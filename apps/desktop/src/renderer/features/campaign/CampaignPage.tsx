@@ -94,6 +94,8 @@ type TabView<T> =
 function PlayerSheetView({ pc, onBack }: { pc: PCCard; onBack(): void }) {
   const shared = pc.playerSheet!;
   const character: Character = { ...shared.character, notes: '' };
+  // Checked against this campaign's Player Character Content, the one it plays in (ADR 0086).
+  const campaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
   return (
     <div className="card player-sheet-view" data-testid="player-sheet">
       <div className="row">
@@ -112,7 +114,7 @@ function PlayerSheetView({ pc, onBack }: { pc: PCCard; onBack(): void }) {
         Shared from {shared.from ? `${shared.from}’s` : 'the player’s'} Trifold,{' '}
         {sharedWhen(shared.sharedAt)}. The player keeps it up to date; you can read it here.
       </p>
-      <SheetView character={character} />
+      <SheetView character={character} contentFor={campaignId} />
     </div>
   );
 }

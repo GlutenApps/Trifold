@@ -123,6 +123,13 @@ export function installTableSync(): () => void {
         tokenStyle: current.campaign.settings.tokenStyle,
         summonable: current.campaign.settings.summonable,
         shared: current.campaign.settings.shared,
+        rules: {
+          preferredEdition: current.campaign.preferredEdition === '2014' ? '2014' : '2024',
+          allowLegacy: current.campaign.allowLegacy,
+          ...(current.campaign.settings.characterContent
+            ? { characterContent: current.campaign.settings.characterContent }
+            : {}),
+        },
       },
       pcs: current.pcs,
       npcs: current.npcs,

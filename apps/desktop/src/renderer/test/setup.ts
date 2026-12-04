@@ -180,6 +180,7 @@ export function installBridgeMock(): TrifoldBridge {
         openedAt: null,
         claimed: false,
       })),
+      booksMissing: vi.fn(async () => [] as string[]),
       open: vi.fn(async () => null),
       close: vi.fn(async () => undefined),
       send: vi.fn(async () => undefined),

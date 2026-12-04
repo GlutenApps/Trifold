@@ -22,9 +22,10 @@ import {
   spellSlots,
   spellSlots2014,
   type Improvement,
+  spellOnClassList,
 } from '@trifold/rules';
 import type { Ability, Character, CharacterBuild, Sheet } from '@trifold/schema';
-import { bookOf } from '../classDefinitions';
+import { bookOf, useContentFor } from '../classDefinitions';
 import { useBuilderOptions, type BuilderOptions } from './options';
 
 /**
@@ -47,7 +48,8 @@ export function LevelUpPanel({
   onApply(sheet: Sheet, build: CharacterBuild): void;
   onClose(): void;
 }) {
-  const { options, error } = useBuilderOptions();
+  // In the content set of the campaign the character plays in (ADR 0086).
+  const { options, error } = useBuilderOptions(useContentFor(character));
   if (error) {
     return (
       <p className="small join-problem" role="alert">
@@ -213,7 +215,7 @@ function LevelUpBody({
     : maxSpellLevel(option, level);
   const classSpells = lists.spells.filter(
     (s) =>
-      (s.data.classes ?? []).includes(option.name) &&
+      spellOnClassList(s, option.name) &&
       !known.has(s.key) &&
       (s.data.level === 0 ? more.cantrips > 0 : more.prepared > 0 && s.data.level <= top),
   );

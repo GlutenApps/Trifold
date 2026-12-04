@@ -83,7 +83,7 @@ describe('CharactersPage (ADR 0068)', () => {
     await user.type(panel.getByRole('textbox', { name: 'Character name' }), 'Wren');
     expect(panel.getByRole('radio', { name: /Guided builder/ })).toBeChecked();
     await user.click(panel.getByRole('button', { name: 'Start' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('switched off or missing');
+    expect(await screen.findByRole('alert')).toHaveTextContent('may be switched off');
     expect(window.trifold.characters.save).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByText(/No characters yet/)).toBeInTheDocument();
@@ -176,5 +176,59 @@ describe('CharactersPage (ADR 0068)', () => {
     await user.click(button);
     expect(window.trifold.characters.remove).toHaveBeenCalledWith('C1');
     expect(await screen.findByText(/No characters yet/)).toBeInTheDocument();
+  });
+});
+
+describe('For which campaign? (ADR 0086)', () => {
+  it('offers the campaigns played in and run, takes the campaign’s rules, and builds for it', async () => {
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([]);
+    vi.mocked(window.trifold.campaigns.list).mockResolvedValueOnce([
+      {
+        id: 'gm1',
+        name: 'Sunken Keep',
+        slug: 'sunken-keep',
+        updatedAt: now,
+        pcCount: 0,
+        encounterCount: 0,
+        preferredEdition: '2014',
+      },
+    ]);
+    vi.mocked(window.trifold.joined.list).mockResolvedValueOnce([
+      {
+        campaignId: 'j1',
+        campaignName: 'Greyford',
+        displayName: 'Sam',
+        characterId: null,
+        joinedAt: now,
+        lastLiveAt: null,
+        openedAt: null,
+        claimed: false,
+      },
+    ]);
+    const user = userEvent.setup();
+    render(<CharactersPage />);
+    await user.click(await screen.findByRole('button', { name: 'New character' }));
+    const panel = within(screen.getByTestId('new-character'));
+    const which = panel.getByRole('combobox', { name: 'For which campaign?' });
+    await waitFor(() =>
+      expect(
+        within(which)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['Greyford', 'Sunken Keep', 'No campaign: build from your whole Library']),
+    );
+    // None is open: no campaign, until one is picked.
+    expect(which).toHaveValue('');
+    await user.selectOptions(which, 'gm1');
+    expect(panel.getByRole('combobox', { name: 'Builder rules' })).toHaveValue('2014');
+    await user.type(panel.getByRole('textbox', { name: 'Character name' }), 'Wren');
+    await user.click(panel.getByRole('radio', { name: /Blank sheet/ }));
+    await user.click(panel.getByRole('button', { name: 'Create' }));
+    await waitFor(() =>
+      expect(lastSaved()).toMatchObject({
+        name: 'Wren',
+        builtFor: { campaignId: 'gm1', name: 'Sunken Keep' },
+      }),
+    );
   });
 });
