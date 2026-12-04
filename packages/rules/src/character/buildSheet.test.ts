@@ -3,6 +3,7 @@ import { Sheet } from '@trifold/schema';
 import type { BackgroundOption, ClassOption, SpeciesOption } from './build2024';
 import { buildSheet2024, skillKey, spellcastingAbilityOf } from './buildSheet';
 import { deriveSheet } from './derive';
+import { srdUses } from './srdUses';
 
 const cleric: ClassOption = {
   key: 'cleric',
@@ -101,6 +102,39 @@ describe('the guided builder writes a sheet (docs/BUILDER.md)', () => {
       increase: { plus2: 'wis', plus1: 'con' },
       classSkills: ['insight', 'medicine'],
       hitPoints: [],
+    });
+  });
+
+  it('sets an SRD class’s limited uses at 1st level, after the ability increase (ADR 0085)', () => {
+    const bard: ClassOption = {
+      ...cleric,
+      key: 'bard',
+      name: 'Bard',
+      features: (level) =>
+        level === 1 ? [{ name: 'Bardic Inspiration', text: 'You can inspire others.' }] : [],
+      uses: srdUses('bard', '2024', () => ''),
+    };
+    const { sheet } = buildSheet2024({
+      edition: '2024',
+      cls: bard,
+      classRef: ref('class', 'bard', 'Bard'),
+      background: sage,
+      backgroundRef: ref('background', 'sage', 'Sage'),
+      species: dwarf,
+      speciesRef: ref('species', 'dwarf', 'Dwarf'),
+      size: 'Medium',
+      abilityMethod: 'standard',
+      baseScores: { str: 8, dex: 12, con: 14, int: 10, wis: 13, cha: 15 },
+      increase: { plus2: 'cha', plus1: 'con' },
+      classSkills: [],
+      languages: 'Common',
+      featText: '',
+    });
+    // Charisma 17 after the background's +2: three uses.
+    expect(sheet.features.find((f) => f.name === 'Bardic Inspiration')?.uses).toEqual({
+      max: 3,
+      used: 0,
+      reset: 'long',
     });
   });
 

@@ -166,8 +166,10 @@ function casterTypeOf(rows: Map<number, number[]>): CasterType {
  * (hit die and skill count) a class needs.
  */
 export function readImportedClass(record: ClassRecord): ClassDefinitions | null {
-  const base = readClass(record);
-  if (!base) return null;
+  const read = readClass(record);
+  if (!read) return null;
+  // A book's class counts its uses by its own counters, never the SRD class of its key's.
+  const { uses: _srdUses, ...base } = read;
   const levels = [...record.data.levels].sort((a, b) => a.level - b.level);
 
   // The subclasses, from their declarations.

@@ -7,6 +7,7 @@ import {
   type ClassOption,
   type SpeciesOption,
 } from './build2024';
+import { applyUses } from './srdUses';
 import { blankSheet, scoreModifier, SKILL_NAMES } from './derive';
 import { equipmentToSheet, optionItems } from './equipment';
 
@@ -171,6 +172,8 @@ export function buildSheet2024(c: BuildChoices): { sheet: Sheet; build: Characte
       })),
     ],
   };
+  // Limited uses at 1st level (ADR 0085): Rage, Second Wind, a book's counters.
+  applyUses(sheet.features, c.cls.uses?.(1, sheet.abilities) ?? []);
   const build: CharacterBuild = {
     edition: c.edition,
     class: c.classRef,
