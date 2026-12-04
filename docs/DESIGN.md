@@ -518,13 +518,13 @@ One list, in the order it is built (ADR 0087, set by Ian on 2026-12-04). It repl
 
 Built from the beta list: the opt-in update check and in-app updates on Windows, editing a creature where it is, replace references, per-campaign sources, fog of war (shapes), the CR scaler, the movement ruler, the session log, rules in the compendium, creature art, the player connector and player mode.
 
-**1. Finish what is half done**
+**1. Finish what is half done** (built, 2026-12-04)
 
-1. **The picture in the character editor.** A character's picture is set and shown on its card (Library › Characters); the editor's bar shows it too, and can change it. S
-2. **Creature art in campaign export** (§6.8, ADR 0033). An exported campaign leaves its creatures' art out today; it goes in the file and comes back on import. S–M
-3. **"No longer available"** for a character that leaves a campaign (ADR 0086, `PLAYER-MODE.md` A character that leaves the campaign): a shared option that is gone shows its name and "from <campaign>, no longer available". S
-4. **Max HP from the build log, and the count of ASIs or feats in the rules check** (ADR 0085 item 4c). M
-5. **Duplicating a campaign**: a **Duplicate** icon on a campaign card, as characters have, that copies the campaign folder under a new id and name ("… (copy)"), its pictures included, and leaves out what ties it to players: claims, joined players and the table's links. Asked for by Ian, 2026-12-04, alongside character Duplicate (built). M
+1. **The picture in the character editor.** A character's picture is set and shown on its card (Library › Characters); the editor's bar shows it too, and can change it. S. Built (#157).
+2. **Creature art in campaign export** (§6.8, ADR 0033). An exported campaign leaves its creatures' art out today; it goes in the file and comes back on import. S–M. Built (#158).
+3. **"No longer available"** for a character that leaves a campaign (ADR 0086, `PLAYER-MODE.md` A character that leaves the campaign): a shared option that is gone shows its name and "from <campaign>, no longer available". S. Built (#159).
+4. **Max HP from the build log, and the count of ASIs or feats in the rules check** (ADR 0085 item 4c). M. Built (#161): max HP is worked out like AC for a sheet with a hit point log, with Set by hand on top.
+5. **Duplicating a campaign**: a **Duplicate** icon on a campaign card, as characters have, that copies the campaign folder under a new id and name ("… (copy)"), its pictures included, and leaves out what ties it to players: claims, joined players and the table's links. Asked for by Ian, 2026-12-04, alongside character Duplicate (built). M. Built (#160).
 
 **2. Before the public beta** (mostly decisions; alongside group 1)
 
