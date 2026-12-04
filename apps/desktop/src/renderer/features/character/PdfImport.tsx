@@ -64,9 +64,8 @@ export function PdfImport({
   const overridden = preview ? Object.keys(preview.sheet.overrides).length : 0;
   // Levels Level up added here that the PDF does not have (ADR 0085 §4).
   const lost =
-    preview && replacing
-      ? levelsReplaced(replacing.sheet, replacing.build, preview.sheet)
-      : { name: '', levels: [] };
+    preview && replacing ? levelsReplaced(replacing.sheet, replacing.build, preview.sheet) : [];
+  const lostCount = lost.reduce((n, l) => n + l.levels.length, 0);
   const shown: Character | null = preview
     ? {
         schemaVersion: 1,
@@ -147,11 +146,11 @@ export function PdfImport({
               </select>
             </label>
           </div>
-          {lost.levels.length > 0 && (
+          {lostCount > 0 && (
             <div className="banner warn" role="status" data-testid="pdf-levels-replaced">
               <span>
-                Replaces {lost.levels.length} level{lost.levels.length === 1 ? '' : 's'} added in
-                Trifold: {levelList(lost.name, lost.levels)}.
+                Replaces {lostCount} level{lostCount === 1 ? '' : 's'} added in Trifold:{' '}
+                {lost.map((l) => levelList(l.name, l.levels)).join(', ')}.
               </span>
             </div>
           )}

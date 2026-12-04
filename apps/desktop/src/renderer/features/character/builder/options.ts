@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  prerequisitesFromRule,
   readBackground,
   readLegacyBackground,
   readLegacySpecies,
@@ -63,6 +64,8 @@ export interface Srd2014Options {
   spells: SpellRecord[];
   feats: FeatRecord[];
   items: Map<string, ItemRecord>;
+  /** The SRD 5.1's multiclassing prerequisites, by class key (ADR 0085 item 6). */
+  prerequisites: Map<string, string>;
 }
 
 /**
@@ -126,6 +129,7 @@ export async function loadBuilderOptions(contentFor: string | null): Promise<Bui
     oldSpells,
     oldFeats,
     oldItems,
+    oldRules,
   ] = await Promise.all([
     classDefinitions('2024', contentFor),
     recordsIn('background', '2024', contentFor),
@@ -139,6 +143,7 @@ export async function loadBuilderOptions(contentFor: string | null): Promise<Bui
     recordsIn('spell', '2014', contentFor),
     recordsIn('feat', '2014', contentFor),
     recordsIn('item', '2014', contentFor),
+    recordsIn('rule', '2014', contentFor),
   ]);
   const oldSpeciesRecords = oldSpecies.filter((r): r is SpeciesRecord => r.kind === 'species');
   const speciesRefs = new Map(oldSpeciesRecords.map((r) => [r.key, refOf(r)]));
@@ -182,6 +187,10 @@ export async function loadBuilderOptions(contentFor: string | null): Promise<Bui
         .filter((r): r is SpellRecord => r.kind === 'spell')
         .sort((a, b) => a.displayName.localeCompare(b.displayName)),
       feats: oldFeats.filter((r): r is FeatRecord => r.kind === 'feat'),
+      prerequisites: oldRules.reduce((found, r) => {
+        if (found.size || r.kind !== 'rule') return found;
+        return prerequisitesFromRule(r.data.text);
+      }, new Map<string, string>()),
       items: new Map(
         oldItems
           .filter((r): r is ItemRecord => r.kind === 'item')

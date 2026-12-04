@@ -118,7 +118,10 @@ describe('Level up (ADR 0085 §4)', () => {
     const button = screen.getByRole('button', { name: 'Level up' });
     expect(button).toBeDisabled();
     await waitFor(() =>
-      expect(button).toHaveAttribute('title', expect.stringMatching(/one class/)),
+      expect(button).toHaveAttribute(
+        'title',
+        expect.stringMatching(/Fighter or Wizard class, none of which/),
+      ),
     );
   });
 

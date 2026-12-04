@@ -371,6 +371,19 @@ export const CharacterBuild = z.object({
   hitPoints: z.array(int.min(1).max(30)).default([]),
   /** The subclass, once picked at its level. */
   subclass: SheetRef.optional(),
+  /**
+   * Multiclassing (ADR 0085 item 6): the classes taken after the one the character started in,
+   * each with its subclass once picked. `class` is always the starting class.
+   */
+  classes: z
+    .array(z.object({ class: SheetRef, subclass: SheetRef.optional() }))
+    .max(12)
+    .optional(),
+  /**
+   * The class of each level in `hitPoints`, by key and in the same order, once a character has
+   * several; absent while every level is `class`'s.
+   */
+  levelClasses: z.array(z.string().max(120)).max(20).optional(),
   /** Each ability score improvement or feat taken, by level ("+2 str", a feat's name). */
   improvements: z
     .array(z.object({ level: int.min(1).max(20), detail: z.string().max(120) }))

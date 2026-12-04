@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import {
   ABILITY_NAMES,
-  builtLevel,
   castingAbility2014,
+  characterLevel,
   currentLog,
   constitutionHitPoints,
   featCategory,
@@ -15,6 +15,7 @@ import {
   levelUpSheet,
   logFromSheet,
   maxSpellLevel,
+  multiclassUnmet,
   normalizeKey,
   scoreModifier,
   spellCounts,
@@ -90,15 +91,49 @@ function LevelUpBody({
         feats: options.feats,
         items: options.items,
       };
-  const row = sheet.classes.find((c) => normalizeKey(c.name));
-  const defined = findClass(
-    build ? { name: build.class.name, ref: build.class } : (row ?? { name: '' }),
-    {
-      classes: lists.classes.map((c) => c.option),
-    },
-  );
-  const cls = lists.classes.find((c) => c.option === defined);
-  const level = builtLevel(sheet) + 1;
+  // The SRD 5.1's prerequisites table; the 2024 classes name their primary ability.
+  const prerequisites = legacy ? options.srd2014.prerequisites : undefined;
+  const definitions = lists.classes.map((c) => c.option);
+  const offeredFor = (r: { name: string; ref?: Sheet['classes'][number]['ref'] }) => {
+    const found = findClass(r, { classes: definitions });
+    return lists.classes.find((c) => c.option === found);
+  };
+  const named = sheet.classes.filter((c) => normalizeKey(c.name));
+  // The class the character started in (ADR 0085 item 6): the log's; asked once for a sheet
+  // with several classes and no log; the only class otherwise.
+  const [startAnswer, setStartAnswer] = useState<number | null>(null);
+  const startRow = build
+    ? (named.find(
+        (r) =>
+          offeredFor(r)?.option ===
+          offeredFor({ name: build.class.name, ref: build.class })?.option,
+      ) ?? named.find((r) => normalizeKey(r.name) === normalizeKey(build.class.name)))
+    : named.length > 1
+      ? startAnswer === null
+        ? undefined
+        : named[startAnswer]
+      : named[0];
+  // The class this level is in: one of the sheet's (by row), or a new one (by key).
+  const [into, setInto] = useState<string>('');
+  const rowRef = (r: Sheet['classes'][number]) =>
+    offeredFor(r)?.ref ??
+    r.ref ?? { kind: 'class' as const, key: normalizeKey(r.name), name: r.name };
+  const startIndex = startRow ? sheet.classes.indexOf(startRow) : -1;
+  const target = into || (startIndex >= 0 ? `row:${startIndex}` : '');
+  const rowIndex = target.startsWith('row:') ? Number(target.slice(4)) : -1;
+  const row = rowIndex >= 0 ? sheet.classes[rowIndex] : undefined;
+  const cls = row ? offeredFor(row) : lists.classes.find((c) => `new:${c.option.key}` === target);
+  const isStart = !!row && row === startRow;
+  const level = (row?.level ?? 0) + 1;
+  const total = characterLevel(sheet) + 1;
+  // The classes it may take a first level in, with what it lacks for each.
+  const current = named.flatMap((r) => {
+    const o = offeredFor(r);
+    return o ? [o.option] : [];
+  });
+  const newClasses = lists.classes
+    .filter((c) => !named.some((r) => offeredFor(r) === c))
+    .map((c) => ({ c, unmet: multiclassUnmet(c.option, current, sheet.abilities, prerequisites) }));
   const [hpMode, setHpMode] = useState<'fixed' | 'roll'>('fixed');
   const [rolled, setRolled] = useState<number | null>(null);
   const [subclassKey, setSubclassKey] = useState('');
@@ -109,6 +144,36 @@ function LevelUpBody({
   const [featKey, setFeatKey] = useState('');
   const [featAbility, setFeatAbility] = useState<Ability | ''>('');
   const [spellKeys, setSpellKeys] = useState<string[]>([]);
+
+  if (!startRow && named.length > 1) {
+    return (
+      <section className="edit-source level-up" aria-label="Level up" data-testid="level-up">
+        <fieldset className="builder-increase">
+          <legend>Which class did this character start in?</legend>
+          <p className="muted small">
+            The first class gives its saving throws and all its proficiencies; a later one gives
+            only some. Asked once, and kept with the character.
+          </p>
+          {named.map((r, i) => (
+            <label key={i} className="field inline">
+              <input
+                type="radio"
+                name="levelup-start"
+                checked={startAnswer === i}
+                onChange={() => setStartAnswer(i)}
+              />
+              {r.name} {r.level}
+            </label>
+          ))}
+        </fieldset>
+        <div className="row">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   if (!cls) {
     return (
@@ -135,9 +200,14 @@ function LevelUpBody({
   const subclasses = lists.subclasses.filter(
     (s) => normalizeKey(s.option.of) === normalizeKey(option.name),
   );
-  // The subclass the character has: the log's, or the one the sheet names.
-  const current = build?.subclass
-    ? subclasses.find((s) => s.option.key === build.subclass!.key)
+  // The subclass the character has in this class: the log's, or the one the sheet names.
+  const logSubclass = !build
+    ? undefined
+    : isStart
+      ? build.subclass
+      : build.classes?.find((o) => o.class.key === cls.ref.key)?.subclass;
+  const currentSub = logSubclass
+    ? subclasses.find((s) => s.option.key === logSubclass.key)
     : row?.subclass.trim()
       ? subclasses.find(
           (s) =>
@@ -145,7 +215,7 @@ function LevelUpBody({
             findSubclass(option, row.subclass, { subclasses: subclasses.map((x) => x.option) }),
         )
       : undefined;
-  const subclass = subclasses.find((s) => s.option.key === subclassKey) ?? current;
+  const subclass = subclasses.find((s) => s.option.key === subclassKey) ?? currentSub;
   // Choice features (ADR 0085): a book's options, or the SRD's from the feats, the weapons and
   // the skills the character has.
   const choices =
@@ -192,7 +262,7 @@ function LevelUpBody({
   const conHp = constitutionHitPoints(
     sheet.abilities,
     improvedAbilities(sheet.abilities, improvement ?? undefined),
-    level,
+    total,
   );
 
   // New spells this level: the class table's counts now, less what the sheet already has.
@@ -203,9 +273,17 @@ function LevelUpBody({
   const now = legacyCounts
     ? { cantrips: legacyCounts.cantrips, prepared: legacyCounts.spellbook || legacyCounts.spells }
     : spellCounts(option, level);
+  // With several classes, the spells this class has are those on its list (ADR 0085 item 6).
+  const mine =
+    named.length > 1 || !row
+      ? sheet.spells.filter((s) => {
+          const r = lists.spells.find((x) => x.key === s.ref?.key);
+          return !!r && spellOnClassList(r, option.name);
+        })
+      : sheet.spells;
   const have = {
-    cantrips: sheet.spells.filter((s) => s.level === 0).length,
-    prepared: sheet.spells.filter((s) => s.level > 0).length,
+    cantrips: mine.filter((s) => s.level === 0).length,
+    prepared: mine.filter((s) => s.level > 0).length,
   };
   const more = {
     cantrips: Math.max(0, now.cantrips - have.cantrips),
@@ -250,6 +328,54 @@ function LevelUpBody({
         </strong>
         {book && <span className="muted small">{book}</span>}
       </div>
+
+      <label className="field">
+        Level up in
+        <select
+          aria-label="Level up in"
+          value={target}
+          onChange={(e) => {
+            // Another class: its own subclass, choices, improvement and spells.
+            setInto(e.target.value);
+            setSubclassKey('');
+            setPicks({});
+            setSpellKeys([]);
+            setFeatKey('');
+            setA1('');
+            setA2('');
+          }}
+        >
+          {sheet.classes.map((r, i) => {
+            if (!normalizeKey(r.name)) return null;
+            const known = !!offeredFor(r);
+            return (
+              <option key={`row:${i}`} value={`row:${i}`} disabled={!known || r.level >= 20}>
+                {r.name} {r.level + 1}
+                {known ? '' : ' (not in this character’s books)'}
+              </option>
+            );
+          })}
+          {newClasses.length > 0 && (
+            <optgroup label="A new class (multiclassing)">
+              {newClasses.map(({ c, unmet }) => (
+                <option
+                  key={c.option.key}
+                  value={`new:${c.option.key}`}
+                  disabled={unmet.length > 0}
+                >
+                  {c.option.name} 1{unmet.length ? ` (needs ${unmet.join('; ')})` : ''}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </label>
+      {!row && (
+        <p className="small muted" data-testid="levelup-new-class">
+          A new class gives only some of its starting proficiencies, as its description says: add
+          them on the sheet. Its saving throws and starting equipment are not added.
+        </p>
+      )}
 
       <fieldset className="builder-increase">
         <legend>Hit points</legend>
@@ -456,10 +582,18 @@ function LevelUpBody({
               // A character the builder did not make gets its log from the sheet (ADR 0085 §4).
               build:
                 build ??
-                logFromSheet(sheet, character.edition, cls.ref, current ? current.ref : undefined),
+                logFromSheet(
+                  sheet,
+                  character.edition,
+                  startRow ? rowRef(startRow) : cls.ref,
+                  isStart && currentSub ? currentSub.ref : undefined,
+                  named.filter((r) => r !== startRow).map((r) => ({ class: rowRef(r) })),
+                ),
               cls: option,
+              classRef: cls.ref,
+              definitions: { classes: definitions },
               hitPoints,
-              ...(subclass && (atSubclass || current) ? { subclass } : {}),
+              ...(subclass && (atSubclass || currentSub) ? { subclass } : {}),
               ...(improvement ? { improvement } : {}),
               ...(picked?.length ? { picks: picked } : {}),
               spells: spellKeys.flatMap((k) => {

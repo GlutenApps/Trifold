@@ -10,7 +10,8 @@ import { normalizeKey } from '../normalizeKey';
 import { spellSlots, type ClassOption, type LimitedUse } from './build2024';
 import { spellSlots2014 } from './build2014';
 import { findClass } from './check';
-import { scoreModifier } from './derive';
+import { characterLevel, scoreModifier } from './derive';
+import { multiclassSlots } from './multiclass';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 
@@ -120,7 +121,15 @@ export function constitutionHitPoints(
 export interface LevelUpChoices {
   sheet: Sheet;
   build: CharacterBuild;
+  /** The class the level is in: one of the sheet's, or a new one (ADR 0085 item 6). */
   cls: ClassOption;
+  /** That class's ref; the log's starting class when absent. */
+  classRef?: SheetRef;
+  /**
+   * The definitions of the character's other classes, for the spell slots of several classes;
+   * one with a single class needs none.
+   */
+  definitions?: { classes: readonly ClassOption[] };
   /** The subclass, picked at the class's subclass level (and kept after). */
   subclass?: { option: SubclassOption; ref: SheetRef };
   /** Hit points this level gives (fixed or rolled, Constitution included). */
@@ -149,44 +158,51 @@ export function builtLevel(sheet: Pick<Sheet, 'classes'>): number {
 /**
  * The log Level up keeps, for a character that has none (ADR 0085 §4): the class and subclass
  * by ref, and the level and max HP the sheet has now as where it starts. Nothing on the sheet
- * changes; features already on it are not added again.
+ * changes; features already on it are not added again. A character with several classes names
+ * the one it started in as `cls`, and the rest as `others` (ADR 0085 item 6).
  */
 export function logFromSheet(
   sheet: Pick<Sheet, 'classes' | 'maxHp'>,
   edition: CharacterEdition,
   cls: SheetRef,
   subclass?: SheetRef,
+  others?: ReadonlyArray<{ class: SheetRef; subclass?: SheetRef }>,
 ): CharacterBuild {
   return {
     edition,
     class: cls,
     size: 'Medium',
     asImported: {
-      level: Math.min(20, Math.max(1, builtLevel(sheet))),
+      level: Math.min(20, Math.max(1, characterLevel(sheet))),
       maxHp: Math.min(999, Math.max(1, sheet.maxHp)),
     },
     classSkills: [],
     hitPoints: [],
     improvements: [],
     ...(subclass ? { subclass } : {}),
+    ...(others?.length ? { classes: others.map((o) => ({ ...o })) } : {}),
   };
 }
 
 /**
- * The log Level up follows: the character's, while the sheet's one class is still the log's.
- * A sheet whose class was changed by hand no longer fits it, and Level up builds a new one.
+ * The log Level up follows: the character's, while the sheet still has the class the log
+ * started in and every other class the log names. A sheet whose classes were changed by hand
+ * no longer fits it, and Level up builds a new one.
  */
 export function currentLog(
   sheet: Pick<Sheet, 'classes'>,
   build: CharacterBuild | undefined,
 ): CharacterBuild | undefined {
   const named = sheet.classes.filter((c) => normalizeKey(c.name));
-  return build && named.length === 1 && sameClass(named[0], build.class) ? build : undefined;
+  if (!build || !named.some((r) => sameClass(r, build.class))) return undefined;
+  const all = (build.classes ?? []).every((c) => named.some((r) => sameClass(r, c.class)));
+  return all ? build : undefined;
 }
 
 /**
  * Why Level up cannot add a level to a character (ADR 0085 §4), or null when it can: the sheet
- * names no class, or several (multiclassing comes later), or a class none of its books define.
+ * names no class, is at 20th level, or has no class its books define. A character with several
+ * classes levels up in any of them its books define (ADR 0085 item 6).
  */
 export function levelUpBlocked(
   sheet: Pick<Sheet, 'classes'>,
@@ -195,17 +211,21 @@ export function levelUpBlocked(
 ): string | null {
   const named = sheet.classes.filter((c) => normalizeKey(c.name));
   if (named.length === 0) return 'Give the character a class first.';
-  if (named.length > 1) {
-    return 'Level up adds a level to a character with one class. Add the level by hand.';
-  }
+  if (characterLevel(sheet) >= 20) return 'This character is at 20th level.';
   const log = currentLog(sheet, build);
-  const row = log ? { name: log.class.name, ref: log.class } : named[0]!;
-  if (findClass(row, { classes })) return null;
-  return `Level up needs the ${row.name.trim()} class, which isn't in this character's books. Add the level by hand.`;
+  const rows = named.length === 1 && log ? [{ name: log.class.name, ref: log.class }] : named;
+  if (rows.some((row) => findClass(row, { classes }))) return null;
+  const names = rows.map((r) => r.name.trim());
+  return names.length === 1
+    ? `Level up needs the ${names[0]} class, which isn't in this character's books. Add the level by hand.`
+    : `Level up needs the ${names.slice(0, -1).join(', ')} or ${names.at(-1)} class, none of which is in this character's books. Add the level by hand.`;
 }
 
 /** The level a log starts at: where it was built from a sheet, or 1 for the builder's. */
 const logStart = (build: CharacterBuild) => build.asImported?.level ?? 1;
+
+const sameRef = (a: SheetRef, b: SheetRef) =>
+  a.key === b.key || (!!normalizeKey(a.name) && normalizeKey(a.name) === normalizeKey(b.name));
 
 const sameClass = (row: Sheet['classes'][number] | undefined, ref: SheetRef) =>
   !!row &&
@@ -213,23 +233,29 @@ const sameClass = (row: Sheet['classes'][number] | undefined, ref: SheetRef) =>
   !!normalizeKey(row.name);
 
 /**
- * The levels Level up added that a new sheet does not have (ADR 0085 §4, Update from PDF): the
- * class's name and the levels, Fighter 4 and 5. None for a character with no log, since
- * nothing was added here.
+ * The levels Level up added that a new sheet does not have (ADR 0085 §4, Update from PDF), by
+ * class: its name and the class levels, Fighter 4 and 5. None for a character with no log,
+ * since nothing was added here.
  */
 export function levelsReplaced(
   oldSheet: Pick<Sheet, 'classes'>,
   build: CharacterBuild | undefined,
   newSheet: Pick<Sheet, 'classes'>,
-): { name: string; levels: number[] } {
-  const name = oldSheet.classes[0]?.name.trim() || build?.class.name || '';
-  if (!build) return { name, levels: [] };
-  const top = builtLevel(oldSheet);
-  const next = newSheet.classes[0];
-  const kept = sameClass(next, build.class) ? next!.level : 0;
-  const levels: number[] = [];
-  for (let l = Math.max(kept + 1, logStart(build) + 1); l <= top; l += 1) levels.push(l);
-  return { name, levels };
+): Array<{ name: string; levels: number[] }> {
+  if (!build) return [];
+  // The class of each level the log added, oldest first.
+  const added = build.levelClasses ?? build.hitPoints.map(() => build.class.key);
+  const out: Array<{ name: string; levels: number[] }> = [];
+  for (const ref of [build.class, ...(build.classes ?? []).map((c) => c.class)]) {
+    const old = oldSheet.classes.find((r) => sameClass(r, ref));
+    if (!old) continue;
+    const here = added.filter((k) => k === ref.key).length;
+    const kept = newSheet.classes.find((r) => sameClass(r, ref))?.level ?? 0;
+    const levels: number[] = [];
+    for (let l = Math.max(kept + 1, old.level - here + 1); l <= old.level; l += 1) levels.push(l);
+    if (levels.length) out.push({ name: old.name.trim() || ref.name, levels });
+  }
+  return out;
 }
 
 /**
@@ -245,15 +271,16 @@ export function rebuildLog(
 ): CharacterBuild | undefined {
   if (!build || build.edition !== edition) return undefined;
   const named = newSheet.classes.filter((c) => normalizeKey(c.name));
-  const row = named[0];
-  if (named.length !== 1 || !sameClass(row, build.class)) return undefined;
-  const level = row!.level;
+  const row = named.find((r) => sameClass(r, build.class));
+  if (!row) return undefined;
+  if (named.length > 1 || build.classes?.length) return rebuildMulticlass(build, newSheet, row);
+  const level = row.level;
   const start = logStart(build);
   const top = start + build.hitPoints.length;
   const upTo = <T extends { level: number }>(list: readonly T[] | undefined) =>
     (list ?? []).filter((x) => x.level <= level);
   const subclass =
-    build.subclass && normalizeKey(row!.subclass) === normalizeKey(build.subclass.name)
+    build.subclass && normalizeKey(row.subclass) === normalizeKey(build.subclass.name)
       ? build.subclass
       : undefined;
   const { subclass: _old, ...rest } = build;
@@ -274,8 +301,51 @@ export function rebuildLog(
   };
 }
 
+/**
+ * A multiclass log kept in step with a new sheet (ADR 0085 item 6): the starting class and the
+ * classes still on the sheet, with their subclasses while the sheet names them, and the picks
+ * up to the new character level. It starts again at the new sheet, so the starting class is
+ * never asked twice.
+ */
+function rebuildMulticlass(
+  build: CharacterBuild,
+  newSheet: Pick<Sheet, 'classes' | 'maxHp'>,
+  row: Sheet['classes'][number],
+): CharacterBuild {
+  const level = Math.min(20, Math.max(1, characterLevel(newSheet)));
+  const same = (sub: SheetRef | undefined, name: string | undefined) =>
+    sub && normalizeKey(name ?? '') === normalizeKey(sub.name) ? sub : undefined;
+  const classes = (build.classes ?? []).flatMap((c) => {
+    const r = newSheet.classes.find((x) => sameClass(x, c.class));
+    if (!r) return [];
+    const subclass = same(c.subclass, r.subclass);
+    return [{ class: c.class, ...(subclass ? { subclass } : {}) }];
+  });
+  const subclass = same(build.subclass, row.subclass);
+  const upTo = <T extends { level: number }>(list: readonly T[] | undefined) =>
+    (list ?? []).filter((x) => x.level <= level);
+  const { subclass: _s, classes: _c, levelClasses: _l, ...rest } = build;
+  return {
+    ...rest,
+    ...(subclass ? { subclass } : {}),
+    ...(classes.length ? { classes } : {}),
+    improvements: upTo(build.improvements),
+    ...(build.picks ? { picks: upTo(build.picks) } : {}),
+    asImported: { level, maxHp: Math.min(999, Math.max(1, newSheet.maxHp)) },
+    hitPoints: [],
+  };
+}
+
 export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: CharacterBuild } {
-  const level = Math.min(20, builtLevel(c.sheet) + 1);
+  const ref = c.classRef ?? c.build.class;
+  const found = c.sheet.classes.findIndex((r) => sameClass(r, ref));
+  // A builder's log names its one class; a sheet whose row was renamed still levels that row.
+  const rowIndex = found < 0 && !c.classRef ? 0 : found;
+  const row = c.sheet.classes[rowIndex];
+  /** The class's level after this one, and the character's. */
+  const level = Math.min(20, (row?.level ?? 0) + 1);
+  const total = Math.min(20, characterLevel(c.sheet) + (c.sheet.classes.length ? 1 : 0));
+  const starting = sameRef(ref, c.build.class);
   const imp = c.improvement;
   const abilities = improvedAbilities(c.sheet.abilities, imp);
 
@@ -323,17 +393,14 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   applyUses(features, c.cls.uses?.(level, abilities) ?? []);
   if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
 
-  const first = c.sheet.classes[0];
-  const classes: Sheet['classes'] = first
-    ? [
-        {
-          ...first,
-          level,
-          ...(c.subclass ? { subclass: c.subclass.option.name } : {}),
-        },
-        ...c.sheet.classes.slice(1),
-      ]
-    : c.sheet.classes;
+  const subclassName = c.subclass ? { subclass: c.subclass.option.name } : {};
+  const classes: Sheet['classes'] = row
+    ? c.sheet.classes.map((r, i) => (i === rowIndex ? { ...r, level, ...subclassName } : r))
+    : [
+        ...c.sheet.classes,
+        { name: c.cls.name, ref, subclass: c.subclass?.option.name ?? '', level: 1 },
+      ];
+  const named = classes.filter((r) => normalizeKey(r.name));
 
   const sheet: Sheet = {
     ...c.sheet,
@@ -344,14 +411,27 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       999,
       c.sheet.maxHp +
         Math.max(1, c.hitPoints) +
-        constitutionHitPoints(c.sheet.abilities, abilities, level),
+        constitutionHitPoints(c.sheet.abilities, abilities, total),
     ),
     features,
-    // A 2014 build follows the 2014 slots (half casters from 2nd level, the warlock's table).
+    // A 2014 build follows the 2014 slots (half casters from 2nd level, the warlock's table);
+    // several classes, the multiclass rules (ADR 0085 item 6).
     slots:
-      c.build.edition === '2014'
-        ? spellSlots2014(c.cls, level, spellSlots(c.cls, level))
-        : spellSlots(c.cls, level),
+      named.length > 1
+        ? multiclassSlots(
+            classes.flatMap((r, i) => {
+              if (!normalizeKey(r.name)) return [];
+              const cls =
+                i === (row ? rowIndex : classes.length - 1)
+                  ? c.cls
+                  : findClass(r, { classes: c.definitions?.classes ?? [] });
+              return cls ? [{ cls, level: r.level }] : [];
+            }),
+            c.build.edition,
+          )
+        : c.build.edition === '2014'
+          ? spellSlots2014(c.cls, level, spellSlots(c.cls, level))
+          : spellSlots(c.cls, level),
     spells: [
       ...c.sheet.spells,
       ...(c.spells ?? []).map((s) => ({
@@ -363,15 +443,37 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       })),
     ],
   };
+  // The classes after the starting one, with this one added the first time (ADR 0085 item 6).
+  const others = c.build.classes ?? [];
+  const known = starting || others.some((o) => sameRef(o.class, ref));
+  const classesAfter = starting
+    ? others
+    : (known ? others : [...others, { class: ref }]).map((o) =>
+        sameRef(o.class, ref) && c.subclass ? { ...o, subclass: c.subclass.ref } : o,
+      );
   const build: CharacterBuild = {
     ...c.build,
-    ...(c.subclass ? { subclass: c.subclass.ref } : {}),
+    ...(c.subclass && starting ? { subclass: c.subclass.ref } : {}),
+    ...(classesAfter.length
+      ? {
+          classes: classesAfter,
+          levelClasses: [
+            ...(c.build.levelClasses ?? c.build.hitPoints.map(() => c.build.class.key)),
+            ref.key,
+          ],
+        }
+      : {}),
     hitPoints: [...c.build.hitPoints, Math.max(1, c.hitPoints)],
+    // Picks and improvements are kept at the character level they were taken at.
     ...(c.picks?.length || c.build.picks
       ? {
           picks: [
             ...(c.build.picks ?? []),
-            ...(c.picks ?? []).map((p) => ({ level, feature: p.feature, option: p.option.name })),
+            ...(c.picks ?? []).map((p) => ({
+              level: total,
+              feature: p.feature,
+              option: p.option.name,
+            })),
           ],
         }
       : {}),
@@ -380,7 +482,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       ...(imp
         ? [
             {
-              level,
+              level: total,
               detail:
                 imp.kind === 'feat'
                   ? `${imp.feat.name}${imp.ability ? ` (+1 ${imp.ability})` : ''}`

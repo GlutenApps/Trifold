@@ -4,6 +4,7 @@ import { spellSlots, type ClassOption } from './build2024';
 import { SUBCLASS_FEATURE_2014, spellSlots2014 } from './build2014';
 import { ABILITY_NAMES, characterLevel, classLine, scoreModifier } from './derive';
 import type { SubclassOption } from './levelUp';
+import { multiclassSlots } from './multiclass';
 
 /**
  * The rules check (ADR 0085): a character's sheet compared with its classes' definitions, for
@@ -272,7 +273,7 @@ export function checkSheet(
     }
   }
 
-  // Spell slots, for one casting class (several follow the multiclass table, not checked yet).
+  // Spell slots: one class's own table, or the multiclass rules for several.
   if (known.length === 1 && rows.length === 1) {
     const { row, cls } = known[0]!;
     const base = spellSlots(cls, row.level);
@@ -290,6 +291,26 @@ export function checkSheet(
         kind: 'slots',
         about: 'Spell slots',
         rules: `A ${who} ${row.level} has ${slotsText(expected)}; the sheet has ${slotsText(have)}.`,
+        outside: true,
+        target: { type: 'slots' },
+      });
+    }
+  } else if (known.length > 1 && known.length === rows.length) {
+    // Several classes, all known (ADR 0085 item 6): the multiclass rules.
+    const expected = trimmed(
+      multiclassSlots(
+        known.map(({ row, cls }) => ({ cls, level: row.level })),
+        edition === '2014' ? '2014' : '2024',
+      ),
+    );
+    const have = trimmed(sheet.slots);
+    if (expected.length && expected.join(',') !== have.join(',')) {
+      const who = known.map(({ row, cls }) => `${cls.name} ${row.level}`).join(' / ');
+      out.push({
+        id: `slots.${have.join('-')}`,
+        kind: 'slots',
+        about: 'Spell slots',
+        rules: `A ${who} has ${slotsText(expected)}; the sheet has ${slotsText(have)}.`,
         outside: true,
         target: { type: 'slots' },
       });

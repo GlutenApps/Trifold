@@ -8,7 +8,7 @@ import {
 } from 'react';
 import {
   armourWorn,
-  builtLevel,
+  characterLevel,
   classLine,
   currentLog,
   deriveSheet,
@@ -639,7 +639,7 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
                       <Icon name="plus" />
                       Add a class
                     </button>
-                    {builtLevel(sheet) < 20 && (
+                    {characterLevel(sheet) < 20 && (
                       <button
                         type="button"
                         className="btn small"
