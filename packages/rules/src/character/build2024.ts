@@ -3,11 +3,13 @@ import type {
   BackgroundRecord,
   ClassRecord,
   FeatRecord,
+  Sheet,
   SpeciesRecord,
   SpellRecord,
 } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import { SUBCLASS_FEATURE_2014 } from './build2014';
+import { srdUses } from './srdUses';
 
 /**
  * The character builder's rules layer, 2024 (docs/BUILDER.md): typed readings of the bundled
@@ -100,8 +102,11 @@ export interface ClassOption {
   book?: string;
   /** The compendium source of its record. */
   sourceId?: string;
-  /** Limited uses at a level, from a book that writes counters (ADR 0085). */
-  uses?(level: number): LimitedUse[];
+  /**
+   * Limited uses at a level (ADR 0085): from a book's counters, or for the SRD's classes from
+   * `srdUses`. Some counts follow an ability (Bardic Inspiration): `abilities` gives the scores.
+   */
+  uses?(level: number, abilities?: Sheet['abilities']): LimitedUse[];
   /** Choice features a level asks for, from a book that writes their options (ADR 0085). */
   choices?(level: number): ChoiceFeature[];
 }
@@ -114,6 +119,8 @@ export function readClass(record: ClassRecord): ClassOption | null {
   const saves = parts.map((p) => ABILITY_BY_NAME[p.toLowerCase()]).filter((a): a is Ability => !!a);
   const skillsFrom = parts.filter((p) => !ABILITY_BY_NAME[p.toLowerCase()]);
   const caster = (d.extra['casterType']?.[0] ?? 'NONE').toUpperCase();
+  const column = (name: string, level: number) => d.extra[`table:${name}`]?.[level - 1] ?? '';
+  const uses = srdUses(record.key, record.edition === '2014' ? '2014' : '2024', column);
   // Every 2024 class picks its subclass at 3rd level; a record that does not say so (the
   // snapshot's Bard has no 3rd-level features) still gets it there.
   const subclassLevel =
@@ -137,7 +144,8 @@ export function readClass(record: ClassRecord): ClassOption | null {
     casterType: (['FULL', 'HALF', 'PACT'].includes(caster) ? caster : 'NONE') as CasterType,
     subclassLevel,
     asiLevels: d.levels.filter((l) => l.scoreImprovement).map((l) => l.level),
-    column: (name, level) => d.extra[`table:${name}`]?.[level - 1] ?? '',
+    column,
+    ...(uses ? { uses } : {}),
     features: (level) =>
       (d.levels.find((l) => l.level === level)?.features ?? []).map((f) => ({
         name: f.name,

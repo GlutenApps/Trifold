@@ -11,6 +11,7 @@ import { spellSlots, type ClassOption, type LimitedUse } from './build2024';
 import { spellSlots2014 } from './build2014';
 import { findClass } from './check';
 import { scoreModifier } from './derive';
+import { applyUses } from './srdUses';
 
 /**
  * Level up for a character the guided builder made (docs/BUILDER.md): one level in its class,
@@ -32,7 +33,7 @@ export interface SubclassOption {
   /** The compendium source of its record. */
   sourceId?: string;
   /** Its own limited uses at a level, from a book's counters (ADR 0085). */
-  uses?(level: number): LimitedUse[];
+  uses?(level: number, abilities?: Sheet['abilities']): LimitedUse[];
 }
 
 /** A subclass record (a class record with `subclassOf`) as Level up reads it. */
@@ -269,20 +270,6 @@ export function rebuildLog(
   };
 }
 
-/** Sets a feature's limited uses to a level's, keeping those spent (at most the new maximum). */
-function applyUses(features: Sheet['features'], uses: readonly LimitedUse[]): void {
-  for (const use of uses) {
-    const key = normalizeKey(use.name);
-    const i = features.findIndex((f) => normalizeKey(f.name) === key);
-    if (i < 0) continue;
-    const f = features[i]!;
-    features[i] = {
-      ...f,
-      uses: { max: use.max, used: Math.min(f.uses?.used ?? 0, use.max), reset: use.reset },
-    };
-  }
-}
-
 export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: CharacterBuild } {
   const level = Math.min(20, builtLevel(c.sheet) + 1);
   const imp = c.improvement;
@@ -332,8 +319,8 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     features.push({ id: id('feature'), name, from: `${c.cls.name} ${level}`, text: p.option.text });
   }
   // Limited uses at the new level, from a book that writes them (ADR 0085).
-  applyUses(features, c.cls.uses?.(level) ?? []);
-  if (c.subclass) applyUses(features, c.subclass.option.uses?.(level) ?? []);
+  applyUses(features, c.cls.uses?.(level, abilities) ?? []);
+  if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
 
   const first = c.sheet.classes[0];
   const classes: Sheet['classes'] = first

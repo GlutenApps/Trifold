@@ -15,6 +15,7 @@ import {
   type ClassOption,
 } from './build2024';
 import { skillKey } from './buildSheet';
+import { applyUses } from './srdUses';
 import { blankSheet, scoreModifier } from './derive';
 import { equipmentToSheet, optionItems, type EquipmentLine } from './equipment';
 import type { SubclassOption } from './levelUp';
@@ -139,6 +140,9 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
       ...(c.background.features ?? []).map((f) => feature(f.name, c.background.name, f.text)),
     ],
   };
+  // Limited uses at 1st level (ADR 0085): Rage, Second Wind, a book's counters.
+  applyUses(sheet.features, c.cls.uses?.(1, sheet.abilities) ?? []);
+  if (c.subclass) applyUses(sheet.features, c.subclass.option.uses?.(1, sheet.abilities) ?? []);
   const build: CharacterBuild = {
     edition: '2014',
     class: c.classRef,
