@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
@@ -101,6 +101,38 @@ describe('the edit bar', () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalled();
+  });
+});
+
+describe('Level up (ADR 0085 §4)', () => {
+  it('is on every character, greyed out with the reason when it cannot run', async () => {
+    const user = setup(
+      make({
+        classes: [
+          { name: 'Fighter', subclass: '', level: 3 },
+          { name: 'Wizard', subclass: '', level: 1 },
+        ],
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: /Who they are/ }));
+    const button = screen.getByRole('button', { name: 'Level up' });
+    expect(button).toBeDisabled();
+    await waitFor(() =>
+      expect(button).toHaveAttribute('title', expect.stringMatching(/one class/)),
+    );
+  });
+
+  it('names a class no book defines', async () => {
+    const user = setup(make({ classes: [{ name: 'Artificer', subclass: '', level: 2 }] }));
+    await user.click(screen.getByRole('button', { name: /Who they are/ }));
+    const button = screen.getByRole('button', { name: 'Level up' });
+    await waitFor(() =>
+      expect(button).toHaveAttribute(
+        'title',
+        "Level up needs the Artificer class, which isn't in this character's books. Add the level by hand.",
+      ),
+    );
+    expect(button).toBeDisabled();
   });
 });
 

@@ -1,6 +1,6 @@
 # ADR 0085 — Character rules from any book: class definitions, the build log and the rules check
 
-**Status:** accepted, 2026-12-03 (Ian). Not built yet; the order of work is at the end. Amends `docs/BUILDER.md` ("Not in the first version": imported classes and multiclassing) and ADR 0073 (an imported sheet has no `build`, so no Level up). Which books a character may use is ADR 0086.
+**Status:** accepted, 2026-12-03 (Ian). Not built yet; the order of work is at the end. Amends `docs/BUILDER.md` ("Not in the first version": imported classes and multiclassing) and ADR 0073 (an imported sheet has no `build`, so no Level up, and Update from PDF drops `build`). Which books a character may use is ADR 0086.
 
 ## Context
 
@@ -82,17 +82,30 @@ Every ref keeps where it came from (`SheetRef.from`, ADR 0086). The sheet stays 
 
 **Older files.** An older `build` reads as a log: one entry per level, with the hit points it kept and the improvements at their levels. `build` only gains fields, so there is no schema version bump.
 
-### 4. A log for a character that has none
+### 4. Level up for every character
 
-**The offer.** A Trifold character with no `build` whose classes are in its content set gets an offer to set up Level up (wording to be settled with the DM). It builds a log from the sheet:
+Decided with the DM, 2026-12-03, in place of an offer to set up Level up.
+
+**No question at import, and no setup step.** Every Trifold character can be managed in Trifold, whether the builder made it, it came from a PDF, or it was made by hand.
+- **Considered and dropped:** asking at import whether the character will be managed in Trifold or elsewhere. Nothing in the data or the rules depends on the answer. The risk it was meant to address, a Trifold copy and an outside copy drifting apart, is handled by Update from PDF (below), which a question at import would not have prevented.
+
+**Level up is there for any character** whose classes have definitions in its content set. The first time it is used on a character with no `build`, it builds the log from the sheet without asking anything, and saves it with the new level:
 - the class levels from its classes;
 - the hit points so far as one entry marked "as imported";
 - the subclass, by name;
-- the features matched by name to the definition's.
+- the features matched by name to the definition's, so none are added twice.
 
-**What it changes.** Nothing on the sheet. After it, Level up works as it does for a builder character.
+Nothing else on the sheet changes. Findings from the rules check do not block Level up: a finding stays until it is fixed or approved.
 
-**A class with no definition** gets no offer, only a line: "Level up needs the Artificer class, which isn't in this character's books. Add the level by hand."
+**A class with no definition.** Level up is shown greyed out, with the reason on hover: "Level up needs the Artificer class, which isn't in this character's books. Add the level by hand."
+
+**The starting class.** The multiclass rules give a class's saves and full proficiencies only to the class a character started in, and a sheet with several classes does not say which that was. Level up asks once, the first time it needs to know: "Which class did this character start in?" The answer is kept in the log. A character with one class is never asked.
+
+**Update from PDF keeps the log in step** (amends ADR 0073, where it drops `build`):
+- **The log is rebuilt from the new sheet.** Entries the new sheet still agrees with (the same class, at or below its new level) are kept with their picks and the starting class. The rest are rebuilt as above.
+- **The preview names what Trifold would lose.** Levels added in Trifold that the PDF does not have are listed above Replace sheet: "Replaces 2 levels added in Trifold: Fighter 4 and 5."
+- **No merge.** Trifold does not combine two sheets. After the preview, the PDF's sheet wins, and the player's notes are kept as before.
+- **Kept findings** whose ids still apply stay kept.
 
 ### 5. The rules check
 
@@ -126,7 +139,7 @@ Every ref keeps where it came from (`SheetRef.from`, ADR 0086). The sheet stays 
 ## Consequences
 
 - **Adding a book adds its options.** Its classes, subclasses, species, backgrounds, feats and spells reach the builder, Level up and the check, for every character whose content set includes it.
-- **Imported and hand-made characters can level up** once their class has a definition.
+- **Imported and hand-made characters can level up** once their class has a definition, with no setup and no question at import.
 - **The check follows the character's edition.** A 2014 character is checked against 2014 definitions.
 - **Some tables stay in code.** Point buy, the standard array, the proficiency bonus by level and the multiclass slot table are rules tables per edition, and a book cannot change them. A table that plays them differently sets those numbers by hand.
 - **The XML subclass grouping waits on a real file** (marked verify).
@@ -139,13 +152,19 @@ Every ref keeps where it came from (`SheetRef.from`, ADR 0086). The sheet stays 
   - **Keeping a finding:** **Keep as is** writes its id to `sheet.kept`, and **Check again** takes it out. Until ADR 0086's approvals, the player keeps findings on a character in a campaign too.
   - **Features not looked for:** those a sheet names by the option chosen (Fighting Style, Weapon Mastery, Expertise, Metamagic, Eldritch Invocations, Mystic Arcanum, Pact Boon, Magical Secrets, Epic Boon), and headings (Spellcasting, Pact Magic, Ability Score Improvement, "<Class> Subclass"). Names match with small misspellings allowed, because the SRD text has some ("Studdied Attacks").
   - **Not checked yet:** slots for several classes (the multiclass table), and the number of ASIs or feats, which needs the build log (item 4).
+- **Level up for every character, decided** (item 5, 2026-12-03): no question at import and no setup step; Level up builds the log from the sheet on first use; a multiclass character is asked its starting class once; Update from PDF rebuilds the log and names the Trifold levels it would replace.
+- **Level up for every character, built** (item 5, for one class), before item 4: the log is today's `build` with three optional additions rather than one entry per level. `background`, `species`, `abilityMethod` and `baseScores` became optional, and `asImported` (the level and max HP a log built from a sheet starts at) and `picks` were added: no schema bump.
+  - `logFromSheet`, `rebuildLog`, `levelsReplaced` and `levelUpBlocked` in `packages/rules/src/character/levelUp.ts`. Level up never adds a feature the sheet already lists, by key.
+  - Update from PDF keeps findings kept as they are, and rebuilds the log: kept up to the new sheet's level; begun again at the new sheet's level when the PDF has levels gained elsewhere or is below where the log starts; dropped for another class, another edition or several classes, so Level up builds a new one on first use.
+  - **Not yet:** a character with several classes gets Level up greyed out ("Level up adds a level to a character with one class"); the starting-class question comes with multiclassing (item 6).
 - **Found while building it.** Open5e's `saving_throws` field gives the 2024 Fighter and Monk the wrong saves; the snapshot now takes them from each class's Core Traits table. A Fighter or Monk the builder made before that has the wrong saves, and the check shows them in red.
 - **Level up's arithmetic fixes** (item 1) are on their own branch: a Constitution increase counts for every level, and a feat's own +1 is asked for and applied.
 - **Classes from imported books and homebrew** (item 3, its first half). The check reads every class the compendium shows for the character's edition. Where a key has several records, it takes the one the compendium lists (homebrew, then starred, then imported, then the SRD, and the DM's pick among duplicates). A record it cannot read falls back to the SRD's.
   - **The adapter** is `readImportedClass` in `packages/rules/src/character/importedClass.ts`, and `readClassDefinitions` picks it for any record written the XML way (a level in several blocks, a `Level N:` prefix, or an optional feature). Homebrew copied from an imported class reads the same way; homebrew copied from the SRD reads as the SRD does.
   - **The subclass shape, verified** on a real file of 25 classes (it stays git-ignored in `fixtures/local/`): neither shape this ADR guessed. A subclass is declared by an optional feature `<Class> Subclass: <Name>`, and its features end in its name in brackets, which can nest (`Level 3: Curving Shot (Arcane Archer (Legacy))`). A feature with no bracket goes with its block's subclass. DATA-FORMATS.md §2.12 has the details.
   - **The definition** is still `ClassOption` and `SubclassOption`, not a new `ClassDefinition` type. Each gains an optional slot table (`slots`), which wins over the caster type's, so a casting subclass such as an imported Eldritch Knight has its slots checked.
-  - **Still to do in item 3:** limited uses from `<counter>`, the builder and Level up reading imported classes, and content sets (ADR 0086).
+  - **The rest of item 3, built:** the builder and Level up read the same classes and subclasses as the check (`classDefinitions.ts` in the renderer), and name a class's or subclass's book when it is not the bundled SRD. An imported class's counters give its limited uses, set at Level up on the feature of the same name; its `Spells Prepared` or `Spells Known` counter gives its prepared spells; its choice options (`Level N: <Feature>: <Option>`) are picked at Level up and kept in `build.picks`; its core traits text gives its starting equipment and primary ability. A subclass's book is its declaration's `Source:` line.
+  - **Still to do in item 3:** content sets (ADR 0086). The builder and Level up still offer only the SRD's spells, feats, species and backgrounds.
 
 ## Order of work (one PR each)
 
@@ -153,5 +172,5 @@ Every ref keeps where it came from (`SheetRef.from`, ADR 0086). The sheet stays 
 2. The rules check against the SRD definitions, on the sheet and the PDF preview.
 3. Definitions and adapters for imported and homebrew records, and content sets. ADR 0086's first PR follows this one.
 4. The build log, choice features and limited uses.
-5. A log for a character that has none.
+5. Level up for every character, and Update from PDF keeping the log.
 6. Multiclassing.

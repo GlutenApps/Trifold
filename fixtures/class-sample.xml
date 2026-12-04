@@ -3,8 +3,9 @@
   Trifold test fixture: classes written the way imported books write them (DATA-FORMATS.md §2.12),
   for the class definitions ADR 0085 reads. Class, subclass and feature names are from the System
   Reference Document 5.2.1, except the subclasses marked (Test), which are made up to exercise the
-  shapes the SRD has no example of: a bracketed subclass name, a feature with no bracket, and a
-  casting subclass's slots. All text is our own and abbreviated. Numbers are illustrative.
+  shapes the SRD has no example of: a bracketed subclass name, a feature with no bracket, a
+  casting subclass's slots, and a subclass's own counter. "Test Book" is a made-up book name.
+  All text is our own and abbreviated. Numbers are illustrative.
 -->
 <compendium version="5" auto_indent="NO">
   <class>
@@ -17,7 +18,12 @@
     <autolevel level="1">
       <feature optional="YES">
         <name>Becoming a Cleric as a Level 1 Character</name>
-        <text>Core traits, as text.</text>
+        <text>Core traits, as text.
+	• Primary Ability: Wisdom
+	• Hit Point Die: D8 per Cleric level
+You start with the following equipment, in addition to your background's (choose A or B):
+	• (A) Mace, Shield, and 7 GP
+	• (B) 110 GP.</text>
       </feature>
       <feature>
         <name>Level 1: Spellcasting</name>
@@ -38,6 +44,11 @@
     </autolevel>
     <autolevel level="1">
       <slots>3,2</slots>
+      <counter>
+        <name>Spells Prepared</name>
+        <value>4</value>
+        <reset>L</reset>
+      </counter>
     </autolevel>
     <autolevel level="2">
       <feature>
@@ -52,6 +63,11 @@
         <name>Level 2: Channel Divinity: Turn Undead</name>
         <text>Another use of it.</text>
       </feature>
+      <counter>
+        <name>Channel Divinity</name>
+        <value>2</value>
+        <reset>S</reset>
+      </counter>
     </autolevel>
     <autolevel level="2">
       <slots>3,3</slots>
@@ -64,6 +80,11 @@
     </autolevel>
     <autolevel level="3">
       <slots>3,4,2</slots>
+      <counter>
+        <name>Spells Prepared</name>
+        <value>6</value>
+        <reset>L</reset>
+      </counter>
     </autolevel>
     <autolevel level="3">
       <feature optional="YES">
@@ -82,7 +103,9 @@
     <autolevel level="3">
       <feature optional="YES">
         <name>Cleric Subclass: Life Domain (Test)</name>
-        <text>A made-up variant with a bracketed name.</text>
+        <text>A made-up variant with a bracketed name.
+
+Source:	Test Book p. 12</text>
       </feature>
       <feature optional="YES">
         <name>Level 3: Disciple of Life (Life Domain (Test))</name>
@@ -92,6 +115,12 @@
         <name>Level 3:  Mending Word</name>
         <text>A feature written with no bracket: its autolevel says whose it is.</text>
       </feature>
+      <counter>
+        <name>Mending Word</name>
+        <value>2</value>
+        <reset>L</reset>
+        <subclass>Life Domain (Test)</subclass>
+      </counter>
     </autolevel>
     <autolevel level="4" scoreImprovement="YES">
       <feature>
@@ -103,6 +132,25 @@
       <feature optional="YES">
         <name>Level 6: Blessed Healer (Life Domain)</name>
         <text>Healing others heals you.</text>
+      </feature>
+      <counter>
+        <name>Channel Divinity</name>
+        <value>3</value>
+        <reset>S</reset>
+      </counter>
+    </autolevel>
+    <autolevel level="7">
+      <feature>
+        <name>Level 7: Blessed Strikes</name>
+        <text>Pick one way to strike.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 7: Blessed Strikes: Divine Strike</name>
+        <text>One choice.</text>
+      </feature>
+      <feature optional="YES">
+        <name>Level 7: Blessed Strikes: Potent Spellcasting</name>
+        <text>The other choice.</text>
       </feature>
     </autolevel>
   </class>

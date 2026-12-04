@@ -6,12 +6,21 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { armourWorn, builtLevel, classLine, deriveSheet } from '@trifold/rules';
+import {
+  armourWorn,
+  builtLevel,
+  classLine,
+  currentLog,
+  deriveSheet,
+  levelUpBlocked,
+  rebuildLog,
+} from '@trifold/rules';
 import type { Character, DerivedKey, Sheet } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { Icon } from '../shell/icons';
 import { SubTabs, type SubTab } from '../shell/SubTabs';
 import { LevelUpPanel } from './builder/LevelUpPanel';
+import { useClassDefinitions } from './classDefinitions';
 import { NumField, signed } from './fields';
 import { PdfImport } from './PdfImport';
 import { scrollParent } from './SheetView';
@@ -273,6 +282,11 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
   const empty = !sheet.species && !sheet.background && !classLine(sheet);
   const [who, setWho] = useState(empty);
   const [levelling, setLevelling] = useState(false);
+  // Level up works on any character whose class its books define (ADR 0085 §4).
+  const definitions = useClassDefinitions(character.edition);
+  const levelUpWhyNot = definitions
+    ? levelUpBlocked(sheet, character.build, definitions.classes)
+    : 'Reading the class rules…';
   const [updating, setUpdating] = useState(false);
   const [tile, setTile] = useState<'ac' | 'initiative' | null>(null);
   const [group, setGroup] = useState<Group>('actions');
@@ -447,13 +461,16 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
           name={character.name}
           mode="replace"
           onCancel={() => setUpdating(false)}
+          replacing={{ sheet, build: currentLog(sheet, character.build) }}
           onDone={(preview, _name, edition) => {
-            // A sheet from a PDF is no longer the builder's: Level up no longer follows it.
+            // The log keeps what the new sheet agrees with (ADR 0085 §4), and findings kept as
+            // they are stay kept.
+            const kept = [...new Set([...(sheet.kept ?? []), ...(preview.sheet.kept ?? [])])];
             history.apply(
               {
-                sheet: preview.sheet,
+                sheet: { ...preview.sheet, ...(kept.length ? { kept: kept.slice(0, 200) } : {}) },
                 edition,
-                build: undefined,
+                build: rebuildLog(currentLog(sheet, character.build), preview.sheet, edition),
                 ...(character.notes.trim() ? {} : { notes: preview.notes }),
               },
               'updated the sheet from a PDF',
@@ -514,7 +531,7 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
               </span>
             </button>
             {who &&
-              (levelling && character.build ? (
+              (levelling && !levelUpWhyNot ? (
                 <LevelUpPanel
                   character={character}
                   onApply={(next, build) => {
@@ -620,10 +637,12 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
                       <Icon name="plus" />
                       Add a class
                     </button>
-                    {character.build && builtLevel(sheet) < 20 && (
+                    {builtLevel(sheet) < 20 && (
                       <button
                         type="button"
                         className="btn small"
+                        disabled={!!levelUpWhyNot}
+                        title={levelUpWhyNot ?? undefined}
                         onClick={() => setLevelling(true)}
                       >
                         <Icon name="up" />

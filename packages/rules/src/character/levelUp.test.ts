@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet, type CharacterBuild, type ClassRecord } from '@trifold/schema';
 import type { ClassOption } from './build2024';
-import { builtLevel, featIncrease, levelUpSheet, readSubclass } from './levelUp';
+import {
+  builtLevel,
+  currentLog,
+  featIncrease,
+  levelsReplaced,
+  levelUpBlocked,
+  levelUpSheet,
+  logFromSheet,
+  readSubclass,
+  rebuildLog,
+} from './levelUp';
 
 const fighter: ClassOption = {
   key: 'fighter',
@@ -241,5 +251,154 @@ describe('Level up (docs/BUILDER.md)', () => {
     });
     expect(out.sheet.slots).toEqual([4, 2]);
     expect(out.sheet.spells.map((s) => [s.name, s.prepared])).toEqual([['Web', true]]);
+  });
+});
+
+describe('Level up for every character (ADR 0085 §4)', () => {
+  const imported = (level: number, over: Record<string, unknown> = {}) =>
+    Sheet.parse({
+      classes: [{ name: 'Fighter', subclass: '', level }],
+      abilities: { str: 17, dex: 13, con: 15, int: 8, wis: 12, cha: 10 },
+      maxHp: 28,
+      features: [{ id: 'f1', name: 'Action Surge (one use)', from: 'Fighter 2' }],
+      ...over,
+    });
+  const ref = { kind: 'class' as const, key: 'fighter', name: 'Fighter' };
+
+  it('builds a log from the sheet, starting where the sheet is', () => {
+    expect(logFromSheet(imported(2), '2024', ref)).toEqual({
+      edition: '2024',
+      class: ref,
+      size: 'Medium',
+      asImported: { level: 2, maxHp: 28 },
+      classSkills: [],
+      hitPoints: [],
+      improvements: [],
+    });
+  });
+
+  it('levels a sheet with no log, adding no feature the sheet already lists', () => {
+    const out = levelUpSheet({
+      sheet: imported(1),
+      build: logFromSheet(imported(1), '2024', ref),
+      cls: fighter,
+      hitPoints: 8,
+    });
+    expect(builtLevel(out.sheet)).toBe(2);
+    // "Action Surge (one use)" is Action Surge: its edition-tag-like bracket is left off the key.
+    expect(out.sheet.features.map((f) => f.name)).toEqual(['Action Surge (one use)']);
+    expect(out.build).toMatchObject({ asImported: { level: 1 }, hitPoints: [8] });
+  });
+
+  it('adds the option picked for a choice feature, and sets limited uses from the book', () => {
+    const counted: ClassOption = {
+      ...fighter,
+      uses: (level) => (level >= 2 ? [{ name: 'Action Surge', max: 1, reset: 'short' }] : []),
+    };
+    const out = levelUpSheet({
+      sheet: sheet(1),
+      build,
+      cls: counted,
+      hitPoints: 8,
+      picks: [{ feature: 'Fighting Style', option: { name: 'Defense', text: '+1 AC in armour.' } }],
+    });
+    expect(out.sheet.features.map((f) => [f.name, f.uses])).toEqual([
+      ['Action Surge', { max: 1, used: 0, reset: 'short' }],
+      ['Fighting Style: Defense', undefined],
+    ]);
+    expect(out.build.picks).toEqual([{ level: 2, feature: 'Fighting Style', option: 'Defense' }]);
+  });
+
+  it('says why Level up cannot run, or nothing when it can', () => {
+    expect(levelUpBlocked(imported(3), undefined, [fighter])).toBeNull();
+    expect(levelUpBlocked(imported(3), undefined, [wizard])).toBe(
+      "Level up needs the Fighter class, which isn't in this character's books. Add the level by hand.",
+    );
+    expect(
+      levelUpBlocked(
+        imported(3, {
+          classes: [
+            { name: 'Fighter', subclass: '', level: 3 },
+            { name: 'Wizard', subclass: '', level: 1 },
+          ],
+        }),
+        undefined,
+        [fighter, wizard],
+      ),
+    ).toMatch(/one class/);
+    expect(levelUpBlocked(imported(1, { classes: [] }), undefined, [fighter])).toMatch(
+      /class first/,
+    );
+    // A log for a class the sheet no longer has is left aside: the sheet's class is used.
+    expect(
+      levelUpBlocked(imported(3), { ...build, class: { ...ref, key: 'wizard', name: 'Wizard' } }, [
+        fighter,
+      ]),
+    ).toBeNull();
+  });
+
+  it('follows a log only while the sheet’s class is still its class', () => {
+    expect(currentLog(imported(3), build)).toBe(build);
+    const wizardLog = { ...build, class: { ...ref, key: 'wizard', name: 'Wizard' } };
+    expect(currentLog(imported(3), wizardLog)).toBeUndefined();
+  });
+
+  describe('Update from PDF', () => {
+    const log: CharacterBuild = {
+      ...build,
+      subclass: { kind: 'class', key: 'champion', name: 'Champion' },
+      hitPoints: [8, 6, 7, 9],
+      improvements: [{ level: 4, detail: '+2 str' }],
+      picks: [{ level: 3, feature: 'Fighting Style', option: 'Defense' }],
+    };
+    const at = (level: number, subclass = 'Champion') =>
+      imported(level, { classes: [{ name: 'Fighter', subclass, level }] });
+
+    it('names the levels added in Trifold that the new sheet lacks', () => {
+      expect(levelsReplaced(at(5), log, at(3))).toEqual({ name: 'Fighter', levels: [4, 5] });
+      expect(levelsReplaced(at(5), log, at(5))).toEqual({ name: 'Fighter', levels: [] });
+      expect(levelsReplaced(at(5), log, at(7))).toEqual({ name: 'Fighter', levels: [] });
+      // No log: nothing was added here. A log from a sheet starts where the sheet was.
+      expect(levelsReplaced(at(5), undefined, at(1)).levels).toEqual([]);
+      const fromSheet = { ...logFromSheet(at(3), '2024', ref), hitPoints: [7, 7] };
+      expect(levelsReplaced(at(5), fromSheet, at(1)).levels).toEqual([4, 5]);
+      // Another class: every level added here goes.
+      const wiz = imported(5, { classes: [{ name: 'Wizard', subclass: '', level: 5 }] });
+      expect(levelsReplaced(at(5), log, wiz).levels).toEqual([2, 3, 4, 5]);
+    });
+
+    it('keeps what the new sheet agrees with', () => {
+      expect(rebuildLog(log, at(3), '2024')).toMatchObject({
+        hitPoints: [8, 6],
+        improvements: [],
+        picks: [{ level: 3, feature: 'Fighting Style', option: 'Defense' }],
+        subclass: { name: 'Champion' },
+      });
+      expect(rebuildLog(log, at(5), '2024')).toEqual(log);
+      // Another subclass named: the log's goes, and Level up reads the sheet's.
+      expect(rebuildLog(log, at(5, 'Battle Master'), '2024')?.subclass).toBeUndefined();
+    });
+
+    it('starts again where the sheet is when it has levels gained elsewhere', () => {
+      expect(rebuildLog(log, at(8), '2024')).toMatchObject({
+        asImported: { level: 8, maxHp: 28 },
+        hitPoints: [],
+        improvements: [{ level: 4, detail: '+2 str' }],
+      });
+    });
+
+    it('drops a log for another class, edition, or several classes', () => {
+      const wiz = imported(5, { classes: [{ name: 'Wizard', subclass: '', level: 5 }] });
+      expect(rebuildLog(log, wiz, '2024')).toBeUndefined();
+      expect(rebuildLog(log, at(5), '2014')).toBeUndefined();
+      const multi = imported(5, {
+        classes: [
+          { name: 'Fighter', subclass: '', level: 4 },
+          { name: 'Wizard', subclass: '', level: 1 },
+        ],
+      });
+      expect(rebuildLog(log, multi, '2024')).toBeUndefined();
+      expect(rebuildLog(undefined, at(5), '2024')).toBeUndefined();
+    });
   });
 });

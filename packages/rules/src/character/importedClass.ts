@@ -1,6 +1,12 @@
 import type { ClassRecord } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
-import { readClass, type CasterType, type ClassOption } from './build2024';
+import {
+  readClass,
+  type CasterType,
+  type ChoiceFeature,
+  type ClassOption,
+  type LimitedUse,
+} from './build2024';
 import { readSubclass, type SubclassOption } from './levelUp';
 
 /**
@@ -24,6 +30,8 @@ const LEVEL_PREFIX = /^level\s*\d+\s*:\s*/i;
 const INTRO = /^becoming an? /i;
 const DECLARATION = /^(.+?)\s+subclass\s*:\s*(.+)$/i;
 const SPELLCASTING = /^(spellcasting|pact magic)\b/i;
+/** Counters that count spells or the like rather than uses: Spells Known, Knacks Known. */
+const NOT_USES = /\b(known|prepared)$/i;
 
 /**
  * The record is written the XML way: a level in more than one block, a level prefix on a feature,
@@ -78,6 +86,68 @@ function slotTable(rows: Map<number, number[]>): ((level: number) => number[]) |
   };
 }
 
+/** A table written at the levels it changes: the latest at or below a level. */
+function latest<T>(rows: Map<number, T>, level: number): T | undefined {
+  for (let l = Math.min(20, Math.max(1, level)); l >= 1; l -= 1) {
+    const row = rows.get(l);
+    if (row !== undefined) return row;
+  }
+  return undefined;
+}
+
+type Counters = Map<string, { name: string; rows: Map<number, { value: number; reset?: string }> }>;
+
+function addCounter(
+  into: Counters,
+  level: number,
+  c: { name: string; value: number; reset?: string | undefined },
+): void {
+  const key = normalizeKey(c.name);
+  if (!key) return;
+  const entry = into.get(key) ?? { name: c.name.trim(), rows: new Map() };
+  if (!entry.rows.has(level))
+    entry.rows.set(level, { value: c.value, ...(c.reset ? { reset: c.reset } : {}) });
+  into.set(key, entry);
+}
+
+/** Limited uses at a level: each counter with a rest, at its latest written value. */
+function usesTable(counters: Counters): ((level: number) => LimitedUse[]) | undefined {
+  const uses = [...counters.values()].filter(
+    (c) => !NOT_USES.test(c.name) && [...c.rows.values()].some((r) => r.reset),
+  );
+  if (!uses.length) return undefined;
+  return (level) =>
+    uses.flatMap((c) => {
+      const row = latest(c.rows, level);
+      if (!row || row.value < 1) return [];
+      return [
+        {
+          name: c.name,
+          max: Math.min(99, row.value),
+          reset: /^s/i.test(row.reset ?? '') ? ('short' as const) : ('long' as const),
+        },
+      ];
+    });
+}
+
+/** The book a feature's text names on its Source line: "Source: Some Book p. 52". */
+function sourceBook(text: string): string | undefined {
+  const m = /^\s*source:\s*(.+?)(?:\s+p\.?\s*\d+.*)?\s*$/im.exec(text);
+  return m?.[1]?.trim() || undefined;
+}
+
+/** Starting equipment from the core traits text: the lines lettered (A), (B), (C). */
+function introEquipment(text: string): string[] {
+  const at = text.search(/equipment/i);
+  if (at < 0) return [];
+  const out: string[] = [];
+  for (const line of text.slice(at).split(/\r?\n/)) {
+    const m = /^\W*\(([A-Z])\)\s*(.+?)\s*$/.exec(line);
+    if (m) out.push(`${m[1]}: ${m[2]!.replace(/\.$/, '')}`);
+  }
+  return out;
+}
+
 /**
  * The caster type a slot table follows: one slot level at a time is Pact Magic; a full caster
  * reaches spell level ceil(level / 2) from 3rd level on, and a half caster does not.
@@ -101,7 +171,7 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
   const levels = [...record.data.levels].sort((a, b) => a.level - b.level);
 
   // The subclasses, from their declarations.
-  const declared = new Map<string, { name: string; level: number }>();
+  const declared = new Map<string, { name: string; level: number; book?: string }>();
   let headingLevel: number | null = null;
   for (const al of levels) {
     for (const f of al.features) {
@@ -110,8 +180,9 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
       if (!m) continue;
       if (f.optional && !LEVEL_PREFIX.test(f.name)) {
         const sub = m[2]!.trim();
+        const book = sourceBook(f.text);
         if (sub && !declared.has(nameKey(sub)))
-          declared.set(nameKey(sub), { name: sub, level: al.level });
+          declared.set(nameKey(sub), { name: sub, level: al.level, ...(book ? { book } : {}) });
       }
     }
     if (headingLevel === null) {
@@ -124,6 +195,9 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
 
   const own = new Map<number, Feature[]>();
   const bySub = new Map<string, Map<number, Feature[]>>();
+  /** Options for a feature of the class's own (`Level 1: Divine Order: Protector`). */
+  const options: Array<{ level: number; base: string; option: Feature }> = [];
+  let intro = '';
   const subOf = (name: string): { key: string; head: string } | null => {
     const g = trailingGroup(name);
     return g && declared.has(nameKey(g.group)) ? { key: nameKey(g.group), head: g.head } : null;
@@ -144,6 +218,7 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
 
     for (const f of al.features) {
       const name = strip(f.name);
+      if (INTRO.test(name)) intro ||= f.text;
       if (!name || INTRO.test(name)) continue;
       if (!f.optional) {
         pushUnique(own, al.level, { name, text: f.text });
@@ -152,7 +227,17 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
       if (!LEVEL_PREFIX.test(f.name)) continue; // a declaration, or a note without a level
       const s = subOf(name);
       const key = s?.key ?? sibling;
-      if (!key) continue; // a choice option, or a feature no subclass claims
+      if (!key) {
+        // A choice option, or a feature no subclass claims.
+        const i = name.indexOf(':');
+        if (i > 0)
+          options.push({
+            level: al.level,
+            base: name.slice(0, i).trim(),
+            option: { name: name.slice(i + 1).trim(), text: f.text },
+          });
+        continue;
+      }
       const map = bySub.get(key) ?? new Map<number, Feature[]>();
       pushUnique(map, al.level, { name: s?.head ?? name, text: f.text });
       bySub.set(key, map);
@@ -177,6 +262,47 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
     );
   }
 
+  // Choices: options of a feature the class has at that level or before.
+  const choiceRows = new Map<number, ChoiceFeature[]>();
+  for (const o of options) {
+    const at = ownNames.get(normalizeKey(o.base));
+    if (at === undefined || at > o.level || !o.option.name) continue;
+    const list = choiceRows.get(o.level) ?? [];
+    let choice = list.find((c) => normalizeKey(c.feature) === normalizeKey(o.base));
+    if (!choice) {
+      const feature =
+        (own.get(at) ?? []).find((f) => normalizeKey(f.name) === normalizeKey(o.base))?.name ??
+        o.base;
+      choice = { feature, options: [] };
+      list.push(choice);
+    }
+    if (!choice.options.some((x) => normalizeKey(x.name) === normalizeKey(o.option.name)))
+      choice.options.push(o.option);
+    choiceRows.set(o.level, list);
+  }
+  const multiple = (list: ChoiceFeature[]) => list.filter((c) => c.options.length > 1);
+
+  // Counters: the class's own, and each subclass's (`<subclass>`).
+  const classCounters: Counters = new Map();
+  const subCounters = new Map<string, Counters>();
+  for (const al of levels) {
+    for (const c of al.counters ?? []) {
+      const sub = c.subclass?.trim();
+      if (sub) {
+        if (!declared.has(nameKey(sub))) continue;
+        const into: Counters = subCounters.get(nameKey(sub)) ?? new Map();
+        addCounter(into, al.level, c);
+        subCounters.set(nameKey(sub), into);
+      } else addCounter(classCounters, al.level, c);
+    }
+  }
+  const classUses = usesTable(classCounters);
+  const counted = (pattern: RegExp, level: number) => {
+    const c = [...classCounters.values()].find((x) => pattern.test(x.name));
+    const row = c ? latest(c.rows, level) : undefined;
+    return row && row.value > 0 ? String(row.value) : '';
+  };
+
   // Slots: the class's own, and a casting subclass's (`optional="YES"`).
   const classSlots = new Map<number, number[]>();
   const subclassSlots = new Map<number, number[]>();
@@ -188,12 +314,11 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
   const ownSlots = slotTable(classSlots);
   const castingSlots = slotTable(subclassSlots);
   const cantrips = (level: number) => {
-    for (let l = Math.min(20, Math.max(1, level)); l >= 1; l -= 1) {
-      const row = classSlots.get(l);
-      if (row) return row[0] ? String(row[0]) : '';
-    }
-    return '';
+    const row = latest(classSlots, level);
+    return row?.[0] ? String(row[0]) : '';
   };
+  const equipment = introEquipment(intro);
+  const primary = /primary ability:\s*([^\n]+)/i.exec(intro)?.[1]?.trim();
 
   const cls: ClassOption = {
     ...base,
@@ -204,9 +329,22 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
         ? Math.min(...[...declared.values()].map((d) => d.level))
         : base.subclassLevel),
     asiLevels: [...new Set(base.asiLevels)].sort((a, b) => a - b),
-    column: (name, level) => (/^cantrips( known)?$/i.test(name) ? cantrips(level) : ''),
+    ...(equipment.length ? { equipment } : {}),
+    ...(primary && !base.primaryAbility ? { primaryAbility: primary } : {}),
+    column: (name, level) =>
+      /^cantrips( known)?$/i.test(name)
+        ? cantrips(level)
+        : /^prepared spells$/i.test(name)
+          ? counted(/^spells prepared$/i, level) || counted(/^spells known$/i, level)
+          : /^spells known$/i.test(name)
+            ? counted(/^spells known$/i, level)
+            : '',
     features: (level) => own.get(level) ?? [],
     ...(ownSlots ? { slots: ownSlots } : {}),
+    ...(classUses ? { uses: classUses } : {}),
+    ...(choiceRows.size
+      ? { choices: (level: number) => multiple(choiceRows.get(level) ?? []) }
+      : {}),
   };
 
   // Subclasses whose names have no brackets first, so "Knowledge Domain" is found before
@@ -215,12 +353,18 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
     .map(([key, d]) => {
       const map = bySub.get(key) ?? new Map<number, Feature[]>();
       const casts = [...map.values()].some((list) => list.some((f) => SPELLCASTING.test(f.name)));
+      const counters = subCounters.get(key);
+      const uses = counters ? usesTable(counters) : undefined;
+      const book = d.book ?? cls.book;
       return {
         key: normalizeKey(d.name),
         name: d.name,
         of: cls.name,
         features: (level: number) => map.get(level) ?? [],
         ...(casts && castingSlots ? { slots: castingSlots } : {}),
+        ...(book ? { book } : {}),
+        sourceId: record.sourceId,
+        ...(uses ? { uses } : {}),
       };
     })
     .sort((a, b) => Number(a.name.includes('(')) - Number(b.name.includes('(')));

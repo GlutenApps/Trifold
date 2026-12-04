@@ -20,6 +20,7 @@ import type { Ability, Character, CharacterBuild, Skill } from '@trifold/schema'
 import { SheetView } from '../SheetView';
 import { signed } from '../fields';
 import { useBuilderOptions, type BuilderOptions } from './options';
+import { bookOf } from '../classDefinitions';
 
 /**
  * The guided builder (docs/BUILDER.md): a 2024-rules character by choosing, in the SRD's order:
@@ -290,6 +291,7 @@ function BuilderSteps({
                     <span className="muted small">
                       d{c.hitDie} · {c.primaryAbility} · saves{' '}
                       {c.saves.map((a) => ABILITY_NAMES[a]).join(', ')}
+                      {bookOf(c) ? ` · ${bookOf(c)}` : ''}
                     </span>
                   </span>
                 </label>

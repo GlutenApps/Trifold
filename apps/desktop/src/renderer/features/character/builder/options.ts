@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
   readBackground,
-  readClass,
   readLegacyBackground,
   readLegacySpecies,
   readRaces2014,
   readSpecies,
-  readSubclass,
+  type CheckDefinitions,
   type Race2014,
   type SubclassOption,
   type BackgroundOption,
@@ -22,12 +21,13 @@ import type {
   SpeciesRecord,
   SpellRecord,
 } from '@trifold/schema';
+import { classDefinitions, currentCampaignId } from '../classDefinitions';
 
 /**
- * What the guided builder offers (docs/BUILDER.md): the bundled SRD 5.2.1's classes,
- * backgrounds and species, read through `@trifold/rules`, and its feats for the background's
- * feat text. Loaded once per builder through the compendium API; a record the rules layer
- * cannot read is left out.
+ * What the guided builder offers (docs/BUILDER.md): the classes and subclasses of every book the
+ * compendium shows (ADR 0085, `classDefinitions.ts`), and the bundled SRD 5.2.1's backgrounds,
+ * species, feats, spells and items, read through `@trifold/rules`. Loaded once per builder
+ * through the compendium API; a record the rules layer cannot read is left out.
  */
 
 const SRD_2024 = 'srd-2024';
@@ -84,9 +84,31 @@ const refOf = (r: CompendiumRecord): SheetRef => ({
   name: r.displayName,
 });
 
+/** A class or subclass by kind, key and name, as a sheet and a build name it. */
+const classRef = (o: { key: string; name: string }): SheetRef => ({
+  kind: 'class',
+  key: o.key,
+  name: o.name,
+});
+
+/** Definitions as the builder offers them, by name. */
+function offeredClasses(defs: CheckDefinitions): {
+  classes: Array<Offered<ClassOption>>;
+  subclasses: Array<Offered<SubclassOption>>;
+} {
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+  return {
+    classes: [...defs.classes].sort(byName).map((option) => ({ option, ref: classRef(option) })),
+    subclasses: [...defs.subclasses]
+      .sort(byName)
+      .map((option) => ({ option, ref: classRef(option) })),
+  };
+}
+
 export async function loadBuilderOptions(): Promise<BuilderOptions> {
+  const campaignId = currentCampaignId();
   const [
-    classes,
+    defs,
     backgrounds,
     species,
     feats,
@@ -94,12 +116,12 @@ export async function loadBuilderOptions(): Promise<BuilderOptions> {
     spells,
     oldBackgrounds,
     oldSpecies,
-    oldClasses,
+    oldDefs,
     oldSpells,
     oldFeats,
     oldItems,
   ] = await Promise.all([
-    recordsOf('class'),
+    classDefinitions('2024', campaignId),
     recordsOf('background'),
     recordsOf('species'),
     recordsOf('feat'),
@@ -107,7 +129,7 @@ export async function loadBuilderOptions(): Promise<BuilderOptions> {
     recordsOf('spell'),
     recordsOf('background', SRD_2014),
     recordsOf('species', SRD_2014),
-    recordsOf('class', SRD_2014),
+    classDefinitions('2014', campaignId),
     recordsOf('spell', SRD_2014),
     recordsOf('feat', SRD_2014),
     recordsOf('item', SRD_2014),
@@ -117,18 +139,7 @@ export async function loadBuilderOptions(): Promise<BuilderOptions> {
   const byName = <T extends { option: { name: string } }>(a: T, b: T) =>
     a.option.name.localeCompare(b.option.name);
   return {
-    classes: classes
-      .flatMap((r) => {
-        const option = r.kind === 'class' ? readClass(r) : null;
-        return option ? [{ option, ref: refOf(r) }] : [];
-      })
-      .sort(byName),
-    subclasses: classes
-      .flatMap((r) => {
-        const option = r.kind === 'class' ? readSubclass(r) : null;
-        return option ? [{ option, ref: refOf(r) }] : [];
-      })
-      .sort(byName),
+    ...offeredClasses(defs),
     backgrounds: backgrounds
       .flatMap((r) => {
         const option = r.kind === 'background' ? readBackground(r) : null;
@@ -150,18 +161,7 @@ export async function loadBuilderOptions(): Promise<BuilderOptions> {
       })
       .sort(byName),
     srd2014: {
-      classes: oldClasses
-        .flatMap((r) => {
-          const option = r.kind === 'class' ? readClass(r) : null;
-          return option ? [{ option, ref: refOf(r) }] : [];
-        })
-        .sort(byName),
-      subclasses: oldClasses
-        .flatMap((r) => {
-          const option = r.kind === 'class' ? readSubclass(r) : null;
-          return option ? [{ option, ref: refOf(r) }] : [];
-        })
-        .sort(byName),
+      ...offeredClasses(oldDefs),
       races: readRaces2014(oldSpeciesRecords).map((option) => ({
         option,
         ref: speciesRefs.get(option.key) ?? { kind: 'species', key: option.key, name: option.name },

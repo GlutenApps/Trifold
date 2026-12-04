@@ -90,6 +90,43 @@ describe('class definitions from an imported book (ADR 0085, DATA-FORMATS.md §2
     expect(sub('Champion').slots).toBeUndefined();
   });
 
+  it('reads limited uses from counters, a subclass’s own among them', () => {
+    expect(cleric.uses?.(1)).toEqual([]); // Spells Prepared counts spells, not uses
+    expect(cleric.uses?.(2)).toEqual([{ name: 'Channel Divinity', max: 2, reset: 'short' }]);
+    expect(cleric.uses?.(5)).toEqual([{ name: 'Channel Divinity', max: 2, reset: 'short' }]);
+    expect(cleric.uses?.(6)).toEqual([{ name: 'Channel Divinity', max: 3, reset: 'short' }]);
+    expect(sub('Life Domain (Test)').uses?.(3)).toEqual([
+      { name: 'Mending Word', max: 2, reset: 'long' },
+    ]);
+    expect(sub('Life Domain').uses).toBeUndefined();
+    expect(fighter.uses).toBeUndefined();
+    // A spells counter is the class table's prepared spells.
+    expect(cleric.column('Prepared Spells', 2)).toBe('4');
+    expect(cleric.column('Prepared Spells', 3)).toBe('6');
+  });
+
+  it('reads choice features, equipment, the primary ability and books', () => {
+    expect(cleric.choices?.(1)).toEqual([
+      {
+        feature: 'Divine Order',
+        options: [
+          { name: 'Protector', text: 'One choice.' },
+          { name: 'Thaumaturge', text: 'The other choice.' },
+        ],
+      },
+    ]);
+    // Channel Divinity's parts come with it: nothing to choose.
+    expect(cleric.choices?.(2)).toEqual([]);
+    expect(cleric.choices?.(7)?.map((c) => [c.feature, c.options.map((o) => o.name)])).toEqual([
+      ['Blessed Strikes', ['Divine Strike', 'Potent Spellcasting']],
+    ]);
+    expect(names(cleric.features(7))).toEqual(['Blessed Strikes']);
+    expect(cleric.equipment).toEqual(['A: Mace, Shield, and 7 GP', 'B: 110 GP']);
+    expect(cleric.primaryAbility).toBe('Wisdom');
+    expect(sub('Life Domain (Test)').book).toBe('Test Book');
+    expect(sub('Life Domain (Test)').sourceId).toBe('src-test');
+  });
+
   it('checks a sheet against them', () => {
     const sheet = (over: Record<string, unknown>) =>
       Sheet.parse({
@@ -137,6 +174,8 @@ describe('class definitions from an imported book (ADR 0085, DATA-FORMATS.md §2
   });
 });
 
+const cleric = (defs: ClassDefinitions) => defs.classes.find((c) => c.key === 'cleric')!;
+
 /** The real file, when there is one (git-ignored; never committed). */
 const LOCAL = join(FIXTURES, 'local', 'classes-5.5e.local.xml');
 
@@ -162,5 +201,13 @@ describe.skipIf(!existsSync(LOCAL))('class definitions from the local class file
     expect(warlock.casterType).toBe('PACT');
     const fighterSubs = defs.subclasses.filter((s) => s.of === 'Fighter' && s.slots);
     expect(fighterSubs.length).toBeGreaterThan(0);
+    const barbarian = defs.classes.find((c) => c.key === 'barbarian')!;
+    expect(barbarian.uses?.(3)).toContainEqual({ name: 'Rage', max: 3, reset: 'long' });
+    expect(barbarian.equipment.length).toBeGreaterThan(1);
+    expect(
+      cleric(defs)
+        .choices?.(1)
+        .map((c) => c.feature),
+    ).toContain('Divine Order');
   });
 });
