@@ -368,7 +368,7 @@ An **Audio source** toggle at the top of the Music tool chooses "This computer" 
   - **Set art…** on a map token asks **This token** or **Every <name>**. This token copies the image into the campaign for that one token. Every copy saves the art for the creature: compendium creatures in the Library's `art/` folder, shared by every campaign; PCs and NPCs in their campaign's `tokens/` folder. It shows on every token of that creature, existing or placed later, and on its compendium page, PC card or NPC. A token's own art wins over its creature's, and custom art wins over generated tokens. Remove goes back to the generated token.
   - **Library › Images** lists everything that can be a token: compendium creatures (homebrew included) and every campaign's PCs and NPCs. Search, filters for **needs art**, type, source and campaign; add, replace or remove art per row. **Add from folder** matches files to rows by file name (case-insensitive, punctuation stripped, edition tags ignored) and lists matches and misses before applying. Items, spells and other kinds have no art.
   - **Size.** Every image added this way is shrunk to fit 512 × 512 and saved as PNG (transparency kept); the original is not kept, so backups stay small (about 150–400 KB an image).
-  - Campaign export carries PC, NPC and token art from the campaign's `tokens/` folder, but not the Library's creature art **(not built)**.
+  - Campaign export carries PC, NPC and token art from the campaign's `tokens/` folder, and the Library's creature art for every creature the campaign names (in its encounters, NPCs, scenes and campaign creatures), at the same `art/<kind>/<key>.png` path. Import adds the art a Library has none of and keeps the art it has.
 
 ### 6.9 Global search and deep links
 
