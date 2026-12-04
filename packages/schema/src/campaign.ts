@@ -22,6 +22,40 @@ export const PlayerOverlays = z.object({
   roundCounter: z.boolean().default(true),
 });
 
+/**
+ * What Player Character Content offers (ADR 0086): the SRD and what the GM shares, plus the
+ * players' own books by default, plus their homebrew, or only the books the GM lists.
+ */
+export const CharacterContentMode = z.enum([
+  'sharedAndOwn',
+  'sharedOnly',
+  'sharedOwnHomebrew',
+  'onlyBooks',
+]);
+export type CharacterContentMode = z.infer<typeof CharacterContentMode>;
+
+/**
+ * A book on an Only these books list (ADR 0086): an SRD by its source id, an imported book by
+ * `bookKey`, or the GM's shared homebrew. The name is kept so another Library can name a book
+ * it does not have.
+ */
+export const CharacterContentBook = z.object({
+  kind: z.enum(['srd', 'book', 'homebrew']),
+  key: z.string().min(1).max(200),
+  name: z.string().min(1).max(200),
+});
+export type CharacterContentBook = z.infer<typeof CharacterContentBook>;
+
+/** Player Character Content (ADR 0086): what the campaign's characters are built from. */
+export const CharacterContent = z.object({
+  mode: CharacterContentMode.default('sharedAndOwn'),
+  /** Only these books: the list, used when `mode` is `onlyBooks` and kept when it is not. */
+  books: z.array(CharacterContentBook).max(200).default([]),
+  /** Only these books: players may ask the GM for an option from outside the list. */
+  letPlayersAsk: z.boolean().default(false),
+});
+export type CharacterContent = z.infer<typeof CharacterContent>;
+
 export const CampaignSettings = z.object({
   playerOverlays: PlayerOverlays.prefault({}),
   tokenStyle: z.enum(['engraved', 'flat', 'twoTone', 'plain']).default('engraved'),
@@ -61,6 +95,11 @@ export const CampaignSettings = z.object({
       bookKeys: z.array(z.string()).default([]),
     })
     .prefault({}),
+  /**
+   * Player Character Content (ADR 0086). Absent on a campaign started before it, which reads as
+   * the default (`sharedAndOwn`) until the GM sets it in Edit details.
+   */
+  characterContent: CharacterContent.optional(),
 });
 export type CampaignSettings = z.infer<typeof CampaignSettings>;
 export type SummonableEntry = CampaignSettings['summonable'][number];

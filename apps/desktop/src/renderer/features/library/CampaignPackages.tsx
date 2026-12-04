@@ -6,11 +6,13 @@ import type {
   CampaignPackageResult,
   CampaignSummary,
 } from '@trifold/api';
-import { errorMessage, type CampaignExportOptions } from '@trifold/schema';
+import { booksMissing, DEFAULT_CHARACTER_CONTENT } from '@trifold/rules';
+import { CharacterContent, errorMessage, type CampaignExportOptions } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { flushPendingSaves } from '../../stores/pendingSaves';
 import { useShellStore } from '../../stores/shellStore';
+import { CharacterContentPicker } from '../campaign/CharacterContentPicker';
 import { InlineConfirm } from '../shell/InlineConfirm';
 
 /**
@@ -20,6 +22,11 @@ import { InlineConfirm } from '../shell/InlineConfirm';
  * Import as a copy when the Library already has the campaign.
  */
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** "Book A", "Book A and Book B", "Book A, Book B and Book C". */
+const joinNames = (names: readonly string[]) =>
+  names.length < 2
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 /**
  * Export campaign (ADR 0015), inline in the campaign's card: the state to keep, what to include,
@@ -187,6 +194,22 @@ export function useCampaignPackageImport(): {
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Player Character Content (ADR 0086): the file's, picked in advance, to keep or change.
+  const [content, setContent] = useState<CharacterContent>(DEFAULT_CHARACTER_CONTENT);
+  const [libraryBooks, setLibraryBooks] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    const carried = picked?.manifest?.campaign?.characterContent;
+    setContent(carried ? CharacterContent.parse(carried) : DEFAULT_CHARACTER_CONTENT);
+    if (!picked || picked.problem) return;
+    let live = true;
+    window.trifold.books
+      .list()
+      .then((books) => live && setLibraryBooks(new Set(books.map((b) => b.key))))
+      .catch(() => live && setLibraryBooks(null));
+    return () => {
+      live = false;
+    };
+  }, [picked]);
 
   const pick = async () => {
     setMessage(null);
@@ -204,7 +227,9 @@ export function useCampaignPackageImport(): {
     try {
       // Nothing waiting to save may land on top of a replaced campaign.
       await flushPendingSaves();
-      const result = await window.trifold.campaigns.importPackage(file.path, mode);
+      const result = await window.trifold.campaigns.importPackage(file.path, mode, {
+        characterContent: content,
+      });
       setPicked(null);
       setConfirmReplace(false);
       setMessage(resultText(result));
@@ -222,6 +247,28 @@ export function useCampaignPackageImport(): {
   };
 
   const m = picked?.manifest?.campaign;
+  // Books the file's setting relies on that this Library does not have.
+  const missing = libraryBooks
+    ? booksMissing(content, m?.sharedBooks ?? [], libraryBooks)
+    : { listed: [], shared: [] };
+  const setting = picked && !picked.problem && (
+    <>
+      <CharacterContentPicker value={content} onChange={setContent} name="import-campaign" />
+      {missing.listed.length > 0 && (
+        <p className="warn-text small" role="note" data-testid="import-missing-listed">
+          Players can’t build from {joinNames(missing.listed)} until{' '}
+          {missing.listed.length === 1 ? 'it is' : 'they are'} in your Library.
+        </p>
+      )}
+      {missing.shared.length > 0 && (
+        <p className="warn-text small" role="note" data-testid="import-missing-shared">
+          Shared with players, but not in your Library: {joinNames(missing.shared)}.{' '}
+          {missing.shared.length === 1 ? 'It is' : 'They are'} shared once you import{' '}
+          {missing.shared.length === 1 ? 'it' : 'them'}.
+        </p>
+      )}
+    </>
+  );
   const panel =
     picked || message ? (
       <div className="card campaign-panel" data-testid="campaign-package" role="status">
@@ -249,6 +296,7 @@ export function useCampaignPackageImport(): {
                   : ''}
               </span>
             </p>
+            {setting}
             {picked.existing ? (
               <>
                 <p className="muted small">

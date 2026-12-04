@@ -14,6 +14,7 @@ import { CombinedCatalog } from '../sources/catalog';
 import { campaignCreatures, campaignSourceId, HomebrewRepository } from '../sources/homebrew';
 import { linkCampaignFileSources, type CampaignView } from '../sources/campaignScope';
 import { SourceRepository } from '../sources/repository';
+import { listBooks } from '../sources/books';
 import { LibraryStore } from './LibraryStore';
 
 /**
@@ -201,6 +202,12 @@ export class LibrarySession {
       logger: this.logger,
       appVersion: this.backupOptions?.appVersion ?? '',
       hasRecord: (ref) => index.get(ref.recordId) !== null,
+      bookNames: (keys) => {
+        const wanted = new Set(keys);
+        return listBooks(index, store.getSettings().books)
+          .filter((b) => wanted.has(b.key))
+          .map((b) => ({ key: b.key, name: b.name }));
+      },
     });
   }
 

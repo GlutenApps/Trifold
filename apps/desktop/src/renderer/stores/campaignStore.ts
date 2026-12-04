@@ -8,6 +8,7 @@ import type {
 import {
   errorMessage,
   type Campaign,
+  type CharacterContent,
   type Encounter,
   type Note,
   type NPC,
@@ -37,7 +38,8 @@ interface CampaignState {
   error: string | null;
 
   load(): Promise<void>;
-  importXml(mode: 'new' | 'merge'): Promise<void>;
+  /** A `new` campaign starts with the Player Character Content picked (ADR 0086). */
+  importXml(mode: 'new' | 'merge', characterContent?: CharacterContent): Promise<void>;
   /** Saves a note; a new one (no id) lands last among its siblings. */
   saveNote(note: Note): Promise<Note | null>;
   /** Removes a note; a folder's contents move up a level unless `contents` is `delete`. */
@@ -65,7 +67,7 @@ interface CampaignState {
   saveScenes(scenes: Scene[]): Promise<void>;
   removeScene(sceneId: string): Promise<void>;
   importSceneImage(): Promise<SceneImage | null>;
-  create(name: string): Promise<void>;
+  create(name: string, characterContent?: CharacterContent): Promise<void>;
   open(campaignId: string): Promise<void>;
   close(): Promise<void>;
   /** Deletes a campaign for good; resolves true when it is gone. */
@@ -118,12 +120,16 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     lastImport: null,
     error: null,
 
-    async importXml(mode) {
+    async importXml(mode, characterContent) {
       const path = await window.trifold.campaigns.chooseXmlFile().catch(() => null);
       if (!path) return;
       set({ importing: true, lastImport: null });
       await guard(async () => {
-        const report = await window.trifold.campaigns.importXml(path, mode);
+        const report = await window.trifold.campaigns.importXml(
+          path,
+          mode,
+          characterContent ? { characterContent } : undefined,
+        );
         const [campaigns, current] = await Promise.all([
           window.trifold.campaigns.list(),
           window.trifold.campaigns.current(),
@@ -307,11 +313,16 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
       set({ loading: false });
     },
 
-    async create(name) {
+    async create(name, characterContent) {
       await guard(async () => {
         // Saves still waiting belong to the campaign open now; write them before it changes.
         await flushPendingSaves();
-        set({ current: await window.trifold.campaigns.create(name) });
+        set({
+          current: await window.trifold.campaigns.create(
+            name,
+            characterContent ? { characterContent } : undefined,
+          ),
+        });
         await refreshList();
       });
     },

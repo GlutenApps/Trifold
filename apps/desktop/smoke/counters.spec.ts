@@ -67,6 +67,8 @@ test('counters are made, changed, held at their bounds, shown on the TV and kept
       .click();
     await page.getByRole('button', { name: 'Create campaign' }).click();
     await page.getByLabel('New campaign name').fill('Counter Campaign');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    // Player Character Content (ADR 0086): the default is picked.
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Campaign', exact: true })).toBeVisible();
 

@@ -77,15 +77,29 @@ describe('CampaignsPage create', () => {
     expect(screen.getByTestId('game-master-help')).toHaveTextContent('separate app for DMs');
 
     await user.type(name, 'Sunken Keep{Enter}');
+    // Player Character Content comes next (ADR 0086), the default picked.
+    expect(window.trifold.campaigns.create).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('radio', { name: /Shared content and players’ own content/ }),
+    ).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'What is Player Character Content?' }));
+    expect(screen.getByTestId('character-content-help')).toHaveTextContent('character builder');
+    await user.click(screen.getByRole('radio', { name: /Shared content only/ }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() =>
-      expect(window.trifold.campaigns.create).toHaveBeenCalledWith('Sunken Keep'),
+      expect(window.trifold.campaigns.create).toHaveBeenCalledWith('Sunken Keep', {
+        characterContent: { mode: 'sharedOnly', books: [], letPlayersAsk: false },
+      }),
     );
   });
 
-  it('imports Game Master XML as a new campaign and closes the panel', async () => {
+  it('imports Game Master XML as a new campaign after the setting, and closes the panel', async () => {
     const user = userEvent.setup();
     render(<CampaignsPage />);
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(screen.getByRole('button', { name: 'Choose XML file…' }));
+    expect(window.trifold.campaigns.chooseXmlFile).not.toHaveBeenCalled();
+    expect(screen.getByTestId('character-content')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Choose XML file…' }));
     expect(window.trifold.campaigns.chooseXmlFile).toHaveBeenCalled();
     expect(screen.queryByTestId('campaign-create')).toBeNull();

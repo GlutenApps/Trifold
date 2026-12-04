@@ -11,6 +11,7 @@ import { ArtThumb } from '../shell/ArtThumb';
 import { tokenArtUrl } from '../presenter/tokenArt';
 import { useArtStore } from '../../stores/artStore';
 import { Icon } from '../shell/icons';
+import { CampaignDetails } from './CampaignDetails';
 import { CampaignNotes } from './CampaignNotes';
 import { SessionsTab } from './SessionsTab';
 import { SharedTab, sharedOf } from '../players/SharedTab';
@@ -706,6 +707,7 @@ export function CampaignPage() {
   const importing = useCampaignStore((s) => s.importing);
   const lastImport = useCampaignStore((s) => s.lastImport);
   const [tab, setTab] = useState<CampaignTab>('party');
+  const [details, setDetails] = useState(false);
 
   useEffect(() => {
     void load();
@@ -776,6 +778,15 @@ export function CampaignPage() {
             <button
               type="button"
               className="btn"
+              aria-expanded={details}
+              onClick={() => setDetails((v) => !v)}
+            >
+              <Icon name="pencil" />
+              Edit details
+            </button>
+            <button
+              type="button"
+              className="btn"
               disabled={importing}
               title="Merge a Game Master campaign XML, or a Fight Club GM export, into this campaign"
               onClick={() => void importXml('merge')}
@@ -783,6 +794,17 @@ export function CampaignPage() {
               Import Game Master XML…
             </button>
           </div>
+
+          {details && (
+            <CampaignDetails
+              campaign={current.campaign}
+              onClose={() => setDetails(false)}
+              onChangeSharing={() => {
+                setDetails(false);
+                setTab('shared');
+              }}
+            />
+          )}
 
           <div className="subtabbar">
             <div className="subtablist" role="tablist" aria-label="Campaign view">

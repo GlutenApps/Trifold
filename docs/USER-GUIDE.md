@@ -56,7 +56,15 @@ Some compendium files mix books written for 2014 rules with 2024 ones without ma
 
 ## Campaigns
 
-**Library › Campaigns** lists your campaigns, the one you opened most recently first, and each card says when you last opened it. Each card has **Open**, an export icon and a delete icon (deleting asks you to type DELETE). Once your Library has more than eight campaigns, a **Filter campaigns** field above the list narrows it by name. Inside a campaign, the campaign's name in the top bar opens a switcher with your five most recently opened campaigns, those you run and those you play in, and **More campaigns…** when there are others. **Create campaign** offers three ways in: **New blank campaign** (type a name, then **Create**), **Import a Trifold campaign** (a `.trifold-campaign` file) and **Import from Game Master** (a campaign XML file exported from the Game Master app; the **?** beside it explains what that is). While you are in the Library, the top bar's search (`Ctrl+F`) looks through every campaign; each result says which campaign it is in, and opening one opens that campaign at that spot.
+**Library › Campaigns** lists your campaigns, the one you opened most recently first, and each card says when you last opened it. Each card has **Open**, an export icon and a delete icon (deleting asks you to type DELETE). Once your Library has more than eight campaigns, a **Filter campaigns** field above the list narrows it by name. Inside a campaign, the campaign's name in the top bar opens a switcher with your five most recently opened campaigns, those you run and those you play in, and **More campaigns…** when there are others. **Create campaign** offers three ways in: **New blank campaign** (type a name, then **Next**), **Import a Trifold campaign** (a `.trifold-campaign` file) and **Import from Game Master** (a campaign XML file exported from the Game Master app; the **?** beside it explains what that is). A new campaign, blank or from Game Master, then asks for its **Player Character Content**: what its players can build characters from.
+- **Shared content and players' own content**, picked in advance: the SRD, everything you share, and books players imported into their own Trifold.
+- **Shared content only**: the SRD and everything you share.
+- **Shared content, players' own content and homebrew**: the first, plus homebrew players made themselves.
+- **Only these books**: tick the books players build from (the SRDs, your books and your shared homebrew); nothing else is offered, not even the SRD unless you tick it. It says what the list gives, warns when a character could not be finished from it, and has **Let players ask for anything else**.
+
+The **?** beside it explains the setting. Press **Create** (or **Choose XML file…**) to start.
+
+**Edit details**, on a campaign's header, changes its name, its rules (2024 or 2014, and **Include legacy options**) and its Player Character Content at any time. A book on the Only these books list that the campaign does not share has **Share it too**. It also counts what you share with players, and **Change sharing** opens the Shared sources tab. While you are in the Library, the top bar's search (`Ctrl+F`) looks through every campaign; each result says which campaign it is in, and opening one opens that campaign at that spot.
 
 Inside a campaign, the Campaign tab has five sub-tabs: Party, NPCs, Companions, Notes and Sessions.
 
@@ -348,7 +356,7 @@ Settings is one page of sections, most used first.
 
 **Campaign export.** The export icon on a campaign card opens its options. **State** is **As it is now** (everything, including a fight in progress) or **Fresh start** (keeps notes, maps, token positions, encounters and NPCs; resets HP, the dead and fights in progress). Tick **Party**, **Homebrew it uses** and **Console layout** as needed. Leaving the party out also leaves out the PCs' tokens on the maps, anything they summoned and their places in encounters, and puts away a fight in progress that a PC is in. Then **Export…** writes `<campaign name>.trifold-campaign`. Imported compendium sources and scene music are never included.
 
-**Campaign import.** **Create campaign › Import a Trifold campaign** on the Campaigns page picks a `.trifold-campaign` file, shows what it holds and offers **Import**. If the Library already has that campaign, choose **Replace…** (a backup is written first) or **Import as a copy**.
+**Campaign import.** **Create campaign › Import a Trifold campaign** on the Campaigns page picks a `.trifold-campaign` file, shows what it holds and offers **Import**. It shows the Player Character Content the file carries, picked in advance, to keep or change, and names any book the campaign relies on that your Library does not have: one on its Only these books list, or one it shares with players. If the Library already has that campaign, choose **Replace…** (a backup is written first) or **Import as a copy**.
 
 **Logs.** Trifold writes `trifold-<date>.log` in the Library's `logs` folder, or in the app's own data folder before a Library is open.
 
