@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
 import type { Character, CompendiumRecord } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
+import { missingText } from './LinkedRow';
 import { SheetView } from './SheetView';
 import { SheetEditor } from './SheetEditor';
 
@@ -100,6 +101,69 @@ describe('linked rows on a sheet', () => {
     await user.click(screen.getByText('Bag of Holding'));
     expect(await screen.findByTestId('linked-missing')).toHaveTextContent(
       'Bag of Holding is not in your compendium now.',
+    );
+  });
+
+  it('says a shared option is from its campaign, no longer available, once it is gone', async () => {
+    const user = userEvent.setup();
+    const sheet = character.sheet!;
+    render(
+      <SheetView
+        character={{
+          ...character,
+          builtFor: { campaignId: 'J1', name: 'Greyford' },
+          sheet: {
+            ...sheet,
+            equipment: [
+              ...sheet.equipment,
+              {
+                id: 'i2',
+                name: 'Ring of Warmth',
+                quantity: 1,
+                ref: {
+                  kind: 'item',
+                  key: 'ring of warmth',
+                  name: 'Ring of Warmth',
+                  from: { origin: 'shared', book: 'Book B' },
+                },
+              },
+              {
+                id: 'i3',
+                name: 'Cloak of Protection',
+                quantity: 1,
+                ref: {
+                  kind: 'item',
+                  key: 'cloak of protection',
+                  name: 'Cloak of Protection',
+                  from: { origin: 'own', book: 'Book C' },
+                },
+              },
+            ],
+          },
+        }}
+      />,
+    );
+    // The name and the numbers stay; only the text is gone, and it says where it came from.
+    await user.click(screen.getByRole('button', { name: 'Ring of Warmth' }));
+    expect(await screen.findByTestId('linked-missing')).toHaveTextContent(
+      'Ring of Warmth from Greyford, no longer available. Its text shows again if you rejoin, or if you import your own copy of Book B.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Ring of Warmth' }));
+    await user.click(screen.getByRole('button', { name: 'Cloak of Protection' }));
+    expect(await screen.findByTestId('linked-missing')).toHaveTextContent(
+      'Cloak of Protection from your copy of Book C, which is not in your Library now.',
+    );
+  });
+
+  it('names the book when the campaign is not known', () => {
+    expect(
+      missingText(
+        { kind: 'spell', key: 'x', name: 'X', from: { origin: 'shared', book: 'Book B' } },
+        null,
+      ).lead,
+    ).toBe('from Book B, no longer available.');
+    expect(missingText({ kind: 'spell', key: 'x', name: 'X' }, 'Greyford').lead).toBe(
+      'is not in your compendium now.',
     );
   });
 

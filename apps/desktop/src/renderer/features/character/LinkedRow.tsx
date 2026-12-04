@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { errorMessage, type CompendiumRecord, type SheetRef } from '@trifold/schema';
 import { RecordBody } from '../compendium/RecordDetail';
 import { Icon } from '../shell/icons';
@@ -73,8 +73,44 @@ export function SheetRow({
   );
 }
 
+/**
+ * The campaign a sheet was built for (`builtFor`), so a shared option that is gone can say where
+ * it came from (PLAYER-MODE.md, A character that leaves the campaign; ADR 0086).
+ */
+export const SheetCampaign = createContext<string | null>(null);
+
+/**
+ * Why a linked record has no text now, by where it came from (`SheetRef.from`): a joined
+ * campaign's shared content that is gone (the campaign left, or the book no longer shared), the
+ * player's own copy of a book that is gone, or anything else not in the compendium now.
+ */
+export function missingText(
+  ref: SheetRef,
+  campaign: string | null,
+): { lead: string; then: string } {
+  const book = ref.from?.book?.trim() || null;
+  if (ref.from?.origin === 'shared') {
+    const where = campaign ?? book ?? 'a campaign you played in';
+    return {
+      lead: `from ${where}, no longer available.`,
+      then: `Its text shows again if you rejoin, or if you import your own copy${book ? ` of ${book}` : ''}.`,
+    };
+  }
+  if (ref.from?.origin === 'own' && book) {
+    return {
+      lead: `from your copy of ${book}, which is not in your Library now.`,
+      then: 'Its text shows again when you import the book again.',
+    };
+  }
+  return {
+    lead: 'is not in your compendium now.',
+    then: 'Its text shows again when it is back.',
+  };
+}
+
 /** A linked record's text, read from the compendium when it is shown. */
 export function LinkedText({ sheetRef }: { sheetRef: SheetRef }) {
+  const campaign = useContext(SheetCampaign);
   const [record, setRecord] = useState<CompendiumRecord | null | 'reading'>('reading');
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -94,11 +130,17 @@ export function LinkedText({ sheetRef }: { sheetRef: SheetRef }) {
 
   if (record === 'reading') return <p className="muted small">Reading…</p>;
   if (!record) {
+    if (error) {
+      return (
+        <p className="muted small" data-testid="linked-missing">
+          The compendium could not be read: {error}
+        </p>
+      );
+    }
+    const why = missingText(sheetRef, campaign);
     return (
-      <p className="muted small" data-testid="linked-missing">
-        {error
-          ? `The compendium could not be read: ${error}`
-          : `${sheetRef.name} is not in your compendium now. Its text shows again when it is back.`}
+      <p className="small" data-testid="linked-missing">
+        <strong>{sheetRef.name}</strong> {why.lead} <span className="muted">{why.then}</span>
       </p>
     );
   }
