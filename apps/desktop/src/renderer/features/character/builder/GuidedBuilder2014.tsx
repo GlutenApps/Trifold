@@ -20,9 +20,9 @@ import {
 import type { Ability, Character, CharacterBuild, Skill } from '@trifold/schema';
 import { SheetView } from '../SheetView';
 import { signed } from '../fields';
-import { useBuilderOptions, type BuilderOptions } from './options';
+import { refOf, useBuilderOptions, type BuilderOptions } from './options';
 import { bookOf } from '../classDefinitions';
-import { BuildingFor } from './BuildingFor';
+import { BuildingFor, AskYourGm, ASK_TITLE } from './BuildingFor';
 
 /**
  * The guided builder for the 2014 rules (docs/BUILDER.md, phase 8), from the bundled SRD 5.1:
@@ -231,7 +231,7 @@ function Steps({
               .filter((k) => (o.spells.find((x) => x.key === k)?.data.level ?? 0) > 0).length;
             return [
               {
-                ref: { kind: 'spell' as const, key: r.key, name: r.displayName },
+                ref: refOf(r),
                 level: r.data.level,
                 ...(counts.spellbook && r.data.level > 0 && spellIndex >= counts.spells
                   ? { prepared: false }
@@ -275,7 +275,7 @@ function Steps({
       {step === 'class' && (
         <div className="builder-step" data-testid="builder-class">
           <ul className="builder-choices" aria-label="Classes">
-            {o.classes.map(({ option: c }) => (
+            {o.classes.map(({ option: c, ask }) => (
               <li key={c.key}>
                 <label className={`builder-choice${classKey === c.key ? ' on' : ''}`}>
                   <input
@@ -291,7 +291,10 @@ function Steps({
                     }}
                   />
                   <span>
-                    <strong>{c.name}</strong>
+                    <strong>
+                      {c.name}
+                      <AskYourGm ask={ask} />
+                    </strong>
                     <span className="muted small">
                       d{c.hitDie} · saves {c.saves.map((a) => ABILITY_NAMES[a]).join(', ')}
                       {bookOf(c) ? ` · ${bookOf(c)}` : ''}
@@ -311,9 +314,14 @@ function Steps({
               >
                 <option value="">Choose a subclass…</option>
                 {subclasses.map((s) => (
-                  <option key={s.option.key} value={s.option.key}>
+                  <option
+                    key={s.option.key}
+                    value={s.option.key}
+                    title={s.ask ? ASK_TITLE : undefined}
+                  >
                     {s.option.name}
                     {bookOf(s.option) ? ` · ${bookOf(s.option)}` : ''}
+                    {s.ask ? ' · Ask your GM' : ''}
                   </option>
                 ))}
               </select>
@@ -350,7 +358,7 @@ function Steps({
       {step === 'race' && (
         <div className="builder-step" data-testid="builder-race">
           <ul className="builder-choices" aria-label="Races">
-            {o.races.map(({ option: r }) => (
+            {o.races.map(({ option: r, ask }) => (
               <li key={r.key}>
                 <label className={`builder-choice${raceKey === r.key ? ' on' : ''}`}>
                   <input
@@ -365,7 +373,10 @@ function Steps({
                     }}
                   />
                   <span>
-                    <strong>{r.name}</strong>
+                    <strong>
+                      {r.name}
+                      <AskYourGm ask={ask} />
+                    </strong>
                     <span className="muted small">
                       {Object.entries(r.increase.fixed)
                         .map(([a, n]) => `${abbr(a as Ability)} +${n}`)
@@ -470,6 +481,7 @@ function Steps({
                           <span className="badge">2024</span>
                         </>
                       )}
+                      <AskYourGm ask={b.ask} />
                     </strong>
                     <span className="muted small">{b.option.skills.join(', ')}</span>
                   </span>

@@ -126,6 +126,7 @@ function PlayerSheetView({ pc, onBack }: { pc: PCCard; onBack(): void }) {
         contentFor={campaignId}
         approvals={pc.approvals}
         onAnswer={(f, value) => answer(f.id, value)}
+        sharedBy={shared.from || 'the player'}
       />
     </div>
   );
@@ -137,7 +138,8 @@ function PlayerSheetView({ pc, onBack }: { pc: PCCard; onBack(): void }) {
  */
 function ToApprove({ pc, onOpen }: { pc: PCCard; onOpen(): void }) {
   const campaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
-  const findings = useClassCheck({ ...pc.playerSheet!.character, notes: '' }, campaignId);
+  const shared = pc.playerSheet!;
+  const findings = useClassCheck(shared.character, campaignId, shared.from || 'the player');
   const { pending } = reviewFindings(findings, { approvals: pc.approvals, inCampaign: true });
   if (pending.length === 0) return null;
   return (

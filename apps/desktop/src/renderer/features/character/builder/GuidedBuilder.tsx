@@ -20,9 +20,9 @@ import {
 import type { Ability, Character, CharacterBuild, Skill } from '@trifold/schema';
 import { SheetView } from '../SheetView';
 import { signed } from '../fields';
-import { useBuilderOptions, type BuilderOptions } from './options';
+import { refOf, useBuilderOptions, type BuilderOptions } from './options';
 import { bookOf } from '../classDefinitions';
-import { BuildingFor } from './BuildingFor';
+import { BuildingFor, AskYourGm } from './BuildingFor';
 
 /**
  * The guided builder (docs/BUILDER.md): a 2024-rules character by choosing, in the SRD's order:
@@ -229,7 +229,7 @@ function BuilderSteps({
           ...(background.option.legacy && originFeat
             ? {
                 originFeat: {
-                  ref: { kind: 'feat' as const, key: originFeat.key, name: originFeat.displayName },
+                  ref: refOf(originFeat),
                   text: originFeat.data.text,
                 },
               }
@@ -248,7 +248,7 @@ function BuilderSteps({
             return r
               ? [
                   {
-                    ref: { kind: 'spell' as const, key: r.key, name: r.displayName },
+                    ref: refOf(r),
                     level: r.data.level,
                   },
                 ]
@@ -289,7 +289,7 @@ function BuilderSteps({
         <div className="builder-step" data-testid="builder-class">
           <p className="muted small">Your class decides your hit points, training and features.</p>
           <ul className="builder-choices" aria-label="Classes">
-            {options.classes.map(({ option: c }) => (
+            {options.classes.map(({ option: c, ask }) => (
               <li key={c.key}>
                 <label className={`builder-choice${classKey === c.key ? ' on' : ''}`}>
                   <input
@@ -303,7 +303,10 @@ function BuilderSteps({
                     }}
                   />
                   <span>
-                    <strong>{c.name}</strong>
+                    <strong>
+                      {c.name}
+                      <AskYourGm ask={ask} />
+                    </strong>
                     <span className="muted small">
                       d{c.hitDie} · {c.primaryAbility} · saves{' '}
                       {c.saves.map((a) => ABILITY_NAMES[a]).join(', ')}
@@ -362,7 +365,7 @@ function BuilderSteps({
           )}
           <h3>Background</h3>
           <ul className="builder-choices" aria-label="Backgrounds">
-            {backgroundList.map(({ option: b }) => (
+            {backgroundList.map(({ option: b, ask }) => (
               <li key={pickKey(b)}>
                 <label className={`builder-choice${backgroundKey === pickKey(b) ? ' on' : ''}`}>
                   <input
@@ -385,6 +388,7 @@ function BuilderSteps({
                           <span className="badge">legacy</span>
                         </>
                       )}
+                      <AskYourGm ask={ask} />
                     </strong>
                     <span className="muted small">
                       {b.legacy
@@ -415,7 +419,7 @@ function BuilderSteps({
           )}
           <h3>Species</h3>
           <ul className="builder-choices" aria-label="Species">
-            {speciesList.map(({ option: s }) => (
+            {speciesList.map(({ option: s, ask }) => (
               <li key={pickKey(s)}>
                 <label className={`builder-choice${speciesKey === pickKey(s) ? ' on' : ''}`}>
                   <input
@@ -436,6 +440,7 @@ function BuilderSteps({
                           <span className="badge">legacy</span>
                         </>
                       )}
+                      <AskYourGm ask={ask} />
                     </strong>
                     <span className="muted small">
                       {s.sizes.join(' or ')} · speed {s.speed} ·{' '}

@@ -32,6 +32,7 @@ export * from './character/buildSheet';
 export * from './character/equipment';
 export * from './character/levelUp';
 export * from './character/check';
+export * from './character/contentCheck';
 export * from './character/importedClass';
 export * from './character/resources';
 export * from './character/build2014';

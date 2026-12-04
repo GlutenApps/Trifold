@@ -34,3 +34,23 @@ export function BuildingFor({ builtFor }: { builtFor: Character['builtFor'] | nu
     </div>
   );
 }
+
+/** What an option outside the campaign's setting says (ADR 0086), wherever it is offered. */
+export const ASK_TITLE =
+  'Not in this campaign’s Player Character Content: you can pick it, and your GM approves or declines it';
+
+/**
+ * The mark on an option outside the campaign's setting that its players may ask for (ADR 0086).
+ * Picking it does not stop the build; the rules check then lists it as waiting for the GM.
+ */
+export function AskYourGm({ ask }: { ask?: boolean | undefined }) {
+  if (!ask) return null;
+  return (
+    <>
+      {' '}
+      <span className="badge warn" title={ASK_TITLE}>
+        Ask your GM
+      </span>
+    </>
+  );
+}

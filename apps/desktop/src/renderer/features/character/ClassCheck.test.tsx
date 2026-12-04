@@ -264,3 +264,37 @@ describe('the GM’s answers on the sheet (ADR 0086)', () => {
     );
   });
 });
+
+describe('options outside the campaign’s content on the sheet (ADR 0086)', () => {
+  const elf = (from?: { origin: 'own'; book: string }) =>
+    character({
+      maxHp: 24,
+      saves: ['str', 'con'],
+      speciesRef: { kind: 'species', key: 'elf', name: 'Elf', ...(from ? { from } : {}) },
+    });
+
+  it('lists an option the campaign does not give as waiting for the GM', async () => {
+    const user = userEvent.setup();
+    render(<SheetView character={elf()} contentFor="gm1" />);
+    await user.click(await screen.findByRole('button', { name: '1 outside of class rules' }));
+    expect(screen.getByTestId('class-check')).toHaveTextContent(
+      'Elf A species that is not in this campaign’s Player Character Content. (waiting for your GM)',
+    );
+  });
+
+  it('leaves a player’s own book unchecked on the GM’s side, where the setting allows it', async () => {
+    const user = userEvent.setup();
+    render(
+      <SheetView
+        character={elf({ origin: 'own', book: 'Book B' })}
+        contentFor="gm1"
+        sharedBy="Sam"
+        onAnswer={vi.fn()}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Class rules not checked' }));
+    expect(screen.getByTestId('class-check')).toHaveTextContent(
+      'Not checkedElf From Sam’s own copy of Book B: not checked.',
+    );
+  });
+});

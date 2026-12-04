@@ -5,6 +5,7 @@ import {
   readLegacySpecies,
   readRaces2014,
   readSpecies,
+  refOrigin,
   type CheckDefinitions,
   type Race2014,
   type SubclassOption,
@@ -22,6 +23,7 @@ import type {
   SpellRecord,
 } from '@trifold/schema';
 import { classDefinitions } from '../classDefinitions';
+import { useAsksAllowed } from '../contentKeys';
 
 /**
  * What the guided builder and Level up offer (docs/BUILDER.md): the classes, subclasses,
@@ -35,6 +37,11 @@ import { classDefinitions } from '../classDefinitions';
 export interface Offered<T> {
   option: T;
   ref: SheetRef;
+  /**
+   * Outside the campaign's Player Character Content, offered because its players may ask for
+   * anything else (ADR 0086): marked Ask your GM, and the GM approves or declines it.
+   */
+  ask?: boolean;
 }
 
 export interface BuilderOptions {
@@ -85,17 +92,28 @@ export async function recordsIn(
   return records.filter((r): r is CompendiumRecord => !!r && r.kind === kind);
 }
 
-const refOf = (r: CompendiumRecord): SheetRef => ({
+/**
+ * A record by kind, key and name, as a sheet and a build name it, with where it was found
+ * (`SheetRef.from`, ADR 0086) for the rules check.
+ */
+export const refOf = (r: CompendiumRecord): SheetRef => ({
   kind: r.kind,
   key: r.key,
   name: r.displayName,
+  from: refOrigin(r),
 });
 
-/** A class or subclass by kind, key and name, as a sheet and a build name it. */
-const classRef = (o: { key: string; name: string }): SheetRef => ({
+/** A class or subclass by kind, key and name, with where its record was found. */
+const classRef = (o: {
+  key: string;
+  name: string;
+  sourceId?: string;
+  book?: string;
+}): SheetRef => ({
   kind: 'class',
   key: o.key,
   name: o.name,
+  ...(o.sourceId ? { from: refOrigin({ sourceId: o.sourceId, sourceBook: o.book }) } : {}),
 });
 
 /** Definitions as the builder offers them, by name. */
@@ -112,7 +130,43 @@ function offeredClasses(defs: CheckDefinitions): {
   };
 }
 
-export async function loadBuilderOptions(contentFor: string | null): Promise<BuilderOptions> {
+/**
+ * The builder's options for a content set. With `ask` (the campaign lets players ask for anything
+ * else, ADR 0086), the whole Library's classes, subclasses, backgrounds and species that the set
+ * does not give follow the set's own, marked to ask the GM about. Feats, spells and items are the
+ * set's only.
+ */
+export async function loadBuilderOptions(
+  contentFor: string | null,
+  ask = false,
+): Promise<BuilderOptions> {
+  if (!ask || contentFor === null) return loadSet(contentFor);
+  const [set, all] = await Promise.all([loadSet(contentFor), loadSet(null)]);
+  const more = <T, O extends Offered<T>>(mine: O[], whole: O[]): O[] => {
+    const have = new Set(mine.map((o) => o.ref.key));
+    return [
+      ...mine,
+      ...whole.filter((o) => !have.has(o.ref.key)).map((o) => ({ ...o, ask: true })),
+    ];
+  };
+  return {
+    ...set,
+    classes: more(set.classes, all.classes),
+    subclasses: more(set.subclasses, all.subclasses),
+    backgrounds: more(set.backgrounds, all.backgrounds),
+    species: more(set.species, all.species),
+    legacyBackgrounds: more(set.legacyBackgrounds, all.legacyBackgrounds),
+    legacySpecies: more(set.legacySpecies, all.legacySpecies),
+    srd2014: {
+      ...set.srd2014,
+      classes: more(set.srd2014.classes, all.srd2014.classes),
+      subclasses: more(set.srd2014.subclasses, all.srd2014.subclasses),
+      races: more(set.srd2014.races, all.srd2014.races),
+    },
+  };
+}
+
+async function loadSet(contentFor: string | null): Promise<BuilderOptions> {
   const [
     defs,
     backgrounds,
@@ -202,12 +256,14 @@ export async function loadBuilderOptions(contentFor: string | null): Promise<Bui
 
 /**
  * The builder's options for a content set, loaded once per set; null while loading, with an
- * error if it failed.
+ * error if it failed. A joined campaign that lets players ask adds what they may ask for.
  */
 export function useBuilderOptions(contentFor: string | null): {
   options: BuilderOptions | null;
   error: string | null;
 } {
+  const ask = useAsksAllowed(contentFor);
+  const key = `${contentFor ?? ''}|${ask}`;
   const [state, setState] = useState<{
     key: string | null;
     options: BuilderOptions | null;
@@ -215,13 +271,13 @@ export function useBuilderOptions(contentFor: string | null): {
   }>({ key: null, options: null, error: null });
   useEffect(() => {
     let live = true;
-    loadBuilderOptions(contentFor)
-      .then((options) => live && setState({ key: contentFor, options, error: null }))
+    loadBuilderOptions(contentFor, ask)
+      .then((options) => live && setState({ key, options, error: null }))
       .catch(
         (err: unknown) =>
           live &&
           setState({
-            key: contentFor,
+            key,
             options: null,
             error: err instanceof Error ? err.message : String(err),
           }),
@@ -229,6 +285,6 @@ export function useBuilderOptions(contentFor: string | null): {
     return () => {
       live = false;
     };
-  }, [contentFor]);
-  return state.key === contentFor ? state : { options: null, error: null };
+  }, [contentFor, ask, key]);
+  return state.key === key ? state : { options: null, error: null };
 }

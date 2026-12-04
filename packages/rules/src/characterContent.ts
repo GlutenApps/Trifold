@@ -2,8 +2,10 @@ import type {
   CampaignSettings,
   CharacterContent,
   CharacterContentBook,
+  SheetRefFrom,
   SourceKind,
 } from '@trifold/schema';
+import { SHARED_SOURCE_PREFIX } from './table/statBlock';
 
 /**
  * Player Character Content (ADR 0086): what a campaign's characters are built from. Pure helpers
@@ -29,6 +31,33 @@ export const DEFAULT_CHARACTER_CONTENT: CharacterContent = {
   books: [],
   letPlayersAsk: false,
 };
+
+/**
+ * Whether a campaign's players may ask for options outside its setting (ADR 0086): Let players ask
+ * for anything else, which belongs to Only these books and is offered only there.
+ */
+export function asksAllowed(content: CharacterContent): boolean {
+  return content.mode === 'onlyBooks' && content.letPlayersAsk;
+}
+
+/**
+ * Where a record an option comes from was found (`SheetRef.from`, ADR 0086): the bundled SRD, a
+ * joined campaign's shared content, homebrew, or the player's own imported book.
+ */
+export function refOrigin(record: {
+  sourceId: string;
+  sourceBook?: string | undefined;
+  sharedFrom?: { sourceName: string } | undefined;
+}): SheetRefFrom {
+  const book = record.sourceBook?.trim();
+  const named = (origin: SheetRefFrom['origin'], name?: string) =>
+    name ? { origin, book: name.slice(0, 200) } : { origin };
+  if (SRD_BOOKS.some((b) => b.key === record.sourceId)) return { origin: 'srd' };
+  if (record.sourceId === 'homebrew') return { origin: 'homebrew' };
+  if (record.sourceId.startsWith(SHARED_SOURCE_PREFIX))
+    return named('shared', book || record.sharedFrom?.sourceName);
+  return named('own', book);
+}
 
 /** A campaign's setting; the default for a campaign started before there was one. */
 export function characterContentOf(
