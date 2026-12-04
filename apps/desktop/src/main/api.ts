@@ -496,6 +496,9 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       answerSheet(requestId, accept) {
         return ctx.table.answerSheet(requestId, accept);
       },
+      answerHomebrew(requestId, accept) {
+        return ctx.table.answerHomebrew(requestId, accept);
+      },
       setSheetAutoAccept(on) {
         return ctx.table.setSheetAutoAccept(on);
       },

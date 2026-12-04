@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompendiumRecord, Sheet } from '@trifold/schema';
 import { GuidedBuilder } from './GuidedBuilder';
+import { useJoinedStore } from '../../../stores/joinedStore';
+import { useSourcesStore } from '../../../stores/sourcesStore';
 
 const header = { schemaVersion: 1, sourceId: 'srd-2024', edition: '2024', tags: [] };
 
@@ -290,6 +292,46 @@ describe('GuidedBuilder (docs/BUILDER.md)', () => {
     expect(calls.every(([q]) => q.contentFor === 'j1')).toBe(true);
   });
 
+  it('offers what players may ask their GM for after what the setting gives (ADR 0086)', async () => {
+    // A new sources list drops the class definitions read for the campaign before.
+    useSourcesStore.setState({ sources: [] });
+    useJoinedStore.setState({
+      joined: [
+        {
+          campaignId: 'j1',
+          characterContent: { mode: 'onlyBooks', books: [], letPlayersAsk: true },
+        } as never,
+      ],
+    });
+    // The campaign's set gives every kind but classes; the whole Library has the Cleric.
+    const whole = vi.mocked(window.trifold.compendium.search).getMockImplementation()!;
+    vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) =>
+      q.contentFor === 'j1' && q.kind === 'class' ? { rows: [], total: 0, tookMs: 0 } : whole(q),
+    );
+    try {
+      render(
+        <GuidedBuilder
+          name="Wren"
+          builtFor={{ campaignId: 'j1', name: 'Greyford' }}
+          onCancel={() => undefined}
+          onFinish={() => undefined}
+        />,
+      );
+      const classes = await screen.findByRole('list', { name: 'Classes' });
+      const cleric = within(classes).getByText('Cleric').closest('li')!;
+      expect(within(cleric).getByText('Ask your GM')).toHaveAttribute(
+        'title',
+        expect.stringContaining('your GM approves or declines it'),
+      );
+      // Where nothing needs asking, nothing says so.
+      expect(within(screen.getByTestId('builder-class')).getAllByText('Ask your GM')).toHaveLength(
+        1,
+      );
+    } finally {
+      useJoinedStore.setState({ joined: [] });
+    }
+  });
+
   it('walks class, origin and ability scores to a sheet, writing nothing before Finish', async () => {
     const user = userEvent.setup();
     const onFinish = vi.fn();
@@ -374,6 +416,10 @@ describe('GuidedBuilder (docs/BUILDER.md)', () => {
     expect(sheet.features.find((f) => f.from === 'Sage')?.text).toBe('You learn two cantrips.');
     expect(sheet.gp).toBe(110);
     expect(sheet.slots).toEqual([2]);
+    // Each option names where it was found (ADR 0086), for the rules check.
+    expect(sheet.classes[0]!.ref?.from).toEqual({ origin: 'srd' });
+    expect(sheet.backgroundRef?.from).toEqual({ origin: 'srd' });
+    expect(sheet.spells.every((sp) => sp.ref?.from?.origin === 'srd')).toBe(true);
     expect(sheet.spells.map((sp) => [sp.name, sp.level, sp.prepared])).toEqual([
       ['Light', 0, false],
       ['Bless', 1, true],

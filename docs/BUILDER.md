@@ -46,7 +46,7 @@ On any Trifold character whose class one of its books defines (ADR 0085 §4): **
 
 ## Data model
 
-The sheet stays as it is. A character made by the builder also keeps `build`: the choices made (class and subclass by key, background, species and their choices, the ability method and base scores, the increase, skills, feats, equipment options, spells, and per level the HP gained and the ASI or feat). Level up reads it; editing the sheet by hand never needs it. `build` is additive, optional, no schema bump. Linked records use `SheetRef` (kind, key, name), so a sheet still reads if a record is gone.
+The sheet stays as it is. A character made by the builder also keeps `build`: the choices made (class and subclass by key, background, species and their choices, the ability method and base scores, the increase, skills, feats, equipment options, spells, and per level the HP gained and the ASI or feat). Level up reads it; editing the sheet by hand never needs it. `build` is additive, optional, no schema bump. Linked records use `SheetRef` (kind, key, name, and from ADR 0086 `from`, where the record was found), so a sheet still reads if a record is gone.
 
 ## Legacy options
 

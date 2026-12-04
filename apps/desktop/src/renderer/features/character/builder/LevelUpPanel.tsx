@@ -27,7 +27,8 @@ import {
 import type { Ability, Character, CharacterBuild, Sheet } from '@trifold/schema';
 import { bookOf, useContentFor } from '../classDefinitions';
 import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
-import { useBuilderOptions, type BuilderOptions } from './options';
+import { refOf, useBuilderOptions, type BuilderOptions } from './options';
+import { ASK_TITLE } from './BuildingFor';
 
 /**
  * Level up (docs/BUILDER.md, ADR 0085): one level in a character's class, from whichever book
@@ -183,7 +184,7 @@ function LevelUpBody({
         : feat && (featChoices.length === 0 || featPick)
           ? {
               kind: 'feat',
-              feat: { kind: 'feat', key: feat.key, name: feat.displayName },
+              feat: refOf(feat),
               text: feat.data.text,
               ...(featPick && featInc ? { ability: featPick, max: featInc.max } : {}),
             }
@@ -307,9 +308,14 @@ function LevelUpBody({
             {subclasses.map((s) => {
               const from = bookOf(s.option);
               return (
-                <option key={s.option.key} value={s.option.key}>
+                <option
+                  key={s.option.key}
+                  value={s.option.key}
+                  title={s.ask ? ASK_TITLE : undefined}
+                >
                   {s.option.name}
                   {from ? ` · ${from}` : ''}
+                  {s.ask ? ' · Ask your GM' : ''}
                 </option>
               );
             })}
@@ -467,7 +473,7 @@ function LevelUpBody({
                 return r
                   ? [
                       {
-                        ref: { kind: 'spell' as const, key: r.key, name: r.displayName },
+                        ref: refOf(r),
                         level: r.data.level,
                       },
                     ]

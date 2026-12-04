@@ -13,7 +13,7 @@ import { diffRecords, type DiffLine } from './recordDiff';
 import { StatBlock } from './StatBlock';
 import { ReplaceInCampaign } from './ReplaceInCampaign';
 import { UsedBy } from './UsedBy';
-import { ShareToggle } from '../players/SharedTab';
+import { SendToGm, ShareToggle } from '../players/SharedTab';
 import { SummonableToggle } from '../players/SummonableToggle';
 import { UseThisCopy } from './UseThisCopy';
 
@@ -498,6 +498,7 @@ export function RecordDetail({
         <SummonableToggle record={record} />
         <FormToggle record={record} />
         <ShareToggle record={record} />
+        <SendToGm record={record} />
         {/* SRD rules are read, not copied: house rules belong in notes (ADR 0041). */}
         {homebrew && !isOwnRecord(record) && !isSharedRecord(record) && record.kind !== 'rule' && (
           <button
