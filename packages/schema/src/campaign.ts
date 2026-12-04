@@ -53,8 +53,26 @@ export const CharacterContent = z.object({
   books: z.array(CharacterContentBook).max(200).default([]),
   /** Only these books: players may ask the GM for an option from outside the list. */
   letPlayersAsk: z.boolean().default(false),
+  /**
+   * Approve automatically (ADR 0086): what a player's sheet has outside the class rules is
+   * approved as it arrives, and the GM can still decline it. Off by default.
+   */
+  approveAutomatically: z.boolean().optional(),
 });
 export type CharacterContent = z.infer<typeof CharacterContent>;
+
+/**
+ * The GM's answer to one rules check finding on a player's sheet (ADR 0086), by the finding's id:
+ * stable while the sheet says the same thing, so a changed number asks again.
+ */
+export const FindingApproval = z.object({
+  id: z.string().min(1).max(300),
+  answer: z.enum(['approved', 'declined']),
+  /** Approved by Approve automatically, not by hand. */
+  auto: z.boolean().optional(),
+  at: IsoDateTime,
+});
+export type FindingApproval = z.infer<typeof FindingApproval>;
 
 export const CampaignSettings = z.object({
   playerOverlays: PlayerOverlays.prefault({}),
@@ -193,6 +211,11 @@ export const PCCard = z.object({
       sharedAt: IsoDateTime,
     })
     .optional(),
+  /**
+   * The GM's answers to the rules check's findings on the player's shared sheet (ADR 0086), kept
+   * with the PC so they reach only the device that holds it.
+   */
+  approvals: z.array(FindingApproval).max(200).optional(),
   notes: z.string().default(''),
   tokenStyleOverride: z.enum(['engraved', 'flat', 'twoTone', 'plain']).optional(),
   /** Offered to players at the table to claim (ADR 0043); absent means on, false means not. */

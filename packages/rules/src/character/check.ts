@@ -1,4 +1,4 @@
-import type { Ability, CharacterEdition, Sheet } from '@trifold/schema';
+import type { Ability, CharacterEdition, FindingApproval, Sheet } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import { spellSlots, type ClassOption } from './build2024';
 import { SUBCLASS_FEATURE_2014, spellSlots2014 } from './build2014';
@@ -384,4 +384,89 @@ export function outsideClassRules(
 ): Finding[] {
   const keptSet = new Set(kept ?? []);
   return findings.filter((f) => f.outside && !keptSet.has(f.id));
+}
+
+/** A GM's answer as the player's Trifold hears it (ADR 0086): no date. */
+export type FindingAnswer = Pick<FindingApproval, 'id' | 'answer' | 'auto'>;
+
+/**
+ * The rules check's findings sorted for the sheet (ADR 0085, ADR 0086):
+ * - `pending`, outside the class rules and unanswered: red;
+ * - `declined` by the GM: red, "Declined by your GM";
+ * - `approved` by the GM, by hand or automatically: back to the normal colour;
+ * - `kept` as they are by the player: only for a character in no campaign, whose player decides;
+ * - `notes`: classes that are not checked.
+ */
+export function reviewFindings(
+  findings: readonly Finding[],
+  opts: {
+    kept?: readonly string[] | undefined;
+    approvals?: readonly FindingAnswer[] | undefined;
+    /** The character plays in a campaign: its GM answers, and its player's Keep as is does not apply. */
+    inCampaign: boolean;
+  },
+): {
+  pending: Finding[];
+  declined: Finding[];
+  approved: Array<Finding & { auto: boolean }>;
+  kept: Finding[];
+  notes: Finding[];
+} {
+  const answers = new Map((opts.approvals ?? []).map((a) => [a.id, a]));
+  const keptSet = new Set(opts.inCampaign ? [] : (opts.kept ?? []));
+  const out = {
+    pending: [] as Finding[],
+    declined: [] as Finding[],
+    approved: [] as Array<Finding & { auto: boolean }>,
+    kept: [] as Finding[],
+    notes: [] as Finding[],
+  };
+  for (const f of findings) {
+    if (!f.outside) {
+      out.notes.push(f);
+      continue;
+    }
+    const answer = opts.inCampaign ? answers.get(f.id) : undefined;
+    if (answer?.answer === 'approved') out.approved.push({ ...f, auto: !!answer.auto });
+    else if (answer?.answer === 'declined') out.declined.push(f);
+    else if (keptSet.has(f.id)) out.kept.push(f);
+    else out.pending.push(f);
+  }
+  return out;
+}
+
+/** A PC's approvals with one finding answered: a new answer replaces the old one. */
+export function withAnswer(
+  approvals: readonly FindingApproval[] | undefined,
+  id: string,
+  answer: FindingApproval['answer'],
+  at: string,
+  auto = false,
+): FindingApproval[] {
+  return newest([
+    ...(approvals ?? []).filter((a) => a.id !== id),
+    { id, answer, ...(auto ? { auto: true } : {}), at },
+  ]);
+}
+
+/** The most answers a card keeps (the schema's limit): the oldest go first. */
+export const MAX_APPROVALS = 200;
+const newest = (list: FindingApproval[]) => list.slice(-MAX_APPROVALS);
+
+/**
+ * Approve automatically (ADR 0086): the outside findings with no answer yet, approved and marked
+ * so. Answered ones keep their answer, so a GM's decline stands. Null when nothing changes.
+ */
+export function autoApprove(
+  findings: readonly Finding[],
+  approvals: readonly FindingApproval[] | undefined,
+  at: string,
+): FindingApproval[] | null {
+  const answered = new Set((approvals ?? []).map((a) => a.id));
+  const fresh = findings.filter((f) => f.outside && !answered.has(f.id));
+  if (!fresh.length) return null;
+  return newest([
+    ...(approvals ?? []),
+    ...fresh.map((f) => ({ id: f.id, answer: 'approved' as const, auto: true, at })),
+  ]);
 }

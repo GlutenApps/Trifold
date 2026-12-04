@@ -241,6 +241,7 @@ export function viewFor(
         ...(c.companionOf ? { companionOf: c.companionOf } : {}),
         ...(c.summon ? { summon: c.summon } : {}),
         ...(c.statBlock ? { statBlock: c.statBlock } : {}),
+        ...(c.approvals?.length ? { approvals: c.approvals } : {}),
         ...(tokenId ? { tokenId } : {}),
       };
     });

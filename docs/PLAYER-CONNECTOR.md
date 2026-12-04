@@ -341,6 +341,12 @@ Submit; the box goes and the number lands in the tracker. If the DM types it fir
 too. Only the loaded fight counts: a paused fight asks again when it is loaded. Only the DM
 changes initiative after that.
 
+### Class rules answers
+
+A PC's creature in `mine` carries `approvals` when the GM has answered its rules check findings
+(ADR 0086): `{ id, answer, auto? }` by finding id, from the PC card. Only the device holding the
+PC gets them; the player's sheet shows what was approved and keeps what was declined red.
+
 ### Your turn
 
 In the loaded fight, a player is told when one of their creatures acts and when it is next: the

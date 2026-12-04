@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet } from '@trifold/schema';
 import type { ClassOption } from './build2024';
-import { checkSheet, outsideClassRules, type CheckDefinitions } from './check';
+import {
+  autoApprove,
+  checkSheet,
+  outsideClassRules,
+  reviewFindings,
+  withAnswer,
+  MAX_APPROVALS,
+  type CheckDefinitions,
+  type Finding,
+} from './check';
 import type { SubclassOption } from './levelUp';
 
 /** Class definitions as the SRD 5.2.1 writes them (feature names only; one SRD typo kept). */
@@ -269,5 +278,65 @@ describe('the rules check (ADR 0085)', () => {
     // A different number is a different finding.
     const higher = checkSheet(sheet({ maxHp: 44 }), defs, '2024');
     expect(outsideClassRules(higher, [found[0]!.id])).toHaveLength(1);
+  });
+});
+
+describe('the GM’s answers to findings (ADR 0086)', () => {
+  const f = (id: string, outside = true): Finding => ({
+    id,
+    kind: 'hitPoints',
+    about: id,
+    rules: '',
+    outside,
+  });
+  const findings = [f('hp'), f('save.wis'), f('slots'), f('unknown.x', false)];
+  const at = '2026-12-04T00:00:00.000Z';
+
+  it('sorts a campaign character’s findings by its GM’s answers, ignoring Keep as is', () => {
+    const approvals = [
+      { id: 'hp', answer: 'approved' as const, auto: true },
+      { id: 'save.wis', answer: 'declined' as const },
+    ];
+    const r = reviewFindings(findings, { kept: ['slots'], approvals, inCampaign: true });
+    expect(r.approved.map((x) => [x.id, x.auto])).toEqual([['hp', true]]);
+    expect(r.declined.map((x) => x.id)).toEqual(['save.wis']);
+    expect(r.pending.map((x) => x.id)).toEqual(['slots']);
+    expect(r.kept).toEqual([]);
+    expect(r.notes.map((x) => x.id)).toEqual(['unknown.x']);
+  });
+
+  it('lets the player keep findings as they are with no campaign, and ignores answers there', () => {
+    const r = reviewFindings(findings, {
+      kept: ['slots'],
+      approvals: [{ id: 'hp', answer: 'approved' }],
+      inCampaign: false,
+    });
+    expect(r.kept.map((x) => x.id)).toEqual(['slots']);
+    expect(r.pending.map((x) => x.id)).toEqual(['hp', 'save.wis']);
+    expect(r.approved).toEqual([]);
+  });
+
+  it('replaces an answer, and approves automatically only what has none', () => {
+    const one = withAnswer(undefined, 'hp', 'approved', at, true);
+    expect(withAnswer(one, 'hp', 'declined', at)).toEqual([{ id: 'hp', answer: 'declined', at }]);
+    const declined = [{ id: 'hp', answer: 'declined' as const, at }];
+    expect(autoApprove(findings, declined, at)).toEqual([
+      ...declined,
+      { id: 'save.wis', answer: 'approved', auto: true, at },
+      { id: 'slots', answer: 'approved', auto: true, at },
+    ]);
+    expect(autoApprove([f('hp')], declined, at)).toBeNull();
+  });
+
+  it('keeps no more than the schema allows, dropping the oldest', () => {
+    const full = Array.from({ length: MAX_APPROVALS }, (_, i) => ({
+      id: `old.${i}`,
+      answer: 'approved' as const,
+      at,
+    }));
+    const next = withAnswer(full, 'hp', 'declined', at);
+    expect(next).toHaveLength(MAX_APPROVALS);
+    expect(next[0]!.id).toBe('old.1');
+    expect(next.at(-1)!.id).toBe('hp');
   });
 });

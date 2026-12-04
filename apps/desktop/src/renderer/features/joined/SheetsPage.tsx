@@ -315,6 +315,8 @@ export function SheetsPage() {
             onEdit={() => setEditing(true)}
             live={view && me ? <LiveStatus creature={me} /> : undefined}
             tableHp={view && me?.hp ? { max: me.hp.max } : undefined}
+            // The GM's answers to the rules check (ADR 0086) come with the PC the player holds.
+            approvals={mine.find((c) => c.kind === 'pc')?.approvals}
             // Rolling (ADR 0075): an initiative roll while the fight waits for it is entered there.
             rolls={{
               actor: me?.name ?? character.name,

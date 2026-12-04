@@ -206,6 +206,16 @@ export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
       needsInitiative: !!f && f.initiative === null,
       ...turnOf(f),
       editable: { hp: true, maxHp: true, ac: true, conditions: true },
+      // The GM's answers to its sheet's rules check (ADR 0086): main sends them to its device only.
+      ...(pc.approvals?.length
+        ? {
+            approvals: pc.approvals.map((a) => ({
+              id: a.id,
+              answer: a.answer,
+              ...(a.auto ? { auto: true } : {}),
+            })),
+          }
+        : {}),
     });
   }
   for (const npc of input.npcs) {

@@ -260,6 +260,24 @@ export function CharacterContentPicker({
           </label>
         </div>
       )}
+      <label className="content-mode">
+        <input
+          type="checkbox"
+          checked={!!value.approveAutomatically}
+          onChange={(e) => {
+            const { approveAutomatically: _was, ...rest } = value;
+            onChange(e.target.checked ? { ...rest, approveAutomatically: true } : rest);
+          }}
+        />
+        <span>
+          <span>Approve automatically</span>
+          <span className="muted small">
+            When a player shares a sheet, anything on it outside the class rules is approved for you
+            and listed as approved automatically. Off, you approve or decline each one from the PC
+            card.
+          </span>
+        </span>
+      </label>
     </fieldset>
   );
 }
