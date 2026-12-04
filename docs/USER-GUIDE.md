@@ -262,7 +262,7 @@ Spells, items and features that Trifold found in your compendium open to show th
 
 **Forms.** For a wild shape or any other transformation, add creatures under **Forms** on the character, or press **Pin as a form** (the paw) on a creature's page in the compendium while you are in a campaign. Each form is a tab on the Sheets tab, beside your character, to read; your HP and token stay your own.
 
-Characters are cards, like campaigns: each has a picture, **Open**, **Export** (an arrow rising out of a tray), **Duplicate** and **Delete**. Press the picture square to give the character a picture; the small **×** in its corner takes it off. **Duplicate** makes a copy named "… (copy)" with its own copy of the picture, linked to no joined campaign: handy for trying another build. **Export**, on the card or beside the character's name in its editor, saves it as a file with its picture inside, and **New character › Character file** reads one back, in this Library or another.
+Characters are cards, like campaigns: each has a picture, **Open**, **Export** (an arrow rising out of a tray), **Duplicate** and **Delete**. Press the picture square to give the character a picture; the small **×** in its corner takes it off. The same picture leads the character's sheet when you open it, beside the name, reading or editing, and can be changed there too. **Duplicate** makes a copy named "… (copy)" with its own copy of the picture, linked to no joined campaign: handy for trying another build. **Export**, on the card or beside the character's name in its editor, saves it as a file with its picture inside, and **New character › Character file** reads one back, in this Library or another.
 
 ### Joining a table
 

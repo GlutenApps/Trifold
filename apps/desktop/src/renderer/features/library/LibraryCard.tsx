@@ -64,17 +64,25 @@ export function CardPicture({
   glyph,
   onChoose,
   onRemove,
+  size = 'card',
 }: {
   name: string;
   src: string | null;
   glyph: IconName;
   onChoose?(): void;
   onRemove?(): void;
+  /** 88 px on a card; 56 px beside a name in a header. */
+  size?: 'card' | 'head';
 }) {
-  const face = src ? <img src={src} alt="" draggable={false} /> : <Icon name={glyph} size={30} />;
-  if (!onChoose) return <div className="card-picture">{face}</div>;
+  const face = src ? (
+    <img src={src} alt="" draggable={false} />
+  ) : (
+    <Icon name={glyph} size={size === 'head' ? 22 : 30} />
+  );
+  const className = `card-picture${size === 'head' ? ' head' : ''}`;
+  if (!onChoose) return <div className={className}>{face}</div>;
   return (
-    <div className="card-picture">
+    <div className={className}>
       <button
         type="button"
         className="card-picture-pick"
