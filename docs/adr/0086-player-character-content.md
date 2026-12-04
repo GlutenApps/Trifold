@@ -171,7 +171,13 @@ Like ADR 0060, this is a product boundary. The files are plain JSON and the app 
   - **The GM's side.** The PC card's row shows **N to approve**, which opens the shared sheet. The check's panel there has **Approve** (a tick) and **Decline** on each finding waiting, Approve on each declined one and Decline on each approved one.
   - **The player's side.** The answers reach the device holding the PC as `CreatureView.approvals` (`ClientView.mine` only). The panel lists "Declined by your GM", which stays red, and "Approved by your GM", which does not.
   - **Approve automatically** (`characterContent.approveAutomatically`, off by default) approves a shared sheet's new findings as the share arrives, each listed as "approved automatically". The GM's earlier answers stay as they were.
-- **Still to come in item 2:** `SheetRef.from` and the "outside this campaign" finding, Ask your GM in the builder and Level up, and Waiting for your GM.
+- **Options outside the setting** (item 2, its second half).
+  - **`SheetRef.from`**: `{ origin, book? }`, set by the builder and Level up on every option they put on a sheet (`refOrigin` in `characterContent.ts`): `srd` for the bundled SRDs, `shared` for a joined campaign's shared source, `homebrew`, and `own` for the player's imported books, with the book's name. A sheet's class row gains `subclassRef`, set where the subclass is picked, because a shared sheet carries no `build`.
+  - **The check's second half** (`contentCheck.ts`): the classes, subclass, species, background, feats and spells a sheet names by record, looked up in the campaign's content set (classes and subclasses from the check's class definitions, the rest by key from one search per kind, cached per campaign). One the set does not give is a finding the GM approves or declines like any other; on the player's side the panel says it is waiting for your GM. Approve automatically leaves these to the GM. A class outside the set is said once (its "not checked" note goes).
+  - **On the GM's side**, where the setting allows a player's own books (or, with homebrew, their homebrew), an option from one the GM's Library does not give is a note: "From Sam's own copy of Book B: not checked." Under Only these books, a player's own copy of a listed book counts as allowed. An option with no `from` (a sheet made before it) is read as the player's own.
+  - **Ask your GM.** Where a joined campaign's setting is Only these books with Let players ask for anything else, the builder and Level up offer the whole Library's classes, subclasses, backgrounds and species after the setting's own, each marked **Ask your GM**. Picking one does not stop the build. Feats, spells and items are offered from the setting only. A GM building for their own campaign is not offered them.
+  - **A setting changed mid-session** clears the cached class definitions and content keys, so the next build and check read it.
+- **Still to come:** "from <campaign>, no longer available" for a character that leaves the campaign (PLAYER-MODE), which also reads `from`.
 
 ## Order of work (after ADR 0085's first three PRs)
 
@@ -180,5 +186,5 @@ Like ADR 0060, this is a product boundary. The files are plain JSON and the app 
    - the setting asked on a new campaign and on both imports, with the missing books named;
    - the content set it gives;
    - For which campaign? in New character, and `builtFor`.
-2. **Approvals:** `SheetRef.from` and the check's "outside this campaign" finding (moved here from item 1, as approvals use them), Ask your GM, Outside of class rules in red, and Approve automatically.
+2. **Approvals** (built): `SheetRef.from` and the check's "outside this campaign" finding, Ask your GM, Outside of class rules in red, and Approve automatically.
 3. **Send to your GM.**

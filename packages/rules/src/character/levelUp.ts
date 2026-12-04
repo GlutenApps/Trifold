@@ -341,7 +341,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
         {
           ...first,
           level,
-          ...(c.subclass ? { subclass: c.subclass.option.name } : {}),
+          ...(c.subclass ? { subclass: c.subclass.option.name, subclassRef: c.subclass.ref } : {}),
         },
         ...c.sheet.classes.slice(1),
       ]

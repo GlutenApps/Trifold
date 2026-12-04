@@ -24,7 +24,11 @@ export type FindingKind =
   | 'subclassLevel'
   | 'missingFeatures'
   | 'laterFeature'
-  | 'unknownClass';
+  | 'unknownClass'
+  /** An option not in the campaign's Player Character Content (ADR 0086, `contentCheck.ts`). */
+  | 'outsideContent'
+  /** A player's own option the GM's Library cannot read (ADR 0086). */
+  | 'uncheckedContent';
 
 /** The number on the sheet a finding is about, so the sheet can mark it. */
 export type FindingTarget =
@@ -454,8 +458,8 @@ export const MAX_APPROVALS = 200;
 const newest = (list: FindingApproval[]) => list.slice(-MAX_APPROVALS);
 
 /**
- * Approve automatically (ADR 0086): the outside findings with no answer yet, approved and marked
- * so. Answered ones keep their answer, so a GM's decline stands. Null when nothing changes.
+ * Approve automatically (ADR 0086): the findings outside the class rules with no answer yet,
+ * approved and marked so; never an option outside the setting. Answered ones keep their answer, so a GM's decline stands. Null when nothing changes.
  */
 export function autoApprove(
   findings: readonly Finding[],
@@ -463,7 +467,10 @@ export function autoApprove(
   at: string,
 ): FindingApproval[] | null {
   const answered = new Set((approvals ?? []).map((a) => a.id));
-  const fresh = findings.filter((f) => f.outside && !answered.has(f.id));
+  // What players build from is the setting's job: an option outside it waits for the GM.
+  const fresh = findings.filter(
+    (f) => f.outside && f.kind !== 'outsideContent' && !answered.has(f.id),
+  );
   if (!fresh.length) return null;
   return newest([
     ...(approvals ?? []),
