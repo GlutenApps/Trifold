@@ -49,10 +49,22 @@ export type CharacterEdition = z.infer<typeof CharacterEdition>;
  * record is gone (shared content after leaving a campaign, a removed file), and resolves again
  * when a record with the same kind and key comes back.
  */
+/**
+ * Where an option on a sheet came from (ADR 0086): the bundled SRD, what the GM shared, the
+ * player's own imported book, or homebrew; with the book's name where there is one. The rules
+ * check reads it for options outside a campaign's Player Character Content.
+ */
+export const SheetRefFrom = z.object({
+  origin: z.enum(['srd', 'shared', 'own', 'homebrew']),
+  book: z.string().max(200).optional(),
+});
+export type SheetRefFrom = z.infer<typeof SheetRefFrom>;
+
 export const SheetRef = z.object({
   kind: RecordKind,
   key: z.string().min(1),
   name: z.string().min(1),
+  from: SheetRefFrom.optional(),
 });
 export type SheetRef = z.infer<typeof SheetRef>;
 
@@ -123,6 +135,8 @@ export const SheetClass = z.object({
   name: z.string().max(80).default(''),
   ref: SheetRef.optional(),
   subclass: z.string().max(80).default(''),
+  /** The subclass's record, set where Level up picks it (ADR 0086), so a shared sheet names it. */
+  subclassRef: SheetRef.optional(),
   level: int.min(1).max(20).default(1),
 });
 export type SheetClass = z.infer<typeof SheetClass>;

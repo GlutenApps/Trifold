@@ -110,6 +110,7 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
         name: c.cls.name,
         ref: c.classRef,
         subclass: c.subclass?.option.name ?? '',
+        ...(c.subclass ? { subclassRef: c.subclass.ref } : {}),
         level: 1,
       },
     ],

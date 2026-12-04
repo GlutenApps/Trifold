@@ -230,6 +230,9 @@ function ClassCheckList({
               row(f, {
                 red: true,
                 ...(inCampaign ? {} : { keep: true }),
+                ...(inCampaign && !gm && f.kind === 'outsideContent'
+                  ? { note: 'waiting for your GM' }
+                  : {}),
                 actions: (
                   <>
                     {answer(f, 'approved')}
@@ -513,12 +516,18 @@ export function SheetView({
   contentFor,
   approvals,
   onAnswer,
+  sharedBy,
 }: {
   character: Character;
   /** The GM's answers to the rules check's findings (ADR 0086), for a campaign's character. */
   approvals?: readonly FindingAnswer[] | undefined;
   /** The GM's side (ADR 0086): Approve and Decline on each finding. */
   onAnswer?(finding: Finding, answer: 'approved' | 'declined'): void;
+  /**
+   * The player whose shared sheet this is, on the GM's side (ADR 0086): their own books and
+   * homebrew are not checked where the setting allows them.
+   */
+  sharedBy?: string;
   /**
    * The campaign whose Player Character Content the check reads (ADR 0086): the GM's campaign for
    * a player's shared sheet. Absent, the character's own (`useContentFor`).
@@ -543,7 +552,7 @@ export function SheetView({
   const ownCampaign = useContentFor(character);
   const forCampaign = contentFor === undefined ? ownCampaign : contentFor;
   const inCampaign = forCampaign !== null;
-  const findings = useClassCheck(character, forCampaign);
+  const findings = useClassCheck(character, forCampaign, sharedBy);
   const review = reviewFindings(findings, { kept: sheet?.kept, approvals, inCampaign });
   const outside = [...review.pending, ...review.declined];
   const keptFindings = review.kept;
@@ -1466,14 +1475,14 @@ export function SheetView({
               aria-label={
                 outside.length
                   ? `${outside.length} outside of class rules`
-                  : unchecked.length && !keptFindings.length
+                  : unchecked.length && !keptFindings.length && !review.approved.length
                     ? 'Class rules not checked'
                     : 'Class rules'
               }
               title={
                 outside.length
                   ? `${outside.length} outside of class rules`
-                  : unchecked.length && !keptFindings.length
+                  : unchecked.length && !keptFindings.length && !review.approved.length
                     ? 'Not checked against class rules'
                     : 'Class rules'
               }

@@ -393,13 +393,12 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   applyUses(features, c.cls.uses?.(level, abilities) ?? []);
   if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
 
-  const subclassName = c.subclass ? { subclass: c.subclass.option.name } : {};
+  const subclassName = c.subclass
+    ? { subclass: c.subclass.option.name, subclassRef: c.subclass.ref }
+    : {};
   const classes: Sheet['classes'] = row
     ? c.sheet.classes.map((r, i) => (i === rowIndex ? { ...r, level, ...subclassName } : r))
-    : [
-        ...c.sheet.classes,
-        { name: c.cls.name, ref, subclass: c.subclass?.option.name ?? '', level: 1 },
-      ];
+    : [...c.sheet.classes, { name: c.cls.name, ref, subclass: '', level: 1, ...subclassName }];
   const named = classes.filter((r) => normalizeKey(r.name));
 
   const sheet: Sheet = {

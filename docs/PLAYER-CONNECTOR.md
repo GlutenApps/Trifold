@@ -39,7 +39,7 @@ is a request the console applies, and the DM can see, change, release or take ba
   is compared in constant time.
 - **Every message is checked.** Client messages are parsed with Zod schemas in `hub.ts`; each
   intent is checked for ownership, field, range, locks and settings before it reaches the console.
-  Messages are capped at 16 KiB and 30 a second per browser; a shared sheet (`sheetShare`, ADR 0078) may be up to 256 KiB, at most one a second.
+  Messages are capped at 16 KiB and 30 a second per browser; a shared sheet (`sheetShare`, ADR 0078) or a homebrew record (`homebrewOffer`, ADR 0086) may be up to 256 KiB, each at most one a second.
 - **Releasing, reclaiming or disconnecting never changes creature data.**
 
 ## Server and addresses
@@ -167,6 +167,7 @@ a connection dot.
 | `roll {expression, for?, initiative?}` | A Table roll from a player's Trifold: the DM's Trifold makes it (ADR 0059). From a sheet (ADR 0075), `for` names it ("Stealth check"), and `initiative: {creatureKind, creatureId}` enters its total as that creature's initiative, checked like an `initiative` intent |
 | `sheetOffer {creatureId?, offer, label?}` | A player's Trifold offers its linked character's table numbers for the PC it holds (ADR 0071): checked like an intent, then held for the DM or accepted automatically. Without `creatureId`, a device holding nothing asks for a new PC from the sheet, which always waits for the DM (ADR 0072) |
 | `sheetShare {creatureId, character}` | A player's Trifold shares its linked character, without its private notes or builder choices, for the PC it holds (ADR 0078); null when unlinked. Only from the device holding that PC; kept on the PC card for the DM to read, never waiting for the DM and changing nothing else |
+| `homebrewOffer {record}` | Send to your GM (ADR 0086): one of a player's Trifold's homebrew records, never a creature, from a known device. Held in memory for the DM (at most 20; the same record sent again replaces the copy waiting) and listed in the status as `homebrewOffers`, to read on Shared sources; `table.answerHomebrew` takes it off. The console saves an accepted one as the DM's homebrew and shares it with the campaign |
 
 | Server sends | Meaning |
 | --- | --- |

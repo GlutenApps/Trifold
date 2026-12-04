@@ -55,7 +55,13 @@ import type {
   TableSnapshot,
   TableStatus,
 } from '@trifold/api';
-import { PlayerSheet, SheetUrl, TableNumbers, type PlayerDevice } from '@trifold/schema';
+import {
+  CompendiumRecord,
+  PlayerSheet,
+  SheetUrl,
+  TableNumbers,
+  type PlayerDevice,
+} from '@trifold/schema';
 import type { AppConfigStore } from '../appConfig';
 import type { IconResources } from '../icons';
 import type { LibrarySession } from '../library/session';
@@ -157,13 +163,22 @@ const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnion('type
       sheetUrl: SheetUrl.optional(),
     }),
   }),
-  // A sheet to read on the PC card (ADR 0078): the only message allowed past MESSAGE_BYTES.
+  // A sheet to read on the PC card (ADR 0078): allowed past MESSAGE_BYTES, like a homebrew offer.
   z.object({
     type: z.literal('sheetShare'),
     creatureId: z.string().min(1).max(64),
     character: PlayerSheet.nullable(),
   }),
+  // Send to your GM (ADR 0086): a player's homebrew record, checked as any record is.
+  z.object({ type: z.literal('homebrewOffer'), record: CompendiumRecord }),
 ]);
+
+/** The most homebrew offers held for the DM at once; the oldest go first. */
+const HOMEBREW_OFFERS_MAX = 20;
+/** A device sends homebrew at most this often; one sent sooner is dropped. */
+const HOMEBREW_OFFER_MS = 1000;
+/** Messages that may be larger than MESSAGE_BYTES, up to the socket's payload limit. */
+const LARGE_MESSAGES: ReadonlySet<unknown> = new Set(['sheetShare', 'homebrewOffer']);
 
 /** The most a message may hold (PLAYER-CONNECTOR.md), but for a shared sheet. */
 const MESSAGE_BYTES = 16 * 1024;
@@ -206,6 +221,16 @@ interface Client {
   window: { start: number; count: number };
   /** When this browser last shared a sheet (ADR 0078), for SHEET_SHARE_MS. */
   sheetSharedAt: number;
+  /** When this browser last sent homebrew (ADR 0086), for HOMEBREW_OFFER_MS. */
+  homebrewSentAt?: number;
+}
+
+/** A player's homebrew sent with Send to your GM (ADR 0086), held in memory for the DM. */
+interface HomebrewOffer {
+  requestId: string;
+  deviceId: string;
+  label: string;
+  record: CompendiumRecord;
 }
 
 /** A sheet update waiting for the DM (ADR 0071), held in memory only. */
@@ -296,6 +321,7 @@ export class TableHub {
   private broadcastTimer: NodeJS.Timeout | null = null;
   private approvals: ApprovalRequest[] = [];
   private sheetOffers: SheetOfferRequest[] = [];
+  private homebrewOffers: HomebrewOffer[] = [];
   /** New PCs accepted, waiting for the console to make their cards (ADR 0072). */
   private newPcs = new Map<string, SheetOfferRequest>();
   /** The DM's last answer for each PC this session, so a resent offer is answered at once. */
@@ -379,6 +405,11 @@ export class TableHub {
         offer: o.offer,
       })),
       sheets: this.players?.sheets ?? { autoAccept: false },
+      homebrewOffers: this.homebrewOffers.map((o) => ({
+        requestId: o.requestId,
+        label: o.label,
+        record: o.record,
+      })),
     };
   }
 
@@ -581,6 +612,7 @@ export class TableHub {
     this.players = null;
     this.approvals = [];
     this.sheetOffers = [];
+    this.homebrewOffers = [];
     this.sheetAnswers.clear();
     this.sheetShares.clear();
     this.newPcs.clear();
@@ -837,10 +869,10 @@ export class TableHub {
     } catch {
       return this.reject(client, 'bad message');
     }
-    // Only a shared sheet may be larger than an ordinary message (ADR 0078).
+    // Only a shared sheet (ADR 0078) or homebrew (ADR 0086) may be larger than a message.
     if (
       Buffer.byteLength(text) > MESSAGE_BYTES &&
-      (raw as { type?: unknown } | null)?.type !== 'sheetShare'
+      !LARGE_MESSAGES.has((raw as { type?: unknown } | null)?.type)
     ) {
       return this.reject(client, 'bad message');
     }
@@ -901,7 +933,51 @@ export class TableHub {
           : this.newPcOffer(client, msg.offer, msg.label ?? '');
       case 'sheetShare':
         return this.sheetShare(client, msg.creatureId, msg.character);
+      case 'homebrewOffer':
+        return this.homebrewOffer(client, msg.record);
     }
+  }
+
+  // ---------- Send to your GM (ADR 0086) ----------
+
+  /**
+   * A player's homebrew record, for the DM to read on Shared sources and accept or decline. Only
+   * from a known device, never a creature, at most once a second; sending the same record again
+   * replaces the copy waiting. Nothing is written until the DM accepts it, in the console.
+   */
+  private homebrewOffer(client: Client, record: CompendiumRecord): void {
+    if (!client.deviceId) return this.reject(client, 'Join the table to send your GM homebrew.');
+    if (record.kind === 'monster' || record.sourceId !== 'homebrew') {
+      return this.reject(client, 'Only homebrew records that aren’t creatures can be sent.');
+    }
+    const now = Date.now();
+    if (now - (client.homebrewSentAt ?? 0) < HOMEBREW_OFFER_MS) return;
+    client.homebrewSentAt = now;
+    const deviceId = client.deviceId;
+    this.homebrewOffers = [
+      ...this.homebrewOffers.filter((o) => !(o.deviceId === deviceId && o.record.id === record.id)),
+      {
+        requestId: ulid(),
+        deviceId,
+        label: this.device(client)?.label || 'A player',
+        record,
+      },
+    ].slice(-HOMEBREW_OFFERS_MAX);
+    this.opts.logger.info(`table server: homebrew ${record.kind} sent to the GM`);
+    this.emit();
+  }
+
+  /** The DM answered a homebrew offer; the console saved an accepted one already. */
+  async answerHomebrew(requestId: string, accept: boolean): Promise<TableStatus> {
+    const offer = this.homebrewOffers.find((o) => o.requestId === requestId);
+    this.homebrewOffers = this.homebrewOffers.filter((o) => o.requestId !== requestId);
+    if (offer) {
+      this.opts.logger.info(
+        `table server: homebrew ${offer.record.kind} ${accept ? 'accepted' : 'declined'}`,
+      );
+    }
+    this.emit();
+    return this.status();
   }
 
   /**

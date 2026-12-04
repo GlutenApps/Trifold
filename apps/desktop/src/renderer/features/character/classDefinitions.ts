@@ -25,6 +25,13 @@ export const SRD_IDS: ReadonlySet<string> = new Set(['srd-2024', 'srd-2014']);
 useSourcesStore.subscribe((now, before) => {
   if (now.sources !== before.sources) loaded.clear();
 });
+// A campaign's setting or sharing changed (the GM's own, or a joined one's as its table sent it).
+useCampaignStore.subscribe((now, before) => {
+  if (now.current?.campaign.settings !== before.current?.campaign.settings) loaded.clear();
+});
+useJoinedStore.subscribe((now, before) => {
+  if (now.joined !== before.joined) loaded.clear();
+});
 
 const isClass = (r: CompendiumRecord | null): r is ClassRecord => r?.kind === 'class';
 

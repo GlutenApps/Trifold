@@ -7,6 +7,7 @@ import {
   type ChoicePick,
 } from '@trifold/rules';
 import type { CharacterBuild, FeatRecord, ItemRecord, Sheet } from '@trifold/schema';
+import { refOf } from './options';
 
 /**
  * A class's choice features (ADR 0085): a select for each option to pick, in the builder's
@@ -28,7 +29,7 @@ export function choiceContext(
     feats: feats.map((f) => ({
       name: f.displayName,
       text: f.data.text,
-      ref: { kind: 'feat', key: f.key, name: f.displayName },
+      ref: refOf(f),
       fightingStyle: featCategory(f) === 'fightingStyle',
     })),
     weapons: [...items.values()].flatMap((r) => {

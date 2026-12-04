@@ -1,7 +1,12 @@
 import type { AreaOutline } from '../areaShapes';
 import type { TableRoll } from './rolls';
 import type { FogShapeLike } from '../fog';
-import type { CharacterContent, PlayerSheet, TableNumbers } from '@trifold/schema';
+import type {
+  CharacterContent,
+  CompendiumRecord,
+  PlayerSheet,
+  TableNumbers,
+} from '@trifold/schema';
 import type { FindingAnswer } from '../character/check';
 
 /**
@@ -459,7 +464,12 @@ export type ClientMessage =
    * The held PC's sheet from the player's linked character, for the GM to read on the PC card
    * (ADR 0078); null when the player unlinks it. It changes nothing on the card.
    */
-  | { type: 'sheetShare'; creatureId: string; character: PlayerSheet | null };
+  | { type: 'sheetShare'; creatureId: string; character: PlayerSheet | null }
+  /**
+   * Send to your GM (ADR 0086): one of the player's homebrew records, for the GM to read on
+   * Shared sources and accept as their own homebrew or decline. Never a creature.
+   */
+  | { type: 'homebrewOffer'; record: CompendiumRecord };
 
 /** What main hands the console to do about summons. */
 export type TableSummonEvent =
