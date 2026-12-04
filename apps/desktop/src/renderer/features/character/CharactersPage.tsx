@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { CampaignSummary, JoinedSummary } from '@trifold/api';
-import { tableNumbers } from '@trifold/rules';
+import { libraryUrl, type CampaignSummary, type JoinedSummary } from '@trifold/api';
+import { openedAgo, tableNumbers } from '@trifold/rules';
 import type { Character } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { Icon } from '../shell/icons';
-import { CharacterEditor } from './CharacterEditor';
+import { CardPicture, LibraryCard } from '../library/LibraryCard';
+import { CharacterEditor, DeleteCharacterConfirm } from './CharacterEditor';
 import { GuidedBuilder } from './builder/GuidedBuilder';
 import { GuidedBuilder2014 } from './builder/GuidedBuilder2014';
 import { PdfImport } from './PdfImport';
@@ -294,7 +295,14 @@ export function CharactersPage() {
   const cancelBuilding = useCharacterStore((s) => s.cancelBuilding);
   const createBuilt = useCharacterStore((s) => s.createBuilt);
   const createImported = useCharacterStore((s) => s.createImported);
+  const exportFile = useCharacterStore((s) => s.exportFile);
+  const duplicate = useCharacterStore((s) => s.duplicate);
+  const remove = useCharacterStore((s) => s.remove);
+  const setPortrait = useCharacterStore((s) => s.setPortrait);
   const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  /** Where the last export from a card went, by character. */
+  const [exported, setExported] = useState<{ id: string; path: string } | null>(null);
 
   useEffect(() => {
     void load();
@@ -353,34 +361,105 @@ export function CharactersPage() {
           </button>
         </div>
       )}
-      <p className="muted">
-        Your characters, for every campaign you join. A character is yours: the GM gets only the
-        numbers the table needs, and only when you offer them.
-      </p>
       {adding && <NewCharacterPanel onClose={() => setAdding(false)} />}
       {loaded && characters.length === 0 && !adding && (
         <p className="muted">No characters yet. Press New character to make one.</p>
       )}
-      <ul className="character-list" aria-label="Characters">
-        {characters.map((c) => (
-          <li key={c.id} className="character-row" data-testid="character-row">
-            <button
-              type="button"
-              className="character-open"
-              aria-label={`Open ${c.name}`}
-              onClick={() => open(c.id)}
-            >
-              <Icon name="person" size={15} />
-              <span className="grow">
-                <strong>{c.name}</strong>
-                <span className="muted small"> · {characterLine(c)}</span>
-              </span>
-              <span className="badge">{c.kind === 'external' ? 'External' : 'Trifold'}</span>
-              <span className="badge">{c.edition === '2014' ? 'Legacy' : '2024'}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {characters.length > 0 && (
+        <div className="campaign-grid" role="list" aria-label="Characters">
+          {characters.map((c) => (
+            <div key={c.id} role="listitem" className="character-row" data-testid="character-row">
+              <LibraryCard
+                name={c.name}
+                when={`updated ${openedAgo(c.updatedAt)}`}
+                detail={
+                  <>
+                    <span>{characterLine(c)}</span>
+                    <span className="badge">{c.kind === 'external' ? 'External' : 'Trifold'}</span>
+                    <span className="badge">{c.edition === '2014' ? 'Legacy' : '2024'}</span>
+                  </>
+                }
+                picture={
+                  <CardPicture
+                    name={c.name}
+                    src={c.portrait ? libraryUrl(c.portrait) : null}
+                    glyph="person"
+                    onChoose={() => void setPortrait(c.id)}
+                    onRemove={() => void setPortrait(c.id, true)}
+                  />
+                }
+                actions={
+                  <button
+                    type="button"
+                    className="btn primary"
+                    aria-label={`Open ${c.name}`}
+                    onClick={() => open(c.id)}
+                  >
+                    Open
+                  </button>
+                }
+                tools={
+                  <>
+                    <button
+                      type="button"
+                      className="chrome-btn"
+                      title="Export: save a copy as a file"
+                      aria-label={`Export ${c.name}…`}
+                      onClick={() =>
+                        void exportFile(c.id).then(
+                          (path) => path && setExported({ id: c.id, path }),
+                        )
+                      }
+                    >
+                      <Icon name="export" />
+                    </button>
+                    <button
+                      type="button"
+                      className="chrome-btn"
+                      title="Duplicate: a copy in this Library"
+                      aria-label={`Duplicate ${c.name}`}
+                      onClick={() => void duplicate(c.id)}
+                    >
+                      <Icon name="duplicate" />
+                    </button>
+                    {deleting !== c.id && (
+                      <button
+                        type="button"
+                        className="chrome-btn danger"
+                        title="Delete character…"
+                        aria-label={`Delete ${c.name}…`}
+                        onClick={() => setDeleting(c.id)}
+                      >
+                        <Icon name="trash" />
+                      </button>
+                    )}
+                  </>
+                }
+              >
+                {exported?.id === c.id && (
+                  <p className="muted small" role="status" data-testid="character-exported">
+                    Saved a copy to {exported.path}.
+                  </p>
+                )}
+                {deleting === c.id && (
+                  <DeleteCharacterConfirm
+                    character={c}
+                    onDelete={() => {
+                      setDeleting(null);
+                      void remove(c.id);
+                    }}
+                    onCancel={() => setDeleting(null)}
+                  />
+                )}
+              </LibraryCard>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="muted small">
+        Your characters, for every campaign you join. A character is yours: the GM gets only the
+        numbers the table needs, and only when you offer them.
+      </p>
     </section>
   );
 }

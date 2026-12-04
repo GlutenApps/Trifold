@@ -75,6 +75,10 @@ interface CharacterState {
   makeTrifold(id: string): void;
   remove(id: string): Promise<void>;
   exportFile(id: string): Promise<string | null>;
+  /** A copy of a character, added to the list (not opened). */
+  duplicate(id: string): Promise<Character | null>;
+  /** Asks for a picture for a character, or takes it off with `remove`. */
+  setPortrait(id: string, remove?: boolean): Promise<void>;
   importFile(): Promise<Character | null>;
   clearError(): void;
 }
@@ -243,6 +247,41 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
       } catch (err) {
         set({ error: errorMessage(err) });
         return null;
+      }
+    },
+
+    async duplicate(id) {
+      await get().flush(id);
+      try {
+        const copy = await window.trifold.characters.duplicate(id);
+        set((s) => ({
+          characters: [...s.characters, copy].sort((a, b) => a.name.localeCompare(b.name)),
+        }));
+        return copy;
+      } catch (err) {
+        set({ error: errorMessage(err) });
+        return null;
+      }
+    },
+
+    async setPortrait(id, remove = false) {
+      if (remove) {
+        // Taken off the character, not set to undefined: the save then deletes the file.
+        set((s) => ({
+          characters: s.characters.map((c) => {
+            if (c.id !== id) return c;
+            const { portrait: _gone, ...rest } = c;
+            return rest;
+          }),
+        }));
+        get().change(id, {});
+        return;
+      }
+      try {
+        const portrait = await window.trifold.characters.choosePortrait();
+        if (portrait) get().change(id, { portrait });
+      } catch (err) {
+        set({ error: errorMessage(err) });
       }
     },
 

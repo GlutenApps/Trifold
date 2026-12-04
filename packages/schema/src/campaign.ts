@@ -136,6 +136,8 @@ export const Campaign = z.object({
   enabledSourceIds: z.array(z.string()).nullable().default(null),
   settings: CampaignSettings.prefault({}),
   activeAdventureId: z.string().nullable().default(null),
+  /** The campaign's picture on its Library card: a campaign-relative PNG in `tokens/`. */
+  cover: z.string().optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

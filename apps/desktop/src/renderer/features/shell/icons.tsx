@@ -43,6 +43,8 @@ export type IconName =
   | 'plus'
   | 'undo'
   | 'send'
+  | 'export'
+  | 'duplicate'
   | 'library'
   | 'collapse'
   | 'expand'
@@ -169,6 +171,10 @@ const PATHS: Record<IconName, string> = {
   minus: 'M5 12h14',
   undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-2',
   send: 'M5 12h14M13 6l6 6-6 6',
+  // An arrow rising out of a tray: Export, a copy leaving as a file (campaigns and characters).
+  export: 'M12 15V4M7.5 8.5L12 4l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+  // Two squares, one over the other: Duplicate, a copy kept beside the original.
+  duplicate: 'M9 9h11v11H9zM15 9V4H4v11h5',
   library: 'M4 4h4v16H4zM10 4h4v16h-4zM16 6l4-1 3 15-4 1z',
   collapse: 'M9 6l6 6-6 6M20 4v16',
   expand: 'M15 6l-6 6 6 6M4 4v16',

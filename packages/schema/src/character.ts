@@ -438,6 +438,12 @@ export const Character = z.object({
    */
   forms: z.array(SheetRef).max(100).optional(),
   /**
+   * The character's picture on its Library card and in its editor: a Library-relative PNG under
+   * `characters/portraits/`, fitted to 512 px. An exported character file carries it inline as a
+   * `data:image/png;base64,` URL, written back to a file when it is imported.
+   */
+  portrait: z.string().max(4_000_000).optional(),
+  /**
    * The campaign the character was built for (ADR 0086), the GM's own or a joined one: its Player
    * Character Content is what the builder, Level up and the rules check read. Absent for a
    * character built for no campaign, which reads the whole Library.
@@ -455,8 +461,8 @@ export type Character = z.infer<typeof Character>;
 
 /**
  * A player's character as their Trifold shares it with the GM's (ADR 0078), to read on the PC
- * card: everything the sheet shows. The private notes and the builder's choices stay with the
- * player.
+ * card: everything the sheet shows. The private notes, the builder's choices and the picture (a
+ * file in the player's own Library) stay with the player.
  */
-export const PlayerSheet = Character.omit({ notes: true, build: true });
+export const PlayerSheet = Character.omit({ notes: true, build: true, portrait: true });
 export type PlayerSheet = z.infer<typeof PlayerSheet>;

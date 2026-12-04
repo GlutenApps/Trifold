@@ -5,6 +5,7 @@ import { ulid } from 'ulid';
 import type { TrifoldApi } from '@trifold/api';
 import { linkSheetRecords, readPdfSheet, type PdfSheetProblem } from '@trifold/importers';
 import { CHARACTER_SCHEMA_VERSION, Character, migrate, nowIso } from '@trifold/schema';
+import { chooseImage, fitArt } from './art';
 import type { LibraryStore } from './library/LibraryStore';
 import type { LibrarySession } from './library/session';
 import type { Logger } from './log';
@@ -16,6 +17,12 @@ import { PdfLockedError, readPdfFields } from './pdfFields';
  * exported as a file of its own and imported into another Library.
  */
 const DIR = 'characters';
+/** Characters' pictures (fitted PNGs), one file each; never shared between two characters. */
+const PORTRAITS = `${DIR}/portraits`;
+/** A picture this repository wrote, and so may delete or copy. */
+const PORTRAIT = /^characters\/portraits\/[0-9A-Z]{26}\.png$/;
+/** How an exported file carries its picture. */
+const PNG_DATA = 'data:image/png;base64,';
 
 /** Larger than any character sheet; the 25-page extended sheet is a few megabytes. */
 const MAX_PDF_BYTES = 50 * 1024 * 1024;
@@ -67,14 +74,79 @@ export class CharactersRepository {
       name: input.name.trim() || 'Unnamed character',
       updatedAt: nowIso(),
     });
+    if (character.portrait && !PORTRAIT.test(character.portrait)) {
+      throw new Error('A character’s picture must be one Trifold saved in this Library.');
+    }
+    const before = await this.read(character.id);
     await mkdir(this.store.resolvePath(DIR), { recursive: true });
     await this.store.writeJson(`${DIR}/${character.id}.json`, character);
+    // A picture replaced or taken off: its file goes.
+    if (before?.portrait && before.portrait !== character.portrait) {
+      await this.dropPortrait(before.portrait);
+    }
     return character;
   }
 
   async remove(id: string): Promise<void> {
     Character.shape.id.parse(id);
+    const before = await this.read(id);
     await rm(this.store.resolvePath(`${DIR}/${id}.json`), { force: true });
+    if (before?.portrait) await this.dropPortrait(before.portrait);
+  }
+
+  /** One character's file, or null when there is none or it cannot be read. */
+  private async read(id: string): Promise<Character | null> {
+    try {
+      return await this.store.readJson(`${DIR}/${id}.json`, Character, 'character');
+    } catch {
+      return null;
+    }
+  }
+
+  private async dropPortrait(path: string): Promise<void> {
+    if (PORTRAIT.test(path)) await this.store.removeFile(path);
+  }
+
+  /** Writes a picture (a fitted PNG) as a new file; resolves to its Library path. */
+  async writePortrait(png: Uint8Array): Promise<string> {
+    const path = `${PORTRAITS}/${ulid()}.png`;
+    await this.store.writeBytes(path, png);
+    return path;
+  }
+
+  /** A copy with a new id and its own copy of the picture, linked to no campaign. */
+  async duplicate(id: string): Promise<Character> {
+    const original = await this.read(id);
+    if (!original) throw new Error('That character is no longer in the Library.');
+    const at = nowIso();
+    const { portrait, ...rest } = original;
+    let copied: string | null = null;
+    if (portrait && PORTRAIT.test(portrait)) {
+      copied = `${PORTRAITS}/${ulid()}.png`;
+      if (!(await this.store.copyFile(portrait, copied))) copied = null;
+    }
+    return this.save({
+      ...rest,
+      id: ulid(),
+      name: `${original.name} (copy)`.slice(0, 80),
+      ...(copied ? { portrait: copied } : {}),
+      createdAt: at,
+      updatedAt: at,
+    });
+  }
+
+  /** The character as an exported file holds it: its picture inline, as a PNG data URL. */
+  async exported(id: string): Promise<Character> {
+    const character = await this.read(id);
+    if (!character) throw new Error('That character is no longer in the Library.');
+    const { portrait, ...rest } = character;
+    if (!portrait || !PORTRAIT.test(portrait)) return rest;
+    try {
+      const png = await readFile(this.store.resolvePath(portrait));
+      return { ...rest, portrait: `${PNG_DATA}${png.toString('base64')}` };
+    } catch {
+      return rest;
+    }
   }
 
   /**
@@ -90,8 +162,19 @@ export class CharactersRepository {
     }
     const parsed = Character.safeParse(migrate('character', doc));
     if (!parsed.success) throw new Error('This file is not a Trifold character.');
-    const taken = (await this.list()).some((c) => c.id === parsed.data.id);
-    return this.save(taken ? { ...parsed.data, id: ulid(), createdAt: nowIso() } : parsed.data);
+    const { portrait, ...data } = parsed.data;
+    // The picture comes inline; a path from another Library means nothing here.
+    let picture: string | null = null;
+    if (portrait?.startsWith(PNG_DATA)) {
+      const png = Buffer.from(portrait.slice(PNG_DATA.length), 'base64');
+      if (png.length) picture = await this.writePortrait(png);
+    }
+    const taken = (await this.list()).some((c) => c.id === data.id);
+    return this.save({
+      ...data,
+      ...(taken ? { id: ulid(), createdAt: nowIso() } : {}),
+      ...(picture ? { portrait: picture } : {}),
+    });
   }
 }
 
@@ -119,8 +202,7 @@ export function createCharactersApi(
         await repo().remove(id);
       },
       async exportFile(id) {
-        const character = await repo().get(id);
-        if (!character) throw new Error('That character is no longer in the Library.');
+        const character = await repo().exported(id);
         const result = await dialog.showSaveDialog({
           title: 'Export character',
           defaultPath: `${character.name.replace(/[\\/:*?"<>|]/g, '')}.trifold-character.json`,
@@ -131,6 +213,16 @@ export function createCharactersApi(
         await writeFile(result.filePath, `${JSON.stringify(character, null, 2)}\n`, 'utf8');
         logger.info(`character ${id} exported`);
         return result.filePath;
+      },
+      async duplicate(id) {
+        const copy = await repo().duplicate(id);
+        logger.info(`character ${id} duplicated as ${copy.id}`);
+        return copy;
+      },
+      async choosePortrait(file) {
+        const source = file ?? (await chooseImage('Choose a picture for the character'));
+        if (!source) return null;
+        return repo().writePortrait(fitArt(source));
       },
       async importFile() {
         const result = await dialog.showOpenDialog({

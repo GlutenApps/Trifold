@@ -16,6 +16,8 @@ import type { LibrarySession } from './library/session';
 export const ART_EDGE = 512;
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
 const IMAGE = new Set(IMAGE_EXTENSIONS.map((e) => `.${e}`));
+/** A campaign cover this API wrote, and so may delete: never a token or portrait. */
+const COVER = /^tokens\/cover-[0-9A-Z]{26}\.png$/;
 /** Keys are normalised names (lowercase words); nothing else reaches a file name. */
 const KEY = /^[a-z0-9][a-z0-9 '-]*$/;
 
@@ -41,7 +43,7 @@ export function fitArt(file: string): Buffer {
 
 export const creatureArtPath = (kind: RecordKind, key: string) => `art/${kind}/${key}.png`;
 
-async function chooseImage(title: string): Promise<string | null> {
+export async function chooseImage(title: string): Promise<string | null> {
   const result = await dialog.showOpenDialog({
     title,
     properties: ['openFile'],
@@ -149,6 +151,34 @@ export function createArtApi(session: LibrarySession): Pick<TrifoldApi, 'art'> {
 
       async removeCharacter(campaignId, kind, id) {
         await campaigns().setPortrait(campaignId, kind, id, null);
+      },
+
+      // A campaign's card picture: a new file each time, the one it replaces deleted.
+      async setCampaignCover(campaignId, file) {
+        const source = file ?? (await chooseImage('Choose a picture for the campaign'));
+        if (!source) return null;
+        const path = `tokens/cover-${ulid()}.png`;
+        const repo = campaigns();
+        const slug = await repo.slugFor(campaignId);
+        await store().writeBytes(await repo.campaignDir(campaignId, path), fitArt(source));
+        let old: string | undefined;
+        await repo.updateCampaignOf(slug, (c) => {
+          old = c.cover;
+          return { cover: path };
+        });
+        if (old && COVER.test(old)) await store().removeFile(`campaigns/${slug}/${old}`);
+        return path;
+      },
+
+      async removeCampaignCover(campaignId) {
+        const repo = campaigns();
+        const slug = await repo.slugFor(campaignId);
+        let old: string | undefined;
+        await repo.updateCampaignOf(slug, (c) => {
+          old = c.cover;
+          return { cover: undefined };
+        });
+        if (old && COVER.test(old)) await store().removeFile(`campaigns/${slug}/${old}`);
       },
 
       async chooseFolder() {

@@ -1249,6 +1249,125 @@ body.resizing {
   border-color: var(--accent);
 }
 
+/* A Library card (Campaigns, Playing, Characters): the square picture, then the name's line, a
+   detail line and the actions row, pinned to the picture's foot. */
+.library-card-main {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.library-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.library-card-head {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+
+.library-card-head .campaign-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-card-when {
+  flex-shrink: 0;
+}
+
+.library-card-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.library-card-actions {
+  margin: auto 0 0;
+  padding-top: 8px;
+}
+
+/* The picture: square, borderless, rounded; the item's glyph on a soft fill until one is set. */
+.card-picture {
+  position: relative;
+  flex: none;
+  width: 88px;
+  height: 88px;
+}
+
+.card-picture > img,
+.card-picture > svg,
+.card-picture-pick {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+}
+
+.card-picture > svg {
+  padding: 29px;
+  background: var(--bg-active);
+  color: var(--text-muted);
+}
+
+.card-picture img {
+  display: block;
+  object-fit: cover;
+}
+
+.card-picture-pick {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--bg-active);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.card-picture-pick img {
+  width: 100%;
+  height: 100%;
+}
+
+.card-picture-pick:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.card-picture-pick:hover img {
+  opacity: 0.85;
+}
+
+.card-picture-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Remove sits in the picture's corner, quiet until the picture is hovered or focused. Scoped
+   under .card-picture so .chrome-btn's reset, later in this file, does not undo it. */
+.card-picture .card-picture-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--bg-panel);
+  opacity: 0;
+}
+
+.card-picture:hover .card-picture-remove,
+.card-picture:focus-within .card-picture-remove {
+  opacity: 1;
+}
+
 /* Export and import panels (ADR 0015): inline under their card or header, never a dialog. */
 .campaign-panel {
   margin-top: 8px;
@@ -2998,34 +3117,6 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 .character-kind > span {
   display: grid;
   gap: 2px;
-}
-
-.character-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.character-open {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: var(--control-h);
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg-panel);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-
-.character-open:hover,
-.character-open:focus-visible {
-  background: var(--bg-hover);
 }
 
 .character-head {

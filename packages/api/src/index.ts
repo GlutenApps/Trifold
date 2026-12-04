@@ -865,6 +865,8 @@ export interface CampaignSummary {
   encounterCount: number;
   /** Its rules (ADR 0086: the builder's for a character built for it). */
   preferredEdition?: '2024' | '2014';
+  /** Its picture on the Library card: a campaign-relative path, for `mediaUrl`. */
+  cover?: string;
 }
 
 /** Everything the console needs when a campaign is open. */
@@ -1438,8 +1440,22 @@ export interface TrifoldApi {
     /** Writes the character; `updatedAt` is set. Resolves to what was written. */
     save(character: Character): Promise<Character>;
     remove(characterId: string): Promise<void>;
-    /** Saves a copy as a JSON file the player picks; null when cancelled. Resolves to its path. */
+    /**
+     * Saves a copy as a JSON file the player picks, its picture carried inside; null when
+     * cancelled. Resolves to its path.
+     */
     exportFile(characterId: string): Promise<string | null>;
+    /**
+     * A copy of a character in this Library: a new id, "<name> (copy)", its own copy of the
+     * picture, and no campaign links (a joined campaign links the original).
+     */
+    duplicate(characterId: string): Promise<Character>;
+    /**
+     * Asks for an image, fits it to 512 px and writes it under `characters/portraits/`; resolves
+     * to its Library path for the character's `portrait`, or null when cancelled. Saving the
+     * character with another picture, or none, deletes the old file.
+     */
+    choosePortrait(file?: string): Promise<string | null>;
     /**
      * Reads a character JSON file the player picks into the Library, as a new character when
      * its id is taken; null when cancelled. Throws on a file that is not a character.
@@ -1625,6 +1641,9 @@ export interface TrifoldApi {
       file?: string,
     ): Promise<string | null>;
     removeCharacter(campaignId: string, kind: 'pc' | 'npc', id: string): Promise<void>;
+    /** A campaign's picture on its Library card, open or not; resolves to its path. */
+    setCampaignCover(campaignId: string, file?: string): Promise<string | null>;
+    removeCampaignCover(campaignId: string): Promise<void>;
     /** Asks for a folder and lists the images in it (and its subfolders); null when cancelled. */
     chooseFolder(): Promise<ArtFolderFile[] | null>;
   };
@@ -1792,7 +1811,16 @@ export const API_METHODS = {
   ],
   notes: ['save', 'remove', 'move', 'capture'],
   noteTemplates: ['list', 'save', 'remove'],
-  characters: ['list', 'save', 'remove', 'exportFile', 'importFile', 'readPdf'],
+  characters: [
+    'list',
+    'save',
+    'remove',
+    'exportFile',
+    'duplicate',
+    'choosePortrait',
+    'importFile',
+    'readPdf',
+  ],
   npcs: ['save', 'remove', 'copyFrom', 'fromRecord'],
   scenes: ['save', 'remove', 'importImage'],
   counters: ['save', 'remove', 'move'],
@@ -1833,6 +1861,8 @@ export const API_METHODS = {
     'setToken',
     'setCharacter',
     'removeCharacter',
+    'setCampaignCover',
+    'removeCampaignCover',
     'chooseFolder',
   ],
   icons: ['tables', 'available', 'credits', 'reportMiss'],

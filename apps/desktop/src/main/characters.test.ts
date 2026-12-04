@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,5 +73,67 @@ describe('CharactersRepository (ADR 0068)', () => {
     expect((await repo.list()).map((c) => c.name)).toEqual(['Aria', 'Aria again']);
     await expect(repo.adopt('not json')).rejects.toThrow('not a Trifold character');
     await expect(repo.adopt('{"schemaVersion":1}')).rejects.toThrow('not a Trifold character');
+  });
+});
+
+describe('a character’s picture and Duplicate', () => {
+  const PNG = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const exists = (path: string) =>
+    access(join(dir, 'Library', path)).then(
+      () => true,
+      () => false,
+    );
+
+  it('keeps one picture file per character: replaced, taken off or deleted, the old one goes', async () => {
+    const first = await repo.writePortrait(PNG);
+    expect(first).toMatch(/^characters\/portraits\/[0-9A-Z]{26}\.png$/);
+    await repo.save(aria({ portrait: first }));
+    const second = await repo.writePortrait(PNG);
+    await repo.save(aria({ portrait: second }));
+    expect(await exists(first)).toBe(false);
+    expect(await exists(second)).toBe(true);
+    await repo.save(aria());
+    expect(await exists(second)).toBe(false);
+    const third = await repo.writePortrait(PNG);
+    await repo.save(aria({ portrait: third }));
+    await repo.remove('C1');
+    expect(await exists(third)).toBe(false);
+    // Only a picture Trifold saved here.
+    await expect(repo.save(aria({ portrait: 'campaigns/x/tokens/a.png' }))).rejects.toThrow(
+      'picture',
+    );
+  });
+
+  it('duplicates a character with a new id, “(copy)”, its own picture and no campaign', async () => {
+    const portrait = await repo.writePortrait(PNG);
+    await repo.save(
+      aria({ portrait, builtFor: { campaignId: 'CAMP1', name: 'Greyford' }, notes: 'Mine.' }),
+    );
+    const copy = await repo.duplicate('C1');
+    expect(copy.id).not.toBe('C1');
+    expect(copy.name).toBe('Aria (copy)');
+    expect(copy.notes).toBe('Mine.');
+    // Built for the same campaign: what it may be built from goes with it.
+    expect(copy.builtFor).toEqual({ campaignId: 'CAMP1', name: 'Greyford' });
+    expect(copy.portrait).toBeDefined();
+    expect(copy.portrait).not.toBe(portrait);
+    expect(await readFile(join(dir, 'Library', copy.portrait!))).toEqual(Buffer.from(PNG));
+    // Deleting the copy leaves the original's picture.
+    await repo.remove(copy.id);
+    expect(await exists(portrait)).toBe(true);
+    await expect(repo.duplicate('nobody')).rejects.toThrow('no longer in the Library');
+  });
+
+  it('carries the picture inside an exported file, and writes it back on import', async () => {
+    await repo.save(aria({ portrait: await repo.writePortrait(PNG) }));
+    const file = await repo.exported('C1');
+    expect(file.portrait).toBe(`data:image/png;base64,${Buffer.from(PNG).toString('base64')}`);
+    const imported = await repo.adopt(JSON.stringify(file));
+    expect(imported.id).not.toBe('C1');
+    expect(imported.portrait).toMatch(/^characters\/portraits\//);
+    expect(await readFile(join(dir, 'Library', imported.portrait!))).toEqual(Buffer.from(PNG));
+    // A path from another Library is dropped, not kept dangling.
+    const stray = await repo.adopt(JSON.stringify(aria({ id: 'C9', portrait: 'tokens/x.png' })));
+    expect(stray.portrait).toBeUndefined();
   });
 });

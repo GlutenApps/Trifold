@@ -83,6 +83,8 @@ interface CampaignState {
   /** Replace one encounter in the bundle without a round trip (after autosaves). */
   putEncounter(encounter: Encounter): void;
   clearError(): void;
+  /** A campaign's picture on its Library card: asks for an image (null to take it off). */
+  setCover(campaignId: string, remove?: boolean): Promise<void>;
 }
 
 export const useCampaignStore = create<CampaignState>((set, get) => {
@@ -420,6 +422,23 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
 
     clearError() {
       set({ error: null });
+    },
+
+    async setCover(campaignId, remove = false) {
+      await guard(async () => {
+        let cover: string | null = null;
+        if (remove) await window.trifold.art.removeCampaignCover(campaignId);
+        else {
+          cover = await window.trifold.art.setCampaignCover(campaignId);
+          if (!cover) return;
+        }
+        const current = get().current;
+        if (current?.campaign.id === campaignId) {
+          const { cover: _old, ...campaign } = current.campaign;
+          set({ current: { ...current, campaign: cover ? { ...campaign, cover } : campaign } });
+        }
+        await refreshList();
+      });
     },
   };
 });
