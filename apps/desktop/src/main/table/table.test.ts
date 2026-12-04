@@ -256,6 +256,38 @@ describe('listenOnFirstFreePort', () => {
     await expect(listenOnFirstFreePort([v6], [80], fakeBind({}))).rejects.toThrow(/Wi-Fi/);
   });
 
+  it('skips an IPv4 address the machine cannot listen on, on every port, keeping the port', async () => {
+    // As after a restart: the adapter lists an address it will not bind yet (EADDRNOTAVAIL).
+    const unusable =
+      (bad: string, busy: Record<number, string> = {}) =>
+      (host: string, port: number) => {
+        if (host === bad) {
+          return Promise.reject(
+            Object.assign(new Error('EADDRNOTAVAIL'), { code: 'EADDRNOTAVAIL' }),
+          );
+        }
+        const code = busy[port];
+        if (code) return Promise.reject(Object.assign(new Error(code), { code }));
+        return Promise.resolve({ host, close: () => Promise.resolve() });
+      };
+    const r = await listenOnFirstFreePort([wifi, hyperV, v6], [80, 8130], unusable(wifi.host));
+    expect(r.port).toBe(80);
+    expect(r.listeners.map((l) => l.host)).toEqual([hyperV.host, v6.host]);
+    expect(r.skipped).toEqual([wifi.host]);
+    // A busy port still moves on, and the unusable address stays skipped.
+    const moved = await listenOnFirstFreePort(
+      [wifi, hyperV],
+      [80, 8130],
+      unusable(wifi.host, { 80: 'EADDRINUSE' }),
+    );
+    expect(moved.port).toBe(8130);
+    expect(moved.skipped).toEqual([wifi.host]);
+    // No usable IPv4 address at all: said plainly, not as a port problem.
+    await expect(
+      listenOnFirstFreePort([wifi, v6], [80, 8130], unusable(wifi.host)),
+    ).rejects.toThrow(/cannot listen on its network address right now \(192\.168/);
+  });
+
   it('skips an IPv6 address that will not bind', async () => {
     const r = await listenOnFirstFreePort([wifi, v6], [80], fakeBind({ [-1]: 'x' }));
     expect(r.skipped).toEqual([v6.host]);
