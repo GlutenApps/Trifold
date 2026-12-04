@@ -1353,6 +1353,16 @@ body.resizing {
   outline-offset: 2px;
 }
 
+/* Beside a name in a sheet's header: smaller, the same shape. */
+.card-picture.head {
+  width: 56px;
+  height: 56px;
+}
+
+.card-picture.head > svg {
+  padding: 17px;
+}
+
 /* Remove sits in the picture's corner, quiet until the picture is hovered or focused. Scoped
    under .card-picture so .chrome-btn's reset, later in this file, does not undo it. */
 .card-picture .card-picture-remove {
@@ -1361,6 +1371,11 @@ body.resizing {
   right: 4px;
   background: var(--bg-panel);
   opacity: 0;
+}
+
+.card-picture.head .card-picture-remove {
+  top: 2px;
+  right: 2px;
 }
 
 .card-picture:hover .card-picture-remove,
@@ -3347,6 +3362,14 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   min-width: min(240px, 100%);
 }
 
+/* An External character's picture, name and rules, as a Trifold sheet's header has them. */
+.character-id-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
 .character-body {
   display: grid;
   gap: 16px;
@@ -5041,6 +5064,25 @@ input[type='text'].title-field {
   display: grid;
   gap: 8px;
   padding-top: 16px;
+}
+
+/* With a picture: it spans the name row and Who they are; what opens under them is full width. */
+.ed-head.has-picture {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.ed-head.has-picture > .card-picture {
+  grid-row: 1 / span 2;
+}
+
+.ed-head.has-picture > .ed-namerow,
+.ed-head.has-picture > .ed-summary {
+  grid-column: 2;
+}
+
+.ed-head.has-picture > :not(.card-picture, .ed-namerow, .ed-summary) {
+  grid-column: 1 / -1;
 }
 
 .ed-namerow {

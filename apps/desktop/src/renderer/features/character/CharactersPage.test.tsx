@@ -68,6 +68,38 @@ describe('CharactersPage (ADR 0068)', () => {
     expect(container.querySelector('.card-picture img')).toBeNull();
   });
 
+  it('shows the picture in the character’s header too, and changes it there', async () => {
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([
+      external(),
+      external({ id: 'C2', name: 'Bren', kind: 'trifold', sheet: blankSheet() }),
+    ]);
+    const user = userEvent.setup();
+    const { container } = render(<CharactersPage />);
+    // An External character: the picture leads the name and rules.
+    await user.click(await screen.findByRole('button', { name: 'Open Aria' }));
+    await user.click(screen.getByRole('button', { name: 'Add a picture of Aria' }));
+    await waitFor(() =>
+      expect(container.querySelector('.character-id-row .card-picture.head img')).toHaveAttribute(
+        'src',
+        'trifold-media://library/characters/portraits/01J0000000000000000000PICT.png',
+      ),
+    );
+    // Back on the card, the same picture.
+    await user.click(screen.getByRole('button', { name: 'Back to characters' }));
+    expect(screen.getByRole('button', { name: 'Change the picture of Aria' })).toBeInTheDocument();
+    // A Trifold character: in the sheet's header, editing (a blank sheet) and reading.
+    await user.click(screen.getByRole('button', { name: 'Open Bren' }));
+    const editor = within(screen.getByTestId('sheet-editor'));
+    expect(editor.getByRole('button', { name: 'Add a picture of Bren' })).toBeInTheDocument();
+    await user.click(editor.getByRole('button', { name: 'Done' }));
+    const view = within(await screen.findByTestId('sheet-view'));
+    await user.click(view.getByRole('button', { name: 'Add a picture of Bren' }));
+    await waitFor(() =>
+      expect(lastSaved()).toMatchObject({ id: 'C2', portrait: expect.any(String) }),
+    );
+    expect(view.getByRole('button', { name: 'Change the picture of Bren' })).toBeInTheDocument();
+  });
+
   it('duplicates a character from its card, and deletes one after DELETE', async () => {
     const user = userEvent.setup();
     vi.mocked(window.trifold.characters.duplicate).mockResolvedValueOnce(

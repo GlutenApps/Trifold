@@ -255,7 +255,16 @@ function ByHandField({
   );
 }
 
-export function SheetEditor({ character, onDone }: { character: Character; onDone(): void }) {
+export function SheetEditor({
+  character,
+  onDone,
+  picture,
+}: {
+  character: Character;
+  onDone(): void;
+  /** The character's picture, beside its name and Who they are. */
+  picture?: ReactNode;
+}) {
   const id = character.id;
   const sheet = character.sheet!;
   const n = deriveSheet(sheet);
@@ -484,7 +493,8 @@ export function SheetEditor({ character, onDone }: { character: Character; onDon
           />
         ) : (
           <>
-            <header className="ed-head">
+            <header className={`ed-head${picture ? ' has-picture' : ''}`}>
+              {picture}
               <div className="ed-namerow">
                 <input
                   ref={nameRef}

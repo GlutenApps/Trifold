@@ -517,8 +517,11 @@ export function SheetView({
   approvals,
   onAnswer,
   sharedBy,
+  picture,
 }: {
   character: Character;
+  /** The character's picture, before its name: on the player's own sheet, not a shared one. */
+  picture?: ReactNode;
   /** The GM's answers to the rules check's findings (ADR 0086), for a campaign's character. */
   approvals?: readonly FindingAnswer[] | undefined;
   /** The GM's side (ADR 0086): Approve and Decline on each finding. */
@@ -1459,6 +1462,7 @@ export function SheetView({
         style={{ '--tb-h': `${barHeight}px` } as CSSProperties}
       >
         <header className="sh-head">
+          {picture}
           <div className="sh-id">
             <h2 className="sheet-view-name">{character.name}</h2>
             <p className="sh-sub">

@@ -4,6 +4,7 @@ import { dialog, nativeImage } from 'electron';
 import { ulid } from 'ulid';
 import type { ArtFolderFile, CreatureArt, TrifoldApi } from '@trifold/api';
 import { RecordKind } from '@trifold/schema';
+import { ART_KEY, creatureArtPath } from './artPaths';
 import type { LibrarySession } from './library/session';
 
 /**
@@ -18,8 +19,6 @@ const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
 const IMAGE = new Set(IMAGE_EXTENSIONS.map((e) => `.${e}`));
 /** A campaign cover this API wrote, and so may delete: never a token or portrait. */
 const COVER = /^tokens\/cover-[0-9A-Z]{26}\.png$/;
-/** Keys are normalised names (lowercase words); nothing else reaches a file name. */
-const KEY = /^[a-z0-9][a-z0-9 '-]*$/;
 
 /** The picture as Trifold keeps it: fitted inside 512 × 512, PNG. */
 export function fitArt(file: string): Buffer {
@@ -41,7 +40,7 @@ export function fitArt(file: string): Buffer {
   return fitted.toPNG();
 }
 
-export const creatureArtPath = (kind: RecordKind, key: string) => `art/${kind}/${key}.png`;
+export { creatureArtPath };
 
 export async function chooseImage(title: string): Promise<string | null> {
   const result = await dialog.showOpenDialog({
@@ -81,7 +80,7 @@ export function createArtApi(session: LibrarySession): Pick<TrifoldApi, 'art'> {
   };
   const checkKey = (kind: RecordKind, key: string) => {
     RecordKind.parse(kind);
-    if (!KEY.test(key)) throw new Error(`Not a creature key: ${key}`);
+    if (!ART_KEY.test(key)) throw new Error(`Not a creature key: ${key}`);
   };
   const entry = async (kind: RecordKind, key: string): Promise<CreatureArt | null> => {
     const path = creatureArtPath(kind, key);
