@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { BookSummary, SourceSummary } from '@trifold/api';
+import { ulid } from 'ulid';
+import type { BookSummary, SourceSummary, TableStatus } from '@trifold/api';
 import { campaignBooks } from '@trifold/rules';
 import type {
   CampaignSettings,
@@ -13,6 +14,8 @@ import { useCampaignStore } from '../../stores/campaignStore';
 import { tableOn, useTableStore } from '../../stores/tableStore';
 import { ExportForPlayers } from './ExportForPlayers';
 import { Icon } from '../shell/icons';
+import { RecordBody } from '../compendium/RecordDetail';
+import { usePlayerTableIfAny } from '../joined/PlayerTable';
 
 /**
  * Campaign › Shared sources (ADR 0060; docs/PLAYER-MODE.md, "Shared content"): what this
@@ -359,6 +362,8 @@ export function SharedTab() {
         </ul>
       )}
 
+      <SentByPlayers />
+
       <h2>Creatures</h2>
       <p className="muted small">
         Players see the stat blocks of creatures on the Companions list and of NPCs they hold, and
@@ -450,6 +455,183 @@ export function ShareToggle({ record }: { record: CompendiumRecord }) {
       }}
     >
       <Icon name="party" />
+    </button>
+  );
+}
+
+type HomebrewOffer = NonNullable<TableStatus['homebrewOffers']>[number];
+
+/**
+ * A player's homebrew as the GM's own (ADR 0086, Accept): a new id in the GM's homebrew, with
+ * nothing that points into the player's Library.
+ */
+export function asOwnHomebrew(record: CompendiumRecord): CompendiumRecord {
+  const {
+    basedOn: _basedOn,
+    sharedFrom: _shared,
+    sourcePage: _page,
+    sourceBook: _book,
+    ...rest
+  } = record;
+  return {
+    ...rest,
+    id: `homebrew:${record.kind}:${ulid()}`,
+    sourceId: 'homebrew',
+  } as CompendiumRecord;
+}
+
+/**
+ * Homebrew players sent with Send to your GM (ADR 0086), on Shared sources while the table is on:
+ * each to read, then Accept, which makes it the GM's homebrew and shares it with this campaign, so
+ * every player has the same version and the GM can edit it, or Decline. The player's own copy is
+ * untouched either way. Offers are held until answered or the table stops.
+ */
+function SentByPlayers() {
+  const campaign = useCampaignStore((s) => s.current?.campaign);
+  const update = useCampaignStore((s) => s.update);
+  const status = useTableStore((s) => s.status);
+  const [open, setOpen] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!campaign || !tableOn(status, campaign.id)) return null;
+  const offers = status?.homebrewOffers ?? [];
+  if (!offers.length && !problem) return null;
+  const answer = async (offer: HomebrewOffer, accept: boolean) => {
+    setProblem(null);
+    try {
+      if (accept) {
+        const saved = await window.trifold.homebrew.save(asOwnHomebrew(offer.record));
+        const now = useCampaignStore.getState().current?.campaign ?? campaign;
+        const shared = sharedOf(now.settings);
+        await update({
+          settings: {
+            ...now.settings,
+            shared: { ...shared, homebrewIds: [...shared.homebrewIds, saved.id] },
+          },
+        });
+      }
+      await window.trifold.table.answerHomebrew(offer.requestId, accept);
+    } catch (err) {
+      setProblem(
+        `Could not accept ${offer.record.displayName}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  };
+  return (
+    <section aria-label="Sent by players" data-testid="sent-by-players">
+      <h2>Sent by players</h2>
+      <p className="muted small">
+        Homebrew a player sent you. Accept makes it your homebrew, shared with this campaign, so
+        every player has the same version and you can edit it. The player’s own copy is not changed
+        either way.
+      </p>
+      {problem && (
+        <div className="banner error" role="alert">
+          <span>{problem}</span>
+        </div>
+      )}
+      <ul className="shared-list" aria-label="Homebrew sent by players">
+        {offers.map((o) => {
+          const name = o.record.displayName;
+          const reading = open === o.requestId;
+          return (
+            <li key={o.requestId} className="shared-row wraps">
+              <span className="grow">
+                {name} <span className="badge">{o.record.kind}</span>{' '}
+                <span className="muted small">from {o.label}</span>
+              </span>
+              <span className="row-actions">
+                <button
+                  type="button"
+                  className="chrome-btn xs"
+                  aria-label={reading ? `Close ${name}` : `Read ${name}`}
+                  aria-expanded={reading}
+                  title={reading ? 'Close' : 'Read'}
+                  onClick={() => setOpen(reading ? null : o.requestId)}
+                >
+                  <Icon name={reading ? 'up' : 'down'} />
+                </button>
+                <button
+                  type="button"
+                  className="chrome-btn xs"
+                  aria-label={`Accept ${name}`}
+                  title="Accept: make it your homebrew, shared with this campaign"
+                  onClick={() => void answer(o, true)}
+                >
+                  <Icon name="check" />
+                </button>
+                <button
+                  type="button"
+                  className="chrome-btn xs"
+                  aria-label={`Decline ${name}`}
+                  title="Decline"
+                  onClick={() => void answer(o, false)}
+                >
+                  <Icon name="close" />
+                </button>
+              </span>
+              {reading && (
+                <div className="shared-read" data-testid="sent-record">
+                  <RecordBody record={o.record} onOpenSpell={() => undefined} />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Send to your GM (ADR 0086), on a homebrew record's page in a player's Trifold while it is at a
+ * joined campaign's table: the record goes to the GM's Trifold to read and accept or decline.
+ * One copied from a book marked as user content asks first, as sharing it does (ADR 0060).
+ * Creatures are not sent this way.
+ */
+export function SendToGm({ record }: { record: CompendiumRecord }) {
+  const table = usePlayerTableIfAny();
+  const sources = useSourcesStore((s) => s.sources);
+  const [asking, setAsking] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  if (!table || table.conn.link !== 'open' || !canShareRecord(record)) return null;
+  const from = madeFromUserContent(record, sources);
+  const send = () => {
+    setAsking(false);
+    table.conn.send({ type: 'homebrewOffer', record });
+    setSent(record.id);
+  };
+  if (asking) {
+    return (
+      <span className="share-ask" role="group" aria-label={`Send ${record.displayName}?`}>
+        <span className="warn-text small">
+          Made from {from}, marked as user content: it may hold text from outside the SRD. Send it
+          only if your GM is entitled to it.
+        </span>
+        <button type="button" className="btn small" onClick={send}>
+          Send
+        </button>
+        <button type="button" className="btn small" onClick={() => setAsking(false)}>
+          Keep private
+        </button>
+      </span>
+    );
+  }
+  if (sent === record.id) {
+    return (
+      <span className="muted small" role="status">
+        Sent to your GM
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="chrome-btn"
+      aria-label="Send to your GM"
+      title={`Send ${record.displayName} to your GM, who can make it part of the campaign`}
+      onClick={() => (from ? setAsking(true) : send())}
+    >
+      <Icon name="send" />
     </button>
   );
 }

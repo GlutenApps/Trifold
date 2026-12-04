@@ -855,6 +855,16 @@
   border-top: 0;
 }
 
+/* Homebrew a player sent (ADR 0086): the record opens under its row to read. */
+.shared-row.wraps {
+  flex-wrap: wrap;
+}
+
+.shared-read {
+  flex-basis: 100%;
+  padding: 4px 0 8px;
+}
+
 .summons-tab {
   display: flex;
   flex-direction: column;

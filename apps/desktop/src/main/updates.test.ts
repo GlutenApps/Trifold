@@ -29,7 +29,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  await rm(dir, { recursive: true, force: true });
+  // A config write can still be landing on Windows: retry rather than fail on ENOTEMPTY.
+  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 });
 
 const release = (tag: string, extra: Record<string, unknown> = {}) => ({

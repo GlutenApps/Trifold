@@ -281,13 +281,13 @@ The campaign is now under **Playing** on the Campaigns page, with **Open** and *
 - **Initiative**: the order as the TV shows it, and the box to type your roll. The strip says **Your turn** and **You're next**.
 - **Quick notes**: your own notes for this campaign, never sent to the table.
 - **Dice**: the roller, pinned rolls and the roll log. **Table** rolls are made on your GM's computer and shown in every roll log at the table; **Private** ones stay on yours.
-- **Compendium**: the bundled SRD, your own sources, and what your GM shares with the campaign, marked **Shared by your GM**.
+- **Compendium**: the bundled SRD, your own sources, and what your GM shares with the campaign, marked **Shared by your GM**. On a homebrew record of your own (not a creature), **Send to your GM** (the send icon) sends it to your GM, who can accept it into the campaign for everyone; your copy stays yours.
 
 When your GM's table isn't up, the console shows the map and characters as you last saw them, and goes live by itself when the table comes back. **Change address** helps if your GM's computer moved.
 
 ### For the GM: players with Trifold
 
-A player's Trifold shows in **Player devices** like a phone, and obeys the same claims, movement locks, **Give to…** and **Release**. When a player offers their sheet's numbers, the panel lists what would change, with **Accept** and **Dismiss**; **Accept sheet updates automatically** skips the question. A player with no card asks to be added, and **Add PC** makes the card for them. **Campaign › Shared sources** chooses what their Trifolds receive (see Compendium), and **Export for players** saves a player pack.
+A player's Trifold shows in **Player devices** like a phone, and obeys the same claims, movement locks, **Give to…** and **Release**. When a player offers their sheet's numbers, the panel lists what would change, with **Accept** and **Dismiss**; **Accept sheet updates automatically** skips the question. A player with no card asks to be added, and **Add PC** makes the card for them. **Campaign › Shared sources** chooses what their Trifolds receive (see Compendium), and **Export for players** saves a player pack. Homebrew a player sends you appears there under **Sent by players** while your table is on: read it, then **Accept** to make it your homebrew, shared with the campaign so every player has the same version and you can edit it, or **Decline**. The player's own copy stays as it is.
 
 ## Music
 

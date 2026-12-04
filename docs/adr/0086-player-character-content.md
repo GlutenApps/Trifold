@@ -177,6 +177,10 @@ Like ADR 0060, this is a product boundary. The files are plain JSON and the app 
   - **On the GM's side**, where the setting allows a player's own books (or, with homebrew, their homebrew), an option from one the GM's Library does not give is a note: "From Sam's own copy of Book B: not checked." Under Only these books, a player's own copy of a listed book counts as allowed. An option with no `from` (a sheet made before it) is read as the player's own.
   - **Ask your GM.** Where a joined campaign's setting is Only these books with Let players ask for anything else, the builder and Level up offer the whole Library's classes, subclasses, backgrounds and species after the setting's own, each marked **Ask your GM**. Picking one does not stop the build. Feats, spells and items are offered from the setting only. A GM building for their own campaign is not offered them.
   - **A setting changed mid-session** clears the cached class definitions and content keys, so the next build and check read it.
+- **Send to your GM** (item 3). On a homebrew record's page, in a player's Trifold at a joined campaign's table, **Send to your GM** (the send icon) sends it as `homebrewOffer`. One copied from a book marked as user content asks first, as sharing it does. Creatures are not sent.
+  - **The GM's side.** The table server holds offers in memory (at most 20, until answered or the table stops) and lists them in its status. Shared sources shows them under **Sent by players**, each to read, with **Accept** and **Decline**.
+  - **Accept** saves a copy as the GM's homebrew (a new id, nothing pointing into the player's Library) and adds it to the campaign's shared homebrew, so every player has the same version and the GM can edit it. The player's own copy is untouched either way.
+  - **Not told back.** The player sees "Sent to your GM"; an accepted record then arrives as shared content. No answer message is sent.
 - **Still to come:** "from <campaign>, no longer available" for a character that leaves the campaign (PLAYER-MODE), which also reads `from`.
 
 ## Order of work (after ADR 0085's first three PRs)
@@ -187,4 +191,4 @@ Like ADR 0060, this is a product boundary. The files are plain JSON and the app 
    - the content set it gives;
    - For which campaign? in New character, and `builtFor`.
 2. **Approvals** (built): `SheetRef.from` and the check's "outside this campaign" finding, Ask your GM, Outside of class rules in red, and Approve automatically.
-3. **Send to your GM.**
+3. **Send to your GM** (built).

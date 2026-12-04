@@ -634,6 +634,34 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       expect(await readdir(own)).not.toContain('shared');
     }).toPass({ timeout: 15_000 });
     await expect(page.getByTestId('shared-status')).toHaveCount(0);
+
+    // Send to your GM (ADR 0086): the player sends a homebrew item of their own from its page;
+    // the GM reads it on Shared sources and accepts it as their homebrew, shared with the campaign.
+    await page.evaluate(`(async () => {
+      const [hit] = await window.trifold.compendium.suggest('Lantern', { limit: 20 });
+      const copy = await window.trifold.homebrew.draft(hit.id);
+      await window.trifold.homebrew.save({ ...copy, name: 'Wick of Sam', displayName: 'Wick of Sam' });
+    })()`);
+    await page.keyboard.press(`${mod}+f`);
+    await page.keyboard.type('Wick of Sam');
+    await expect(page.getByTestId('pop').getByText('Wick of Sam').first()).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Send to your GM' }).click();
+    await expect(page.getByText('Sent to your GM')).toBeVisible();
+    await gmPage.getByRole('tab', { name: 'Campaign', exact: true }).first().click();
+    await gmPage.getByRole('tab', { name: /^Shared sources/ }).click();
+    const sent = gmPage.getByTestId('sent-by-players');
+    await expect(sent).toContainText('Wick of Sam', { timeout: 10_000 });
+    await sent.getByRole('button', { name: 'Read Wick of Sam' }).click();
+    await expect(sent.getByTestId('sent-record')).toBeVisible();
+    await sent.getByRole('button', { name: 'Accept Wick of Sam' }).click();
+    await expect(gmPage.getByTestId('sent-by-players')).toHaveCount(0);
+    await expect(gmPage.getByRole('list', { name: 'Homebrew shared with players' })).toContainText(
+      'Wick of Sam',
+    );
+    await gmPage.getByRole('tab', { name: 'Compendium', exact: true }).first().click();
     // Back to each console's VTT tab for what follows.
     await gmPage.keyboard.press(`${mod}+t`);
     await page.keyboard.press(`${mod}+t`);
