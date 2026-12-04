@@ -100,11 +100,47 @@ function useSrdCounts(on: boolean): Record<string, Counts> {
   return counts;
 }
 
+/** What Player Character Content is for: under its help button, here and in a create step. */
+export function CharacterContentHelp() {
+  return (
+    <p className="small content-help" data-testid="character-content-help">
+      This decides which classes, species, backgrounds, feats and spells the character builder and
+      Level up offer this campaign’s players, and what the rules check compares their sheets with.
+      Shared content is what you share on the campaign’s Shared sources tab. A player’s own content
+      is the books they imported into their own Trifold. You can change it any time in the
+      campaign’s Edit details; each character follows it from its next build or level up.
+    </p>
+  );
+}
+
+/** The help button for Player Character Content, for a heading that names it. */
+export function CharacterContentHelpButton({
+  open,
+  onToggle,
+}: {
+  open: boolean;
+  onToggle(): void;
+}) {
+  return (
+    <button
+      type="button"
+      className="chrome-btn xs"
+      aria-label="What is Player Character Content?"
+      title="What players can build characters from in this campaign"
+      aria-expanded={open}
+      onClick={onToggle}
+    >
+      <Icon name="help" />
+    </button>
+  );
+}
+
 export function CharacterContentPicker({
   value,
   onChange,
   name = 'character-content',
   sharing,
+  inStep = false,
 }: {
   value: CharacterContent;
   onChange(next: CharacterContent): void;
@@ -112,6 +148,8 @@ export function CharacterContentPicker({
   name?: string;
   /** In a campaign's Edit details: the books it shares, and Share it too for one it does not. */
   sharing?: { bookKeys: readonly string[]; share(book: CharacterContentBook): void };
+  /** In a create step, whose heading names the setting and holds its help: no heading here. */
+  inStep?: boolean;
 }) {
   const [help, setHelp] = useState(false);
   const [books, setBooks] = useState<BookSummary[] | null>(null);
@@ -167,28 +205,15 @@ export function CharacterContentPicker({
 
   return (
     <fieldset className="content-setting" data-testid="character-content">
-      <legend>
-        Player Character Content
-        <button
-          type="button"
-          className="chrome-btn xs"
-          aria-label="What is Player Character Content?"
-          title="What players can build characters from in this campaign"
-          aria-expanded={help}
-          onClick={() => setHelp((v) => !v)}
-        >
-          <Icon name="help" />
-        </button>
-      </legend>
-      {help && (
-        <p className="small content-help" data-testid="character-content-help">
-          This decides which classes, species, backgrounds, feats and spells the character builder
-          and Level up offer this campaign’s players, and what the rules check compares their sheets
-          with. Shared content is what you share on the campaign’s Shared sources tab. A player’s
-          own content is the books they imported into their own Trifold. You can change it any time
-          in the campaign’s Edit details; each character follows it from its next build or level up.
-        </p>
+      {inStep ? (
+        <legend className="sr-only">Player Character Content</legend>
+      ) : (
+        <legend>
+          Player Character Content
+          <CharacterContentHelpButton open={help} onToggle={() => setHelp((v) => !v)} />
+        </legend>
       )}
+      {help && !inStep && <CharacterContentHelp />}
       {MODES.map((m) => (
         <label key={m.mode} className="content-mode">
           <input
@@ -260,6 +285,7 @@ export function CharacterContentPicker({
           </label>
         </div>
       )}
+      <div className="choice-group-label content-approvals">Approvals</div>
       <label className="content-mode">
         <input
           type="checkbox"

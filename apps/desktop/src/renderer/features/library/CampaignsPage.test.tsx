@@ -93,21 +93,27 @@ describe('CampaignsPage create', () => {
     expect(screen.queryByRole('textbox', { name: 'New campaign name' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
-    const panel = screen.getByTestId('campaign-create');
-    expect(panel).toHaveTextContent('New blank campaign');
-    expect(panel).toHaveTextContent('Import a Trifold campaign');
-    expect(panel).toHaveTextContent('Import from Game Master');
-
-    const name = screen.getByRole('textbox', { name: 'New campaign name' });
-    expect(name).toHaveFocus();
+    // Step 1 alone: the three ways in, the first focused, none picked.
+    const blank = screen.getByRole('radio', { name: 'Blank campaign' });
+    expect(blank).toHaveFocus();
+    expect(blank).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Trifold campaign file' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Game Master XML' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'New campaign name' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
 
     // The help explains what Game Master is, and only when asked.
+    await user.click(screen.getByRole('radio', { name: 'Game Master XML' }));
     expect(screen.queryByTestId('game-master-help')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'What is Game Master?' }));
     expect(screen.getByTestId('game-master-help')).toHaveTextContent('separate app for DMs');
 
-    await user.type(name, 'Sunken Keep{Enter}');
-    // Player Character Content comes next (ADR 0086), the default picked.
+    await user.click(blank);
+    const name = screen.getByRole('textbox', { name: 'New campaign name' });
+    expect(name).toHaveFocus();
+    // Player Character Content comes once there is a name (ADR 0086), the default picked.
+    expect(screen.queryByTestId('character-content')).toBeNull();
+    await user.type(name, 'Sunken Keep');
     expect(window.trifold.campaigns.create).not.toHaveBeenCalled();
     expect(
       screen.getByRole('radio', { name: /Shared content and players’ own content/ }),
@@ -123,16 +129,31 @@ describe('CampaignsPage create', () => {
     );
   });
 
-  it('imports Game Master XML as a new campaign after the setting, and closes the panel', async () => {
+  it('imports Game Master XML: the file chosen and named, then the setting, then Import', async () => {
     const user = userEvent.setup();
+    vi.mocked(window.trifold.campaigns.chooseXmlFile).mockResolvedValueOnce(
+      'C:\\Exports\\Sunken Keep.xml',
+    );
+    const importXml = vi.mocked(window.trifold.campaigns.importXml);
+    importXml.mockClear();
     render(<CampaignsPage />);
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(screen.getByRole('radio', { name: 'Game Master XML' }));
+    expect(screen.queryByTestId('character-content')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Choose XML file…' }));
-    expect(window.trifold.campaigns.chooseXmlFile).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('campaign-xml-picked')).toHaveTextContent(
+      'Chosen: Sunken Keep.xml',
+    );
+    expect(importXml).not.toHaveBeenCalled();
     expect(screen.getByTestId('character-content')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Choose XML file…' }));
-    expect(window.trifold.campaigns.chooseXmlFile).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Import' }));
     expect(screen.queryByTestId('campaign-create')).toBeNull();
+    await waitFor(() =>
+      expect(importXml).toHaveBeenCalledWith('C:\\Exports\\Sunken Keep.xml', 'new', {
+        characterContent: expect.objectContaining({ mode: 'sharedAndOwn' }),
+      }),
+    );
   });
 
   it('Escape closes the panel', async () => {

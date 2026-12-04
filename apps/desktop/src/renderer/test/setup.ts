@@ -388,6 +388,7 @@ export function installBridgeMock(): TrifoldBridge {
         throw new Error(`not mocked: duplicate ${id}`);
       }),
       choosePortrait: vi.fn(async () => 'characters/portraits/01J0000000000000000000PICT.png'),
+      readFile: vi.fn(async () => null),
       importFile: vi.fn(async () => null),
       readPdf: vi.fn(async () => null),
     },

@@ -192,6 +192,7 @@ export function SheetsPage() {
       <div className="sheets-page" data-testid="sheets-page">
         <PdfImport
           name={building.name}
+          initial={building.preview}
           onCancel={cancelBuilding}
           onDone={(preview, name, edition) =>
             void createImported(name, preview, edition).then(

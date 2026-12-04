@@ -10,7 +10,12 @@ import type { CharacterContent } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useJoinedStore } from '../../stores/joinedStore';
-import { CharacterContentPicker } from '../campaign/CharacterContentPicker';
+import {
+  CharacterContentHelp,
+  CharacterContentHelpButton,
+  CharacterContentPicker,
+} from '../campaign/CharacterContentPicker';
+import { ChoiceTiles, Step, type Tile } from '../shell/Steps';
 import { JoinCampaignPanel } from '../joined/JoinCampaignPanel';
 import { PlayingSection } from '../joined/PlayingSection';
 import { deleteCampaign, switchCampaign } from '../shell/campaignFlow';
@@ -20,8 +25,8 @@ import { CardPicture, LibraryCard } from './LibraryCard';
 import { UpdatePrompt } from '../settings/Updates';
 
 /**
- * Library › Campaigns: one Create campaign button opens the three ways in (a blank campaign, a
- * Trifold campaign file, a Game Master XML file), and a card per campaign with Open (Back to console for the open one), Import into this
+ * Library › Campaigns: one Create campaign button opens its steps (a blank campaign, a Trifold
+ * campaign file or a Game Master XML file, then what that way needs), and a card per campaign with Open (Back to console for the open one), Import into this
  * campaign, Export campaign inline in the card (ADR 0015) and a typed-DELETE removal. Opening a
  * campaign leaves the Library for the console (ADR 0004).
  *
@@ -75,10 +80,37 @@ function DeleteCampaignConfirm({
   );
 }
 
+type CampaignWay = 'blank' | 'trifold' | 'gm';
+
+const CAMPAIGN_WAYS: ReadonlyArray<Tile<CampaignWay>> = [
+  {
+    value: 'blank',
+    title: 'Blank campaign',
+    detail: 'Start empty; add the party, notes and encounters as you go.',
+    icon: 'campaign',
+  },
+  {
+    value: 'trifold',
+    title: 'Trifold campaign file',
+    detail: 'A .trifold-campaign file exported from Trifold.',
+    icon: 'folder',
+  },
+  {
+    value: 'gm',
+    title: 'Game Master XML',
+    detail: 'A campaign exported from the Game Master app.',
+    icon: 'template',
+  },
+];
+
+/** A file's name without its folder, for "Chosen: …". */
+const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+
 /**
- * The panel under Create campaign: a name and Next for a blank campaign, then the two imports.
- * Game Master has a help button, since many DMs have never heard of it. A blank campaign and a
- * Game Master file both ask for Player Character Content next (ADR 0086), the default picked.
+ * Create campaign (ADR 0015, ADR 0086), as numbered steps taken one at a time: how to start,
+ * then only what that way needs. A blank campaign asks for a name and its Player Character
+ * Content; a Game Master file is chosen, then its Player Character Content; a Trifold file is
+ * chosen and goes on to its own import panel, which carries the file's setting.
  */
 function CreateCampaignPanel({
   onClose,
@@ -92,77 +124,62 @@ function CreateCampaignPanel({
   const create = useCampaignStore((s) => s.create);
   const importXml = useCampaignStore((s) => s.importXml);
   const importing = useCampaignStore((s) => s.importing);
+  const [way, setWay] = useState<CampaignWay | null>(null);
   const [name, setName] = useState('');
-  const [help, setHelp] = useState(false);
-  const [step, setStep] = useState<'blank' | 'xml' | null>(null);
+  const [xmlFile, setXmlFile] = useState<string | null>(null);
+  const [gmHelp, setGmHelp] = useState(false);
+  const [contentHelp, setContentHelp] = useState(false);
   const [content, setContent] = useState<CharacterContent>(DEFAULT_CHARACTER_CONTENT);
-  if (step) {
-    return (
-      <div
-        className="card campaign-create"
-        data-testid="campaign-create"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') onClose();
-        }}
-      >
-        <div className="campaign-create-way">
-          <strong>{step === 'blank' ? name.trim() : 'Import from Game Master'}</strong>
-          <p className="muted small">
-            What can this campaign’s players build characters from? You can change it later in the
-            campaign’s Edit details.
-          </p>
-          <CharacterContentPicker value={content} onChange={setContent} name="new-campaign" />
-          <div className="row">
-            <span className="spacer" />
-            <button type="button" className="btn" onClick={() => setStep(null)}>
-              Back
-            </button>
-            {step === 'blank' ? (
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => void create(name.trim(), content)}
-              >
-                Create
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn primary"
-                disabled={importing}
-                onClick={() => {
-                  onClose();
-                  void importXml('new', content);
-                }}
-              >
-                Choose XML file…
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
+
+  const ready = way === 'blank' ? !!name.trim() : way === 'gm' ? !!xmlFile : false;
+  const submit = () => {
+    if (way === 'blank' && name.trim()) void create(name.trim(), content);
+    if (way === 'gm' && xmlFile) {
+      onClose();
+      void importXml('new', content, xmlFile);
+    }
+  };
+  // The content step comes once there is something to set it for.
+  const asksContent = (way === 'blank' && !!name.trim()) || (way === 'gm' && !!xmlFile);
+
   return (
-    <div
-      className="card campaign-create"
+    <form
+      className="card create-panel"
       data-testid="campaign-create"
+      aria-label="Create campaign"
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) submit();
+      }}
     >
-      <form
-        className="campaign-create-way"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim()) setStep('blank');
-        }}
-      >
-        <strong>New blank campaign</strong>
-        <p className="muted small">
-          Start empty and add the party, notes and encounters as you go.
-        </p>
-        <div className="row">
+      <div className="row create-panel-head">
+        <strong className="create-panel-title">Create campaign</strong>
+        <span className="spacer" />
+        <button
+          type="button"
+          className="chrome-btn"
+          aria-label="Close Create campaign"
+          title="Close"
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      <Step n={1} title="How do you want to start?">
+        <ChoiceTiles<CampaignWay>
+          legend="How do you want to start?"
+          name="campaign-way"
+          value={way}
+          onChange={setWay}
+          tiles={CAMPAIGN_WAYS}
+          autoFocus
+        />
+      </Step>
+      {way === 'blank' && (
+        <Step n={2} title="Name the campaign">
           <input
             type="text"
             aria-label="New campaign name"
@@ -172,64 +189,118 @@ function CreateCampaignPanel({
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <button type="submit" className="btn primary" disabled={!name.trim()}>
-            Next
-          </button>
-        </div>
-      </form>
-      <div className="campaign-create-way">
-        <strong>Import a Trifold campaign</strong>
-        <p className="muted small">
-          A .trifold-campaign file exported from Trifold, on this computer or another one.
-        </p>
-        <div className="row">
+        </Step>
+      )}
+      {way === 'trifold' && (
+        <Step
+          n={2}
+          title="Choose the file"
+          hint="Trifold reads it and asks how to bring it in: as a copy, or over the campaign it came from."
+        >
+          <div className="row">
+            <button
+              type="button"
+              className="btn primary"
+              disabled={packageBusy}
+              onClick={() => {
+                onClose();
+                importPackage();
+              }}
+            >
+              Choose Trifold file…
+            </button>
+          </div>
+        </Step>
+      )}
+      {way === 'gm' && (
+        <Step
+          n={2}
+          title="Choose the file"
+          hint="Its party, NPCs, notes and encounters come in. Nothing in Game Master changes."
+          aside={
+            <button
+              type="button"
+              className="chrome-btn xs"
+              aria-label="What is Game Master?"
+              title="What is Game Master?"
+              aria-expanded={gmHelp}
+              onClick={() => setGmHelp((v) => !v)}
+            >
+              <Icon name="help" />
+            </button>
+          }
+        >
+          {gmHelp && (
+            <p className="small campaign-create-help" data-testid="game-master-help">
+              Game Master 5th Edition is a separate app for DMs, made by Lion’s Den. If you kept a
+              campaign in it, export the campaign there as an XML file and choose that file here.
+              Trifold only reads the file; nothing in Game Master changes. Compendium XML for the
+              same app goes in Compendium › Sources, and a Fight Club GM export of one character
+              goes into a campaign from its Party tab.
+            </p>
+          )}
+          <div className="row">
+            <button
+              type="button"
+              className="btn"
+              disabled={importing}
+              onClick={() =>
+                void window.trifold.campaigns
+                  .chooseXmlFile()
+                  .then((path) => path && setXmlFile(path))
+                  .catch(() => undefined)
+              }
+            >
+              {xmlFile ? 'Choose another file…' : 'Choose XML file…'}
+            </button>
+          </div>
+          {xmlFile && (
+            <p className="create-picked small" data-testid="campaign-xml-picked">
+              <Icon name="check" />
+              <span>
+                Chosen: <strong>{fileName(xmlFile)}</strong>
+              </span>
+            </p>
+          )}
+        </Step>
+      )}
+      {asksContent && (
+        <Step
+          n={3}
+          title="Player Character Content"
+          hint="What this campaign’s players can build characters from. You can change it later in the campaign’s Edit details."
+          aside={
+            <CharacterContentHelpButton
+              open={contentHelp}
+              onToggle={() => setContentHelp((v) => !v)}
+            />
+          }
+        >
+          {contentHelp && <CharacterContentHelp />}
+          <CharacterContentPicker
+            value={content}
+            onChange={setContent}
+            name="new-campaign"
+            inStep
+          />
+        </Step>
+      )}
+      <div className="row create-panel-foot">
+        <span className="spacer" />
+        <button type="button" className="btn" onClick={onClose}>
+          Cancel
+        </button>
+        {way !== 'trifold' && (
           <button
-            type="button"
-            className="btn"
-            disabled={packageBusy}
-            onClick={() => {
-              onClose();
-              importPackage();
-            }}
+            type="submit"
+            className="btn primary"
+            disabled={!ready || (way === 'gm' && importing)}
           >
-            Choose Trifold file…
+            {way === 'gm' ? 'Import' : 'Create'}
           </button>
-        </div>
-      </div>
-      <div className="campaign-create-way">
-        <div className="row">
-          <strong>Import from Game Master</strong>
-          <button
-            type="button"
-            className="chrome-btn xs"
-            aria-label="What is Game Master?"
-            title="What is Game Master?"
-            aria-expanded={help}
-            onClick={() => setHelp((v) => !v)}
-          >
-            <Icon name="help" />
-          </button>
-        </div>
-        <p className="muted small">
-          A campaign XML file exported from the Game Master app: its party, NPCs, notes and
-          encounters.
-        </p>
-        {help && (
-          <p className="small campaign-create-help" data-testid="game-master-help">
-            Game Master 5th Edition is a separate app for DMs, made by Lion’s Den. If you kept a
-            campaign in it, export the campaign there as an XML file and choose that file here.
-            Trifold only reads the file; nothing in Game Master changes. Compendium XML for the same
-            app goes in Compendium › Sources, and a Fight Club GM export of one character goes into
-            a campaign from its Party tab.
-          </p>
         )}
-        <div className="row">
-          <button type="button" className="btn" disabled={importing} onClick={() => setStep('xml')}>
-            Choose XML file…
-          </button>
-        </div>
       </div>
-    </div>
+    </form>
   );
 }
 

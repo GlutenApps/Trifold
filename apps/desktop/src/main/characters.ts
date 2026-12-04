@@ -154,15 +154,7 @@ export class CharactersRepository {
    * Library already has one with its id, so an import never overwrites a character.
    */
   async adopt(text: string): Promise<Character> {
-    let doc: unknown;
-    try {
-      doc = JSON.parse(text);
-    } catch {
-      throw new Error('This file is not a Trifold character.');
-    }
-    const parsed = Character.safeParse(migrate('character', doc));
-    if (!parsed.success) throw new Error('This file is not a Trifold character.');
-    const { portrait, ...data } = parsed.data;
+    const { portrait, ...data } = readCharacterFile(text);
     // The picture comes inline; a path from another Library means nothing here.
     let picture: string | null = null;
     if (portrait?.startsWith(PNG_DATA)) {
@@ -176,6 +168,29 @@ export class CharactersRepository {
       ...(picture ? { portrait: picture } : {}),
     });
   }
+}
+
+/** A character file's character, migrated and checked; nothing is written. */
+export function readCharacterFile(text: string): Character {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    throw new Error('This file is not a Trifold character.');
+  }
+  const parsed = Character.safeParse(migrate('character', doc));
+  if (!parsed.success) throw new Error('This file is not a Trifold character.');
+  return parsed.data;
+}
+
+/** Asks for a character file; its path, or null when cancelled. */
+async function chooseCharacterFile(): Promise<string | null> {
+  const result = await dialog.showOpenDialog({
+    title: 'Import a character',
+    properties: ['openFile'],
+    filters: [{ name: 'Trifold character', extensions: ['json'] }],
+  });
+  return result.canceled ? null : (result.filePaths[0] ?? null);
 }
 
 export function createCharactersApi(
@@ -224,13 +239,13 @@ export function createCharactersApi(
         if (!source) return null;
         return repo().writePortrait(fitArt(source));
       },
-      async importFile() {
-        const result = await dialog.showOpenDialog({
-          title: 'Import a character',
-          properties: ['openFile'],
-          filters: [{ name: 'Trifold character', extensions: ['json'] }],
-        });
-        const path = result.canceled ? null : (result.filePaths[0] ?? null);
+      async readFile() {
+        const path = await chooseCharacterFile();
+        if (!path) return null;
+        return { path, character: readCharacterFile(await readFile(path, 'utf8')) };
+      },
+      async importFile(chosen) {
+        const path = chosen ?? (await chooseCharacterFile());
         if (!path) return null;
         const character = await repo().adopt(await readFile(path, 'utf8'));
         logger.info(`character ${character.id} imported`);

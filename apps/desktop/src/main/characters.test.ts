@@ -6,7 +6,7 @@ import type { Character } from '@trifold/schema';
 
 vi.mock('electron', () => ({ dialog: {} }));
 
-import { CharactersRepository } from './characters';
+import { CharactersRepository, readCharacterFile } from './characters';
 import { LibraryStore } from './library/LibraryStore';
 import type { Logger } from './log';
 
@@ -73,6 +73,13 @@ describe('CharactersRepository (ADR 0068)', () => {
     expect((await repo.list()).map((c) => c.name)).toEqual(['Aria', 'Aria again']);
     await expect(repo.adopt('not json')).rejects.toThrow('not a Trifold character');
     await expect(repo.adopt('{"schemaVersion":1}')).rejects.toThrow('not a Trifold character');
+  });
+
+  it('reads a character file for New character to show, writing nothing', async () => {
+    expect(readCharacterFile(JSON.stringify(aria()))).toMatchObject({ id: 'C1', name: 'Aria' });
+    expect(await repo.list()).toEqual([]);
+    expect(() => readCharacterFile('not json')).toThrow('not a Trifold character');
+    expect(() => readCharacterFile('{"schemaVersion":1}')).toThrow('not a Trifold character');
   });
 });
 

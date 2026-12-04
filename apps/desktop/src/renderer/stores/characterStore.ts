@@ -50,6 +50,8 @@ interface CharacterState {
     edition: CharacterEdition;
     /** The campaign it is built for (ADR 0086); null for none, which reads the whole Library. */
     builtFor: Character['builtFor'] | null;
+    /** Import from PDF: the sheet New character already read, shown without asking again. */
+    preview?: PdfSheetPreview;
   } | null;
   startBuilding(
     name: string,
@@ -57,6 +59,7 @@ interface CharacterState {
     way?: 'guided' | 'pdf',
     edition?: CharacterEdition,
     builtFor?: Character['builtFor'] | null,
+    preview?: PdfSheetPreview | null,
   ): void;
   cancelBuilding(): void;
   /** The builder's Finish: a Trifold character with the sheet and build record it made. */
@@ -79,7 +82,8 @@ interface CharacterState {
   duplicate(id: string): Promise<Character | null>;
   /** Asks for a picture for a character, or takes it off with `remove`. */
   setPortrait(id: string, remove?: boolean): Promise<void>;
-  importFile(): Promise<Character | null>;
+  /** Imports a character file: the one given (New character read it first), or one asked for. */
+  importFile(path?: string): Promise<Character | null>;
   clearError(): void;
 }
 
@@ -127,8 +131,10 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
     editingSheet: false,
     building: null,
 
-    startBuilding(name, forJoined, way = 'guided', edition = '2024', builtFor = null) {
-      set({ building: { name, forJoined, way, edition, builtFor } });
+    startBuilding(name, forJoined, way = 'guided', edition = '2024', builtFor = null, preview) {
+      set({
+        building: { name, forJoined, way, edition, builtFor, ...(preview ? { preview } : {}) },
+      });
     },
 
     cancelBuilding() {
@@ -285,9 +291,9 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
       }
     },
 
-    async importFile() {
+    async importFile(path) {
       try {
-        const character = await window.trifold.characters.importFile();
+        const character = await window.trifold.characters.importFile(path);
         if (character) {
           set((s) => ({
             characters: [...s.characters, character].sort((a, b) => a.name.localeCompare(b.name)),
