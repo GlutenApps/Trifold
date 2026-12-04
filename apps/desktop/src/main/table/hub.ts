@@ -306,6 +306,8 @@ export class TableHub {
   private campaignId: string | null = null;
   private port: number | null = null;
   private addresses: LanAddress[] = [];
+  /** Addresses the machine lists that would not take a listener, so their failure is logged once. */
+  private unbindable = new Set<string>();
   private servers = new Map<string, { server: Server; listener: BoundListener }>();
   private wss: WebSocketServer | null = null;
   private clients = new Set<Client>();
@@ -532,7 +534,13 @@ export class TableHub {
         (host, port) => this.bind(host, port),
       );
       this.port = bound.port;
-      if (bound.skipped.length) logger.info(`table server: skipped ${bound.skipped.join(', ')}`);
+      // Only the addresses it listens on are offered to players (join links, QR code, mDNS).
+      const listening = new Set(bound.listeners.map((l) => l.host));
+      this.addresses = this.addresses.filter((a) => listening.has(a.host));
+      if (bound.skipped.length) {
+        logger.warn(`table server: could not listen on ${bound.skipped.join(', ')}`);
+        bound.skipped.forEach((host) => this.unbindable.add(host));
+      }
       if (!this.opts.ports && saved !== bound.port) {
         await config.update({ tableServerPort: bound.port });
         if (saved !== null) {
@@ -601,6 +609,7 @@ export class TableHub {
     this.wss = null;
     await Promise.all([...this.servers.values()].map(({ listener }) => listener.close()));
     this.servers.clear();
+    this.unbindable.clear();
     if (this.mdns) await this.mdns.stop().catch(() => undefined);
     this.localName = null;
     if (this.players) {
@@ -754,9 +763,16 @@ export class TableHub {
       if (this.servers.has(a.host)) continue;
       try {
         await this.bind(a.host, this.port);
+        this.unbindable.delete(a.host);
         changed = true;
       } catch (err) {
-        this.opts.logger.warn(`table server: could not listen on ${a.host}: ${errorMessage(err)}`);
+        // Tried again at every poll, so an address that comes good is picked up; logged once.
+        if (!this.unbindable.has(a.host)) {
+          this.unbindable.add(a.host);
+          this.opts.logger.warn(
+            `table server: could not listen on ${a.host}: ${errorMessage(err)}`,
+          );
+        }
       }
     }
     const listening = new Set(this.servers.keys());

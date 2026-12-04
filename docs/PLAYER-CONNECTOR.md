@@ -58,6 +58,13 @@ part of the browser origin that players' tokens are stored under, so a change me
 their characters again; the Player devices pop-up says so when it happens. Ports 3000, 5000,
 7000, 8000 and 8080 are avoided because dev tools and macOS AirPlay Receiver often hold them.
 
+An address the machine lists but cannot listen on at all (`EADDRNOTAVAIL`: a duplicate address,
+or one an adapter is still setting up after a restart) is skipped on every port rather than
+counted against the port, and is not offered to players: the join links, the QR code and mDNS
+name only the addresses with a listener. The interface check every 10 seconds tries it again,
+logging its failure once, and picks it up when it works. When no private IPv4 address can be
+listened on, the Player devices pop-up says so instead of "No free port".
+
 ### Local name
 
 While the server runs, Trifold answers mDNS for `trifold.local` (A and AAAA). It probes the name
