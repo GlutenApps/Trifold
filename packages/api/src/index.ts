@@ -1406,6 +1406,11 @@ export interface TrifoldApi {
       mode: CampaignPackageMode,
       options?: CampaignStartOptions,
     ): Promise<CampaignPackageResult>;
+    /**
+     * Duplicate (DESIGN.md §10 item 5): copies a campaign in this Library under new ids, named
+     * "… (copy)", without its players' devices, claims and shared sheets.
+     */
+    duplicate(campaignId: string): Promise<CampaignSummary>;
     /** Whether this build has the sample campaign and whether this Library has it (ADR 0016). */
     sample(): Promise<SampleCampaignStatus>;
     /**
@@ -1816,6 +1821,7 @@ export const API_METHODS = {
     'exportForPlayers',
     'choosePackage',
     'importPackage',
+    'duplicate',
     'sample',
     'addSample',
   ],

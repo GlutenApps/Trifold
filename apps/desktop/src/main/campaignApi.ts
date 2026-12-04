@@ -194,6 +194,14 @@ export function createCampaignApi(
         await resync();
         return imported;
       },
+      async duplicate(campaignId) {
+        const copy = await packager().duplicate(campaignId);
+        const { store, sources, index } = session.require();
+        await shareUsedSources({ store, sources, index, logger }, copy.campaign);
+        // The copy's own creatures (ADR 0035) are indexed under its folder's source.
+        await resync();
+        return copy.campaign;
+      },
       async sample() {
         return session.sample.status(packager());
       },

@@ -77,6 +77,8 @@ interface CampaignState {
   close(): Promise<void>;
   /** Deletes a campaign for good; resolves true when it is gone. */
   remove(campaignId: string): Promise<boolean>;
+  /** Duplicate (DESIGN.md §10 item 5): the copy, or null when it failed (the error is set). */
+  duplicate(campaignId: string): Promise<CampaignSummary | null>;
   update(patch: Partial<Campaign>): Promise<void>;
   /** Saves a PC card; a new one (no id) is created. Resolves to the saved card. */
   savePc(pc: PCCard): Promise<PCCard | null>;
@@ -350,6 +352,14 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
         set({ current: null });
         await refreshList();
       });
+    },
+
+    async duplicate(campaignId) {
+      return guard(async () => {
+        const copy = await window.trifold.campaigns.duplicate(campaignId);
+        await refreshList();
+        return copy;
+      }).then((copy) => copy ?? null);
     },
 
     async remove(campaignId) {

@@ -1,4 +1,5 @@
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, join, posix } from 'node:path';
 import { ulid } from 'ulid';
 import yauzl from 'yauzl';
@@ -325,7 +326,35 @@ export class CampaignPackager {
     return { ...base, manifest, existing, problem: null };
   }
 
-  async importFrom(path: string, requested: CampaignPackageMode): Promise<CampaignPackageResult> {
+  /**
+   * Duplicate (DESIGN.md §10 item 5): the campaign copied within this Library, as Import as a
+   * copy makes one from its own export: new ids and its own folder, named "… (copy)", with its
+   * pictures, creatures and console layout. What ties it to players stays behind: devices and
+   * claims (`players.json`, which an export never carries), and each PC's shared sheet with the
+   * GM's answers to it.
+   */
+  async duplicate(campaignId: string): Promise<CampaignPackageResult> {
+    const dir = await mkdtemp(join(tmpdir(), 'trifold-duplicate-'));
+    try {
+      const file = join(dir, 'campaign.trifold-campaign');
+      const options = CampaignExportOptions.parse({
+        state: 'asIs',
+        party: true,
+        homebrew: false,
+        layout: true,
+      });
+      await this.exportTo(campaignId, options, file);
+      return await this.importFrom(file, 'copy', { duplicate: true });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  async importFrom(
+    path: string,
+    requested: CampaignPackageMode,
+    opts: { duplicate?: boolean } = {},
+  ): Promise<CampaignPackageResult> {
     const checked = await this.inspect(path);
     if (checked.problem) throw new Error(checked.problem);
     const existing = checked.existing;
@@ -397,6 +426,13 @@ export class CampaignPackager {
         };
       }
       slug = await this.deps.campaigns.freeSlug(parts.campaign.name);
+    }
+    if (opts.duplicate) {
+      // A duplicate starts with no players: their shared sheets and the answers to them stay.
+      parts = {
+        ...parts,
+        pcs: parts.pcs.map(({ playerSheet: _sheet, approvals: _answers, ...pc }) => pc),
+      };
     }
     parts = { ...parts, campaign: { ...parts.campaign, slug } };
     // References to the creatures follow the campaign to its folder's source id.
@@ -484,7 +520,7 @@ export class CampaignPackager {
     const summary = (await this.deps.campaigns.list()).find((c) => c.id === parts.campaign.id);
     if (!summary) throw new Error('The imported campaign could not be read back');
     logger.info(
-      `campaign "${summary.name}" imported (${mode}) into ${dir}: ${homebrewAdded} homebrew added, ${homebrewKept} kept, ${artAdded} creature art added, ${unresolved} unresolved`,
+      `campaign "${summary.name}" ${opts.duplicate ? 'duplicated' : `imported (${mode})`} into ${dir}: ${homebrewAdded} homebrew added, ${homebrewKept} kept, ${artAdded} creature art added, ${unresolved} unresolved`,
     );
     return { campaign: summary, mode, homebrewAdded, homebrewKept, artAdded, unresolved, safety };
   }
