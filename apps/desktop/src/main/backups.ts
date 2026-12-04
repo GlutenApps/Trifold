@@ -8,6 +8,7 @@ import type { BackupFileInfo, BackupInfo, BackupManifest } from '@trifold/api';
 import {
   CAMPAIGN_SCHEMA_VERSION,
   CampaignExportOptions,
+  CharacterContent,
   LIBRARY_SCHEMA_VERSION,
 } from '@trifold/schema';
 import type { LibraryStore } from './library/LibraryStore';
@@ -123,6 +124,14 @@ export function parseManifest(raw: unknown): BackupManifest | null {
   }
   const c = m.campaign;
   const options = CampaignExportOptions.safeParse(c?.options ?? {});
+  // Player Character Content and the shared books (ADR 0086); a file from before has neither.
+  const content = CharacterContent.safeParse(c?.characterContent);
+  const sharedBooks = Array.isArray(c?.sharedBooks)
+    ? c.sharedBooks.filter(
+        (b): b is { key: string; name: string } =>
+          !!b && typeof b.key === 'string' && typeof b.name === 'string',
+      )
+    : [];
   const campaign =
     c && typeof c.id === 'string' && typeof c.name === 'string'
       ? {
@@ -130,6 +139,8 @@ export function parseManifest(raw: unknown): BackupManifest | null {
           name: c.name,
           pcs: typeof c.pcs === 'number' ? c.pcs : 0,
           options: options.success ? options.data : CampaignExportOptions.parse({}),
+          ...(content.success ? { characterContent: content.data } : {}),
+          ...(sharedBooks.length ? { sharedBooks } : {}),
         }
       : undefined;
   return {

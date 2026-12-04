@@ -1,6 +1,6 @@
 # ADR 0086 — Player Character Content: what a campaign's characters are built from
 
-**Status:** accepted, 2026-12-03 (Ian). Not built yet; the order of work is at the end.
+**Status:** accepted, 2026-12-03 (Ian). Being built: what is built so far, and the order of work, are at the end.
 
 - **Builds on:** ADR 0060 and ADR 0067 (shared content, by book).
 - **Uses:** ADR 0085's content sets and rules check.
@@ -148,6 +148,16 @@ Like ADR 0060, this is a product boundary. The files are plain JSON and the app 
 - **A homebrew record a player sends becomes the GM's.**
 - **The files change slightly.** Campaign files gain `settings.characterContent`, an optional field, so campaigns stay at their schema version. The player pack carries it.
 - **No block list.** Banning single options is not part of this; Only these books covers the case that prompted it.
+
+## Built so far
+
+- **The setting** (item 1, its first half). `CampaignSettings.characterContent` (`mode`, the `books` list, `letPlayersAsk`), optional: absent reads as the default (`characterContentOf` in `packages/rules/src/characterContent.ts`).
+  - **Asked at every start.** A blank campaign asks after its name (**Next**, then **Create**). A Game Master XML import asks before its file is chosen. A Trifold import shows the file's setting, picked in advance. Each start writes the setting it ends with: `campaigns.create`, `importXml` and `importPackage` take `{ characterContent }`.
+  - **Books a Library lacks, on import.** A `.trifold-campaign` manifest now carries the campaign's setting and its shared books' keys and names. The import names the books on an Only these books list, and the shared books, that this Library does not have (`booksMissing`).
+  - **Edit details**, on the campaign header: the name, the rules (`preferredEdition`, and `allowLegacy` as **Include legacy options**), Player Character Content, and a line counting what is shared, with **Change sharing**.
+  - **Only these books** lists SRD 5.2.1, SRD 5.1, the Library's books that are on, and Shared homebrew, as `{ kind, key, name }`. It counts what the list gives from each book's counts and the SRDs' search totals (the homebrew is not counted), and warns when the list has no class, species or background. In Edit details, a listed book the campaign does not share has **Share it too**.
+  - **Each choice is described in full**, with a help button for what the setting is for, as the DM asked for big questions.
+- **Not yet (item 1's second half):** the content set the setting gives, For which campaign? and `builtFor`, `SheetRef.from`, the check's "outside this campaign" finding, the setting in the table connection and the player pack, and the message to a player who lacks a listed book. **Approve automatically** waits for approvals (item 2).
 
 ## Order of work (after ADR 0085's first three PRs)
 

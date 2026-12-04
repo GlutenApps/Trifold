@@ -95,6 +95,7 @@ describe('Import campaign (ADR 0015)', () => {
       expect(window.trifold.campaigns.importPackage).toHaveBeenCalledWith(
         'D:\\Shared\\Sunken Keep.trifold-campaign',
         'new',
+        { characterContent: { mode: 'sharedAndOwn', books: [], letPlayersAsk: false } },
       ),
     );
     expect(await screen.findByTestId('campaign-package-result')).toHaveTextContent(
@@ -125,6 +126,7 @@ describe('Import campaign (ADR 0015)', () => {
       expect(window.trifold.campaigns.importPackage).toHaveBeenCalledWith(
         'D:\\Shared\\Sunken Keep.trifold-campaign',
         'replace',
+        { characterContent: { mode: 'sharedAndOwn', books: [], letPlayersAsk: false } },
       ),
     );
     expect(await screen.findByTestId('campaign-package-result')).toHaveTextContent(
@@ -143,5 +145,71 @@ describe('Import campaign (ADR 0015)', () => {
     await user.click(screen.getByRole('button', { name: 'Choose Trifold file…' }));
     expect(await screen.findByTestId('campaign-package')).toHaveTextContent('Library backup');
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+  });
+});
+
+describe('Player Character Content on import (ADR 0086)', () => {
+  const carrying = (): CampaignPackageInfo => {
+    const f = file(null);
+    return {
+      ...f,
+      manifest: {
+        ...f.manifest!,
+        campaign: {
+          ...f.manifest!.campaign!,
+          characterContent: {
+            mode: 'onlyBooks',
+            books: [
+              { kind: 'srd', key: 'srd-2024', name: 'SRD 5.2.1' },
+              { kind: 'book', key: 'book-b', name: 'Book B' },
+            ],
+            letPlayersAsk: false,
+          },
+          sharedBooks: [
+            { key: 'book-a', name: 'Book A' },
+            { key: 'book-c', name: 'Book C' },
+          ],
+        },
+      },
+    };
+  };
+
+  it('shows the file’s setting to keep or change, and names the books this Library lacks', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.trifold.books.list).mockResolvedValue([
+      { key: 'book-a', name: 'Book A', unnamed: false, off: false, counts: {} } as never,
+    ]);
+    vi.mocked(window.trifold.campaigns.choosePackage).mockResolvedValue(carrying());
+    vi.mocked(window.trifold.campaigns.importPackage).mockResolvedValue({
+      campaign: summary,
+      mode: 'new',
+      homebrewAdded: 0,
+      homebrewKept: 0,
+      unresolved: 0,
+      safety: null,
+    });
+    render(<CampaignsPage />);
+    await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Trifold file…' }));
+    expect(await screen.findByRole('radio', { name: /Only these books/ })).toBeChecked();
+    expect(await screen.findByTestId('import-missing-listed')).toHaveTextContent(
+      'Players can’t build from Book B until it is in your Library.',
+    );
+    expect(screen.getByTestId('import-missing-shared')).toHaveTextContent(
+      'Shared with players, but not in your Library: Book C. It is shared once you import it.',
+    );
+    // Kept as the file has it, or changed: the change goes with the import.
+    await user.click(screen.getByRole('radio', { name: /Shared content only/ }));
+    expect(screen.queryByTestId('import-missing-listed')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Import' }));
+    await waitFor(() =>
+      expect(window.trifold.campaigns.importPackage).toHaveBeenCalledWith(
+        'D:\\Shared\\Sunken Keep.trifold-campaign',
+        'new',
+        {
+          characterContent: expect.objectContaining({ mode: 'sharedOnly' }),
+        },
+      ),
+    );
   });
 });

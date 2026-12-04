@@ -2,6 +2,7 @@ import type { AreaOutline } from '@trifold/rules';
 import type {
   Adventure,
   Campaign,
+  CharacterContent,
   CampaignCounter,
   CampaignExportOptions,
   CampaignTimer,
@@ -394,7 +395,21 @@ export interface BackupManifest {
   createdAt: string;
   counts: { campaigns: number; homebrew: number; sources: number };
   /** Campaign exports: which campaign, and how it was exported. */
-  campaign?: { id: string; name: string; pcs: number; options: CampaignExportOptions };
+  campaign?: {
+    id: string;
+    name: string;
+    pcs: number;
+    options: CampaignExportOptions;
+    /** Its Player Character Content (ADR 0086), for the import to show; absent before it. */
+    characterContent?: CharacterContent;
+    /** The books it shares with players, by key and name (ADR 0086, books a Library lacks). */
+    sharedBooks?: Array<{ key: string; name: string }>;
+  };
+}
+
+/** How a campaign starts (ADR 0086): the Player Character Content the GM picked. */
+export interface CampaignStartOptions {
+  characterContent?: CharacterContent;
 }
 
 /** A zip picked with Restore from file, read before anything is changed. */
@@ -1303,9 +1318,9 @@ export interface TrifoldApi {
     list(): Promise<CampaignSummary[]>;
     /**
      * Creates `campaigns/<slug>/`, opens the campaign and resolves to its bundle. A blank name
-     * throws.
+     * throws. `options.characterContent` is the Player Character Content the GM picked (ADR 0086).
      */
-    create(name: string): Promise<CampaignBundle>;
+    create(name: string, options?: CampaignStartOptions): Promise<CampaignBundle>;
     /**
      * Makes it the open campaign for this run; the next launch starts on the Library (ADR 0079).
      * Accepts an id or a slug.
@@ -1326,8 +1341,15 @@ export interface TrifoldApi {
     remove(campaignId: string): Promise<void>;
     /** Native file picker for campaign XML. Resolves to null when cancelled. */
     chooseXmlFile(): Promise<string | null>;
-    /** Imports a Game Master 5e campaign XML or a Fight Club 5e GM export (DATA-FORMATS.md §3). */
-    importXml(path: string, mode: 'new' | 'merge'): Promise<CampaignImportReport>;
+    /**
+     * Imports a Game Master 5e campaign XML or a Fight Club 5e GM export (DATA-FORMATS.md §3). A
+     * `new` campaign takes `options.characterContent` (ADR 0086); a merge ignores it.
+     */
+    importXml(
+      path: string,
+      mode: 'new' | 'merge',
+      options?: CampaignStartOptions,
+    ): Promise<CampaignImportReport>;
     /** Counts what an export with these options would carry, writing nothing. */
     exportPreview(
       campaignId: string,
@@ -1346,7 +1368,11 @@ export interface TrifoldApi {
      * Writes the package's campaign under `mode` (`replace` writes a safety backup first, `copy`
      * gives everything new ids), adds homebrew the Library lacks and re-indexes when it did.
      */
-    importPackage(path: string, mode: CampaignPackageMode): Promise<CampaignPackageResult>;
+    importPackage(
+      path: string,
+      mode: CampaignPackageMode,
+      options?: CampaignStartOptions,
+    ): Promise<CampaignPackageResult>;
     /** Whether this build has the sample campaign and whether this Library has it (ADR 0016). */
     sample(): Promise<SampleCampaignStatus>;
     /**

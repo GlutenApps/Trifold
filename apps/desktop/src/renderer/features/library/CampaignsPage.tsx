@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { CampaignSummary } from '@trifold/api';
-import { FILTER_FROM, matchesCampaignFilter, openedAgo } from '@trifold/rules';
+import {
+  DEFAULT_CHARACTER_CONTENT,
+  FILTER_FROM,
+  matchesCampaignFilter,
+  openedAgo,
+} from '@trifold/rules';
+import type { CharacterContent } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { CharacterContentPicker } from '../campaign/CharacterContentPicker';
 import { JoinCampaignPanel } from '../joined/JoinCampaignPanel';
 import { PlayingSection } from '../joined/PlayingSection';
 import { deleteCampaign, switchCampaign } from '../shell/campaignFlow';
@@ -68,8 +75,9 @@ function DeleteCampaignConfirm({
 }
 
 /**
- * The panel under Create campaign: a name and Create for a blank campaign, then the two
- * imports. Game Master has a help button, since many DMs have never heard of it.
+ * The panel under Create campaign: a name and Next for a blank campaign, then the two imports.
+ * Game Master has a help button, since many DMs have never heard of it. A blank campaign and a
+ * Game Master file both ask for Player Character Content next (ADR 0086), the default picked.
  */
 function CreateCampaignPanel({
   onClose,
@@ -85,6 +93,55 @@ function CreateCampaignPanel({
   const importing = useCampaignStore((s) => s.importing);
   const [name, setName] = useState('');
   const [help, setHelp] = useState(false);
+  const [step, setStep] = useState<'blank' | 'xml' | null>(null);
+  const [content, setContent] = useState<CharacterContent>(DEFAULT_CHARACTER_CONTENT);
+  if (step) {
+    return (
+      <div
+        className="card campaign-create"
+        data-testid="campaign-create"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose();
+        }}
+      >
+        <div className="campaign-create-way">
+          <strong>{step === 'blank' ? name.trim() : 'Import from Game Master'}</strong>
+          <p className="muted small">
+            What can this campaign’s players build characters from? You can change it later in the
+            campaign’s Edit details.
+          </p>
+          <CharacterContentPicker value={content} onChange={setContent} name="new-campaign" />
+          <div className="row">
+            <span className="spacer" />
+            <button type="button" className="btn" onClick={() => setStep(null)}>
+              Back
+            </button>
+            {step === 'blank' ? (
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => void create(name.trim(), content)}
+              >
+                Create
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn primary"
+                disabled={importing}
+                onClick={() => {
+                  onClose();
+                  void importXml('new', content);
+                }}
+              >
+                Choose XML file…
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className="card campaign-create"
@@ -97,7 +154,7 @@ function CreateCampaignPanel({
         className="campaign-create-way"
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) void create(name.trim());
+          if (name.trim()) setStep('blank');
         }}
       >
         <strong>New blank campaign</strong>
@@ -115,7 +172,7 @@ function CreateCampaignPanel({
             onChange={(e) => setName(e.target.value)}
           />
           <button type="submit" className="btn primary" disabled={!name.trim()}>
-            Create
+            Next
           </button>
         </div>
       </form>
@@ -166,15 +223,7 @@ function CreateCampaignPanel({
           </p>
         )}
         <div className="row">
-          <button
-            type="button"
-            className="btn"
-            disabled={importing}
-            onClick={() => {
-              onClose();
-              void importXml('new');
-            }}
-          >
+          <button type="button" className="btn" disabled={importing} onClick={() => setStep('xml')}>
             Choose XML file…
           </button>
         </div>

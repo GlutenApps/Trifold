@@ -1272,6 +1272,68 @@ body.resizing {
   margin: 2px 0 6px;
 }
 
+/* Player Character Content (ADR 0086): each choice with what it offers, and the books to build from. */
+.content-setting {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.content-setting legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.content-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.content-mode > span {
+  display: grid;
+  gap: 2px;
+}
+
+.content-mode input {
+  margin-top: 3px;
+}
+
+.content-help {
+  margin: 0 0 4px;
+}
+
+.content-books {
+  display: grid;
+  gap: 6px;
+  margin-left: 24px;
+}
+
+.content-books .books-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+/* A campaign's Edit details (ADR 0086), under its header. */
+.campaign-details {
+  display: grid;
+  gap: 12px;
+  max-width: none;
+  margin-bottom: 8px;
+}
+
+.campaign-details .field:not(.inline) {
+  align-items: stretch;
+  text-align: start;
+}
+
 .campaign-delete {
   margin-top: 8px;
   padding-top: 8px;

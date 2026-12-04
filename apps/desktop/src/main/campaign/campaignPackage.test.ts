@@ -211,6 +211,29 @@ describe('CampaignPackager', () => {
     expect((await a.packager.preview(campaignId, options({ party: false }))).pcs).toBe(0);
   });
 
+  it('carries Player Character Content and the shared books’ names in the manifest (ADR 0086)', async () => {
+    const characterContent = {
+      mode: 'onlyBooks' as const,
+      books: [{ kind: 'srd' as const, key: 'srd-2024', name: 'SRD 5.2.1' }],
+      letPlayersAsk: true,
+    };
+    await a.campaigns.updateCampaignOf(await a.campaigns.slugFor(campaignId), (c) => ({
+      settings: {
+        ...c.settings,
+        characterContent,
+        shared: { ...c.settings.shared, bookKeys: ['book-gone'] },
+      },
+    }));
+    const file = join(out, 'content.trifold-campaign');
+    await a.packager.exportTo(campaignId, options(), file);
+    const info = await b.packager.inspect(file);
+    // A book this Library cannot name keeps its key as its name.
+    expect(info.manifest?.campaign).toMatchObject({
+      characterContent,
+      sharedBooks: [{ key: 'book-gone', name: 'book-gone' }],
+    });
+  });
+
   it('moves a campaign in progress to another Library as it is', async () => {
     const file = join(out, 'keep.trifold-campaign');
     await a.packager.exportTo(campaignId, options(), file);

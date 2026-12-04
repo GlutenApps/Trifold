@@ -369,6 +369,8 @@ test('console, Library, import, search, stat block and player window all work en
     await expect(updatePrompt).toBeHidden();
     await console_.getByRole('button', { name: 'Create campaign' }).click();
     await console_.getByLabel('New campaign name').fill('Smoke Campaign');
+    await console_.getByRole('button', { name: 'Next', exact: true }).click();
+    // Player Character Content (ADR 0086): the default is picked.
     await console_.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(console_.getByRole('heading', { name: 'Smoke Campaign' })).toBeVisible();
     await expect(tab('Campaign')).toHaveAttribute('aria-selected', 'true');

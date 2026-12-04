@@ -53,6 +53,8 @@ test('a web tab hosts a page, follows its title and survives in the Library', as
       .click();
     await console_.getByRole('button', { name: 'Create campaign' }).click();
     await console_.getByLabel('New campaign name').fill('Web Campaign');
+    await console_.getByRole('button', { name: 'Next', exact: true }).click();
+    // Player Character Content (ADR 0086): the default is picked.
     await console_.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(console_.getByRole('tab', { name: 'Campaign', exact: true })).toBeVisible();
 

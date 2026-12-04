@@ -130,6 +130,8 @@ export interface CampaignPackagerDeps {
   appVersion: string;
   /** True when this Library's index holds the record (any enabled or disabled source). */
   hasRecord(ref: RecordRef): boolean;
+  /** Books by key, with their names, for the manifest (ADR 0086); absent in tests. */
+  bookNames?(keys: readonly string[]): Array<{ key: string; name: string }>;
 }
 
 /**
@@ -155,6 +157,12 @@ export class CampaignPackager {
       homebrew: homebrewIdsIn(prepared).length,
       importedRecords: importedSourceRefs(prepared).length,
     };
+  }
+
+  /** The books a campaign shares, named as this Library names them (else by key). */
+  private sharedBooks(keys: readonly string[]): Array<{ key: string; name: string }> {
+    const named = new Map((this.deps.bookNames?.(keys) ?? []).map((b) => [b.key, b.name]));
+    return keys.map((key) => ({ key, name: named.get(key) ?? key }));
   }
 
   /** Writes the export to `target` (atomically: a `.partial` renamed when complete). */
@@ -209,6 +217,11 @@ export class CampaignPackager {
         name: prepared.campaign.name,
         pcs: prepared.pcs.length,
         options,
+        // What the import shows the GM to keep or change (ADR 0086).
+        ...(prepared.campaign.settings.characterContent
+          ? { characterContent: prepared.campaign.settings.characterContent }
+          : {}),
+        sharedBooks: this.sharedBooks(prepared.campaign.settings.shared.bookKeys),
       },
     };
     json(MANIFEST, manifest);

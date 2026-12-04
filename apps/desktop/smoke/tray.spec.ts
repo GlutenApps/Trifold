@@ -60,6 +60,8 @@ test('the tray takes a timer and a counter, fits a narrow window and comes back 
       .click();
     await page.getByRole('button', { name: 'Create campaign' }).click();
     await page.getByLabel('New campaign name').fill('Tray Campaign');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    // Player Character Content (ADR 0086): the default is picked.
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Campaign', exact: true })).toBeVisible();
 

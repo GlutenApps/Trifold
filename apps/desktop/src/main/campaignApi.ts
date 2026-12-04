@@ -4,7 +4,7 @@ import { CampaignEntities } from './campaign/entities';
 import { importSceneImage } from './campaign/images';
 import { importCampaignXml } from './campaign/importCampaign';
 import { syncIndex } from './index/sync';
-import { CAMPAIGN_SCHEMA_VERSION, nowIso } from '@trifold/schema';
+import { CAMPAIGN_SCHEMA_VERSION, CharacterContent, nowIso } from '@trifold/schema';
 import { compareRecent } from '@trifold/rules';
 import { bringStatBlock, ownStatBlock, shareUsedSources } from './sources/campaignScope';
 import type { LibrarySession } from './library/session';
@@ -39,6 +39,15 @@ export function createCampaignApi(
   };
   const entities = () => new CampaignEntities(repo());
   const packager = () => session.packager();
+  /**
+   * Writes the Player Character Content the GM picked when starting a campaign (ADR 0086) to the
+   * campaign's file; nothing when none was given.
+   */
+  const startWith = async (slug: string, options: { characterContent?: unknown } | undefined) => {
+    if (!options?.characterContent) return;
+    const characterContent = CharacterContent.parse(options.characterContent);
+    await repo().updateCampaignOf(slug, (c) => ({ settings: { ...c.settings, characterContent } }));
+  };
   /** Brings the index in line with the files: campaign creatures come and go with campaigns. */
   const resync = async () => {
     const { store, catalog, index } = session.require();
@@ -73,8 +82,11 @@ export function createCampaignApi(
             ),
           );
       },
-      async create(name) {
-        return repo().create(name);
+      async create(name, options) {
+        const bundle = await repo().create(name);
+        if (!options?.characterContent) return bundle;
+        await startWith(bundle.campaign.slug, options);
+        return repo().bundle();
       },
       async open(campaignId) {
         const bundle = await repo().open(campaignId);
@@ -120,9 +132,15 @@ export function createCampaignApi(
         });
         return result.canceled ? null : (result.filePaths[0] ?? null);
       },
-      async importXml(path, mode) {
+      async importXml(path, mode, options) {
         const { store, sources, index } = session.require();
-        return importCampaignXml({ store, sources, index, campaigns: repo(), logger }, path, mode);
+        const report = await importCampaignXml(
+          { store, sources, index, campaigns: repo(), logger },
+          path,
+          mode,
+        );
+        if (mode === 'new') await startWith(await repo().slugFor(report.campaignId), options);
+        return report;
       },
       async exportPreview(campaignId, options) {
         return packager().preview(campaignId, options);
@@ -166,8 +184,9 @@ export function createCampaignApi(
         const path = result.canceled ? null : (result.filePaths[0] ?? null);
         return path ? packager().inspect(path) : null;
       },
-      async importPackage(path, mode) {
+      async importPackage(path, mode, options) {
         const imported = await packager().importFrom(path, mode);
+        await startWith(imported.campaign.slug, options);
         // Limited sources it uses show in it too (ADR 0036).
         const { store, sources, index } = session.require();
         await shareUsedSources({ store, sources, index, logger }, imported.campaign);

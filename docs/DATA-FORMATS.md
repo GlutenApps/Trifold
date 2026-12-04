@@ -342,7 +342,7 @@ Both folders are virtual sources: the index treats each as one source whose hash
 
 | Path                                  | Contents                                                                                       |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `campaign.json`                       | The campaign: name, slug, preferred edition, active adventure, and `settings` (player-window overlays, token style, HP display, initiative mode, the summon list) |
+| `campaign.json`                       | The campaign: name, slug, preferred edition, active adventure, and `settings` (player-window overlays, token style, HP display, initiative mode, the summon list, what is shared with players, and Player Character Content: `characterContent` with `mode`, an Only these books list of `{ kind, key, name }` and `letPlayersAsk`, absent until set, ADR 0086) |
 | `pcs/<id>.json`                       | PC cards; `currentHp` and `tempHp` carry over between fights, absent means full; `playerSheet` (`{ character, from, sharedAt }`) is the sheet a player's Trifold last shared, read-only (ADR 0078) |
 | `npcs/<id>.json`                      | NPCs: optional stat block (`recordRef`), portrait, role, location, notes, alive or dead, HP from their last fight, and `companionOf` (the PC id an NPC companion belongs to) |
 | `encounters/<id>.json`                | Encounters: combatant templates, the live fight in `state` (autosaved, null between fights) and `results` with each finished fight's log |
@@ -372,7 +372,7 @@ A folder appears when its first file is written, so a campaign may lack any of t
 
 **Creature art** is Library-level too: `art/<kind>/<key>.png`, one PNG per compendium creature by its key, so every source and edition of a creature shares it, fitted inside 512 × 512. A token shows its own `art` first, then a PC's or NPC's `portrait` (for an NPC without one, its stat block's art), then its creature's art, then a generated glyph (§6).
 
-**Campaign exports** (`.trifold-campaign`) are zips: `manifest.json` (`kind: "campaign"`, app version, Library and campaign schema versions, counts and the export options), the campaign folder under `campaign/` (entity files, `images/`, `tokens/`, `creatures/`), the homebrew records it uses under `homebrew/`, and optionally `layout.json` (the campaign's console layout). Records from imported sources are never included; the campaign refers to them by key. A file made by a newer Trifold is refused.
+**Campaign exports** (`.trifold-campaign`) are zips: `manifest.json` (`kind: "campaign"`, app version, Library and campaign schema versions, counts and the export options, and from ADR 0086 the campaign's `characterContent` and its shared books as `sharedBooks` with keys and names), the campaign folder under `campaign/` (entity files, `images/`, `tokens/`, `creatures/`), the homebrew records it uses under `homebrew/`, and optionally `layout.json` (the campaign's console layout). Records from imported sources are never included; the campaign refers to them by key. A file made by a newer Trifold is refused.
 
 ### 5.5 Music
 
