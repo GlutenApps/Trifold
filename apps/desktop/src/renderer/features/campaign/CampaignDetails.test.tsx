@@ -106,6 +106,13 @@ describe('Edit details', () => {
     await waitFor(() =>
       expect(campaign().settings.characterContent?.mode).toBe('sharedOwnHomebrew'),
     );
+    // Approve automatically (ADR 0086): off until the GM turns it on, and then on the setting.
+    const auto = screen.getByRole('checkbox', { name: /Approve automatically/ });
+    expect(auto).not.toBeChecked();
+    await user.click(auto);
+    await waitFor(() =>
+      expect(campaign().settings.characterContent?.approveAutomatically).toBe(true),
+    );
   });
 
   it('lists the books to build from, with what they give and what a character would lack', async () => {

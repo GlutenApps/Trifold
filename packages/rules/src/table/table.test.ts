@@ -130,6 +130,15 @@ describe('viewFor', () => {
     expect(JSON.stringify(viewFor(snap, claims, 'd2', true))).not.toContain('statBlock');
   });
 
+  it('passes a PC’s rules check answers on to its device only (ADR 0086)', () => {
+    const snap = snapshot([brannocToken(1)]);
+    snap.creatures[0]!.approvals = [{ id: 'hp.30', answer: 'approved', auto: true }];
+    expect(viewFor(snap, claims, 'd1', true).mine[0]!.approvals).toEqual([
+      { id: 'hp.30', answer: 'approved', auto: true },
+    ]);
+    expect(JSON.stringify(viewFor(snap, claims, 'd2', true))).not.toContain('approvals');
+  });
+
   it('shows a device with no claims the picker, never the map or stats', () => {
     const view = viewFor(snapshot([brannocToken(1)]), claims, 'd2', true);
     expect(view.map).toBeNull();

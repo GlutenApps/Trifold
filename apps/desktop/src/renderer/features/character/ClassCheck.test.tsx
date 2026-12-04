@@ -203,3 +203,64 @@ describe('the campaign a character follows (ADR 0086)', () => {
     ).toBe(true);
   });
 });
+
+describe('the GM’s answers on the sheet (ADR 0086)', () => {
+  it('in a campaign, leaves the findings to the GM rather than Keep as is', async () => {
+    const user = userEvent.setup();
+    render(
+      <SheetView character={character()} contentFor="gm1" resources={{ onChange: vi.fn() }} />,
+    );
+    await user.click(await screen.findByRole('button', { name: '2 outside of class rules' }));
+    const list = screen.getByTestId('class-check');
+    expect(list).toHaveTextContent('Your GM must approve these.');
+    expect(within(list).queryByRole('button', { name: /^Keep/ })).toBeNull();
+    expect(screen.getAllByTitle('Outside of class rules: your GM must approve')).toHaveLength(2);
+  });
+
+  it('shows what the GM approved apart, and keeps what they declined red', async () => {
+    const user = userEvent.setup();
+    render(
+      <SheetView
+        character={character()}
+        contentFor="gm1"
+        approvals={[
+          { id: 'save.wis', answer: 'approved' },
+          { id: 'hp.30.24', answer: 'declined' },
+        ]}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: '1 outside of class rules' }));
+    const list = screen.getByTestId('class-check');
+    expect(list).toHaveTextContent('Declined by your GMMax HP 30');
+    expect(list).toHaveTextContent('Approved by your GMWisdom save');
+    expect(screen.getAllByTitle('Outside of class rules: declined by your GM')).toHaveLength(1);
+  });
+
+  it('gives the GM Approve and Decline, and says what was approved automatically', async () => {
+    const user = userEvent.setup();
+    const onAnswer = vi.fn();
+    render(
+      <SheetView
+        character={character()}
+        contentFor="gm1"
+        approvals={[{ id: 'hp.30.24', answer: 'approved', auto: true }]}
+        onAnswer={onAnswer}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: '1 outside of class rules' }));
+    const list = screen.getByTestId('class-check');
+    expect(list).toHaveTextContent('Approve or decline each one.');
+    expect(list).toHaveTextContent('(approved automatically)');
+    expect(screen.getAllByTitle('Outside of class rules: not approved yet')).toHaveLength(1);
+    await user.click(within(list).getByRole('button', { name: 'Approve Wisdom save' }));
+    expect(onAnswer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'save.wis' }),
+      'approved',
+    );
+    await user.click(within(list).getByRole('button', { name: 'Decline Max HP 30' }));
+    expect(onAnswer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'hp.30.24' }),
+      'declined',
+    );
+  });
+});

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
-import type { PCCard, PlayerSheet } from '@trifold/schema';
+import type { CompendiumRecord, PCCard, PlayerSheet } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { blankPc } from '../campaign/CharacterEditors';
 import { CampaignPage } from '../campaign/CampaignPage';
@@ -47,6 +47,65 @@ const sheet: PlayerSheet = {
   updatedAt: now,
 };
 
+/** The SRD 5.2.1 Fighter as the snapshot holds it, cut to its first two levels. */
+const fighter = {
+  schemaVersion: 1,
+  sourceId: 'srd-2024',
+  edition: '2024',
+  tags: [],
+  id: 'c1',
+  kind: 'class',
+  key: 'fighter',
+  name: 'Fighter',
+  displayName: 'Fighter',
+  data: {
+    hd: 10,
+    proficiency: 'Strength, Constitution, Athletics, Perception',
+    numSkills: 2,
+    levels: [1, 2].map((level) => ({
+      level,
+      scoreImprovement: false,
+      features: [
+        {
+          name: level === 1 ? 'Second Wind' : 'Action Surge',
+          text: '',
+          optional: false,
+          rolls: [],
+          modifiers: [],
+        },
+      ],
+      counters: [],
+    })),
+    extra: { casterType: ['NONE'], primaryAbility: ['Strength'], equipment: [] },
+  },
+} as unknown as CompendiumRecord;
+
+/** A Fighter 2 sheet with one thing outside the class rules: a Wisdom save. */
+const offRules: PlayerSheet = {
+  ...sheet,
+  sheet: {
+    ...blankSheet(),
+    classes: [{ name: 'Fighter', subclass: '', level: 2 }],
+    maxHp: 16,
+    saves: ['str', 'con', 'wis'],
+    features: [
+      { id: 'f1', name: 'Second Wind', from: '', text: '' },
+      { id: 'f2', name: 'Action Surge', from: '', text: '' },
+    ],
+  },
+};
+
+beforeEach(() => {
+  vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
+    rows: q.kind === 'class' ? [{ id: fighter.id } as never] : [],
+    total: 0,
+    tookMs: 0,
+  }));
+  vi.mocked(window.trifold.compendium.get).mockImplementation(async (id) =>
+    id === fighter.id ? fighter : null,
+  );
+});
+
 describe('keeping a shared sheet on the PC card', () => {
   const savePc = vi.fn(async (pc: PCCard) => pc);
   beforeEach(() => {
@@ -82,6 +141,49 @@ describe('keeping a shared sheet on the PC card', () => {
     savePc.mockClear();
     await applyTableSheetShare({ deviceLabel: 'Sam', pcId: 'gone', character: sheet });
     expect(savePc).not.toHaveBeenCalled();
+  });
+});
+
+describe('approving automatically (ADR 0086)', () => {
+  const savePc = vi.fn(async (pc: PCCard) => pc);
+  const withSetting = (approveAutomatically: boolean, pc: PCCard = brannoc) =>
+    useCampaignStore.setState({
+      current: {
+        campaign: {
+          id: 'c1',
+          settings: {
+            characterContent: {
+              mode: 'sharedAndOwn',
+              books: [],
+              letPlayersAsk: false,
+              ...(approveAutomatically ? { approveAutomatically } : {}),
+            },
+          },
+        },
+        pcs: [pc],
+        scenes: [],
+      } as never,
+      savePc: savePc as never,
+    });
+  beforeEach(() => savePc.mockClear());
+
+  it('approves what a shared sheet has outside the class rules, marked as automatic', async () => {
+    withSetting(true);
+    await applyTableSheetShare({ deviceLabel: 'Sam', pcId: 'brannoc', character: offRules });
+    expect(savePc.mock.calls[0]![0].approvals).toEqual([
+      expect.objectContaining({ id: 'save.wis', answer: 'approved', auto: true }),
+    ]);
+  });
+
+  it('leaves what the GM already answered, and approves nothing when it is off', async () => {
+    const declined = { id: 'save.wis', answer: 'declined' as const, at: now };
+    withSetting(true, { ...brannoc, approvals: [declined] });
+    await applyTableSheetShare({ deviceLabel: 'Sam', pcId: 'brannoc', character: offRules });
+    expect(savePc.mock.calls[0]![0].approvals).toEqual([declined]);
+    savePc.mockClear();
+    withSetting(false);
+    await applyTableSheetShare({ deviceLabel: 'Sam', pcId: 'brannoc', character: offRules });
+    expect(savePc.mock.calls[0]![0]).not.toHaveProperty('approvals');
   });
 });
 
@@ -121,5 +223,42 @@ describe('reading a player’s sheet on the Party tab', () => {
     expect(within(view).queryByRole('button', { name: /^Roll / })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Back to the party' }));
     expect(screen.queryByTestId('player-sheet')).toBeNull();
+  });
+});
+
+describe('approving from the PC card (ADR 0086)', () => {
+  it('counts what waits for the GM on the row, and saves each answer on the card', async () => {
+    const bundle = {
+      campaign: { id: 'here', name: 'Silt Springs', slug: 'here', settings: {} },
+      pcs: [{ ...brannoc, playerSheet: { character: offRules, from: 'Sam', sharedAt: now } }],
+      encounters: [],
+      adventures: [],
+      notes: [],
+      npcs: [],
+      scenes: [],
+      counters: [],
+      timers: [],
+      pinnedRolls: [],
+      sessions: [],
+    };
+    vi.mocked(window.trifold.campaigns.current).mockResolvedValue(bundle as never);
+    vi.mocked(window.trifold.campaigns.bundles).mockResolvedValue([]);
+    await useCampaignStore.getState().load();
+    const savePc = vi.fn(async (pc: PCCard) => pc);
+    useCampaignStore.setState({ savePc: savePc as never });
+    const user = userEvent.setup();
+    render(<CampaignPage />);
+
+    const badge = await screen.findByRole('button', {
+      name: '1 on Brannoc Hale’s sheet to approve',
+    });
+    expect(badge).toHaveTextContent('1 to approve');
+    await user.click(badge);
+    const view = screen.getByTestId('player-sheet');
+    await user.click(await within(view).findByRole('button', { name: '1 outside of class rules' }));
+    await user.click(within(view).getByRole('button', { name: 'Approve Wisdom save' }));
+    expect(savePc.mock.calls[0]![0].approvals).toEqual([
+      expect.objectContaining({ id: 'save.wis', answer: 'approved' }),
+    ]);
   });
 });

@@ -165,6 +165,13 @@ Like ADR 0060, this is a product boundary. The files are plain JSON and the app 
   - **A player without a listed book** is told in the builder: "This campaign builds from Book B. Ask your GM to share it, or import your copy." (`joined.booksMissing`: the listed books neither in the shared content nor among the player's own).
   - **Books' backgrounds and species** are read in their XML shapes, verified on a real compendium (81 of its 83 2024 backgrounds read; it stays outside the repo).
 - **Moved to item 2:** `SheetRef.from` and the check's "outside this campaign" finding, which approvals use. **Approve automatically** waits for approvals too.
+- **Approving findings** (item 2, its first half). The GM answers the rules check's findings on a player's shared sheet.
+  - **Kept on the PC card, not in the setting.** The answers are `PCCard.approvals` (`{ id, answer, auto?, at }` by finding id), not `characterContent.approvals` as planned. They belong to one PC, travel with it when the card is copied, and go when it is removed. `withAnswer` and `autoApprove` in `packages/rules/src/character/check.ts` write them; `reviewFindings` sorts findings into waiting, declined, approved, kept and not checked.
+  - **In a campaign, the GM decides.** For a character that follows a campaign, Keep as is is not offered, and a kept finding counts again: the hover says "Outside of class rules: your GM must approve". With no campaign, Keep as is works as before and answers are ignored.
+  - **The GM's side.** The PC card's row shows **N to approve**, which opens the shared sheet. The check's panel there has **Approve** (a tick) and **Decline** on each finding waiting, Approve on each declined one and Decline on each approved one.
+  - **The player's side.** The answers reach the device holding the PC as `CreatureView.approvals` (`ClientView.mine` only). The panel lists "Declined by your GM", which stays red, and "Approved by your GM", which does not.
+  - **Approve automatically** (`characterContent.approveAutomatically`, off by default) approves a shared sheet's new findings as the share arrives, each listed as "approved automatically". The GM's earlier answers stay as they were.
+- **Still to come in item 2:** `SheetRef.from` and the "outside this campaign" finding, Ask your GM in the builder and Level up, and Waiting for your GM.
 
 ## Order of work (after ADR 0085's first three PRs)
 

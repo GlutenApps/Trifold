@@ -64,6 +64,7 @@ export type IconName =
   | 'list'
   | 'listOrdered'
   | 'checklist'
+  | 'check'
   | 'quote'
   | 'rule'
   | 'link'
@@ -188,6 +189,7 @@ const PATHS: Record<IconName, string> = {
   strike: 'M5 12h14M8 7.5c0-1.5 1.8-2.5 4-2.5s4 1 4 2.5M8 16.5c0 1.5 1.8 2.5 4 2.5s4-1 4-2.5',
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
   listOrdered: 'M9 6h11M9 12h11M9 18h11M3.5 4.5h1v3M3 11h2l-2 2.5h2M3 15.5h2v4H3',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
   checklist:
     'M9 6h11M9 12h11M9 18h11M3 6l1.2 1.2L6.5 4.5M3 12l1.2 1.2 2.3-2.7M3 18l1.2 1.2 2.3-2.7',
   quote: 'M6 7h4v4H6zM10 11c0 3-1.5 4.5-4 5M14 7h4v4h-4zM18 11c0 3-1.5 4.5-4 5',

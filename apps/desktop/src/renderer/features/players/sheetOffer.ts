@@ -1,8 +1,10 @@
 import type { SheetOffer, TableSheetEvent, TableSheetShareEvent } from '@trifold/api';
-import type { Ability, PCCard } from '@trifold/schema';
+import { autoApprove, characterContentOf, checkSheet, type Finding } from '@trifold/rules';
+import type { Ability, Character, PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { blankPc } from '../campaign/CharacterEditors';
+import { classDefinitions } from '../character/classDefinitions';
 
 /**
  * Sheet updates on the GM's side (docs/PLAYER-MODE.md, Sheet updates; ADR 0071): what an offer
@@ -93,23 +95,43 @@ export async function applyTableSheet(event: TableSheetEvent): Promise<void> {
 
 /**
  * A player's sheet shared for the PC card they hold (ADR 0078): kept on the card for the DM to
- * read, changing nothing else on it. Null takes it off, when the player unlinked it.
+ * read, changing nothing else on it. Null takes it off, when the player unlinked it. With Approve
+ * automatically on (ADR 0086), what the sheet has outside the class rules is approved as it
+ * arrives, marked as approved automatically; what the GM already answered stays as they said.
  */
 export async function applyTableSheetShare(event: TableSheetShareEvent): Promise<void> {
   const campaign = useCampaignStore.getState();
-  const pc = campaign.current?.pcs.find((p) => p.id === event.pcId);
-  if (!pc) return;
-  const { playerSheet: _old, ...rest } = pc;
+  const current = campaign.current;
+  const pc = current?.pcs.find((p) => p.id === event.pcId);
+  if (!current || !pc) return;
+  const at = new Date().toISOString();
+  const findings = event.character ? await toApprove(event.character, current.campaign) : null;
+  // Read the card again: the check above waited on the compendium.
+  const now = useCampaignStore.getState().current?.pcs.find((p) => p.id === event.pcId) ?? pc;
+  const approvals = findings && autoApprove(findings, now.approvals, at);
+  const { playerSheet: _old, ...rest } = now;
   await campaign.savePc(
     event.character
       ? {
           ...rest,
+          ...(approvals ? { approvals } : {}),
           playerSheet: {
             character: event.character,
             from: event.deviceLabel.slice(0, 80),
-            sharedAt: new Date().toISOString(),
+            sharedAt: at,
           },
         }
       : rest,
   );
+}
+
+/** A shared sheet's rules check findings, when the campaign approves them automatically. */
+async function toApprove(
+  character: Omit<Character, 'notes'>,
+  campaign: { id: string; settings?: Parameters<typeof characterContentOf>[0] },
+): Promise<Finding[] | null> {
+  if (!characterContentOf(campaign.settings).approveAutomatically) return null;
+  if (character.kind !== 'trifold' || !character.sheet) return null;
+  const defs = await classDefinitions(character.edition, campaign.id);
+  return checkSheet(character.sheet, defs, character.edition);
 }

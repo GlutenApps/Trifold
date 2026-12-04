@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Character, MonsterRecord, NPC, PCCard } from '@trifold/schema';
+import { nowIso, type Character, type MonsterRecord, type NPC, type PCCard } from '@trifold/schema';
 import { landOn, navKey, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCompendiumStore } from '../../stores/compendiumStore';
@@ -21,7 +21,8 @@ import { useSourcesStore } from '../../stores/sourcesStore';
 import { AddMenu } from './AddMenu';
 import { HeldConditions } from './HeldConditions';
 import { HpChip, HpEditor } from './HpBetweenFights';
-import { afterLongRest } from '@trifold/rules';
+import { afterLongRest, reviewFindings, withAnswer } from '@trifold/rules';
+import { useClassCheck } from '../character/classCheck';
 import { AddNpcPanel, type AddNpcMode } from './AddNpcPanel';
 import { blankNpc, blankPc, CopyFromCampaign, NpcEditor, PcEditor } from './CharacterEditors';
 import { describePlan } from '../encounters/replaceReferences';
@@ -96,6 +97,12 @@ function PlayerSheetView({ pc, onBack }: { pc: PCCard; onBack(): void }) {
   const character: Character = { ...shared.character, notes: '' };
   // Checked against this campaign's Player Character Content, the one it plays in (ADR 0086).
   const campaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
+  const savePc = useCampaignStore((s) => s.savePc);
+  // The GM's answers to the rules check (ADR 0086) live on the card, read fresh at each press.
+  const answer = (id: string, value: 'approved' | 'declined') => {
+    const now = useCampaignStore.getState().current?.pcs.find((p) => p.id === pc.id) ?? pc;
+    void savePc({ ...now, approvals: withAnswer(now.approvals, id, value, nowIso()) });
+  };
   return (
     <div className="card player-sheet-view" data-testid="player-sheet">
       <div className="row">
@@ -114,8 +121,36 @@ function PlayerSheetView({ pc, onBack }: { pc: PCCard; onBack(): void }) {
         Shared from {shared.from ? `${shared.from}’s` : 'the player’s'} Trifold,{' '}
         {sharedWhen(shared.sharedAt)}. The player keeps it up to date; you can read it here.
       </p>
-      <SheetView character={character} contentFor={campaignId} />
+      <SheetView
+        character={character}
+        contentFor={campaignId}
+        approvals={pc.approvals}
+        onAnswer={(f, value) => answer(f.id, value)}
+      />
     </div>
+  );
+}
+
+/**
+ * How many of a shared sheet's rules check findings wait for the GM (ADR 0086): a badge on the PC
+ * card that opens the sheet, where each is approved or declined. Nothing when none wait.
+ */
+function ToApprove({ pc, onOpen }: { pc: PCCard; onOpen(): void }) {
+  const campaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
+  const findings = useClassCheck({ ...pc.playerSheet!.character, notes: '' }, campaignId);
+  const { pending } = reviewFindings(findings, { approvals: pc.approvals, inCampaign: true });
+  if (pending.length === 0) return null;
+  return (
+    <button
+      type="button"
+      className="badge warn clickable"
+      data-testid="pc-to-approve"
+      aria-label={`${pending.length} on ${pc.name}’s sheet to approve`}
+      title="Outside of class rules: read the sheet to approve or decline"
+      onClick={onOpen}
+    >
+      {pending.length} to approve
+    </button>
   );
 }
 
@@ -261,6 +296,9 @@ function PartyTab() {
                 AC {pc.ac} · Init {pc.initiativeBonus >= 0 ? '+' : ''}
                 {pc.initiativeBonus} · PP {pc.passives.perception}
               </span>
+              {pc.playerSheet && (
+                <ToApprove pc={pc} onOpen={() => setView({ kind: 'sheet', id: pc.id })} />
+              )}
               <span className="spacer" />
               {confirmId === pc.id ? (
                 <InlineConfirm

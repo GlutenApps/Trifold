@@ -2,6 +2,7 @@ import type { AreaOutline } from '../areaShapes';
 import type { TableRoll } from './rolls';
 import type { FogShapeLike } from '../fog';
 import type { CharacterContent, PlayerSheet, TableNumbers } from '@trifold/schema';
+import type { FindingAnswer } from '../character/check';
 
 /**
  * A player's character's table numbers offered to the GM's PC card (docs/PLAYER-MODE.md, Sheet
@@ -131,6 +132,8 @@ export interface TableCreature extends CreatureStats {
   summon?: TableSummon;
   /** The record its stat block is, for an NPC or summon that has one. */
   statBlock?: TableStatBlock;
+  /** A PC's: the GM's answers to its sheet's rules check (ADR 0086), for its device only. */
+  approvals?: FindingAnswer[];
 }
 
 /**
@@ -318,6 +321,8 @@ export interface CreatureView extends CreatureStats {
   summon?: TableSummon;
   /** Its stat block (an NPC's or a summon's), which the player's Trifold may show. */
   statBlock?: TableStatBlock;
+  /** A PC's: the GM's answers to its sheet's rules check (ADR 0086). */
+  approvals?: FindingAnswer[];
 }
 
 export interface PickerEntry {

@@ -22,8 +22,9 @@ import {
   SKILL_NAMES,
   slotsAt,
   tableNumbers,
-  outsideClassRules,
+  reviewFindings,
   type Finding,
+  type FindingAnswer,
   type FindingTarget,
   type RollMode,
 } from '@trifold/rules';
@@ -41,6 +42,7 @@ import { toggleItem, useAttunementNeeded } from './itemFacts';
 import { AddPanel, ItemEditor, UpcastMenu, type Added } from './SheetEdit';
 import { spellFacts, useSpellFacts } from './spellFacts';
 import { useClassCheck } from './classCheck';
+import { useContentFor } from './classDefinitions';
 
 /**
  * A character's sheet to read and use at the table (docs/PLAYER-MODE.md, "My characters and
@@ -132,10 +134,10 @@ function SetNum({ set, children }: { set?: boolean | undefined; children: ReactN
  * Something the class rules do not give (ADR 0085, ADR 0086): red, the way set by hand is gold,
  * and said for screen readers. Red wins where a number is both.
  */
-function OffNum({ off, children }: { off?: boolean | undefined; children: ReactNode }) {
+function OffNum({ off, children }: { off?: string | undefined; children: ReactNode }) {
   if (!off) return <>{children}</>;
   return (
-    <span className="off" title="Outside of class rules">
+    <span className="off" title={off}>
       {children}
       <span className="sr-only"> (outside of class rules)</span>
     </span>
@@ -143,46 +145,69 @@ function OffNum({ off, children }: { off?: boolean | undefined; children: ReactN
 }
 
 /**
- * The rules check's list (ADR 0085): what is outside the class rules, each with what the rules
- * give and Keep as is; what was kept, with Check again; and the classes that are not checked.
+ * The rules check's list (ADR 0085, ADR 0086): what is outside the class rules, each with what the
+ * rules give. A character in no campaign is its player's to keep as is (Keep as is, Check again);
+ * a campaign's character waits for its GM, who answers each with Approve or Decline from the PC
+ * card. What the GM approved is listed apart, and what was declined stays red.
  */
 function ClassCheckList({
-  outside,
-  kept,
-  notes,
+  review,
+  inCampaign,
   onKeep,
+  onAnswer,
   onClose,
 }: {
-  outside: Finding[];
-  kept: Finding[];
-  notes: Finding[];
-  /** Absent where the sheet cannot be changed (a preview, the GM's copy). */
+  review: ReturnType<typeof reviewFindings>;
+  inCampaign: boolean;
+  /** The player's Keep as is; absent where the sheet cannot be changed, or in a campaign. */
   onKeep: ((id: string, keep: boolean) => void) | null;
+  /** The GM's side (ADR 0086): Approve and Decline. */
+  onAnswer: ((finding: Finding, answer: 'approved' | 'declined') => void) | null;
   onClose(): void;
 }) {
-  const row = (f: Finding, keep: boolean | null) => (
+  const gm = !!onAnswer;
+  const answer = (f: Finding, a: 'approved' | 'declined') =>
+    onAnswer && (
+      <button
+        type="button"
+        className="chrome-btn xs"
+        aria-label={`${a === 'approved' ? 'Approve' : 'Decline'} ${f.about}`}
+        title={a === 'approved' ? 'Approve' : 'Decline'}
+        onClick={() => onAnswer(f, a)}
+      >
+        <Icon name={a === 'approved' ? 'check' : 'close'} />
+      </button>
+    );
+  const row = (
+    f: Finding,
+    opts: { red?: boolean; keep?: boolean; note?: string; actions?: ReactNode } = {},
+  ) => (
     <li key={f.id} className="sh-check-row">
       <span className="sh-check-text">
-        <strong className={keep === null ? undefined : keep ? 'off' : undefined}>{f.about}</strong>{' '}
+        <strong className={opts.red ? 'off' : undefined}>{f.about}</strong>{' '}
         <span className="muted">{f.rules}</span>
+        {opts.note && <span className="muted"> ({opts.note})</span>}
       </span>
-      {keep !== null && onKeep && (
+      {opts.keep !== undefined && onKeep && (
         <button
           type="button"
           className="chrome-btn xs"
-          aria-label={keep ? `Keep ${f.about} as is` : `Check ${f.about} again`}
-          title={keep ? 'Keep as is' : 'Check again'}
-          onClick={() => onKeep(f.id, keep)}
+          aria-label={opts.keep ? `Keep ${f.about} as is` : `Check ${f.about} again`}
+          title={opts.keep ? 'Keep as is' : 'Check again'}
+          onClick={() => onKeep(f.id, opts.keep!)}
         >
-          <Icon name={keep ? 'checklist' : 'undo'} />
+          <Icon name={opts.keep ? 'checklist' : 'undo'} />
         </button>
       )}
+      {opts.actions}
     </li>
   );
+  const { pending, declined, approved, kept, notes } = review;
+  const red = pending.length + declined.length;
   return (
     <section className="sh-check" aria-label="Class rules" data-testid="class-check">
       <div className="sh-check-head">
-        <h3>{outside.length ? 'Outside of class rules' : 'Class rules'}</h3>
+        <h3>{red ? 'Outside of class rules' : 'Class rules'}</h3>
         <button
           type="button"
           className="chrome-btn xs"
@@ -193,17 +218,60 @@ function ClassCheckList({
           <Icon name="close" />
         </button>
       </div>
-      {outside.length > 0 && <ul className="sh-check-list">{outside.map((f) => row(f, true))}</ul>}
+      {pending.length > 0 && (
+        <>
+          {inCampaign && (
+            <p className="muted">
+              {gm ? 'Approve or decline each one.' : 'Your GM must approve these.'}
+            </p>
+          )}
+          <ul className="sh-check-list">
+            {pending.map((f) =>
+              row(f, {
+                red: true,
+                ...(inCampaign ? {} : { keep: true }),
+                actions: (
+                  <>
+                    {answer(f, 'approved')}
+                    {answer(f, 'declined')}
+                  </>
+                ),
+              }),
+            )}
+          </ul>
+        </>
+      )}
+      {declined.length > 0 && (
+        <>
+          <h4 className="small muted">{gm ? 'Declined' : 'Declined by your GM'}</h4>
+          <ul className="sh-check-list">
+            {declined.map((f) => row(f, { red: true, actions: answer(f, 'approved') }))}
+          </ul>
+        </>
+      )}
+      {approved.length > 0 && (
+        <>
+          <h4 className="small muted">{gm ? 'Approved' : 'Approved by your GM'}</h4>
+          <ul className="sh-check-list">
+            {approved.map((f) =>
+              row(f, {
+                ...(f.auto ? { note: 'approved automatically' } : {}),
+                actions: answer(f, 'declined'),
+              }),
+            )}
+          </ul>
+        </>
+      )}
       {kept.length > 0 && (
         <>
           <h4 className="small muted">Kept as is</h4>
-          <ul className="sh-check-list">{kept.map((f) => row(f, false))}</ul>
+          <ul className="sh-check-list">{kept.map((f) => row(f, { keep: false }))}</ul>
         </>
       )}
       {notes.length > 0 && (
         <>
           <h4 className="small muted">Not checked</h4>
-          <ul className="sh-check-list">{notes.map((f) => row(f, null))}</ul>
+          <ul className="sh-check-list">{notes.map((f) => row(f))}</ul>
         </>
       )}
     </section>
@@ -443,8 +511,14 @@ export function SheetView({
   resources,
   rolls,
   contentFor,
+  approvals,
+  onAnswer,
 }: {
   character: Character;
+  /** The GM's answers to the rules check's findings (ADR 0086), for a campaign's character. */
+  approvals?: readonly FindingAnswer[] | undefined;
+  /** The GM's side (ADR 0086): Approve and Decline on each finding. */
+  onAnswer?(finding: Finding, answer: 'approved' | 'declined'): void;
   /**
    * The campaign whose Player Character Content the check reads (ADR 0086): the GM's campaign for
    * a player's shared sheet. Absent, the character's own (`useContentFor`).
@@ -464,17 +538,32 @@ export function SheetView({
   const t = tableNumbers(character);
   const sheet = character.kind === 'trifold' ? character.sheet : undefined;
   const n = sheet ? deriveSheet(sheet) : null;
-  // The rules check (ADR 0085): findings not kept are marked in red where the sheet shows them.
-  const findings = useClassCheck(character, contentFor);
-  const outside = outsideClassRules(findings, sheet?.kept);
-  const keptFindings = findings.filter((f) => f.outside && sheet?.kept?.includes(f.id));
-  const unchecked = findings.filter((f) => !f.outside);
-  const offAt = (t: FindingTarget) =>
-    outside.some(
-      (f) =>
-        f.target?.type === t.type &&
-        (t.type !== 'save' || (f.target.type === 'save' && f.target.ability === t.ability)),
-    );
+  // The rules check (ADR 0085): findings neither kept nor approved are marked in red where the
+  // sheet shows them. A campaign's character waits for its GM's answers (ADR 0086).
+  const ownCampaign = useContentFor(character);
+  const forCampaign = contentFor === undefined ? ownCampaign : contentFor;
+  const inCampaign = forCampaign !== null;
+  const findings = useClassCheck(character, forCampaign);
+  const review = reviewFindings(findings, { kept: sheet?.kept, approvals, inCampaign });
+  const outside = [...review.pending, ...review.declined];
+  const keptFindings = review.kept;
+  const unchecked = review.notes;
+  /** The title for a number the class rules do not give; undefined where they do. */
+  const offAt = (t: FindingTarget): string | undefined => {
+    const at = (f: Finding) =>
+      f.target?.type === t.type &&
+      (t.type !== 'save' || (f.target.type === 'save' && f.target.ability === t.ability));
+    const gm = !!onAnswer;
+    if (review.declined.some(at))
+      return gm
+        ? 'Outside of class rules: declined'
+        : 'Outside of class rules: declined by your GM';
+    if (!review.pending.some(at)) return undefined;
+    if (!inCampaign) return 'Outside of class rules';
+    return gm
+      ? 'Outside of class rules: not approved yet'
+      : 'Outside of class rules: your GM must approve';
+  };
   const [checkOpen, setCheckOpen] = useState(false);
   const [mode, setMode] = useState<RollMode>('normal');
   const [problem, setProblem] = useState<string | null>(null);
@@ -1410,10 +1499,10 @@ export function SheetView({
 
       {checkOpen && findings.length > 0 && (
         <ClassCheckList
-          outside={outside}
-          kept={keptFindings}
-          notes={unchecked}
-          onKeep={keep || null}
+          review={review}
+          inCampaign={inCampaign}
+          onKeep={inCampaign ? null : keep || null}
+          onAnswer={onAnswer ?? null}
           onClose={() => setCheckOpen(false)}
         />
       )}
