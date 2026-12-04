@@ -158,6 +158,15 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await builder.getByRole('combobox', { name: 'Plus 2' }).selectOption('str');
     await builder.getByRole('combobox', { name: 'Plus 1' }).selectOption('con');
     await builder.getByRole('button', { name: 'Next' }).click();
+    // Features (ADR 0085): the Fighter's Fighting Style feat and three weapon masteries.
+    const features = builder.getByTestId('builder-features');
+    await features.getByRole('combobox', { name: 'Fighting Style' }).selectOption('Defense');
+    for (const [i, weapon] of ['Longsword', 'Greataxe', 'Shortbow'].entries()) {
+      await features
+        .getByRole('combobox', { name: `Weapon Mastery ${i + 1}` })
+        .selectOption(weapon);
+    }
+    await builder.getByRole('button', { name: 'Next' }).click();
     // Equipment, option A for both: the Fighter's chain mail makes AC 16, its weapons and the
     // Soldier's are attacks, and both options' gold adds up.
     await expect(builder.getByTestId('kit-summary')).toContainText('AC 16');
@@ -168,6 +177,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await builder.getByRole('button', { name: 'Finish' }).click();
     // A filled sheet opens to read; Edit turns it into its editing state (ADR 0084).
     await expect(page.getByTestId('sheet-view')).toContainText('Fighter 1 · Human · Soldier');
+    await expect(page.getByTestId('sheet-view')).toContainText('Fighting Style: Defense');
     await page.getByRole('button', { name: 'Edit Tamsin' }).click();
     // Level up: Fighter 2, fixed hit points (d10: 6, plus Con +2), beside the classes.
     await page.getByRole('button', { name: /^Who they are/ }).click();

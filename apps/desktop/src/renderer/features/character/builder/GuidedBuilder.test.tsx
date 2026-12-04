@@ -33,6 +33,17 @@ const records = [
               rolls: [],
               modifiers: [],
             },
+            {
+              name: 'Divine Order',
+              text: [
+                'Choose a sacred role.',
+                '**Protector.** Trained for battle.',
+                '**Thaumaturge.** One extra cantrip.',
+              ].join('\n\n'),
+              optional: false,
+              rolls: [],
+              modifiers: [],
+            },
           ],
           counters: [],
         },
@@ -320,6 +331,16 @@ describe('GuidedBuilder (docs/BUILDER.md)', () => {
     expect(screen.getByTestId('final-scores')).toHaveTextContent('WIS 17 (+3)');
     await user.click(screen.getByRole('button', { name: 'Next' }));
 
+    // Features: the class's 1st-level choice (ADR 0085), with the option's text once picked.
+    const features = within(screen.getByTestId('builder-features'));
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await user.selectOptions(
+      features.getByRole('combobox', { name: 'Divine Order' }),
+      'Thaumaturge',
+    );
+    expect(features.getByText('One extra cantrip.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+
     // Equipment: option A until another is picked; B is its worth in gold.
     const kits = screen.getByTestId('builder-equipment');
     expect(within(kits).getByTestId('kit-summary')).toHaveTextContent('7 GP');
@@ -357,9 +378,13 @@ describe('GuidedBuilder (docs/BUILDER.md)', () => {
       ['Light', 0, false],
       ['Bless', 1, true],
     ]);
+    expect(sheet.features.find((f) => f.name === 'Divine Order: Thaumaturge')?.text).toBe(
+      'One extra cantrip.',
+    );
     expect(build).toMatchObject({
       abilityMethod: 'standard',
       classSkills: ['insight', 'medicine'],
+      picks: [{ level: 1, feature: 'Divine Order', option: 'Thaumaturge' }],
     });
     // Many steps: past the 5 s default when the whole suite runs at once.
   }, 15_000);
@@ -422,6 +447,8 @@ describe('GuidedBuilder (docs/BUILDER.md)', () => {
     await user.click(scores.getByRole('checkbox', { name: 'Plus 1 to Dexterity' }));
     await user.click(scores.getByRole('checkbox', { name: 'Plus 1 to Charisma' }));
     expect(scores.getByRole('checkbox', { name: 'Plus 1 to Strength' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Divine Order' }), 'Protector');
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));

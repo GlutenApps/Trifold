@@ -7,6 +7,7 @@ import {
   type ClassOption,
   type SpeciesOption,
 } from './build2024';
+import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 import { blankSheet, scoreModifier, SKILL_NAMES } from './derive';
 import { equipmentToSheet, optionItems } from './equipment';
@@ -74,6 +75,8 @@ export interface BuildChoices {
   originFeat?: { ref: SheetRef; text: string };
   /** The cantrips and prepared spells picked, by record. */
   spells?: ReadonlyArray<{ ref: SheetRef; level: number }>;
+  /** The options picked for the class's 1st-level choice features (ADR 0085), one entry each. */
+  picks?: readonly ChoicePick[];
 }
 
 let nextId = 0;
@@ -172,7 +175,8 @@ export function buildSheet2024(c: BuildChoices): { sheet: Sheet; build: Characte
       })),
     ],
   };
-  // Limited uses at 1st level (ADR 0085): Rage, Second Wind, a book's counters.
+  // Choice features' picks, then limited uses at 1st level (ADR 0085).
+  applyPicks(sheet, c.picks ?? [], `${c.cls.name} 1`, () => id('feature'));
   applyUses(sheet.features, c.cls.uses?.(1, sheet.abilities) ?? []);
   const build: CharacterBuild = {
     edition: c.edition,
@@ -186,6 +190,9 @@ export function buildSheet2024(c: BuildChoices): { sheet: Sheet; build: Characte
     classSkills: [...c.classSkills],
     hitPoints: [],
     improvements: [],
+    ...(c.picks?.length
+      ? { picks: c.picks.map((p) => ({ level: 1, feature: p.feature, option: p.option.name })) }
+      : {}),
   };
   return { sheet, build };
 }

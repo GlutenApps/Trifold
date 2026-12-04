@@ -4,11 +4,13 @@ import type {
   ClassRecord,
   FeatRecord,
   Sheet,
+  SheetRef,
   SpeciesRecord,
   SpellRecord,
 } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import { SUBCLASS_FEATURE_2014 } from './build2014';
+import { srdChoices, type ChoiceContext } from './srdChoices';
 import { srdUses } from './srdUses';
 
 /**
@@ -63,10 +65,24 @@ export interface LimitedUse {
   reset: 'short' | 'long';
 }
 
+/** One option of a choice feature: its name and text, and the feat it is, for a Fighting Style feat. */
+export interface ChoiceOptionItem {
+  name: string;
+  text: string;
+  ref?: SheetRef;
+}
+
 /** A choice a class feature asks for, with its options (ADR 0085): Divine Order, Protector or Thaumaturge. */
 export interface ChoiceFeature {
   feature: string;
-  options: Array<{ name: string; text: string }>;
+  options: ChoiceOptionItem[];
+  /** How many options to pick; 1 when absent. */
+  choose?: number;
+  /**
+   * What a pick does: `expertise` marks a skill, `weapon` names a weapon on the feature; absent,
+   * it adds a feature "<Feature>: <Option>".
+   */
+  of?: 'expertise' | 'weapon';
 }
 
 export interface ClassOption {
@@ -107,8 +123,11 @@ export interface ClassOption {
    * `srdUses`. Some counts follow an ability (Bardic Inspiration): `abilities` gives the scores.
    */
   uses?(level: number, abilities?: Sheet['abilities']): LimitedUse[];
-  /** Choice features a level asks for, from a book that writes their options (ADR 0085). */
-  choices?(level: number): ChoiceFeature[];
+  /**
+   * Choice features a level asks for (ADR 0085): from a book that writes their options, or for
+   * the SRD's classes from `srdChoices`, whose options can come from `context`.
+   */
+  choices?(level: number, context?: ChoiceContext): ChoiceFeature[];
 }
 
 /** A class record as the builder reads it; null when it has no core traits (manual entry). */
@@ -120,7 +139,16 @@ export function readClass(record: ClassRecord): ClassOption | null {
   const skillsFrom = parts.filter((p) => !ABILITY_BY_NAME[p.toLowerCase()]);
   const caster = (d.extra['casterType']?.[0] ?? 'NONE').toUpperCase();
   const column = (name: string, level: number) => d.extra[`table:${name}`]?.[level - 1] ?? '';
-  const uses = srdUses(record.key, record.edition === '2014' ? '2014' : '2024', column);
+  const edition = record.edition === '2014' ? '2014' : '2024';
+  const uses = srdUses(record.key, edition, column);
+  const choices = srdChoices(record.key, edition, column, (name) => {
+    const key = normalizeKey(name);
+    for (const l of d.levels) {
+      const f = l.features.find((x) => normalizeKey(x.name) === key);
+      if (f) return f.text;
+    }
+    return '';
+  });
   // Every 2024 class picks its subclass at 3rd level; a record that does not say so (the
   // snapshot's Bard has no 3rd-level features) still gets it there.
   const subclassLevel =
@@ -146,6 +174,7 @@ export function readClass(record: ClassRecord): ClassOption | null {
     asiLevels: d.levels.filter((l) => l.scoreImprovement).map((l) => l.level),
     column,
     ...(uses ? { uses } : {}),
+    ...(choices ? { choices } : {}),
     features: (level) =>
       (d.levels.find((l) => l.level === level)?.features ?? []).map((f) => ({
         name: f.name,
