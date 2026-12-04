@@ -9,7 +9,7 @@ import {
 } from './build2024';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
-import { blankSheet, scoreModifier, SKILL_NAMES } from './derive';
+import { blankSheet, scoreModifier, SKILL_NAMES, withWorkedOutMaxHp } from './derive';
 import { equipmentToSheet, optionItems } from './equipment';
 
 /**
@@ -117,6 +117,8 @@ export function buildSheet2024(c: BuildChoices): { sheet: Sheet; build: Characte
     skills,
     otherProficiencies: proficiencies.join('\n'),
     maxHp: hitPointsAtFirstLevel(c.cls.hitDie, scoreModifier(abilities.con)),
+    // Max HP worked out from here on (ADR 0085 §3): the first level's die at its maximum.
+    hpLog: { rolls: [c.cls.hitDie] },
     speed: c.species.speed,
     spellcastingAbility: spellcastingAbilityOf(c.cls),
     equipment: gear.equipment,
@@ -194,5 +196,6 @@ export function buildSheet2024(c: BuildChoices): { sheet: Sheet; build: Characte
       ? { picks: c.picks.map((p) => ({ level: 1, feature: p.feature, option: p.option.name })) }
       : {}),
   };
-  return { sheet, build };
+  // An origin feat such as Tough counts from the start.
+  return { sheet: withWorkedOutMaxHp(sheet), build };
 }

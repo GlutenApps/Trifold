@@ -94,6 +94,7 @@ export type TableNumbers = z.infer<typeof TableNumbers>;
 /** Numbers a Trifold sheet works out, each of which the player can override. */
 export const DerivedKey = z.enum([
   'proficiencyBonus',
+  'maxHp',
   'ac',
   'initiative',
   'speed',
@@ -243,7 +244,25 @@ export const Sheet = z.object({
   skills: z.partialRecord(Skill, z.enum(['proficient', 'expertise'])).default({}),
   /** Armour, weapon and tool proficiencies and languages, as the player writes them. */
   otherProficiencies: z.string().max(2000).default(''),
+  /** Max HP as the sheet keeps it: typed, or the worked-out number when `hpLog` is set. */
   maxHp: int.min(1).max(999).default(10),
+  /**
+   * Max HP worked out (ADR 0085 §3): what the hit dice gave, without Constitution or features,
+   * written by the builder and Level up. With it, max HP is these, plus the Constitution modifier
+   * for each level, plus what features add (Tough), and `maxHp` keeps the result;
+   * `overrides.maxHp` sets it by hand. Absent, max HP is `maxHp` as typed.
+   */
+  hpLog: z
+    .object({
+      /**
+       * Levels whose dice are not known (the sheet's when Level up first ran on it): how many,
+       * and their hit points less Constitution and features.
+       */
+      base: z.object({ levels: int.min(0).max(20), hp: int.min(-300).max(999) }).optional(),
+      /** Each later level's die: the first level's maximum, then a roll or the fixed value. */
+      rolls: z.array(int.min(1).max(20)).max(20).default([]),
+    })
+    .optional(),
   armor: z
     .object({
       /** Light adds Dex, medium adds up to +2, heavy none; none is 10 + Dex. */
@@ -324,7 +343,7 @@ export const Sheet = z.object({
     })
     .optional(),
   /** Numbers the player set by hand over what the sheet works out. */
-  overrides: z.partialRecord(DerivedKey, int.min(-20).max(99)).default({}),
+  overrides: z.partialRecord(DerivedKey, int.min(-20).max(999)).default({}),
   /**
    * Rules check findings (ADR 0085) kept as they are, by finding id: no longer shown as Outside
    * of class rules. A finding whose number changes gets a new id and shows again.

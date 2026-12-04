@@ -10,7 +10,7 @@ import { normalizeKey } from '../normalizeKey';
 import { spellSlots, type ClassOption, type LimitedUse } from './build2024';
 import { spellSlots2014 } from './build2014';
 import { findClass } from './check';
-import { characterLevel, scoreModifier } from './derive';
+import { characterLevel, hpLogFromSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
 import { multiclassSlots } from './multiclass';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
@@ -134,6 +134,11 @@ export interface LevelUpChoices {
   subclass?: { option: SubclassOption; ref: SheetRef };
   /** Hit points this level gives (fixed or rolled, Constitution included). */
   hitPoints: number;
+  /**
+   * The die's result for the level, before Constitution: the fixed value or the roll. Absent,
+   * it is worked back from `hitPoints`.
+   */
+  roll?: number;
   improvement?: Improvement;
   /** Cantrips and prepared spells added this level. */
   spells?: ReadonlyArray<{ ref: SheetRef; level: number }>;
@@ -412,6 +417,12 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
         Math.max(1, c.hitPoints) +
         constitutionHitPoints(c.sheet.abilities, abilities, total),
     ),
+    // Max HP worked out (ADR 0085 §3): a sheet without a log starts one at its max HP so far.
+    hpLog: (() => {
+      const log = c.sheet.hpLog ?? hpLogFromSheet(c.sheet);
+      const roll = c.roll ?? c.hitPoints - scoreModifier(c.sheet.abilities.con);
+      return { ...log, rolls: [...log.rolls, Math.min(20, Math.max(1, roll))] };
+    })(),
     features,
     // A 2014 build follows the 2014 slots (half casters from 2nd level, the warlock's table);
     // several classes, the multiclass rules (ADR 0085 item 6).
@@ -493,5 +504,5 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
         : []),
     ],
   };
-  return { sheet, build };
+  return { sheet: withWorkedOutMaxHp(sheet), build };
 }

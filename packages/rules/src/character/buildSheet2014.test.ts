@@ -107,6 +107,7 @@ describe('buildSheet2014', () => {
       history: 'proficient',
     });
     expect(sheet.maxHp).toBe(7);
+    expect(sheet.hpLog).toEqual({ rolls: [6] });
     expect(sheet.spellcastingAbility).toBe('int');
     expect(sheet.slots).toEqual([2]);
   });
