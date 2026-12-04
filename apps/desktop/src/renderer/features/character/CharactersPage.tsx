@@ -1,11 +1,23 @@
 import { useEffect, useState } from 'react';
-import { libraryUrl, type CampaignSummary, type JoinedSummary } from '@trifold/api';
-import { openedAgo, tableNumbers } from '@trifold/rules';
-import type { Character } from '@trifold/schema';
+import {
+  libraryUrl,
+  type CampaignSummary,
+  type JoinedSummary,
+  type PdfSheetPreview,
+} from '@trifold/api';
+import {
+  FILTER_FROM,
+  classLine,
+  matchesCampaignFilter,
+  openedAgo,
+  tableNumbers,
+} from '@trifold/rules';
+import { errorMessage, type Character } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { Icon } from '../shell/icons';
+import { ChoiceRows, ChoiceTiles, Step, type Tile } from '../shell/Steps';
 import { CardPicture, LibraryCard } from '../library/LibraryCard';
 import { CharacterEditor, DeleteCharacterConfirm } from './CharacterEditor';
 import { GuidedBuilder } from './builder/GuidedBuilder';
@@ -16,7 +28,7 @@ import { PdfImport } from './PdfImport';
  * Library › Characters (docs/PLAYER-MODE.md, Part 3; ADR 0068): the player's characters, shared
  * by every campaign they join. New character makes an External character (the sheet kept in
  * another app, the table's numbers entered here) or a Trifold character (the sheet here, its
- * numbers worked out). A character opens in its editor on this page.
+ * numbers worked out), or imports a character file. A character opens in its editor on this page.
  */
 
 /** "Fighter 5 · AC 18 · 44 HP", or what is missing. */
@@ -26,38 +38,112 @@ export function characterLine(character: Character): string {
   return `${cls} · AC ${n.ac} · ${n.maxHp} HP`;
 }
 
+type CharacterWay = 'trifold' | 'external' | 'file';
+type TrifoldStart = 'guided' | 'blank' | 'pdf';
+
+const CHARACTER_WAYS: ReadonlyArray<Tile<CharacterWay>> = [
+  {
+    value: 'trifold',
+    title: 'Trifold character',
+    detail: 'The sheet lives here; Trifold works out the numbers.',
+    icon: 'person',
+  },
+  {
+    value: 'external',
+    title: 'External character',
+    detail: 'The sheet lives in another app; enter the numbers the table needs.',
+    icon: 'external',
+  },
+  {
+    value: 'file',
+    title: 'Character file',
+    detail: 'A character exported from Trifold, on this computer or another.',
+    icon: 'folder',
+  },
+];
+
+const TRIFOLD_STARTS: ReadonlyArray<Tile<TrifoldStart>> = [
+  {
+    value: 'guided',
+    title: 'Guided builder',
+    detail: 'Choose a class, background, species and scores; Trifold fills the sheet in.',
+    icon: 'quill',
+  },
+  {
+    value: 'blank',
+    title: 'Blank sheet',
+    detail: 'Fill the sheet in yourself.',
+    icon: 'card',
+  },
+  {
+    value: 'pdf',
+    title: 'Import from PDF',
+    detail: 'Read a sheet PDF another app exported, then check it over.',
+    icon: 'template',
+  },
+];
+
+const RULES: ReadonlyArray<Tile<Character['edition']>> = [
+  { value: '2024', title: '2024 rules', detail: 'The current rules (SRD 5.2.1).', icon: 'tome' },
+  {
+    value: '2014',
+    title: 'Legacy rules (2014)',
+    detail: 'The earlier rules (SRD 5.1).',
+    icon: 'scroll',
+  },
+];
+
+/** A file's name without its folder. */
+const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+
+/** "Fighter 5 · Dwarf" from a sheet read from a PDF, or what it lacks. */
+function pdfLine(preview: PdfSheetPreview): string {
+  const parts = [classLine(preview.sheet), preview.sheet.species].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'no class or species read';
+}
+
+/**
+ * New character (ADR 0068, ADR 0073, ADR 0086; docs/BUILDER.md), as numbered steps taken one at
+ * a time: what kind of character, then how a Trifold one starts, then only what that needs. A
+ * PDF or a character file is chosen and read here, and what it holds is shown before anything
+ * is written; a PDF's sheet then opens to check over.
+ */
 export function NewCharacterPanel({
   onCreated,
   onGuided,
   onClose,
   forJoined = false,
   initialName = '',
-  initialStart = 'guided',
+  initialStart,
 }: {
   onCreated?(character: Character): void;
-  /** The guided builder was chosen and opened (docs/BUILDER.md). */
+  /** The guided builder or the PDF check-over was chosen and opened (docs/BUILDER.md). */
   onGuided?(): void;
   onClose(): void;
   /** Made from a joined campaign: the builder's result is linked to it. */
   forJoined?: boolean;
   /** The name to start with: the PC the player holds, when they set up its sheet (ADR 0078). */
   initialName?: string;
-  initialStart?: 'guided' | 'blank' | 'pdf';
+  /** A Trifold character's start, already chosen (Set up a sheet's Build or Import from PDF). */
+  initialStart?: TrifoldStart;
 }) {
   const create = useCharacterStore((s) => s.create);
   const startBuilding = useCharacterStore((s) => s.startBuilding);
+  const importFile = useCharacterStore((s) => s.importFile);
   const [name, setName] = useState(initialName);
-  const [kind, setKind] = useState<Character['kind']>('trifold');
-  /** How a Trifold character starts (docs/BUILDER.md): guided builder, blank sheet or a PDF. */
-  const [start, setStart] = useState<'guided' | 'blank' | 'pdf'>(initialStart);
-  /** The guided builder's rules (docs/BUILDER.md): 2024, or 2014 from the SRD 5.1. */
+  const [way, setWay] = useState<CharacterWay | null>(initialStart ? 'trifold' : null);
+  const [start, setStart] = useState<TrifoldStart | null>(initialStart ?? null);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<PdfSheetPreview | null>(null);
+  const [file, setFile] = useState<{ path: string; character: Character } | null>(null);
   // For which campaign? (ADR 0086): its Player Character Content is what the builder offers.
   // From a joined campaign it is that campaign, without asking.
   const joinedOpen = useJoinedStore((s) => s.current);
   const gmOpen = useCampaignStore((s) => s.current?.campaign ?? null);
   const [running, setRunning] = useState<CampaignSummary[]>([]);
   const [playing, setPlaying] = useState<JoinedSummary[]>([]);
+  const [campaignFilter, setCampaignFilter] = useState('');
   useEffect(() => {
     if (forJoined) return;
     let live = true;
@@ -100,183 +186,289 @@ export function NewCharacterPanel({
       running.find((c) => c.id === id)?.preferredEdition;
     if (edition) setRules(edition);
   };
+
+  const readPdf = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const read = await window.trifold.characters.readPdf();
+      if (read) setPdf(read);
+    } catch (err) {
+      setProblem(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const readFile = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const read = await window.trifold.characters.readFile();
+      if (read) setFile(read);
+    } catch (err) {
+      setProblem(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const trifold = way === 'trifold';
+  const ready =
+    way === 'external' ||
+    (way === 'file' && !!file) ||
+    (trifold && (start === 'guided' || start === 'blank' || (start === 'pdf' && !!pdf)));
+
+  const submit = () => {
+    if (way === 'file' && file) {
+      setBusy(true);
+      void importFile(file.path).then((made) => {
+        setBusy(false);
+        if (made) {
+          onCreated?.(made);
+          onClose();
+        }
+      });
+      return;
+    }
+    if (trifold && start === 'pdf' && pdf) {
+      // Import from PDF (ADR 0073): the sheet read here opens to check over.
+      startBuilding('', forJoined, 'pdf', pdf.edition, builtFor, pdf);
+      onGuided?.();
+      onClose();
+      return;
+    }
+    if (trifold && start === 'guided') {
+      startBuilding(name.trim() || 'Unnamed character', forJoined, 'guided', rules, builtFor);
+      onGuided?.();
+      onClose();
+      return;
+    }
+    const kind = way === 'external' ? 'external' : 'trifold';
+    setBusy(true);
+    void create(kind, name, kind === 'trifold' ? builtFor : null).then((made) => {
+      setBusy(false);
+      if (made) {
+        onCreated?.(made);
+        onClose();
+      }
+    });
+  };
+
+  // Steps are numbered as they appear.
+  let n = 1;
+  const next = () => (n += 1);
+  const asksName = way === 'external' || (trifold && (start === 'guided' || start === 'blank'));
+  const asksCampaign = trifold && !!start && !forJoined;
+  const asksRules = trifold && start === 'guided';
+  const allCampaigns = playing.length + running.length;
+  const campaignQuery = allCampaigns > FILTER_FROM ? campaignFilter : '';
+  const rulesOf = (edition: '2024' | '2014' | undefined) =>
+    edition === '2014' ? 'Legacy rules (2014)' : '2024 rules';
+
   return (
     <form
-      className="card campaign-create"
+      className="card create-panel"
       data-testid="new-character"
+      aria-label="New character"
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (kind === 'trifold' && start === 'pdf') {
-          // Import from PDF (ADR 0073): an empty name takes the sheet's.
-          startBuilding(name.trim(), forJoined, 'pdf', '2024', builtFor);
-          onGuided?.();
-          onClose();
-          return;
-        }
-        if (kind === 'trifold' && start === 'guided') {
-          startBuilding(name.trim() || 'Unnamed character', forJoined, 'guided', rules, builtFor);
-          onGuided?.();
-          onClose();
-          return;
-        }
-        setBusy(true);
-        void create(kind, name, kind === 'trifold' ? builtFor : null).then((made) => {
-          setBusy(false);
-          if (made) {
-            onCreated?.(made);
-            onClose();
-          }
-        });
+        if (ready && !busy) submit();
       }}
     >
-      <div className="campaign-create-way new-character-way">
-        <strong>New character</strong>
-        <input
-          type="text"
-          aria-label="Character name"
-          placeholder="Name"
-          className="wide-input"
-          maxLength={80}
-          autoFocus
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+      <div className="row create-panel-head">
+        <strong className="create-panel-title">New character</strong>
+        <span className="spacer" />
+        <button
+          type="button"
+          className="chrome-btn"
+          aria-label="Close New character"
+          title="Close"
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      <Step n={1} title="What kind of character?">
+        <ChoiceTiles<CharacterWay>
+          legend="What kind of character?"
+          name="character-kind"
+          value={way}
+          onChange={(w) => {
+            setWay(w);
+            setProblem(null);
+          }}
+          tiles={CHARACTER_WAYS}
+          autoFocus={!initialStart}
         />
-        <fieldset className="character-kinds">
-          <legend className="sr-only">Kind of character</legend>
-          <label className="character-kind">
-            <input
-              type="radio"
-              name="character-kind"
-              checked={kind === 'external'}
-              onChange={() => setKind('external')}
-            />
-            <span>
-              <strong>External character</strong>
-              <span className="muted small">
-                Your sheet lives in another app. Enter the numbers the table needs, and a link to
-                your sheet.
-              </span>
-            </span>
-          </label>
-          <label className="character-kind">
-            <input
-              type="radio"
-              name="character-kind"
-              checked={kind === 'trifold'}
-              onChange={() => setKind('trifold')}
-            />
-            <span>
-              <strong>Trifold character</strong>
-              <span className="muted small">
-                Your sheet lives here: abilities, skills, attacks, spells and gear. Trifold works
-                out the numbers.
-              </span>
-            </span>
-          </label>
-        </fieldset>
-        {kind === 'trifold' && !forJoined && (
-          <label className="field character-campaign">
-            For which campaign?
-            <select
-              aria-label="For which campaign?"
-              value={builtFor ? forId : ''}
-              onChange={(e) => chooseCampaign(e.target.value)}
+      </Step>
+      {trifold && (
+        <Step n={next()} title="How do you want to start?">
+          <ChoiceTiles<TrifoldStart>
+            legend="How do you want to start?"
+            name="character-start"
+            value={start}
+            onChange={(s) => {
+              setStart(s);
+              setProblem(null);
+            }}
+            tiles={TRIFOLD_STARTS}
+          />
+        </Step>
+      )}
+      {asksName && (
+        <Step n={next()} title="Name the character">
+          <input
+            type="text"
+            aria-label="Character name"
+            placeholder="Name"
+            className="wide-input"
+            maxLength={80}
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Step>
+      )}
+      {(way === 'file' || (trifold && start === 'pdf')) && (
+        <Step
+          n={next()}
+          title={way === 'file' ? 'Choose the file' : 'Choose the PDF'}
+          hint={
+            way === 'file'
+              ? 'Trifold reads it and shows who it is; nothing is added until Import.'
+              : 'Trifold reads its fields on this computer; nothing is saved until you check the sheet over and create it.'
+          }
+        >
+          <div className="row">
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => void (way === 'file' ? readFile() : readPdf())}
             >
-              {playing.length > 0 && (
-                <optgroup label="Campaigns you play in">
-                  {playing.map((j) => (
-                    <option key={j.campaignId} value={j.campaignId}>
-                      {j.campaignName || 'Unnamed campaign'}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {running.length > 0 && (
-                <optgroup label="Your campaigns, for a pre-generated character">
-                  {running.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              <option value="">No campaign: build from your whole Library</option>
-            </select>
-            <span className="muted small">
-              The builder offers what the campaign’s Player Character Content allows.
-            </span>
-          </label>
-        )}
-        {kind === 'trifold' && (
-          <fieldset className="character-kinds character-starts">
-            <legend className="small">Start with</legend>
-            <label className="character-kind">
-              <input
-                type="radio"
-                name="character-start"
-                checked={start === 'guided'}
-                onChange={() => setStart('guided')}
-              />
+              {busy
+                ? 'Reading…'
+                : way === 'file'
+                  ? file
+                    ? 'Choose another file…'
+                    : 'Choose character file…'
+                  : pdf
+                    ? 'Choose another PDF…'
+                    : 'Choose PDF…'}
+            </button>
+          </div>
+          {problem && (
+            <p className="warn-text small" role="alert">
+              {problem}
+            </p>
+          )}
+          {way === 'file' && file && (
+            <p className="create-picked small" data-testid="character-file-picked">
+              <Icon name="check" />
               <span>
-                <strong>Guided builder</strong>
-                <span className="muted small">
-                  Choose a class, background, species and ability scores; Trifold fills the sheet
-                  in.
-                </span>
+                <strong>{file.character.name}</strong> · {characterLine(file.character)}
+                <span className="muted"> · from {baseName(file.path)}</span>
               </span>
-            </label>
-            {start === 'guided' && (
-              <label className="field inline character-rules">
-                Rules
-                <select
-                  aria-label="Builder rules"
-                  value={rules}
-                  onChange={(e) => setRules(e.target.value === '2014' ? '2014' : '2024')}
-                >
-                  <option value="2024">2024 rules</option>
-                  <option value="2014">Legacy rules (2014)</option>
-                </select>
-              </label>
-            )}
-            <label className="character-kind">
-              <input
-                type="radio"
-                name="character-start"
-                checked={start === 'blank'}
-                onChange={() => setStart('blank')}
-              />
+            </p>
+          )}
+          {trifold && start === 'pdf' && pdf && (
+            <p className="create-picked small" data-testid="character-pdf-picked">
+              <Icon name="check" />
               <span>
-                <strong>Blank sheet</strong>
-                <span className="muted small">Fill the sheet in yourself.</span>
+                <strong>{pdf.name || 'No name on the sheet'}</strong> · {pdfLine(pdf)}
+                <span className="muted"> · from {pdf.fileName}</span>
               </span>
-            </label>
-            <label className="character-kind">
-              <input
-                type="radio"
-                name="character-start"
-                checked={start === 'pdf'}
-                onChange={() => setStart('pdf')}
-              />
-              <span>
-                <strong>Import from PDF</strong>
-                <span className="muted small">
-                  Read a character sheet PDF another app exported, then check it over.
-                </span>
-              </span>
-            </label>
-          </fieldset>
-        )}
-        <div className="row">
-          <button type="submit" className="btn primary" disabled={busy}>
-            {kind === 'trifold' && start !== 'blank' ? 'Start' : 'Create'}
-          </button>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-        </div>
+            </p>
+          )}
+        </Step>
+      )}
+      {asksCampaign && (
+        <Step
+          n={next()}
+          title="For which campaign?"
+          hint="The builder offers what the campaign’s Player Character Content allows."
+        >
+          {allCampaigns > FILTER_FROM && (
+            <input
+              type="search"
+              className="campaign-filter"
+              aria-label="Filter campaigns"
+              placeholder="Filter campaigns by name"
+              value={campaignFilter}
+              onChange={(e) => setCampaignFilter(e.target.value)}
+            />
+          )}
+          <ChoiceRows
+            legend="For which campaign?"
+            name="character-campaign"
+            value={builtFor ? forId : ''}
+            onChange={chooseCampaign}
+            groups={[
+              {
+                label: 'Campaigns you play in',
+                rows: playing
+                  .filter((j) =>
+                    matchesCampaignFilter(j.campaignName || 'Unnamed campaign', campaignQuery),
+                  )
+                  .map((j) => ({
+                    value: j.campaignId,
+                    title: j.campaignName || 'Unnamed campaign',
+                    detail: rulesOf(j.preferredEdition),
+                  })),
+              },
+              {
+                label: 'Your campaigns',
+                hint: 'for a pre-generated character',
+                rows: running
+                  .filter((c) => matchesCampaignFilter(c.name, campaignQuery))
+                  .map((c) => ({
+                    value: c.id,
+                    title: c.name,
+                    detail: rulesOf(c.preferredEdition),
+                  })),
+              },
+              {
+                label: '',
+                rows: [
+                  {
+                    value: '',
+                    title: 'No campaign',
+                    detail: 'Build from everything in your Library.',
+                  },
+                ],
+              },
+            ]}
+          />
+        </Step>
+      )}
+      {asksRules && (
+        <Step n={next()} title="Which rules?">
+          <ChoiceTiles<Character['edition']>
+            legend="Which rules?"
+            name="character-rules"
+            value={rules}
+            onChange={setRules}
+            tiles={RULES}
+          />
+        </Step>
+      )}
+      <div className="row create-panel-foot">
+        <span className="spacer" />
+        <button type="button" className="btn" onClick={onClose}>
+          Cancel
+        </button>
+        <button type="submit" className="btn primary" disabled={!ready || busy}>
+          {way === 'file'
+            ? 'Import'
+            : trifold && start === 'guided'
+              ? 'Start building'
+              : trifold && start === 'pdf'
+                ? 'Check the sheet'
+                : 'Create'}
+        </button>
       </div>
     </form>
   );
@@ -289,7 +481,6 @@ export function CharactersPage() {
   const error = useCharacterStore((s) => s.error);
   const load = useCharacterStore((s) => s.load);
   const open = useCharacterStore((s) => s.open);
-  const importFile = useCharacterStore((s) => s.importFile);
   const clearError = useCharacterStore((s) => s.clearError);
   const building = useCharacterStore((s) => s.building);
   const cancelBuilding = useCharacterStore((s) => s.cancelBuilding);
@@ -313,6 +504,7 @@ export function CharactersPage() {
     return (
       <PdfImport
         name={building.name}
+        initial={building.preview}
         onCancel={cancelBuilding}
         onDone={(preview, name, edition) =>
           void createImported(name, preview, edition).then((made) => made && open(made.id))
@@ -348,9 +540,6 @@ export function CharactersPage() {
         >
           <Icon name="plus" />
           New character
-        </button>
-        <button type="button" className="btn" onClick={() => void importFile()}>
-          Import character…
         </button>
       </div>
       {error && (

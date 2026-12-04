@@ -262,8 +262,10 @@ describe('the 2014 builder from New character, and Level up', () => {
     render(<CharactersPage />);
     await user.click(await screen.findByRole('button', { name: 'New character' }));
     const panel = within(screen.getByTestId('new-character'));
-    await user.selectOptions(panel.getByRole('combobox', { name: 'Builder rules' }), '2014');
-    await user.click(panel.getByRole('button', { name: 'Start' }));
+    await user.click(panel.getByRole('radio', { name: 'Trifold character' }));
+    await user.click(panel.getByRole('radio', { name: 'Guided builder' }));
+    await user.click(panel.getByRole('radio', { name: 'Legacy rules (2014)' }));
+    await user.click(panel.getByRole('button', { name: 'Start building' }));
     expect(await screen.findByTestId('guided-builder')).toHaveTextContent('2014 rules');
     expect(useCharacterStore.getState().building?.edition).toBe('2014');
   });

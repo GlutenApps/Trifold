@@ -26,6 +26,7 @@ export function PdfImport({
   name,
   mode = 'create',
   replacing,
+  initial,
   onDone,
   onCancel,
 }: {
@@ -34,14 +35,16 @@ export function PdfImport({
   mode?: 'create' | 'replace';
   /** The sheet and log Replace sheet replaces, to name the levels added here it would undo. */
   replacing?: { sheet: Sheet; build?: CharacterBuild | undefined };
+  /** A sheet already read (New character asks for the PDF itself): shown straight away. */
+  initial?: PdfSheetPreview | undefined;
   onDone(preview: PdfSheetPreview, name: string, edition: CharacterEdition): void;
   onCancel(): void;
 }) {
-  const [preview, setPreview] = useState<PdfSheetPreview | null>(null);
+  const [preview, setPreview] = useState<PdfSheetPreview | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [chosenName, setChosenName] = useState(name);
-  const [edition, setEdition] = useState<CharacterEdition>('2024');
+  const [chosenName, setChosenName] = useState(name.trim() ? name : (initial?.name ?? ''));
+  const [edition, setEdition] = useState<CharacterEdition>(initial?.edition ?? '2024');
 
   const choose = async () => {
     setBusy(true);

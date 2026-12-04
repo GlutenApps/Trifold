@@ -110,8 +110,10 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .getByRole('button', { name: 'Characters', exact: true })
       .click();
     await page.getByRole('button', { name: 'New character' }).click();
-    await page.getByTestId('new-character').getByLabel('Character name').fill('Sam’s rogue');
-    await page.getByRole('radio', { name: /Blank sheet/ }).click();
+    const newCharacter = page.getByTestId('new-character');
+    await newCharacter.getByRole('radio', { name: 'Trifold character' }).check();
+    await newCharacter.getByRole('radio', { name: 'Blank sheet' }).check();
+    await newCharacter.getByLabel('Character name').fill('Sam’s rogue');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     // A blank sheet opens in its editing state (ADR 0084). A narrow one (CI's screens are
     // narrow) keeps abilities under an Abilities tab.
@@ -133,8 +135,10 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // The guided builder (docs/BUILDER.md) on the bundled SRD 5.2.1: a Fighter, a Soldier, a
     // Human, the standard array; nothing is written until Finish.
     await page.getByRole('button', { name: 'New character' }).click();
-    await page.getByTestId('new-character').getByLabel('Character name').fill('Tamsin');
-    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await newCharacter.getByRole('radio', { name: 'Trifold character' }).check();
+    await newCharacter.getByRole('radio', { name: 'Guided builder' }).check();
+    await newCharacter.getByLabel('Character name').fill('Tamsin');
+    await newCharacter.getByRole('button', { name: 'Start building' }).click();
     const builder = page.getByTestId('guided-builder');
     await builder.getByRole('radio', { name: /^Fighter/ }).click();
     await builder.getByRole('checkbox', { name: 'Athletics' }).click();
@@ -218,11 +222,17 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await player.evaluate(({ dialog }, picked) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] });
     }, sheetPdf);
+    // The PDF is chosen and read in New character, and who it holds is shown before the
+    // sheet opens to check over.
     await page.getByRole('button', { name: 'New character' }).click();
-    await page.getByRole('radio', { name: /Import from PDF/ }).click();
-    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await newCharacter.getByRole('radio', { name: 'Trifold character' }).check();
+    await newCharacter.getByRole('radio', { name: 'Import from PDF' }).check();
+    await newCharacter.getByRole('button', { name: 'Choose PDF…' }).click();
+    await expect(newCharacter.getByTestId('character-pdf-picked')).toContainText(
+      'Orrin Vale · Wizard 1 · Dwarf',
+    );
+    await newCharacter.getByRole('button', { name: 'Check the sheet' }).click();
     const pdfImport = page.getByTestId('pdf-import');
-    await pdfImport.getByRole('button', { name: 'Choose PDF…' }).click();
     await expect(pdfImport.getByRole('textbox', { name: 'Name' })).toHaveValue('Orrin Vale');
     await expect(pdfImport.getByTestId('sheet-view')).toContainText('Wizard 1 · Dwarf · Sage');
     await pdfImport.getByRole('button', { name: 'Create character' }).click();

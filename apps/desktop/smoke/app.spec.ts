@@ -368,8 +368,8 @@ test('console, Library, import, search, stat block and player window all work en
     await updatePrompt.getByRole('button', { name: 'No thanks' }).click();
     await expect(updatePrompt).toBeHidden();
     await console_.getByRole('button', { name: 'Create campaign' }).click();
+    await console_.getByRole('radio', { name: 'Blank campaign' }).check();
     await console_.getByLabel('New campaign name').fill('Smoke Campaign');
-    await console_.getByRole('button', { name: 'Next', exact: true }).click();
     // Player Character Content (ADR 0086): the default is picked.
     await console_.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(console_.getByRole('heading', { name: 'Smoke Campaign' })).toBeVisible();
@@ -836,6 +836,7 @@ test('console, Library, import, search, stat block and player window all work en
     await expect(console_.getByText(`Exported to ${exported}`)).toBeVisible();
     await pickNext(exported);
     await console_.getByRole('button', { name: 'Create campaign' }).click();
+    await console_.getByRole('radio', { name: 'Trifold campaign file' }).check();
     await console_.getByRole('button', { name: 'Choose Trifold file…' }).click();
     await console_.getByRole('button', { name: 'Import as a copy' }).click();
     await expect(console_.getByTestId('campaign-package-result')).toContainText(

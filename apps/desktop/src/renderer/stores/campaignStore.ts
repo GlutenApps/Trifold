@@ -39,7 +39,12 @@ interface CampaignState {
 
   load(): Promise<void>;
   /** A `new` campaign starts with the Player Character Content picked (ADR 0086). */
-  importXml(mode: 'new' | 'merge', characterContent?: CharacterContent): Promise<void>;
+  /** Imports a campaign XML: the file given, or one asked for when none is. */
+  importXml(
+    mode: 'new' | 'merge',
+    characterContent?: CharacterContent,
+    file?: string,
+  ): Promise<void>;
   /** Saves a note; a new one (no id) lands last among its siblings. */
   saveNote(note: Note): Promise<Note | null>;
   /** Removes a note; a folder's contents move up a level unless `contents` is `delete`. */
@@ -122,8 +127,8 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     lastImport: null,
     error: null,
 
-    async importXml(mode, characterContent) {
-      const path = await window.trifold.campaigns.chooseXmlFile().catch(() => null);
+    async importXml(mode, characterContent, file) {
+      const path = file ?? (await window.trifold.campaigns.chooseXmlFile().catch(() => null));
       if (!path) return;
       set({ importing: true, lastImport: null });
       await guard(async () => {

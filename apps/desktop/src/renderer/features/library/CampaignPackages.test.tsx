@@ -86,6 +86,7 @@ describe('Import campaign (ADR 0015)', () => {
     });
     render(<CampaignsPage />);
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(screen.getByRole('radio', { name: 'Trifold campaign file' }));
     await user.click(screen.getByRole('button', { name: 'Choose Trifold file…' }));
     expect(await screen.findByTestId('campaign-package')).toHaveTextContent(
       'Sunken Keep · 0 PC cards · fresh start · 3 homebrew records',
@@ -116,6 +117,7 @@ describe('Import campaign (ADR 0015)', () => {
     });
     render(<CampaignsPage />);
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(screen.getByRole('radio', { name: 'Trifold campaign file' }));
     await user.click(screen.getByRole('button', { name: 'Choose Trifold file…' }));
     expect(await screen.findByText(/This Library already has Sunken Keep/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Import as a copy' })).toBeEnabled();
@@ -142,6 +144,7 @@ describe('Import campaign (ADR 0015)', () => {
     });
     render(<CampaignsPage />);
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(screen.getByRole('radio', { name: 'Trifold campaign file' }));
     await user.click(screen.getByRole('button', { name: 'Choose Trifold file…' }));
     expect(await screen.findByTestId('campaign-package')).toHaveTextContent('Library backup');
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
@@ -190,6 +193,7 @@ describe('Player Character Content on import (ADR 0086)', () => {
     });
     render(<CampaignsPage />);
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(screen.getByRole('radio', { name: 'Trifold campaign file' }));
     await user.click(screen.getByRole('button', { name: 'Choose Trifold file…' }));
     expect(await screen.findByRole('radio', { name: /Only these books/ })).toBeChecked();
     expect(await screen.findByTestId('import-missing-listed')).toHaveTextContent(

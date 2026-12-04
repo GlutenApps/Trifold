@@ -94,9 +94,13 @@ describe('CharactersPage (ADR 0068)', () => {
     expect(await screen.findByText(/No characters yet/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'New character' }));
     const panel = within(screen.getByTestId('new-character'));
+    // One question at a time: nothing is picked, and nothing past the first step shows.
+    expect(panel.getByRole('radio', { name: 'Trifold character' })).not.toBeChecked();
+    expect(panel.queryByRole('textbox', { name: 'Character name' })).toBeNull();
+    expect(panel.getByRole('button', { name: 'Create' })).toBeDisabled();
+    await user.click(panel.getByRole('radio', { name: 'Trifold character' }));
+    await user.click(panel.getByRole('radio', { name: 'Blank sheet' }));
     await user.type(panel.getByRole('textbox', { name: 'Character name' }), 'Bren');
-    expect(panel.getByRole('radio', { name: /Trifold character/ })).toBeChecked();
-    await user.click(panel.getByRole('radio', { name: /Blank sheet/ }));
     await user.click(panel.getByRole('button', { name: 'Create' }));
     // A blank sheet opens ready to fill in (ADR 0084).
     expect(await screen.findByTestId('sheet-editor')).toBeInTheDocument();
@@ -104,7 +108,7 @@ describe('CharactersPage (ADR 0068)', () => {
     expect(lastSaved().sheet).toEqual(blankSheet());
   });
 
-  it('opens the guided builder for a Trifold character by default, and cancels back', async () => {
+  it('opens the guided builder for a Trifold character, and cancels back', async () => {
     vi.mocked(window.trifold.characters.list).mockResolvedValue([]);
     vi.mocked(window.trifold.compendium.search).mockResolvedValue({
       rows: [],
@@ -115,9 +119,11 @@ describe('CharactersPage (ADR 0068)', () => {
     render(<CharactersPage />);
     await user.click(await screen.findByRole('button', { name: 'New character' }));
     const panel = within(screen.getByTestId('new-character'));
+    await user.click(panel.getByRole('radio', { name: 'Trifold character' }));
+    await user.click(panel.getByRole('radio', { name: 'Guided builder' }));
     await user.type(panel.getByRole('textbox', { name: 'Character name' }), 'Wren');
-    expect(panel.getByRole('radio', { name: /Guided builder/ })).toBeChecked();
-    await user.click(panel.getByRole('button', { name: 'Start' }));
+    expect(panel.getByRole('radio', { name: '2024 rules' })).toBeChecked();
+    await user.click(panel.getByRole('button', { name: 'Start building' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('may be switched off');
     expect(window.trifold.characters.save).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Back' }));
@@ -244,20 +250,22 @@ describe('For which campaign? (ADR 0086)', () => {
     render(<CharactersPage />);
     await user.click(await screen.findByRole('button', { name: 'New character' }));
     const panel = within(screen.getByTestId('new-character'));
-    const which = panel.getByRole('combobox', { name: 'For which campaign?' });
-    await waitFor(() =>
-      expect(
-        within(which)
-          .getAllByRole('option')
-          .map((o) => o.textContent),
-      ).toEqual(['Greyford', 'Sunken Keep', 'No campaign: build from your whole Library']),
+    await user.click(panel.getByRole('radio', { name: 'Trifold character' }));
+    await user.click(panel.getByRole('radio', { name: 'Guided builder' }));
+    const which = within(panel.getByRole('group', { name: 'For which campaign?' }));
+    await waitFor(() => expect(which.getAllByRole('radio')).toHaveLength(3));
+    // Headings above the rows: the campaigns played in, then those run, then none.
+    expect(panel.getByText('Campaigns you play in')).toBeInTheDocument();
+    expect(panel.getByText('Your campaigns')).toBeInTheDocument();
+    expect(which.getByRole('radio', { name: 'Greyford' })).toHaveAccessibleDescription(
+      '2024 rules',
     );
     // None is open: no campaign, until one is picked.
-    expect(which).toHaveValue('');
-    await user.selectOptions(which, 'gm1');
-    expect(panel.getByRole('combobox', { name: 'Builder rules' })).toHaveValue('2014');
+    expect(which.getByRole('radio', { name: 'No campaign' })).toBeChecked();
+    await user.click(which.getByRole('radio', { name: 'Sunken Keep' }));
+    expect(panel.getByRole('radio', { name: 'Legacy rules (2014)' })).toBeChecked();
+    await user.click(panel.getByRole('radio', { name: 'Blank sheet' }));
     await user.type(panel.getByRole('textbox', { name: 'Character name' }), 'Wren');
-    await user.click(panel.getByRole('radio', { name: /Blank sheet/ }));
     await user.click(panel.getByRole('button', { name: 'Create' }));
     await waitFor(() =>
       expect(lastSaved()).toMatchObject({

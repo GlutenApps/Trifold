@@ -1457,10 +1457,16 @@ export interface TrifoldApi {
      */
     choosePortrait(file?: string): Promise<string | null>;
     /**
-     * Reads a character JSON file the player picks into the Library, as a new character when
-     * its id is taken; null when cancelled. Throws on a file that is not a character.
+     * Asks for a character file and reads it without writing anything, for New character to say
+     * what it holds; null when cancelled. Throws on a file that is not a character.
      */
-    importFile(): Promise<Character | null>;
+    readFile(): Promise<{ path: string; character: Character } | null>;
+    /**
+     * Reads a character JSON file into the Library (the one given, or one the player picks), as a
+     * new character when its id is taken; null when cancelled. Throws on a file that is not a
+     * character.
+     */
+    importFile(path?: string): Promise<Character | null>;
     /**
      * Import from PDF (ADR 0073): reads a character sheet PDF the player picks, locally, into a
      * sheet to preview; nothing is written. Null when cancelled. Throws, with a message to show,
@@ -1818,6 +1824,7 @@ export const API_METHODS = {
     'exportFile',
     'duplicate',
     'choosePortrait',
+    'readFile',
     'importFile',
     'readPdf',
   ],

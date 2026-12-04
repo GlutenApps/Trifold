@@ -62,8 +62,8 @@ test('timers run side by side, count down on the TV, and come back idle after a 
       .getByRole('button', { name: 'Campaigns', exact: true })
       .click();
     await page.getByRole('button', { name: 'Create campaign' }).click();
+    await page.getByRole('radio', { name: 'Blank campaign' }).check();
     await page.getByLabel('New campaign name').fill('Timer Campaign');
-    await page.getByRole('button', { name: 'Next', exact: true }).click();
     // Player Character Content (ADR 0086): the default is picked.
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Campaign', exact: true })).toBeVisible();

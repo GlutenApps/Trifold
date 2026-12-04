@@ -1391,6 +1391,238 @@ body.resizing {
   margin: 2px 0 6px;
 }
 
+/* A create panel (Create campaign, New character): a heading, numbered steps shown one after
+   another as each is answered, and the actions at the foot. */
+.create-panel {
+  max-width: none;
+  display: grid;
+  gap: 0;
+  padding: 16px;
+}
+
+.create-panel-head {
+  margin: 0 0 4px;
+}
+
+.create-panel-title {
+  font-size: 16px;
+}
+
+.create-step {
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.create-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.create-step-n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-active);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.create-step-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* The answer lines up under the heading's text, past the number, kept to a readable width. */
+.create-step-body {
+  display: grid;
+  gap: 8px;
+  max-width: 880px;
+  padding: 8px 0 0 32px;
+  min-width: 0;
+}
+
+.create-step-body > .wide-input {
+  justify-self: start;
+  width: min(420px, 100%);
+}
+
+.create-step-hint {
+  margin: 0;
+}
+
+.create-panel-foot {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* What a chosen file holds, before anything is written. */
+.create-picked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.create-picked .icon {
+  color: var(--accent);
+  flex: none;
+}
+
+/* Choice tiles: a few ways side by side, wrapping on a narrow panel. */
+.choice-tiles-set,
+.choice-rows-set {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.choice-group-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.choice-group-hint {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.choice-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.choice-tile {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.choice-tile:hover {
+  background: var(--bg-hover);
+}
+
+.choice-tile.on {
+  border-color: var(--accent);
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.choice-tile:has(.choice-tile-input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The radio stays for the keyboard and screen readers, invisible over the whole tile, which
+   shows the choice. */
+.choice-tile-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice-tile > .icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* The picked tile's check, in its corner. */
+.choice-tile-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  pointer-events: none;
+}
+
+.choice-tile.on .choice-tile-text {
+  padding-right: 18px;
+}
+
+.choice-tile-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.choice-tile-text strong {
+  color: var(--text);
+}
+
+/* Choice rows: a longer list (campaigns), a radio, a bold name and a muted line. */
+.choice-rows {
+  display: grid;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.choice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.choice-row:hover {
+  background: var(--bg-hover);
+}
+
+.choice-row.on {
+  background: var(--bg-active);
+}
+
+.choice-row input {
+  margin-top: 3px;
+}
+
+.choice-row-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
 /* Player Character Content (ADR 0086): each choice with what it offers, and the books to build from. */
 .content-setting {
   display: grid;
@@ -1427,6 +1659,13 @@ body.resizing {
 
 .content-help {
   margin: 0 0 4px;
+}
+
+/* Approve automatically is about sheets that arrive later, not what players build from. */
+.content-approvals {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 .content-books {
@@ -3100,25 +3339,6 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   align-content: start;
 }
 
-.character-kinds {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.character-kind {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.character-kind > span {
-  display: grid;
-  gap: 2px;
-}
-
 .character-head {
   flex-wrap: wrap;
 }
@@ -3173,16 +3393,6 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 
 .sheet-section > .btn {
   justify-self: start;
-}
-
-.new-character-way {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-}
-
-.new-character-way .wide-input {
-  width: min(360px, 100%);
 }
 
 .sheet-grid {
@@ -4669,16 +4879,7 @@ button.sh-vital.rolls:hover .sh-v-label {
   gap: 6px 16px;
 }
 
-.character-starts {
-  padding-left: 24px;
-}
-
-/* For which campaign? (ADR 0086), in New character, and the builder's line naming it. */
-.character-campaign {
-  align-items: stretch;
-  text-align: start;
-}
-
+/* The builder's line naming the campaign it builds for (ADR 0086). */
 .building-for {
   display: grid;
   gap: 4px;

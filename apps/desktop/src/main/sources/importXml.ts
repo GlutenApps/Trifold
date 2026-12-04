@@ -107,7 +107,7 @@ export async function importXmlSource(
   const kind = detectXmlKind(await readHead(filePath, 8192));
   if (kind === 'campaign') {
     throw new ImportError(
-      'This is a Game Master campaign file. Import it from Library › Campaigns (Create campaign, then Import from Game Master); Compendium › Sources is for compendium files.',
+      'This is a Game Master campaign file. Import it from Library › Campaigns (Create campaign, then Game Master XML); Compendium › Sources is for compendium files.',
     );
   }
   if (kind !== 'compendium') {

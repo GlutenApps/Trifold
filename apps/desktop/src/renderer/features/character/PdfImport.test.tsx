@@ -44,34 +44,44 @@ beforeEach(() => {
   vi.mocked(window.trifold.characters.readPdf).mockReset();
 });
 
-async function startImport(name = '') {
+/** New character up to its PDF step: a Trifold character, started from a PDF. */
+async function startImport() {
   const user = userEvent.setup();
   render(<CharactersPage />);
   await user.click(await screen.findByRole('button', { name: 'New character' }));
   const panel = within(screen.getByTestId('new-character'));
-  if (name) await user.type(panel.getByRole('textbox', { name: 'Character name' }), name);
-  await user.click(panel.getByRole('radio', { name: /Import from PDF/ }));
-  await user.click(panel.getByRole('button', { name: 'Start' }));
-  return user;
+  await user.click(panel.getByRole('radio', { name: 'Trifold character' }));
+  await user.click(panel.getByRole('radio', { name: 'Import from PDF' }));
+  return { user, panel };
 }
 
 describe('Import from PDF', () => {
-  it('previews the sheet read, then creates the character with its rules and notes', async () => {
+  it('reads the PDF in New character, previews the sheet, then creates it with its rules and notes', async () => {
     vi.mocked(window.trifold.characters.readPdf).mockResolvedValue(preview);
-    const user = await startImport();
-    const panel = within(screen.getByTestId('pdf-import'));
+    const { user, panel } = await startImport();
+    expect(panel.getByRole('button', { name: 'Check the sheet' })).toBeDisabled();
     await user.click(panel.getByRole('button', { name: 'Choose PDF…' }));
-    expect(panel.getByText('orrin.pdf')).toBeInTheDocument();
-    expect(panel.getByRole('textbox', { name: 'Name' })).toHaveValue('Orrin Vale');
-    expect(panel.getByRole('combobox', { name: 'Rules' })).toHaveValue('2014');
-    expect(panel.getByTestId('pdf-warnings')).toHaveTextContent('No hit point maximum');
-    expect(panel.getByTestId('sheet-view')).toHaveTextContent('Wizard 3 · Dwarf · Sage');
-    expect(panel.getByText(/1 number kept as the PDF gives it/)).toBeInTheDocument();
+    // Who was read, before anything else opens.
+    expect(panel.getByTestId('character-pdf-picked')).toHaveTextContent(
+      'Orrin Vale · Wizard 3 · Dwarf · from orrin.pdf',
+    );
+    expect(panel.getByRole('button', { name: 'Choose another PDF…' })).toBeInTheDocument();
+    await user.click(panel.getByRole('button', { name: 'Check the sheet' }));
+
+    // The sheet read opens to check over, without choosing the PDF again.
+    const check = within(await screen.findByTestId('pdf-import'));
+    expect(check.getByText('orrin.pdf')).toBeInTheDocument();
+    expect(check.getByRole('textbox', { name: 'Name' })).toHaveValue('Orrin Vale');
+    expect(check.getByRole('combobox', { name: 'Rules' })).toHaveValue('2014');
+    expect(check.getByTestId('pdf-warnings')).toHaveTextContent('No hit point maximum');
+    expect(check.getByTestId('sheet-view')).toHaveTextContent('Wizard 3 · Dwarf · Sage');
+    expect(check.getByText(/1 number kept as the PDF gives it/)).toBeInTheDocument();
     // The preview has nothing to edit, and nothing has been written.
-    expect(panel.queryByRole('button', { name: /^Edit/ })).toBeNull();
+    expect(check.queryByRole('button', { name: /^Edit/ })).toBeNull();
+    expect(window.trifold.characters.readPdf).toHaveBeenCalledTimes(1);
     expect(window.trifold.characters.save).not.toHaveBeenCalled();
 
-    await user.click(panel.getByRole('button', { name: 'Create character' }));
+    await user.click(check.getByRole('button', { name: 'Create character' }));
     // A filled-in sheet opens to read, with Edit.
     expect(await screen.findByTestId('sheet-view')).toBeInTheDocument();
     expect(lastSaved()).toMatchObject({
@@ -83,34 +93,28 @@ describe('Import from PDF', () => {
     expect(lastSaved().sheet).toEqual(sheet);
   });
 
-  it('keeps the name typed in New character over the sheet’s', async () => {
-    vi.mocked(window.trifold.characters.readPdf).mockResolvedValue(preview);
-    const user = await startImport('Orrin');
-    const panel = within(screen.getByTestId('pdf-import'));
-    await user.click(panel.getByRole('button', { name: 'Choose PDF…' }));
-    expect(panel.getByRole('textbox', { name: 'Name' })).toHaveValue('Orrin');
-  });
-
   it('shows why a PDF could not be read, and cancels back with nothing written', async () => {
     vi.mocked(window.trifold.characters.readPdf).mockRejectedValue(
       new Error('This PDF has no fields to read.'),
     );
-    const user = await startImport();
-    const panel = within(screen.getByTestId('pdf-import'));
+    const { user, panel } = await startImport();
     await user.click(panel.getByRole('button', { name: 'Choose PDF…' }));
     expect(panel.getByRole('alert')).toHaveTextContent('This PDF has no fields to read.');
+    expect(panel.getByRole('button', { name: 'Check the sheet' })).toBeDisabled();
     await user.click(panel.getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByText(/No characters yet/)).toBeInTheDocument();
+    expect(screen.queryByTestId('new-character')).toBeNull();
+    expect(screen.getByText(/No characters yet/)).toBeInTheDocument();
     expect(window.trifold.characters.save).not.toHaveBeenCalled();
   });
 
   it('does nothing when the file picker is cancelled', async () => {
     vi.mocked(window.trifold.characters.readPdf).mockResolvedValue(null);
-    const user = await startImport();
-    const panel = within(screen.getByTestId('pdf-import'));
+    const { user, panel } = await startImport();
     await user.click(panel.getByRole('button', { name: 'Choose PDF…' }));
     expect(panel.getByRole('button', { name: 'Choose PDF…' })).toBeInTheDocument();
     expect(panel.queryByRole('alert')).toBeNull();
+    expect(panel.queryByTestId('character-pdf-picked')).toBeNull();
+    expect(panel.getByRole('button', { name: 'Check the sheet' })).toBeDisabled();
   });
 });
 
