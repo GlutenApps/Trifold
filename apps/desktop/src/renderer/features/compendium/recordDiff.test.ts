@@ -1,13 +1,10 @@
-import { parseCompendiumXml } from '@trifold/importers';
 import type { MonsterRecord } from '@trifold/schema';
 import { describe, expect, it } from 'vitest';
-import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
+import { goblinWarrior, sampleRecords } from '../../test/fixtures';
 import { diffRecords } from './recordDiff';
 
-const { records } = parseCompendiumXml(fixture, { sourceId: 'src', defaultEdition: '2014' });
-const goblin = records.find(
-  (r): r is MonsterRecord => r.kind === 'monster' && r.name === 'Goblin Warrior [5.5e]',
-)!;
+const records = sampleRecords('src', '2014');
+const goblin = goblinWarrior(records);
 
 describe('record diff', () => {
   it('is empty for an untouched copy', () => {

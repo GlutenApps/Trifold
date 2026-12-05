@@ -1,10 +1,10 @@
 import { mkdtemp, rm } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseCompendiumXml } from '@trifold/importers';
 import type { CompendiumRecord, MonsterRecord, Source, SourceKind } from '@trifold/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sampleXml } from '../test/support';
 import { IndexDb, INDEX_VERSION } from './IndexDb';
 
 /**
@@ -13,10 +13,7 @@ import { IndexDb, INDEX_VERSION } from './IndexDb';
  * are left out of the plain Vitest run. SRD fixture content only.
  */
 
-const fixture = readFileSync(
-  join(__dirname, '..', '..', '..', '..', '..', 'fixtures', 'compendium-sample.xml'),
-  'utf8',
-);
+const fixture = sampleXml();
 const parse = (sourceId: string): CompendiumRecord[] =>
   parseCompendiumXml(fixture, { sourceId, defaultEdition: '2014' }).records;
 const isMonster = (r: CompendiumRecord): r is MonsterRecord => r.kind === 'monster';

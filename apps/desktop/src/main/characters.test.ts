@@ -8,9 +8,9 @@ vi.mock('electron', () => ({ dialog: {} }));
 
 import { CharactersRepository, readCharacterFile } from './characters';
 import { LibraryStore } from './library/LibraryStore';
-import type { Logger } from './log';
+import { testLogger } from './test/support';
 
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 const now = '2026-11-23T00:00:00.000Z';
 const aria = (extra: Partial<Character> = {}) =>
   ({

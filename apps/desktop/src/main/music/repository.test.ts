@@ -1,12 +1,12 @@
 import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
-import type { Logger } from '../log';
+import { testLogger } from '../test/support';
 import { MusicRepository } from './repository';
 
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 
 /** A valid 16-bit mono PCM WAV of `seconds` at 8 kHz, silent. */
 function wav(seconds: number): Buffer {

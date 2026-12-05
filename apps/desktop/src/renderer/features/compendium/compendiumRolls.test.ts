@@ -1,17 +1,12 @@
-import { parseCompendiumXml } from '@trifold/importers';
 import type { MonsterRecord } from '@trifold/schema';
 import { beforeEach, describe, expect, it } from 'vitest';
-import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
+import { monsterNamed, sampleRecords } from '../../test/fixtures';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { compendiumActions, logDiceRoll, logMultiattack, logTestRoll } from './compendiumRolls';
 
-const { records } = parseCompendiumXml(fixture, { sourceId: 'src', defaultEdition: '2014' });
+const records = sampleRecords('src', '2014');
 
-function monster(name: string): MonsterRecord {
-  const r = records.find((x) => x.kind === 'monster' && x.name === name);
-  if (!r || r.kind !== 'monster') throw new Error(name);
-  return r;
-}
+const monster = (name: string): MonsterRecord => monsterNamed(records, name);
 
 function feature(record: MonsterRecord, name: string) {
   const f = record.data.actions.find((x) => x.displayName === name);

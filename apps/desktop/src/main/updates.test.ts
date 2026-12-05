@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UpdateStatus } from '@trifold/api';
 import { AppConfigStore } from './appConfig';
-import type { Logger } from './log';
+import { testLogger } from './test/support';
 import type { SelfInstaller } from './updateInstaller';
 import {
   RELEASES_API,
@@ -16,7 +16,7 @@ import {
   releaseFolder,
 } from './updates';
 
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 const NOW = new Date('2026-11-20T12:00:00Z');
 
 let dir: string;

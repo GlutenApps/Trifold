@@ -16,7 +16,7 @@
     "test:sqlite": "node scripts/test-sqlite.mjs",
     "test:watch": "vitest",
     "typecheck": "pnpm -r --parallel typecheck",
-    "lint": "eslint . && prettier --check .",
+    "lint": "eslint . --max-warnings=0 && prettier --check .",
     "format": "prettier --write .",
     "fetch:content": "tsx scripts/fetch-content.ts",
     "check:content": "node scripts/check-content.mjs",

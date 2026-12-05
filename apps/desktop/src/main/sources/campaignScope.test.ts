@@ -1,20 +1,14 @@
 import { mkdtemp, rm } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseCompendiumXml } from '@trifold/importers';
-import {
-  CAMPAIGN_SCHEMA_VERSION,
-  type MonsterRecord,
-  type NPC,
-  type Source,
-} from '@trifold/schema';
+import { CAMPAIGN_SCHEMA_VERSION, type NPC, type Source } from '@trifold/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CampaignEntities } from '../campaign/entities';
 import { CampaignRepository } from '../campaign/repository';
 import type { IndexDb } from '../index/IndexDb';
 import { LibraryStore } from '../library/LibraryStore';
-import type { Logger } from '../log';
+import { goblinWarrior, sampleXml, testLogger } from '../test/support';
 import {
   bringStatBlock,
   canLimitToCampaigns,
@@ -27,15 +21,10 @@ import {
 import { campaignCreatures, HomebrewRepository } from './homebrew';
 import { SourceRepository } from './repository';
 
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-const fixture = readFileSync(
-  join(__dirname, '..', '..', '..', '..', '..', 'fixtures', 'compendium-sample.xml'),
-  'utf8',
-);
+const logger = testLogger();
+const fixture = sampleXml();
 const { records } = parseCompendiumXml(fixture, { sourceId: 'file-a', defaultEdition: '2014' });
-const goblin = records.find(
-  (r): r is MonsterRecord => r.kind === 'monster' && r.name === 'Goblin Warrior [5.5e]',
-)!;
+const goblin = goblinWarrior(records);
 
 function source(id: string, name: string, extra: Partial<Source> = {}): Source {
   return {

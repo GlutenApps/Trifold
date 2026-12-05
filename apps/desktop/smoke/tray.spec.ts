@@ -1,9 +1,8 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { _electron as electron, expect, test, type Locator, type Page } from '@playwright/test';
+import { rm } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster, reopenCampaign } from './firstRun';
+import { collectRendererErrors, launchTrifold as launch, openTool, tempDir } from './launch';
 
 /**
  * The tray (ADR 0023) inside real Electron: choose a timer and a counter for it in place of
@@ -14,27 +13,6 @@ import { chooseGameMaster, reopenCampaign } from './firstRun';
 // Page-side callbacks in `evaluate` run in the renderer; this spec reads only the window's width.
 declare const window: { innerWidth: number };
 
-const { ELECTRON_RUN_AS_NODE: _dropped, ...env } = process.env;
-const exe = process.env['TRIFOLD_SMOKE_EXE'];
-
-function launch(userData: string, library: string) {
-  return electron.launch({
-    ...(exe ? { executablePath: exe, args: [] } : { args: [resolve(__dirname, '..')] }),
-    env: { ...env, TRIFOLD_USER_DATA: userData, TRIFOLD_NO_SPLASH: '1', TRIFOLD_LIBRARY: library },
-  });
-}
-
-/** Opens a dock tool, retrying while the campaign's saved layout settles (see counters.spec). */
-async function openTool(page: Page, tool: string, marker: Locator) {
-  const button = page
-    .getByTestId('dock')
-    .getByRole('button', { name: `${tool} tool`, exact: true });
-  await expect(async () => {
-    if (!(await marker.isVisible())) await button.click();
-    await expect(marker).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-}
-
 /** The strip's sections in order, by their data-strip names. */
 const sections = (page: Page) =>
   page
@@ -43,17 +21,14 @@ const sections = (page: Page) =>
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-strip')));
 
 test('the tray takes a timer and a counter, fits a narrow window and comes back after a restart', async () => {
-  const userData = await mkdtemp(join(tmpdir(), 'trifold-userdata-'));
-  const library = await mkdtemp(join(tmpdir(), 'trifold-library-'));
+  const userData = await tempDir('trifold-userdata-');
+  const library = await tempDir('trifold-library-');
   let app = await launch(userData, library);
 
   try {
     let page = await app.firstWindow();
     await chooseGameMaster(page);
-    const rendererErrors: string[] = [];
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') rendererErrors.push(msg.text());
-    });
+    const rendererErrors = collectRendererErrors(page);
     await page
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })

@@ -1,12 +1,12 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibraryStore } from './library/LibraryStore';
-import type { Logger } from './log';
+import { testLogger } from './test/support';
 import { NoteTemplatesRepository, SESSION_PREP_TEMPLATE } from './noteTemplates';
 
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 let dir: string;
 let repo: NoteTemplatesRepository;
 

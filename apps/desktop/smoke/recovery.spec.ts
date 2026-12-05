@@ -1,28 +1,17 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
+import { join } from 'node:path';
+import { expect, test, type ElectronApplication } from '@playwright/test';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster } from './firstRun';
+import { appDir, exe, launchEnv, launchTrifold, tempDir } from './launch';
 
 /**
  * Startup and console recovery (ADR 0079) inside real Electron: a console that was hidden is
  * brought back by opening Trifold again; a console page that stops is reloaded once, and one
  * that stops again straight away is replaced by a page that says so, with each step in the log.
  */
-
-const { ELECTRON_RUN_AS_NODE: _dropped, ...env } = process.env;
-const exe = process.env['TRIFOLD_SMOKE_EXE'];
-const appDir = resolve(__dirname, '..');
-
-function launchEnv(userData: string, library: string): Record<string, string> {
-  const base = Object.fromEntries(
-    Object.entries(env).filter((e): e is [string, string] => e[1] !== undefined),
-  );
-  return { ...base, TRIFOLD_USER_DATA: userData, TRIFOLD_NO_SPLASH: '1', TRIFOLD_LIBRARY: library };
-}
 
 /** The console window as main sees it. */
 function consoleState(app: ElectronApplication) {
@@ -63,12 +52,9 @@ async function libraryLog(library: string): Promise<string> {
 }
 
 test('a hidden console comes back on a second launch, and a stopped console page recovers or explains', async () => {
-  const userData = await mkdtemp(join(tmpdir(), 'trifold-userdata-'));
-  const library = await mkdtemp(join(tmpdir(), 'trifold-library-'));
-  const app = await electron.launch({
-    ...(exe ? { executablePath: exe, args: [] } : { args: [appDir] }),
-    env: launchEnv(userData, library),
-  });
+  const userData = await tempDir('trifold-userdata-');
+  const library = await tempDir('trifold-library-');
+  const app = await launchTrifold(userData, library);
 
   try {
     const page = await app.firstWindow();

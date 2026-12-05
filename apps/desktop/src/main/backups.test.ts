@@ -15,9 +15,9 @@ import {
   type BackupCopyTarget,
 } from './backups';
 import { LibraryStore } from './library/LibraryStore';
-import type { Logger } from './log';
+import { testLogger } from './test/support';
 
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 
 function entriesOf(zipPath: string): Promise<string[]> {
   return new Promise((resolve, reject) => {

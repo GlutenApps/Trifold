@@ -5,13 +5,13 @@ import type { CompendiumRecord, RecordKind } from '@trifold/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IndexDb } from '../index/IndexDb';
 import { LibraryStore } from '../library/LibraryStore';
-import type { Logger } from '../log';
+import { testLogger } from '../test/support';
 import { SourceRepository } from '../sources/repository';
 import { importCampaignXml } from './importCampaign';
 import { CampaignRepository } from './repository';
 
 const FIXTURE = join(__dirname, '..', '..', '..', '..', '..', 'fixtures', 'campaign-sample.xml');
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 
 /** A fake index that only knows what was replaced into it (the real one needs Electron). */
 function fakeIndex() {

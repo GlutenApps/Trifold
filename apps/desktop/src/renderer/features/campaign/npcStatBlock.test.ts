@@ -1,17 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseCompendiumXml } from '@trifold/importers';
 import type { CombatantTemplate, CompendiumRecord, MonsterRecord, NPC } from '@trifold/schema';
-import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
+import { goblinWarrior, sampleRecords } from '../../test/fixtures';
 import { blankNpc } from './CharacterEditors';
 import { editsInPlace, hpAfterScale, saveStatBlock, withNpcCache } from './npcStatBlock';
 
 /** Saving an NPC's stat block from its form (ADR 0039). */
-const goblin = parseCompendiumXml(fixture, {
-  sourceId: 'srd',
-  defaultEdition: '2014',
-}).records.find(
-  (r): r is MonsterRecord => r.kind === 'monster' && r.name === 'Goblin Warrior [5.5e]',
-)!;
+const goblin = goblinWarrior(sampleRecords('srd', '2014'));
 const own: MonsterRecord = {
   ...goblin,
   id: 'creature:monster:own',

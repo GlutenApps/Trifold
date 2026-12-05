@@ -3,16 +3,16 @@ import { mkdtemp, readdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CampaignExportOptions } from '@trifold/schema';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { BackupService } from '../backups';
 import { LibraryStore } from '../library/LibraryStore';
-import type { Logger } from '../log';
+import { testLogger } from '../test/support';
 import { HomebrewRepository } from '../sources/homebrew';
 import { CampaignPackager } from './campaignPackage';
 import { CampaignRepository } from './repository';
 import { SAMPLE_PACKAGE, SampleCampaign } from './sampleCampaign';
 
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 
 interface Library {
   root: string;
