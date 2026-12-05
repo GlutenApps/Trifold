@@ -40,6 +40,7 @@ import {
   Note,
   NPC,
   PCCard,
+  PlayersFile,
   RecordKind,
   Scene,
   ShellLayout,
@@ -70,6 +71,8 @@ const LAYOUT = 'layout.json';
 const ROOT = 'campaign';
 /** Campaign sub-folders that hold media, copied byte for byte. */
 const MEDIA = ['images', 'tokens'] as const;
+/** The table server's file in a campaign's folder (ADR 0043). */
+const PLAYERS_FILE = 'players.json';
 /** The campaign's own creatures (ADR 0035): exported as files, imported with their ids fixed up. */
 const CREATURES = 'creatures';
 const RECORD_ID = /^[A-Za-z0-9:_-]+$/;
@@ -457,9 +460,15 @@ export class CampaignPackager {
 
     let safety: string | null = null;
     let slug: string;
+    // The table's devices, claims and settings are the GM's own and no export carries them: a
+    // Replace keeps them, so players need not pick their characters again.
+    let players: PlayersFile | null = null;
     if (mode === 'replace' && existing) {
       safety = (await this.deps.backups?.create('preRestore'))?.name ?? null;
       slug = existing.slug;
+      players = await this.deps.store
+        .readJson(`campaigns/${slug}/${PLAYERS_FILE}`, PlayersFile, 'players')
+        .catch(() => null);
       await rm(this.deps.store.resolvePath(`campaigns/${slug}`), { recursive: true, force: true });
     } else {
       if (mode === 'copy') {
@@ -505,6 +514,21 @@ export class CampaignPackager {
       await store.writeJson(`${dir}/${CREATURES}/${homebrewFile(record.id)}`, {
         ...record,
         sourceId: newSource,
+      });
+    }
+    if (players) {
+      // A claim or a lock on a character the new copy does not have goes with the character.
+      const here = new Set([
+        ...parts.pcs.map((pc) => `pc:${pc.id}`),
+        ...parts.npcs.map((npc) => `npc:${npc.id}`),
+      ]);
+      await store.writeJson(`${dir}/${PLAYERS_FILE}`, {
+        ...players,
+        claims: players.claims.filter((c) => here.has(`${c.creatureKind}:${c.creatureId}`)),
+        movement: {
+          ...players.movement,
+          creatures: players.movement.creatures.filter((key) => here.has(key)),
+        },
       });
     }
     await store.writeJson(`${dir}/campaign.json`, parts.campaign);

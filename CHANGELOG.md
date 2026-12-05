@@ -35,6 +35,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Re-parse reports the right record counts** when books from that file were deleted.
 - **The phone's concentration prompt names the character the summon belongs to**, not the first one the device holds.
 - **Opening an encounter in the builder no longer saves it unchanged.**
+- **Replacing a campaign from a file keeps your players' devices.** Replace used to forget which device held which character, their PINs and the Player devices settings, so everyone had to pick again. It now keeps them, dropping only a claim on a character the file does not have.
 - **Exhaustion stays at 6 in the tracker.** Adding it again at level 6 used to drop the level.
 - **The Shared sources tab counts books and collections**, not only whole files and homebrew.
 - **A roll pinned in one campaign can be pinned in another** without restarting Trifold.
