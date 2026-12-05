@@ -147,6 +147,8 @@ function RollNum({
  * book's SPELL), the slots left and a Cast that spends one. It takes the place of the row's old
  * upcast menu and of the record's roll buttons, so a spell stays one row however many levels it
  * can be cast at. A cantrip has none: it has no slot to choose, and its row's Cast is all of it.
+ * A spell a higher slot does nothing more for (`spellUpcasts`) has one line: its own level, or
+ * the lowest level with a slot left once those are spent, the slot the row's Cast uses.
  */
 function CastAt({
   name,
@@ -154,6 +156,7 @@ function CastAt({
   choices,
   rolls,
   modifier,
+  upcasts,
   why,
   ends,
   onCast,
@@ -163,6 +166,8 @@ function CastAt({
   level: number;
   /** The slot levels the sheet has from the spell's level up (`slotChoices`). */
   choices: readonly { level: number; left: number }[];
+  /** Whether a higher slot does more; true when there is no record to say. */
+  upcasts: boolean;
   /** The record's rolls this character can use (`spellRollsFor`). */
   rolls: readonly RecordRoll[];
   /** The spellcasting ability modifier, or null with no spellcasting ability. */
@@ -182,12 +187,14 @@ function CastAt({
     const best = Math.max(0, ...levelled.map((r) => r.level!).filter((l) => l <= at));
     return rolls.filter((r) => !r.level || r.level === best);
   };
+  const one = choices.find((c) => c.left > 0) ?? choices[0];
+  const lines = upcasts ? choices : one ? [one] : [];
   return (
     <div className="sh-castat" role="group" aria-label={`Cast ${name} at`}>
       {choices.length === 0 && (
         <p className="muted small">No slots of level {level} or higher on this sheet.</p>
       )}
-      {choices.map((line) => {
+      {lines.map((line) => {
         const at = diceAt(line.level);
         const spent = line.left === 0;
         return (
@@ -235,6 +242,9 @@ function CastAt({
           </div>
         );
       })}
+      {!upcasts && choices.length > 1 && (
+        <p className="muted small">A higher slot does nothing more for this spell.</p>
+      )}
     </div>
   );
 }
@@ -1374,6 +1384,7 @@ export function SheetView({
                                       ? n.modifiers[sheet.spellcastingAbility]
                                       : null
                                   }
+                                  upcasts={known?.upcasts ?? true}
                                   why={unready ? 'Not prepared' : ''}
                                   ends={ends}
                                   onCast={save && ((slot) => void cast(s, slot))}
