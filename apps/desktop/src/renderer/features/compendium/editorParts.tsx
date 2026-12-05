@@ -18,7 +18,6 @@ export function Section({
   checks,
   lead,
   children,
-  testId,
 }: {
   title: string;
   cols?: Cols;
@@ -28,10 +27,9 @@ export function Section({
   /** A tool shown above the fields, such as the monster editor's CR scaler. */
   lead?: ReactNode;
   children?: ReactNode;
-  testId?: string;
 }) {
   return (
-    <section className="editor-section" aria-label={title} data-testid={testId}>
+    <section className="editor-section" aria-label={title}>
       <h3>{title}</h3>
       {lead}
       {hint && <p className="editor-hint">{hint}</p>}

@@ -28,9 +28,9 @@ import { useShellStore } from './shellStore';
  * Everything else (create, edit, delete, reorder) is written straight away. `error` is shown as
  * a banner in the tool.
  */
-export const VALUE_SAVE_MS = 300;
+const VALUE_SAVE_MS = 300;
 
-export const counterSlot = (id: string) => `counter:${id}`;
+const counterSlot = (id: string) => `counter:${id}`;
 
 const NONE: readonly CampaignCounter[] = [];
 

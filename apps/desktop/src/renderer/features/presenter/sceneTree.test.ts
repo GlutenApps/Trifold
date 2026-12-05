@@ -1,14 +1,6 @@
 import type { Scene } from '@trifold/schema';
 import { describe, expect, it } from 'vitest';
-import {
-  firstChildOf,
-  flattenTree,
-  nextOrder,
-  parentOf,
-  reorder,
-  showableAt,
-  siblingAt,
-} from './sceneTree';
+import { firstChildOf, flattenTree, nextOrder, parentOf, showableAt, siblingAt } from './sceneTree';
 
 function scene(
   id: string,
@@ -65,16 +57,10 @@ describe('scene tree', () => {
     expect(firstChildOf(scenes, gate)).toBeNull();
   });
 
-  it('computes the next order and swaps neighbours', () => {
+  it('computes the next order', () => {
     expect(nextOrder(scenes, null)).toBe(3);
     expect(nextOrder(scenes, 'act1')).toBe(2);
     expect(nextOrder(scenes, 'empty')).toBe(0);
-    const swapped = reorder(scenes, scenes[3]!, -1)!;
-    expect(swapped.map((s) => [s.id, s.order])).toEqual([
-      ['hall', 0],
-      ['gate', 1],
-    ]);
-    expect(reorder(scenes, scenes[2]!, -1)).toBeNull();
   });
 
   it('steps through showable scenes in tree order, skipping folders, without wrapping', () => {

@@ -10,7 +10,7 @@ import type { XmlNode } from '../xml/tree';
  */
 
 /** 0-based, alphabetical, as Game Master numbers them. */
-export const GM_SKILLS = [
+const GM_SKILLS = [
   'Acrobatics',
   'Animal Handling',
   'Arcana',
@@ -31,14 +31,14 @@ export const GM_SKILLS = [
   'Survival',
 ] as const;
 
-export const GM_ABILITIES = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'] as const;
+const GM_ABILITIES = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'] as const;
 const ABILITY_TAGS = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 
 /** `<size>` 0–5 = T S M L H G (observed: 1 on a halfling, 3 on a brown bear; absent = Medium). */
-export const GM_SIZES = ['T', 'S', 'M', 'L', 'H', 'G'] as const;
+const GM_SIZES = ['T', 'S', 'M', 'L', 'H', 'G'] as const;
 
 /** `<school>` is 1-based alphabetical (observed: 5 = evocation, 8 = transmutation). */
-export const GM_SCHOOLS = ['', 'A', 'C', 'D', 'EN', 'EV', 'I', 'N', 'T'] as const;
+const GM_SCHOOLS = ['', 'A', 'C', 'D', 'EN', 'EV', 'I', 'N', 'T'] as const;
 
 /**
  * `<cr>`: observed -1 on CR 1/4 creatures, 0 on CR 1/2, 2 and 6 on CR 2 and 6, and -2 on a

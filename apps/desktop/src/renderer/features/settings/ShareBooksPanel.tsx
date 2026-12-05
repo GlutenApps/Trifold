@@ -12,7 +12,7 @@ import { Icon } from '../shell/icons';
  */
 
 /** Whether every one of `keys` is shared in a campaign, some are, or none. */
-export function sharedState(
+function sharedState(
   keys: readonly string[],
   campaignId: string,
   sharing: SharingOverview | null,

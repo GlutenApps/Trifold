@@ -4,7 +4,7 @@
  * (`PanelBoundary`, `WindowBoundary`); these are the rest, which otherwise vanish in a packaged
  * build. At most `max` per page load, so a fault that repeats cannot flood the log.
  */
-export const UNCAUGHT_MAX = 10;
+const UNCAUGHT_MAX = 10;
 
 type Report = (where: string, detail: string) => Promise<void>;
 

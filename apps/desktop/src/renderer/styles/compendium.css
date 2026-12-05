@@ -35,12 +35,6 @@
   margin-bottom: 0;
 }
 
-/* A list row that stands for more than one edition: the alternates sit dimmer beside its own. */
-.badge.alt-edition {
-  opacity: 0.6;
-  border-style: dashed;
-}
-
 /* Spell, item, feat and trait rolls as a row of pills above the text. */
 .roll-pills {
   display: flex;

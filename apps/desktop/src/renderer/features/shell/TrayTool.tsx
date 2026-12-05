@@ -10,7 +10,7 @@ import { Icon, type IconName } from './icons';
  * At four the unchecked boxes are disabled, and their tooltip says why.
  */
 
-export const TRAY_SECTION_LABELS: Record<TraySection, { label: string; icon: IconName }> = {
+const TRAY_SECTION_LABELS: Record<TraySection, { label: string; icon: IconName }> = {
   map: { label: 'VTT', icon: 'tv' },
   music: { label: 'Music', icon: 'music' },
   encounters: { label: 'Encounters', icon: 'combat' },

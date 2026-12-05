@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { AppConfig, defaultAppConfig } from './appConfig';
 import {
   defaultLibrarySettings,
-  isMajorKind,
   isWebTabKey,
   isWebUrl,
   normalizeWebUrl,
@@ -252,8 +251,6 @@ describe('stage tabs', () => {
     expect(key).toBe('web:abc');
     expect(isWebTabKey(key)).toBe(true);
     expect(isWebTabKey('campaign')).toBe(false);
-    expect(isMajorKind('campaign')).toBe(true);
-    expect(isMajorKind(key)).toBe(false);
     expect(webTabId(key)).toBe('abc');
   });
 

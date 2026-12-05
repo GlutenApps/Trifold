@@ -302,7 +302,6 @@ function TabStrip({
   const playersWaiting = useTableStore(
     (s) => (s.status?.approvals.length ?? 0) + (s.status?.sheetOffers?.length ?? 0),
   );
-  const unsavedHomebrew = false;
   const stripRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [menu, setMenu] = useState<'add' | 'addweb' | 'more' | null>(null);
@@ -420,7 +419,6 @@ function TabStrip({
                   title="A player is waiting for you"
                 />
               )}
-              {unsavedHomebrew && kind === 'compendium' && <span className="ring" />}
               <button
                 type="button"
                 className="tab-close"

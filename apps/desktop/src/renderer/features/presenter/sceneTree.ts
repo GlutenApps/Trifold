@@ -14,17 +14,9 @@ export interface TreeRow {
 
 const isFolder = (scene: Scene) => scene.kind === 'folder';
 
-export function childrenOf(scenes: readonly Scene[], parentId: string | null): Scene[] {
-  return tree.childrenOf(scenes, parentId);
-}
-
 /** Depth-first rows for rendering. Orphans (missing parent) are shown at the root. */
 export function flattenTree(scenes: readonly Scene[]): TreeRow[] {
   return tree.flattenTree(scenes, isFolder).map(({ item, depth }) => ({ scene: item, depth }));
-}
-
-export function siblingsOf(scenes: readonly Scene[], scene: Scene): Scene[] {
-  return tree.siblingsOf(scenes, scene);
 }
 
 /** The scene `step` positions away among its siblings, wrapping. */
@@ -43,15 +35,6 @@ export function firstChildOf(scenes: readonly Scene[], scene: Scene): Scene | nu
 /** Next order value among a parent's children. */
 export function nextOrder(scenes: readonly Scene[], parentId: string | null): number {
   return tree.nextOrder(scenes, parentId);
-}
-
-/** Swaps order values with the neighbouring sibling; returns the two scenes to save, or null. */
-export function reorder(
-  scenes: readonly Scene[],
-  scene: Scene,
-  step: 1 | -1,
-): [Scene, Scene] | null {
-  return tree.reorder(scenes, scene, step);
 }
 
 export function matchesQuery(scene: Scene, query: string): boolean {

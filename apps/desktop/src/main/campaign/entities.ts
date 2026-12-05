@@ -96,11 +96,6 @@ export class CampaignEntities {
     return adventure;
   }
 
-  async removeAdventure(id: string): Promise<void> {
-    await rm(this.repo.entityPath('adventures', id), { force: true });
-    await this.repo.touch();
-  }
-
   /** Saves a note; a new one (no id) goes last among its siblings (ADR 0010). */
   async saveNote(input: Note): Promise<Note> {
     const parentId = input.parentId ?? null;

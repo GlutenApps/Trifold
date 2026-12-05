@@ -4,7 +4,6 @@ import {
   crToNumber,
   recordNumbers,
   recordWords,
-  unnamedBookKey,
   unnamedBookSource,
   type ContentClause,
 } from '@trifold/rules';
@@ -241,9 +240,6 @@ export function contentFilter(
   });
   return { sql: ors.length ? `(${ors.join(' OR ')})` : '0', params };
 }
-
-// Keeps the unnamed-book key's shape in one place for callers that build it from a source id.
-export { unnamedBookKey };
 
 export interface SearchSql {
   sql: string;

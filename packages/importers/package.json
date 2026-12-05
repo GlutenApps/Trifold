@@ -2,7 +2,7 @@
   "name": "@trifold/importers",
   "version": "0.1.0",
   "private": true,
-  "description": "Lenient importers: Lion's Den compendium and campaign XML, Open5e (build time), art matching.",
+  "description": "Lenient importers: Lion's Den compendium and campaign XML, Open5e (build time), character sheet PDFs.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {

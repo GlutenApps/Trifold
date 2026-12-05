@@ -167,13 +167,6 @@ export class IndexDb {
     return this.db.prepare('SELECT * FROM sources ORDER BY name').all() as SourceRow[];
   }
 
-  getSourceRow(id: string): SourceRow | null {
-    return (
-      (this.db.prepare('SELECT * FROM sources WHERE id = ?').get(id) as SourceRow | undefined) ??
-      null
-    );
-  }
-
   /** Replaces every row of a source in one transaction. Returns the number of records written. */
   replaceSource(source: Source, records: Iterable<CompendiumRecord>): number {
     const insertRecord = this.db.prepare(

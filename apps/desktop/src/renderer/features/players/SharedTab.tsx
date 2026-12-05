@@ -67,10 +67,6 @@ export function sharedOf(
 export const bookPlayerFacing = (book: Pick<BookSummary, 'counts'>): number =>
   PLAYER_FACING.reduce((n, kind) => n + (book.counts[kind] ?? 0), 0);
 
-/** How many of a source's records players would get. */
-export const playerFacingCount = (source: Pick<SourceSummary, 'recordCounts'>): number =>
-  PLAYER_FACING.reduce((n, kind) => n + (source.recordCounts[kind] ?? 0), 0);
-
 /**
  * The name of the user-content source a homebrew record was made from, or null: a copy of an
  * imported record carries that record's text, so sharing it warns as sharing the source does.
