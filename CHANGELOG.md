@@ -18,6 +18,9 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Importing a campaign file from someone else is safer.** An entry in the file could be written outside the campaign's own folder, over other files in the Library. Trifold now skips any entry whose id isn't a plain name. Files Trifold exported itself are unaffected.
+- **The player table no longer hangs on a malformed address.** A phone or browser that asks the table for an address it can't read gets an error back.
+- **Player packs and table downloads stop at their size limit** as they are read, instead of after the whole file is in memory.
 - **Phones get the map while the console is covered or minimized.** The console kept phones up to date only while it was being drawn on screen; it now keeps sending when another window is in front. A map image that fails to draw is tried again instead of waiting for the next change, and the failure goes to the log. The console also reads the map picture in a way the browser's image cache can't block, which sometimes kept phones from ever getting the map.
 
 ## [0.5.0-beta.4] - 2026-11-24

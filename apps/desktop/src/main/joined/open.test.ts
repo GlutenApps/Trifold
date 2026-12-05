@@ -8,7 +8,7 @@ import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
 import type { FoundTable } from '../table/mdns';
 import type { LanSocket } from './lanClient';
-import { JoinedService } from './service';
+import { JoinedService, readLimited } from './service';
 import { JoinedStore } from './store';
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
@@ -554,5 +554,24 @@ describe('JoinedService: an open campaign', () => {
     expect(await service.picture('c1', '/t/tok/art')).toBeNull();
     expect(await service.lastView('c1')).toBeNull();
     expect(await service.list()).toEqual([]);
+  });
+});
+
+describe('readLimited', () => {
+  const streamed = (chunks: number[]): Response =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const n of chunks) controller.enqueue(new Uint8Array(n).fill(7));
+          controller.close();
+        },
+      }),
+    );
+
+  it('reads a body up to the limit, and stops at the first piece past it', async () => {
+    expect((await readLimited(streamed([400, 600]), 1000))?.length).toBe(1000);
+    // No length was declared: the limit is counted as the bytes arrive.
+    expect(await readLimited(streamed([400, 600, 1]), 1000)).toBeNull();
+    expect((await readLimited(new Response(null), 10))?.length).toBe(0);
   });
 });
