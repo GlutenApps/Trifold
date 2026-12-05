@@ -15,6 +15,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Stopping the table straight after starting it** no longer leaves its local name behind for the next start.
 - **Imported species and backgrounds** no longer show the Source line inside a trait; it is on the record's header, as for other kinds. Imported sources read again once to pick this up.
 - **A campaign import** says what a repeated stat block lacks once, not once for every combatant.
+- **What a GM unshares** leaves a player's Library even when the GM unshares several things in quick succession; before, an empty Shared source could stay behind.
 
 ## [0.5.0-beta.5] - 2026-12-05
 
