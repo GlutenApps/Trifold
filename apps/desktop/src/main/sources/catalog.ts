@@ -1,7 +1,8 @@
+import { HOMEBREW_SOURCE_ID, isCampaignSource, isSharedSource } from '@trifold/rules';
 import type { CompendiumRecord, Source } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
 import type { BundledSources } from './bundled';
-import { HOMEBREW_SOURCE_ID, type HomebrewRepository } from './homebrew';
+import type { HomebrewRepository } from './homebrew';
 import type { SourceRepository } from './repository';
 
 /** Everything the index can be built from: bundled SRD documents plus the Library's own sources. */
@@ -52,8 +53,8 @@ export class CombinedCatalog implements SourceCatalog {
 
   async readAllRecords(sourceId: string): Promise<CompendiumRecord[]> {
     if (sourceId === HOMEBREW_SOURCE_ID) return this.homebrew.list();
-    if (sourceId.startsWith('shared:')) return (await this.shared?.sharedRecords(sourceId)) ?? [];
-    if (sourceId.startsWith('campaign:')) {
+    if (isSharedSource(sourceId)) return (await this.shared?.sharedRecords(sourceId)) ?? [];
+    if (isCampaignSource(sourceId)) {
       const folder = (await this.campaignCreatures()).find((f) => f.sourceId === sourceId);
       return folder ? folder.list() : [];
     }

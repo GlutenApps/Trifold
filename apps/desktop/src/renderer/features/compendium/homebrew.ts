@@ -1,4 +1,5 @@
 import { ulid } from 'ulid';
+import { HOMEBREW_SOURCE_ID, isCampaignSource, isSharedSource } from '@trifold/rules';
 import { RECORD_SCHEMA_VERSION, type CompendiumRecord, type RecordKind } from '@trifold/schema';
 
 /**
@@ -6,15 +7,11 @@ import { RECORD_SCHEMA_VERSION, type CompendiumRecord, type RecordKind } from '@
  * the schema, placed in the `homebrew` source. Nothing is written until the DM saves it in the
  * editor, which gives it its name and key.
  */
-export const HOMEBREW_SOURCE_ID = 'homebrew';
 export const HOMEBREW_BOOK = 'Trifold Homebrew';
-
-/** A campaign's own creatures (ADR 0035) have a source id of this form. */
-export const isCampaignSource = (sourceId: string) => sourceId.startsWith('campaign:');
 
 /** A record a GM shared with a joined campaign's players (ADR 0060): read-only here. */
 export const isSharedRecord = (record: Pick<CompendiumRecord, 'sourceId'>) =>
-  record.sourceId.startsWith('shared:');
+  isSharedSource(record.sourceId);
 
 /**
  * The DM's own records, which can be edited and deleted: the Library's homebrew and the open

@@ -48,7 +48,7 @@ import type { LibrarySession } from '../library/session';
 import { errorMessage, type Logger } from '../log';
 import { lanAddresses, listenOnFirstFreePort, type BoundListener, type LanAddress } from './listen';
 import { MdnsResponder } from './mdns';
-import { pinMatches, PlayersStore } from './players';
+import { emptyPlayers, pinMatches, PlayersStore } from './players';
 import {
   ClientMessageSchema,
   LARGE_MESSAGES,
@@ -232,8 +232,8 @@ export class TableHub {
       anyConnected: this.anyConnected,
       startedAt: this.startedAt,
       error: this.error,
-      reclaimMode: this.players?.reclaimMode ?? 'open',
-      movement: this.players?.movement ?? { all: false, creatures: [] },
+      reclaimMode: this.players?.reclaimMode ?? emptyPlayers().reclaimMode,
+      movement: this.players?.movement ?? emptyPlayers().movement,
       approvals: this.approvals.map((a) => ({
         requestId: a.requestId,
         label: a.label,
@@ -250,8 +250,8 @@ export class TableHub {
             }
           : {}),
       })),
-      summoning: this.players?.summoning ?? { mode: 'on', cap: 8 },
-      sheets: this.players?.sheets ?? { autoAccept: false },
+      summoning: this.players?.summoning ?? emptyPlayers().summoning,
+      sheets: this.players?.sheets ?? emptyPlayers().sheets,
       ...this.desk.status(),
     };
   }
@@ -1272,11 +1272,11 @@ export class TableHub {
     const snapshot = this.snapshot;
     if (!snapshot) return;
     const view = viewFor(snapshot, this.claimList(), client.deviceId, this.hasImageFor(snapshot), {
-      reclaimMode: this.players?.reclaimMode ?? 'open',
+      reclaimMode: this.players?.reclaimMode ?? emptyPlayers().reclaimMode,
       online: this.online(),
-      movement: this.players?.movement ?? { all: false, creatures: [] },
+      movement: this.players?.movement ?? emptyPlayers().movement,
       dragging: this.drags.active(),
-      summoning: this.players?.summoning ?? { mode: 'on', cap: 8 },
+      summoning: this.players?.summoning ?? emptyPlayers().summoning,
     });
     const text = JSON.stringify({ type: 'state', ...view } satisfies ServerMessage);
     if (text === client.last) return;

@@ -7,6 +7,7 @@ import type {
   CompendiumTextHit,
   IndexStats,
 } from '@trifold/api';
+import { SHARED_SOURCE_PREFIX } from '@trifold/rules';
 import { CompendiumRecord, type RecordKind, type Source } from '@trifold/schema';
 import {
   bookFilter,
@@ -111,6 +112,16 @@ export interface SourceRow {
   file_hash: string | null;
   record_count: number;
   campaigns: string | null;
+}
+
+/** The records stored in `json` columns; one that no longer fits the schema is left out. */
+function parseRecords(rows: ReadonlyArray<{ json: string }>): CompendiumRecord[] {
+  const out: CompendiumRecord[] = [];
+  for (const row of rows) {
+    const parsed = CompendiumRecord.safeParse(JSON.parse(row.json));
+    if (parsed.success) out.push(parsed.data);
+  }
+  return out;
 }
 
 /**
@@ -293,8 +304,7 @@ export class IndexDb {
     const row = this.db.prepare('SELECT json FROM records WHERE id = ?').get(recordId) as
       { json: string } | undefined;
     if (!row) return null;
-    const parsed = CompendiumRecord.safeParse(JSON.parse(row.json));
-    return parsed.success ? parsed.data : null;
+    return parseRecords([row])[0] ?? null;
   }
 
   /**
@@ -319,7 +329,7 @@ export class IndexDb {
       // the same name. It is left out like a book that is off; their copy answers.
       this.db.exec(
         `UPDATE records AS r SET book_off = 1
-         WHERE r.source_id LIKE 'shared:%' AND EXISTS (
+         WHERE r.source_id LIKE '${SHARED_SOURCE_PREFIX}%' AND EXISTS (
            SELECT 1 FROM records o JOIN sources os ON os.id = o.source_id
            WHERE os.kind IN ('xml', 'open5e') AND os.enabled = 1 AND o.book_off = 0
              AND o.kind = r.kind AND o.key = r.key AND o.edition = r.edition
@@ -435,12 +445,7 @@ export class IndexDb {
         `SELECT r.json FROM records r JOIN sources s ON s.id = r.source_id WHERE s.kind IN ('xml', 'open5e') AND s.enabled = 1 AND ${books.sql}`,
       )
       .all(...books.params) as Array<{ json: string }>;
-    const out: CompendiumRecord[] = [];
-    for (const row of rows) {
-      const parsed = CompendiumRecord.safeParse(JSON.parse(row.json));
-      if (parsed.success) out.push(parsed.data);
-    }
-    return out;
+    return parseRecords(rows);
   }
 
   /** Source priority (ADR 0027): `order[0]` answers first; sources not in it go last. */
@@ -484,12 +489,7 @@ export class IndexDb {
       ...(used?.params ?? []),
     ];
     const rows = this.db.prepare(sql).all(...params) as Array<{ json: string }>;
-    const out: CompendiumRecord[] = [];
-    for (const row of rows) {
-      const parsed = CompendiumRecord.safeParse(JSON.parse(row.json));
-      if (parsed.success) out.push(parsed.data);
-    }
-    return out;
+    return parseRecords(rows);
   }
 
   /** The values the filters offer, from what the open campaign's searches can list. */

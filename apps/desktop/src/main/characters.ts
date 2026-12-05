@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { dialog } from 'electron';
+import { pickedPath, safeFileName } from './dialogs';
 import { ulid } from 'ulid';
 import type { TrifoldApi } from '@trifold/api';
 import { linkSheetRecords, readPdfSheet, type PdfSheetProblem } from '@trifold/importers';
@@ -195,7 +196,7 @@ async function chooseCharacterFile(): Promise<string | null> {
     properties: ['openFile'],
     filters: [{ name: 'Trifold character', extensions: ['json'] }],
   });
-  return result.canceled ? null : (result.filePaths[0] ?? null);
+  return pickedPath(result);
 }
 
 export function createCharactersApi(
@@ -205,8 +206,7 @@ export function createCharactersApi(
   onSaved: (characterId: string) => void = () => undefined,
 ): Pick<TrifoldApi, 'characters'> {
   const repo = () => {
-    if (!session.store) throw new Error('No Library is open');
-    return new CharactersRepository(session.store, logger);
+    return new CharactersRepository(session.requireStore(), logger);
   };
   return {
     characters: {
@@ -225,7 +225,7 @@ export function createCharactersApi(
         const character = await repo().exported(id);
         const result = await dialog.showSaveDialog({
           title: 'Export character',
-          defaultPath: `${character.name.replace(/[\\/:*?"<>|]/g, '')}.trifold-character.json`,
+          defaultPath: `${safeFileName(character.name)}.trifold-character.json`,
           filters: [{ name: 'Trifold character', extensions: ['json'] }],
         });
         if (result.canceled || !result.filePath) return null;
@@ -262,7 +262,7 @@ export function createCharactersApi(
           properties: ['openFile'],
           filters: [{ name: 'PDF', extensions: ['pdf'] }],
         });
-        const path = result.canceled ? null : (result.filePaths[0] ?? null);
+        const path = pickedPath(result);
         if (!path) return null;
         if ((await stat(path)).size > MAX_PDF_BYTES) {
           throw new Error('This file is too large to be a character sheet.');

@@ -1,6 +1,7 @@
 import { JoinedStore } from '../joined/store';
 import { join } from 'node:path';
 import type { LibraryInfo } from '@trifold/api';
+import { campaignSourceId } from '@trifold/rules';
 import { INDEX_VERSION, IndexDb } from '../index/IndexDb';
 import { syncIndex } from '../index/sync';
 import { CampaignPackager } from '../campaign/campaignPackage';
@@ -11,7 +12,7 @@ import { MusicRepository } from '../music/repository';
 import { errorMessage, type Logger } from '../log';
 import { BundledSources } from '../sources/bundled';
 import { CombinedCatalog } from '../sources/catalog';
-import { campaignCreatures, campaignSourceId, HomebrewRepository } from '../sources/homebrew';
+import { campaignCreatures, HomebrewRepository } from '../sources/homebrew';
 import { linkCampaignFileSources, type CampaignView } from '../sources/campaignScope';
 import { SourceRepository } from '../sources/repository';
 import { listBooks } from '../sources/books';
@@ -164,6 +165,12 @@ export class LibrarySession {
   requireStore(): LibraryStore {
     if (!this.store) throw new Error('No Library is open');
     return this.store;
+  }
+
+  /** The open Library's campaigns. */
+  requireCampaigns(): CampaignRepository {
+    if (!this.campaigns) throw new Error('No Library is open');
+    return this.campaigns;
   }
 
   /** The open store, sources, catalog and index, or a clear error for API callers. */

@@ -248,6 +248,24 @@ export interface SearchSql {
   countParams: unknown[];
 }
 
+/**
+ * What collapses to one row: a record's key, kept apart per campaign for campaign creatures
+ * (ADR 0035).
+ */
+const GROUP_KEY = `CASE WHEN s.kind = 'campaign' THEN r.source_id || char(31) || r.key ELSE r.key END`;
+
+/** The columns of a `RawRow`, with the source's priority and the group key the ranking reads. */
+const ROW_COLUMNS = `r.id, r.kind, r.key, r.name, r.display_name, r.source_id, s.name AS source_name, ${PRIORITY} AS source_priority, r.edition, r.cr, r.type, r.size, r.environment, r.is_npc, r.level, r.type_code, r.rarity, ${GROUP_KEY} AS group_key`;
+
+/**
+ * `base` with each `partition`'s records ranked (`rn` 1 is the highest-priority source, then the
+ * preferred edition) and every edition and version behind the row gathered. Binds one `?`, the
+ * preferred edition, before `base`'s own.
+ */
+function rankedByKey(base: string, partition: string): string {
+  return `SELECT *, ROW_NUMBER() OVER (PARTITION BY ${partition} ORDER BY source_priority, (edition = ?) DESC, edition DESC, source_name COLLATE NOCASE, id) AS rn, GROUP_CONCAT(edition) OVER (PARTITION BY ${partition}) AS editions, GROUP_CONCAT(source_priority || char(31) || source_name || char(31) || edition, char(30)) OVER (PARTITION BY ${partition}) AS versions FROM (${base})`;
+}
+
 const DEFAULT_LIMIT = 200;
 const MAX_LIMIT = 2000;
 
@@ -334,7 +352,7 @@ export function buildSearch(query: CompendiumQuery): SearchSql {
   // edition and every version (source and edition) behind the row; the outer one
   // keeps rank 1. The `?` in the middle SELECT list binds first, before the WHERE params.
   const rank = match ? 'bm25(records_fts)' : '0';
-  const base = `SELECT r.id, r.kind, r.key, r.name, r.display_name, r.source_id, s.name AS source_name, ${PRIORITY} AS source_priority, r.edition, r.cr, r.type, r.size, r.environment, r.is_npc, r.level, r.type_code, r.rarity, CASE WHEN s.kind = 'campaign' THEN r.source_id || char(31) || r.key ELSE r.key END AS group_key, ${rank} AS rank ${from}`;
+  const base = `SELECT ${ROW_COLUMNS}, ${rank} AS rank ${from}`;
   if (query.collapse === false) {
     const plainOrder = match
       ? 'ORDER BY rank, r.display_name COLLATE NOCASE, r.edition DESC'
@@ -346,14 +364,14 @@ export function buildSearch(query: CompendiumQuery): SearchSql {
       countParams: params,
     };
   }
-  const ranked = `SELECT *, ROW_NUMBER() OVER (PARTITION BY group_key ORDER BY source_priority, (edition = ?) DESC, edition DESC, source_name COLLATE NOCASE, id) AS rn, GROUP_CONCAT(edition) OVER (PARTITION BY group_key) AS editions, GROUP_CONCAT(source_priority || char(31) || source_name || char(31) || edition, char(30)) OVER (PARTITION BY group_key) AS versions FROM (${base})`;
+  const ranked = rankedByKey(base, 'group_key');
   const order = match
     ? 'ORDER BY rank, display_name COLLATE NOCASE, edition DESC'
     : 'ORDER BY display_name COLLATE NOCASE, edition DESC';
 
   return {
     sql: `SELECT * FROM (${ranked}) WHERE rn = 1 ${order} LIMIT ? OFFSET ?`,
-    countSql: `SELECT COUNT(DISTINCT CASE WHEN s.kind = 'campaign' THEN r.source_id || char(31) || r.key ELSE r.key END) AS n ${from}`,
+    countSql: `SELECT COUNT(DISTINCT ${GROUP_KEY}) AS n ${from}`,
     params: [query.preferEdition ?? '2024', ...params, limit, offset],
     countParams: params,
   };
@@ -483,8 +501,8 @@ export function buildSuggest(
   const term = likeEscape(text.trim().toLowerCase());
   const used = campaignBooksFilter(campaignBookKeys);
   const tier = `CASE WHEN lower(r.display_name) = ? THEN 0 WHEN r.display_name LIKE ? ESCAPE '\\' THEN 1 WHEN r.display_name LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END`;
-  const base = `SELECT r.id, r.kind, r.key, r.name, r.display_name, r.source_id, s.name AS source_name, ${PRIORITY} AS source_priority, r.edition, r.cr, r.type, r.size, r.environment, r.is_npc, r.level, r.type_code, r.rarity, CASE WHEN s.kind = 'campaign' THEN r.source_id || char(31) || r.key ELSE r.key END AS group_key, ${tier} AS tier FROM records r JOIN sources s ON s.id = r.source_id WHERE s.enabled = 1 AND r.book_off = 0 AND r.display_name LIKE ? ESCAPE '\\' AND ${CAMPAIGN_FILTER}${used ? ` AND ${used.sql}` : ''}`;
-  const ranked = `SELECT *, ROW_NUMBER() OVER (PARTITION BY kind, group_key ORDER BY source_priority, (edition = ?) DESC, edition DESC, source_name COLLATE NOCASE, id) AS rn, GROUP_CONCAT(edition) OVER (PARTITION BY kind, group_key) AS editions, GROUP_CONCAT(source_priority || char(31) || source_name || char(31) || edition, char(30)) OVER (PARTITION BY kind, group_key) AS versions FROM (${base})`;
+  const base = `SELECT ${ROW_COLUMNS}, ${tier} AS tier FROM records r JOIN sources s ON s.id = r.source_id WHERE s.enabled = 1 AND r.book_off = 0 AND r.display_name LIKE ? ESCAPE '\\' AND ${CAMPAIGN_FILTER}${used ? ` AND ${used.sql}` : ''}`;
+  const ranked = rankedByKey(base, 'kind, group_key');
   return {
     sql: `SELECT * FROM (${ranked}) WHERE rn = 1 ORDER BY tier, display_name COLLATE NOCASE, kind LIMIT ?`,
     params: [
@@ -532,8 +550,8 @@ export function buildTextSearch(
   if (!match) return null;
   const used = campaignBooksFilter(campaignBookKeys);
   const term = likeEscape(text.trim().toLowerCase());
-  const base = `SELECT r.id, r.kind, r.key, r.name, r.display_name, r.source_id, s.name AS source_name, ${PRIORITY} AS source_priority, r.edition, r.cr, r.type, r.size, r.environment, r.is_npc, r.level, r.type_code, r.rarity, CASE WHEN s.kind = 'campaign' THEN r.source_id || char(31) || r.key ELSE r.key END AS group_key, snippet(records_fts, 2, char(1), char(2), '…', 12) AS snip, bm25(records_fts) AS rank FROM records r JOIN records_fts f ON f.id = r.id JOIN sources s ON s.id = r.source_id WHERE records_fts MATCH ? AND s.enabled = 1 AND r.book_off = 0 AND r.display_name NOT LIKE ? ESCAPE '\\' AND ${CAMPAIGN_FILTER}${used ? ` AND ${used.sql}` : ''}`;
-  const ranked = `SELECT *, ROW_NUMBER() OVER (PARTITION BY kind, group_key ORDER BY source_priority, (edition = ?) DESC, edition DESC, source_name COLLATE NOCASE, id) AS rn, GROUP_CONCAT(edition) OVER (PARTITION BY kind, group_key) AS editions, GROUP_CONCAT(source_priority || char(31) || source_name || char(31) || edition, char(30)) OVER (PARTITION BY kind, group_key) AS versions FROM (${base})`;
+  const base = `SELECT ${ROW_COLUMNS}, snippet(records_fts, 2, char(1), char(2), '…', 12) AS snip, bm25(records_fts) AS rank FROM records r JOIN records_fts f ON f.id = r.id JOIN sources s ON s.id = r.source_id WHERE records_fts MATCH ? AND s.enabled = 1 AND r.book_off = 0 AND r.display_name NOT LIKE ? ESCAPE '\\' AND ${CAMPAIGN_FILTER}${used ? ` AND ${used.sql}` : ''}`;
+  const ranked = rankedByKey(base, 'kind, group_key');
   return {
     sql: `SELECT * FROM (${ranked}) WHERE rn = 1 ORDER BY rank, display_name COLLATE NOCASE LIMIT ?`,
     params: [

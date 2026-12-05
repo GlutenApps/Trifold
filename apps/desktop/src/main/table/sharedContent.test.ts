@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CompendiumRecord, RecordKind, Source } from '@trifold/schema';
-import { loadShared, NOTHING_SHARED, selectShared, sharedSourceId } from './sharedContent';
+import { sharedSourceId } from '@trifold/rules';
+import { loadShared, NOTHING_SHARED, selectShared } from './sharedContent';
 
 const rec = (
   id: string,

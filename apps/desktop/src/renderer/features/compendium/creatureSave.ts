@@ -1,6 +1,7 @@
 import { ulid } from 'ulid';
 import type { CompendiumRecord, Encounter, Scene } from '@trifold/schema';
-import { HOMEBREW_BOOK, HOMEBREW_SOURCE_ID, isCampaignSource } from './homebrew';
+import { campaignSourceId, HOMEBREW_SOURCE_ID, isCampaignSource } from '@trifold/rules';
+import { HOMEBREW_BOOK } from './homebrew';
 import { describePlan, planElsewhere, planReplace } from '../encounters/replaceReferences';
 import { recordTarget } from '../encounters/creatureEdits';
 import { refersTo, type RecordIdentity } from '../encounters/templates';
@@ -95,7 +96,7 @@ export function rehome(
     return {
       ...fresh,
       id: `creature:${record.kind}:${ulid()}`,
-      sourceId: `campaign:${campaign.slug}`,
+      sourceId: campaignSourceId(campaign.slug),
       sourceBook: campaign.name,
     };
   }

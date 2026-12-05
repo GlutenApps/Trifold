@@ -1,3 +1,4 @@
+import { campaignSourceId } from '@trifold/rules';
 import type { Combatant, EntityRef, Encounter, NPC, Scene } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
@@ -35,7 +36,7 @@ export function statBlockFate(
   campaign: { slug: string; npcs: readonly NPC[] },
 ): StatBlockFate {
   const ref = npc.recordRef;
-  if (!ref || ref.sourceId !== `campaign:${campaign.slug}`) {
+  if (!ref || ref.sourceId !== campaignSourceId(campaign.slug)) {
     return { creatureId: null, sharedWith: null };
   }
   const other = campaign.npcs.find(

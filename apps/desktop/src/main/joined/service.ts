@@ -22,7 +22,14 @@ import {
   type PinnedRoll,
   type PlayerSheet,
 } from '@trifold/schema';
-import { bookKey, fitSheetShare, tableUrl, whoMustUpdate } from '@trifold/rules';
+import {
+  bookKey,
+  fitSheetShare,
+  isTablePicturePath,
+  sharedSourceId,
+  tableUrl,
+  whoMustUpdate,
+} from '@trifold/rules';
 import type { LibrarySession } from '../library/session';
 import { errorMessage, type Logger } from '../log';
 import type { FoundTable } from '../table/mdns';
@@ -35,7 +42,7 @@ import {
   type LanSocket,
   type TableEndpoint,
 } from './lanClient';
-import { cleanShared, JoinedStore, sharedSourceId } from './store';
+import { cleanShared, JoinedStore } from './store';
 import { readPlayerPack, type PlayerPackManifest } from '../table/playerPack';
 
 /**
@@ -125,12 +132,6 @@ export function summarize(joined: JoinedCampaign): JoinedSummary {
   };
 }
 
-/**
- * The paths a table serves pictures under (`tablePaths` in @trifold/rules), with their version
- * query. Anything else asked of the picture cache is refused before it reaches the network.
- */
-const PICTURE_PATH =
-  /^\/(map\/[^/?#]+\/[^/?#]+\.jpg|t\/[^/?#]+\/(art|glyph)|c\/(pc|npc|summon)\/[^/?#]+\/portrait|screen\/[^/?#]+\/image)(\?v=[0-9a-z]+)?$/;
 const PICTURE_MAX_BYTES = 16 * 1024 * 1024;
 const PICTURE_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 /** The newest view is written to the cache this long after it arrived, not once per message. */
@@ -983,7 +984,8 @@ export class JoinedService {
     campaignId: string,
     path: string,
   ): Promise<{ body: Uint8Array; type: string } | null> {
-    if (!PICTURE_PATH.test(path)) return null;
+    // Anything but a table's picture path is refused before it reaches the network.
+    if (!isTablePicturePath(path)) return null;
     const file = this.pictureFile(campaignId, path);
     if (file) {
       try {

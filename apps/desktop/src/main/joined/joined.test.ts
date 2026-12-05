@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ServerMessage } from '@trifold/api';
+import { sharedSourceId } from '@trifold/rules';
 import { LibraryStore } from '../library/LibraryStore';
 import {
   formatTableAddress,
@@ -12,7 +13,7 @@ import {
   type LanLink,
   type LanSocket,
 } from './lanClient';
-import { cleanShared, JoinedStore, sharedSourceId } from './store';
+import { cleanShared, JoinedStore } from './store';
 
 describe('parseTableAddress', () => {
   it('reads what a GM’s Trifold shows, and what joined.json keeps', () => {

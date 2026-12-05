@@ -30,7 +30,7 @@ import { useSourcesStore } from '../../stores/sourcesStore';
 import { AddMenu } from './AddMenu';
 import { HeldConditions } from './HeldConditions';
 import { HpChip, HpEditor } from './HpBetweenFights';
-import { afterLongRest, reviewFindings, withAnswer } from '@trifold/rules';
+import { afterLongRest, isCampaignSource, reviewFindings, withAnswer } from '@trifold/rules';
 import { useClassCheck } from '../character/classCheck';
 import { AddNpcPanel, type AddNpcMode } from './AddNpcPanel';
 import { blankNpc, blankPc, CopyFromCampaign, NpcEditor, PcEditor } from './CharacterEditors';
@@ -67,7 +67,7 @@ export function deleteNpcQuestion(npc: NPC): string {
  * for all campaigns, or the book or file it came from.
  */
 export function statBlockHome(sourceId: string, sourceNames: ReadonlyMap<string, string>): string {
-  if (sourceId.startsWith('campaign:')) return 'This campaign';
+  if (isCampaignSource(sourceId)) return 'This campaign';
   if (sourceId === 'homebrew') return 'Homebrew';
   return sourceNames.get(sourceId) ?? 'Compendium';
 }

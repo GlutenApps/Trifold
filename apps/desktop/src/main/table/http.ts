@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
-import { visibleTokenIds, type Claim } from '@trifold/rules';
+import { TABLE_PICTURE_ROUTES, visibleTokenIds, type Claim } from '@trifold/rules';
 import type { TableSnapshot } from '@trifold/api';
 import type { IconResources } from '../icons';
 import type { LibrarySession } from '../library/session';
@@ -80,7 +80,7 @@ export async function serveTable(
     'Cross-Origin-Resource-Policy': 'same-origin',
   };
   try {
-    const map = /^\/map\/([^/]+)\/([^/]+)\.jpg$/.exec(path);
+    const map = TABLE_PICTURE_ROUTES.map.exec(path);
     if (map) {
       const img = host.mapImage();
       if (!img || img.sceneId !== map[1] || img.imageKey !== map[2]) return notFound(res);
@@ -94,17 +94,17 @@ export async function serveTable(
       return;
     }
     if (path === '/shared') return serveShared(host, req, res, common);
-    const tokenArt = /^\/t\/([^/]+)\/(art|glyph)$/.exec(path);
+    const tokenArt = TABLE_PICTURE_ROUTES.tokenArt.exec(path);
     if (tokenArt)
       return await serveTokenArt(host, res, tokenArt[1]!, tokenArt[2] as 'art' | 'glyph', common);
     // An image scene's picture, while it is on the TV (all screen types on phones).
-    const screenImage = /^\/screen\/([^/]+)\/image$/.exec(path);
+    const screenImage = TABLE_PICTURE_ROUTES.screenImage.exec(path);
     if (screenImage) {
       const screen = host.snapshot()?.screen;
       const src = screen?.kind === 'image' && screen.id === screenImage[1] ? screen.src : undefined;
       return await serveMedia(host, res, src, common);
     }
-    const portrait = /^\/c\/(pc|npc|summon)\/([^/]+)\/portrait$/.exec(path);
+    const portrait = TABLE_PICTURE_ROUTES.portrait.exec(path);
     if (portrait) {
       const c = host
         .snapshot()

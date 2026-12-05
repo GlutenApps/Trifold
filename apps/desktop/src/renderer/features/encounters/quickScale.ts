@@ -1,4 +1,4 @@
-import { CR_ORDER, scaleCr, SCALE_PARTS, xpForCr } from '@trifold/rules';
+import { campaignSourceId, CR_ORDER, scaleCr, SCALE_PARTS, xpForCr } from '@trifold/rules';
 import type { CombatantTemplate, CompendiumRecord, Encounter, NPC, Token } from '@trifold/schema';
 import { templateXp } from './build';
 import { recordTarget } from './creatureEdits';
@@ -86,7 +86,7 @@ export function canRescaleInPlace(
   rows: readonly CombatantTemplate[],
   scaling: ReadonlySet<string>,
 ): boolean {
-  if (record.sourceId !== `campaign:${uses.slug}` || !record.data?.scaled) return false;
+  if (record.sourceId !== campaignSourceId(uses.slug) || !record.data?.scaled) return false;
   const pointsHere = (t: CombatantTemplate) =>
     t.ref.kind === 'record' && t.ref.ref.recordId === record.id;
   if (rows.some((t) => pointsHere(t) && !scaling.has(t.id))) return false;
