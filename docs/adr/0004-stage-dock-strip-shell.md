@@ -60,7 +60,7 @@ the close-campaign warning. Layouts capture chrome only and are app-wide.
   users; the strip and the dock take over their jobs.
 - The frameless window makes the top bar free; if that ever reverts, the bar
   costs 34 px of stage height.
-- Not done: `DESIGN.md` §10 item 26. A cloud or account affordance is out of scope.
+- Not done: `DESIGN.md` §10 item 27. A cloud or account affordance is out of scope.
 
 ## Implementation notes (2026-09-28)
 

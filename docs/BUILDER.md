@@ -69,7 +69,7 @@ The sheet's spellcasting ability is the class's SRD 5.1 one, and the character p
 
 ## Not in the first version
 
-All built since: spells, feats, species and backgrounds from imported books, through the campaign's content set (ADR 0086); attunement and coins (ADR 0081); the 2014 builder (above); multiclassing (ADR 0085). Encumbrance is `DESIGN.md` §10 item 13.
+All built since: spells, feats, species and backgrounds from imported books, through the campaign's content set (ADR 0086); attunement and coins (ADR 0081); the 2014 builder (above); multiclassing (ADR 0085). Encumbrance is `DESIGN.md` §10 item 14.
 
 ## Order of work (one PR each)
 

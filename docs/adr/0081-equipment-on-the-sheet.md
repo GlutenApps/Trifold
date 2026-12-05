@@ -26,4 +26,4 @@ The audit of other 5e sheets found all of these in common use. Two choices were 
 ## Consequences
 
 - An unlinked item, or one whose record is gone, cannot set AC; the armour setting covers it, and the editor says when AC comes from equipped items.
-- Not done: `DESIGN.md` §10 items 12, 13 and 23.
+- Not done: `DESIGN.md` §10 items 13, 14 and 24.

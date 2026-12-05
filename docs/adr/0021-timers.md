@@ -48,4 +48,4 @@ time.
 
 - The dock has five tools; at 900 px high the last open one scrolls inside, as before.
 - Both windows read the same machine clock, so the TV and the console agree to the second.
-- Not done: `DESIGN.md` §10 item 32.
+- Not done: `DESIGN.md` §10 item 33.

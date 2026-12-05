@@ -64,4 +64,4 @@ ended up on paper.
   `hotkeys.ts`), starting with the counter keys.
 - Opening, creating or closing a campaign now writes every waiting save first, so a counter's
   (or a note's) last change can never land in the next campaign.
-- Not done: `DESIGN.md` §10 item 31.
+- Not done: `DESIGN.md` §10 item 32.
