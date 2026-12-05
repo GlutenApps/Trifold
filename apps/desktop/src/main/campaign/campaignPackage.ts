@@ -499,10 +499,11 @@ export class CampaignPackager {
         logger.warn(`campaign import: layout skipped: ${errorMessage(err)}`);
       }
       if (layout) {
-        const workspace = store.getSettings().workspace;
-        await store.updateSettings({
-          workspace: { ...workspace, consoles: { ...workspace.consoles, [slug]: layout } },
-        });
+        const imported = layout;
+        // Read when its turn comes: the console may be saving its own layout meanwhile.
+        await store.updateSettings(({ workspace }) => ({
+          workspace: { ...workspace, consoles: { ...workspace.consoles, [slug]: imported } },
+        }));
       }
     }
 

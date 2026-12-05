@@ -277,7 +277,7 @@ Fight Club and Game Master write `FightClub5.backup` and `GameMaster5.backup` fi
 
 ## 5. Trifold internal formats
 
-The Library is a folder of plain files; SQLite is only a derived index. Every JSON file is UTF-8 with 2-space indent and carries a `schemaVersion` integer; ids are ULIDs and timestamps are ISO 8601 UTC strings. Every write goes through `LibraryStore` in the main process and is atomic: temp file, fsync, rename. The Zod schemas in `packages/schema/src` are the single definition of every file; this section is a summary. Files written by an older version are brought forward on read by the migrations in `packages/schema/migrations`.
+The Library is a folder of plain files; SQLite is only a derived index. Every JSON file is UTF-8 with 2-space indent and carries a `schemaVersion` integer; ids are ULIDs and timestamps are ISO 8601 UTC strings. Every write goes through `LibraryStore` in the main process and is atomic: temp file, fsync, rename. The Zod schemas in `packages/schema/src` are the single definition of every file; this section is a summary. Files written by an older version are brought forward on read by the migrations in `packages/schema/migrations`. Three files are started fresh when they are missing: a campaign's `players.json`, `music/library.json` and a joined campaign's `joined.json`. When one of them is there but cannot be read (damaged, or written by a newer Trifold), it is first renamed to `<name>.unreadable-<time>` beside where the new one goes and the log says so, so starting fresh never writes over it (`LibraryStore.readJsonOrSetAside`).
 
 ```
 Library/

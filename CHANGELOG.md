@@ -18,6 +18,9 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **A campaign's own settings are no longer undone by a save beside them.** Renaming a campaign, sharing a book or changing its cover while a fight or a note was saving could be written back over. Changes to a campaign's file, and to the Library's settings, now run one at a time, each from the last.
+- **A file Trifold cannot read is kept, not written over.** A damaged players file, music library or joined campaign was treated as empty and then replaced. It is now renamed beside the new one (`.unreadable-` and the time) and the log says so.
+- **Closing Trifold writes who was at the table and a joined campaign's last changes** before it quits, instead of leaving them to chance.
 - **Phones get the map while the console is covered or minimized.** The console kept phones up to date only while it was being drawn on screen; it now keeps sending when another window is in front. A map image that fails to draw is tried again instead of waiting for the next change, and the failure goes to the log. The console also reads the map picture in a way the browser's image cache can't block, which sometimes kept phones from ever getting the map.
 
 ## [0.5.0-beta.4] - 2026-11-24

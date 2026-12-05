@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import type { ZodType } from 'zod';
 import {
@@ -117,6 +117,36 @@ export class LibraryStore {
   async readJson<T>(relative: string, schema: ZodType<T>, kind: FileKind): Promise<T> {
     const raw: unknown = JSON.parse(await readFile(this.resolvePath(relative), 'utf8'));
     return schema.parse(migrate(kind, raw));
+  }
+
+  /**
+   * Reads a file its owner starts fresh without: null when there is none. A file that is there
+   * but cannot be read (damaged, or written by a newer Trifold) is first moved aside as
+   * `<name>.unreadable-<time>`, because the owner goes on to write a new one in its place and
+   * that would be the end of whatever the old one held. `warn` is told what happened.
+   */
+  async readJsonOrSetAside<T>(
+    relative: string,
+    schema: ZodType<T>,
+    kind: FileKind,
+    warn: (message: string) => void,
+  ): Promise<T | null> {
+    try {
+      return await this.readJson(relative, schema, kind);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      const why = err instanceof Error ? err.message : String(err);
+      const aside = `${relative}.unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      try {
+        await rename(this.resolvePath(relative), this.resolvePath(aside));
+        this.lastWriteAt = Date.now();
+        warn(`${relative} could not be read and was kept as ${aside}: ${why}`);
+      } catch (moveErr) {
+        const whyNot = moveErr instanceof Error ? moveErr.message : String(moveErr);
+        warn(`${relative} could not be read (${why}) or set aside (${whyNot})`);
+      }
+      return null;
+    }
   }
 
   async writeJson(relative: string, value: unknown): Promise<void> {

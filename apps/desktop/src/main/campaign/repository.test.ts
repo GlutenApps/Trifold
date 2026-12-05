@@ -80,6 +80,30 @@ describe('CampaignRepository', () => {
     expect(second.campaign.slug).toBe('test-2');
   });
 
+  it('keeps a change to the campaign made while entity saves touch its file', async () => {
+    await repo.create('The Sunken Keep');
+    // Each PC save ends by touching campaign.json; the rename lands among them.
+    const [, , renamed] = await Promise.all([
+      repo.savePc(card('Thora')),
+      repo.savePc(card('Bren')),
+      repo.updateCampaign({ name: 'The Drowned Keep' }),
+      repo.savePc(card('Odo')),
+      repo.touch(),
+    ]);
+    expect(renamed.name).toBe('The Drowned Keep');
+    const bundle = await repo.open('the-sunken-keep');
+    expect(bundle.campaign.name).toBe('The Drowned Keep');
+    expect(bundle.pcs.map((p) => p.name).sort()).toEqual(['Bren', 'Odo', 'Thora']);
+  });
+
+  it('fails only the campaign change that could not be made', async () => {
+    await repo.create('The Sunken Keep');
+    const bad = repo.updateCampaign({ name: '' });
+    const good = repo.updateCampaign({ name: 'The Drowned Keep' });
+    await expect(bad).rejects.toThrow();
+    expect((await good).name).toBe('The Drowned Keep');
+  });
+
   it('saves PC cards and lists them in the bundle', async () => {
     await repo.create('Party');
     const thora = await repo.savePc(
