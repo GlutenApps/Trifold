@@ -1,6 +1,6 @@
 # ADR 0083 — Spells at the table: upcasting, concentration, spell details
 
-**Status:** accepted, 2026-11-25. Ian's call, from the character sheet dev list (docs/CHARACTER-SHEET.md, items 13 to 15).
+**Status:** accepted, 2026-11-25. Ian's call, from the character sheet dev list (docs/CHARACTER-SHEET.md, items 13 to 15). The upcast menu is replaced by Cast at in the opened spell (ADR 0089); the rest stands.
 
 ## Context
 
@@ -21,4 +21,4 @@ Cast spent a slot of the spell's own level and nothing else. A player could not 
 ## Consequences
 
 - An unlinked spell is never treated as needing concentration; linking it (adding it from the compendium) is how the sheet learns.
-- Not done: `DESIGN.md` §10 item 13. Higher-level effects (more damage, more targets) stay in the spell's text.
+- Not done: `DESIGN.md` §10 item 12. Higher-level effects (more damage, more targets) stay in the spell's text.

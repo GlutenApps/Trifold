@@ -4835,9 +4835,47 @@ button.sh-vital.rolls:hover .sh-v-label {
   cursor: help;
 }
 
-.sh-upcast button[role='menuitem'] {
-  justify-content: space-between;
-  gap: 16px;
+/* Cast at, inside an opened spell (ADR 0089): a line per slot level, in fixed columns so the
+   levels, dice, slots left and Cast line up. Recessed, like the other panels a row opens. */
+.sh-castat {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.sh-castat-line {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) auto var(--control-h-row);
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.sh-castat-level {
+  font-weight: 600;
+}
+
+.sh-castat-dice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.sh-castat-roll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sh-castat-left {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 /* Equipped or attuned, said in words where nothing can be changed. */

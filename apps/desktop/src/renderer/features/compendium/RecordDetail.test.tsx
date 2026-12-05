@@ -171,6 +171,22 @@ describe('RecordDetail', () => {
     expect(screen.getByTestId('detail-last-roll')).toHaveTextContent(String(entry!.total));
   });
 
+  it('says a book’s SPELL in words and rolls the dice alone, with no caster here', async () => {
+    const fireball = record('Fireball');
+    if (fireball.kind !== 'spell') throw new Error('fixture');
+    renderDetail({
+      ...fireball,
+      name: 'Cure Wounds',
+      displayName: 'Cure Wounds',
+      data: { ...fireball.data, rolls: [{ dice: '2d8+SPELL', description: 'Healing', level: 1 }] },
+    });
+    const pill = screen.getByRole('button', {
+      name: 'Healing (level 1): 2d8 + spellcasting modifier',
+    });
+    await userEvent.click(pill);
+    expect(useRollLogStore.getState().entries[0]).toMatchObject({ expression: '2d8' });
+  });
+
   it('offers Edit on a stock spell, and no homebrew bar on an original (ADR 0035)', async () => {
     const onEdit = vi.fn();
     render(

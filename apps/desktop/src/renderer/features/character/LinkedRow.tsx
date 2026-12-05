@@ -19,6 +19,7 @@ export function SheetRow({
   after,
   actions,
   below,
+  opened,
   rolls,
   className,
 }: {
@@ -36,12 +37,14 @@ export function SheetRow({
   actions?: ReactNode;
   /** Shown under the row while it is being changed in place: an item's editor. */
   below?: ReactNode;
+  /** Shown first when the row is opened, above its text: a spell's Cast at. */
+  opened?: ReactNode;
   /** Which of a linked spell's rolls to offer when it is opened (`spellRollsFor`). */
   rolls?(all: readonly Roll[]): Roll[];
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const opens = !!sheetRef || !!text?.trim();
+  const opens = !!sheetRef || !!text?.trim() || !!opened;
   const live = opens || !!actions;
   return (
     <div className={`sh-item${className ? ` ${className}` : ''}`}>
@@ -73,6 +76,7 @@ export function SheetRow({
       {below}
       {open && (
         <div className="sh-expand">
+          {opened}
           {text?.trim() && <p className="sh-text">{text}</p>}
           {sheetRef && <LinkedText sheetRef={sheetRef} {...(rolls ? { rolls } : {})} />}
         </div>

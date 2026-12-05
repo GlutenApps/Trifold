@@ -20,6 +20,7 @@ import {
   findClass,
   setSlotsUsed,
   slotChoices,
+  spellRollDice,
   spellRollsFor,
   SKILL_ABILITY,
   SKILL_NAMES,
@@ -33,7 +34,14 @@ import {
   type RollMode,
 } from '@trifold/rules';
 import { ulid } from 'ulid';
-import type { Ability, Character, Sheet, SheetItem, Skill } from '@trifold/schema';
+import type {
+  Ability,
+  Character,
+  Roll as RecordRoll,
+  Sheet,
+  SheetItem,
+  Skill,
+} from '@trifold/schema';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { useShellStore } from '../../stores/shellStore';
 import { Icon } from '../shell/icons';
@@ -43,7 +51,7 @@ import { Pips, ResourcesSection, withoutUndo, type SheetEvent } from './Resource
 import { signed } from './fields';
 import { d20, damageDice, rollFromSheet, type SheetRollOptions } from './sheetRolls';
 import { toggleItem, useAttunementNeeded } from './itemFacts';
-import { AddPanel, ItemEditor, UpcastMenu, type Added } from './SheetEdit';
+import { AddPanel, ItemEditor, type Added } from './SheetEdit';
 import { spellColumnSplit } from './spellColumns';
 import { spellFacts, useSpellFacts } from './spellFacts';
 import { useClassCheck } from './classCheck';
@@ -121,6 +129,115 @@ function RollNum({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * Casting at each level, inside an opened spell (ADR 0089): one line per slot level the sheet
+ * has from the spell's level up, with that level's dice (the caster's modifier filled in for a
+ * book's SPELL), the slots left and a Cast that spends one. A cantrip has one line, at the
+ * character's level. It takes the place of the row's old upcast menu and of the record's roll
+ * buttons, so a spell stays one row however many levels it can be cast at.
+ */
+function CastAt({
+  name,
+  level,
+  choices,
+  rolls,
+  modifier,
+  why,
+  ends,
+  onCast,
+  onRoll,
+}: {
+  name: string;
+  level: number;
+  /** The slot levels the sheet has from the spell's level up (`slotChoices`); none for a cantrip. */
+  choices: readonly { level: number; left: number }[];
+  /** The record's rolls this character can use (`spellRollsFor`). */
+  rolls: readonly RecordRoll[];
+  /** The spellcasting ability modifier, or null with no spellcasting ability. */
+  modifier: number | null;
+  /** Why nothing can be cast (not prepared); empty when it can. */
+  why: string;
+  /** "; ends concentration on Bless", for a concentration spell while concentrating. */
+  ends: string;
+  /** Spends a slot of that level (0 for a cantrip); absent on a sheet that is only read. */
+  onCast: ((slotLevel: number) => void) | null;
+  onRoll: Roll;
+}) {
+  // A level's dice: its own roll, or the nearest below it (more rays or darts, same dice each).
+  const diceAt = (at: number) => {
+    const levelled = rolls.filter((r) => r.level !== undefined && r.level > 0);
+    if (!levelled.length) return rolls;
+    const best = Math.max(0, ...levelled.map((r) => r.level!).filter((l) => l <= at));
+    return rolls.filter((r) => !r.level || r.level === best);
+  };
+  const lines =
+    level === 0
+      ? [{ level: 0, left: null as number | null }]
+      : choices.map((c) => ({ level: c.level, left: c.left as number | null }));
+  return (
+    <div className="sh-castat" role="group" aria-label={`Cast ${name} at`}>
+      {lines.length === 0 && (
+        <p className="muted small">No slots of level {level} or higher on this sheet.</p>
+      )}
+      {lines.map((line) => {
+        const at = diceAt(line.level);
+        const spent = line.left === 0;
+        const label = line.level === 0 ? 'Cantrip' : `Level ${line.level}`;
+        return (
+          <div key={line.level} className="sh-castat-line">
+            <span className="sh-castat-level">{label}</span>
+            <span className="sh-castat-dice">
+              {at.map((r, i) => {
+                const { dice, leftOut } = spellRollDice(r.dice, modifier);
+                const what = r.description?.trim() || 'roll';
+                return (
+                  <span key={i} className="sh-castat-roll">
+                    {at.length > 1 && <span className="sh-subtext">{what}</span>}
+                    <RollNum
+                      label={`${name} ${line.level ? `level ${line.level} ` : ''}${what}`}
+                      expression={dice}
+                      onRoll={onRoll}
+                      dice
+                    >
+                      {dice}
+                    </RollNum>
+                    {leftOut && <span className="sh-subtext">+ spellcasting modifier</span>}
+                  </span>
+                );
+              })}
+            </span>
+            <span className="sh-castat-left">
+              {line.left === null ? 'At will' : spent ? 'None left' : `${line.left} left`}
+            </span>
+            {onCast && (
+              <button
+                type="button"
+                className="chrome-btn xs"
+                disabled={!!why || spent}
+                // Named apart from the row's own Cast, which can be on screen beside it.
+                aria-label={
+                  line.level === 0 ? `Cast ${name} at will` : `Cast ${name} at level ${line.level}`
+                }
+                title={
+                  why ||
+                  (spent
+                    ? `No level ${line.level} slot left`
+                    : line.level === 0
+                      ? `Cast: a cantrip uses no slot${ends}`
+                      : `Cast: uses a level ${line.level} slot${ends}`)
+                }
+                onClick={() => onCast(line.level)}
+              >
+                <Icon name="cast" />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1150,7 +1267,6 @@ export function SheetView({
                         const choices = slotChoices(sheet, level);
                         const lowest =
                           level === 0 ? 0 : (choices.find((c) => c.left > 0)?.level ?? null);
-                        const higher = choices.filter((c) => c.level > (lowest ?? level));
                         const why =
                           level === 0
                             ? ''
@@ -1172,7 +1288,26 @@ export function SheetView({
                             muted={unready}
                             // With only prepared spells shown, every row would be marked.
                             marked={level > 0 && s.prepared && !prepOnly}
-                            rolls={(all) => spellRollsFor(all, level, sheet)}
+                            // The record's roll buttons give way to Cast at, which has the
+                            // same dice by level with the caster's modifier in them.
+                            rolls={() => []}
+                            opened={
+                              <CastAt
+                                name={name}
+                                level={level}
+                                choices={choices}
+                                rolls={known ? spellRollsFor(known.rolls, level, sheet) : []}
+                                modifier={
+                                  sheet.spellcastingAbility
+                                    ? n.modifiers[sheet.spellcastingAbility]
+                                    : null
+                                }
+                                why={unready ? 'Not prepared' : ''}
+                                ends={ends}
+                                onCast={save && ((slot) => void cast(s, slot))}
+                                onRoll={roll}
+                              />
+                            }
                             after={
                               <>
                                 {known && (known.time || known.range) && (
@@ -1238,23 +1373,6 @@ export function SheetView({
                                   >
                                     <Icon name="cast" />
                                   </button>
-                                  {/* A cantrip uses no slot, so it has no higher one. */}
-                                  {level === 0 ? (
-                                    <span className="row-slot" aria-hidden="true" />
-                                  ) : (
-                                    <UpcastMenu
-                                      name={name}
-                                      choices={higher}
-                                      why={
-                                        unready
-                                          ? 'Not prepared'
-                                          : higher.every((c) => c.left === 0)
-                                            ? 'No higher slot left'
-                                            : ''
-                                      }
-                                      onCast={(slot) => void cast(s, slot)}
-                                    />
-                                  )}
                                   <button
                                     type="button"
                                     className="chrome-btn xs"

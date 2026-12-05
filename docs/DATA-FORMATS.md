@@ -210,7 +210,7 @@ Feat: `name`, `prerequisite`, `text`, `modifier`, `proficiency`, `special`, `rol
 
 `<modifier category="bonus|ability score|ability modifier|saving throw|skill">value</modifier>`, such as `ac +2`, `speed +10`, `melee attacks +1`, `ranged damage +3`, `saving throws +1`, `strength +2`. Stored as `{ category, target, value, raw }` by splitting off the trailing signed integer; category and target are lowercased. A modifier without a number warns and is dropped.
 
-`<roll description="Fire Damage" level="8">8d8</roll>`: `level` scales the roll by character or spell level. Stored as `{ dice, description?, level? }` with whitespace removed from the dice; an empty roll is dropped.
+`<roll description="Fire Damage" level="8">8d8</roll>`: `level` scales the roll by character or spell level. Stored as `{ dice, description?, level? }` with whitespace removed from the dice; an empty roll is dropped. **(observed)** A spell's roll can hold `SPELL` for the caster's spellcasting ability modifier (`2d8+SPELL`), and one file writes `%0` in its place in one roll of a spell whose other rolls say `SPELL`; both are stored as written, and `spellRollDice` reads both as the modifier when the roll is made (ADR 0089). **(verify)** that `%0` means the same in every file: elsewhere the same file uses it in `<modifier>` values (`arcana +%0`).
 
 ### 2.15 Export **(not built)**
 

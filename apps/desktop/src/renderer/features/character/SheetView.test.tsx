@@ -172,15 +172,12 @@ describe('what can be pressed (ADR 0080)', () => {
     expect(screen.getByRole('button', { name: 'Roll Medicine check' })).not.toHaveClass('set');
   });
 
-  it('gives a cantrip no Prepare and no upcast: their places stay empty', () => {
+  it('gives a cantrip no Prepare: its place stays empty', () => {
     render(<AtTheTable />);
     expect(screen.getByRole('button', { name: 'Cast Sacred Flame' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Prepare Sacred Flame' })).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Cast Sacred Flame with a higher slot' }),
-    ).toBeNull();
     const row = screen.getByRole('button', { name: 'Cast Sacred Flame' }).closest('.row-actions')!;
-    expect(row.querySelectorAll('.row-slot')).toHaveLength(2);
+    expect(row.querySelectorAll('.row-slot')).toHaveLength(1);
   });
 
   it('only lets a row light up when it opens or acts', () => {
@@ -612,18 +609,61 @@ describe('spells at the table (docs/CHARACTER-SHEET.md, items 13 to 15)', () => 
     ).toBeNull();
   });
 
-  it('upcasts from the menu beside Cast, and says so', async () => {
+  it('upcasts from Cast at in the opened spell, and says so', async () => {
     const seen = vi.fn();
     const user = userEvent.setup();
     render(<AtTheTable seen={seen} start={linked} />);
-    await user.click(screen.getByRole('button', { name: 'Cast Detect Magic with a higher slot' }));
-    await user.click(screen.getByRole('menuitem', { name: /Level 2 slot/ }));
+    // One row per spell: no upcast menu on the row.
+    expect(screen.queryByRole('button', { name: /with a higher slot/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Detect Magic' }));
+    const at = within(screen.getByRole('group', { name: 'Cast Detect Magic at' }));
+    expect(at.getByText('3 left')).toBeInTheDocument();
+    expect(at.getByText('2 left')).toBeInTheDocument();
+    await user.click(at.getByRole('button', { name: 'Cast Detect Magic at level 2' }));
     await waitFor(() => expect(seen.mock.lastCall![0].slotsUsed).toEqual([1, 1]));
     expect(screen.getByTestId('sheet-last-roll')).toHaveTextContent(
       'cast with a level 2 slot (upcast), 1 left',
     );
-    // Aid is level 2, the highest slot there is: nothing higher to choose.
-    expect(screen.getByRole('button', { name: 'Cast Aid with a higher slot' })).toBeDisabled();
+    // A spell with no record opens to its Cast at too; Aid is level 2, the highest slot there is.
+    await user.click(screen.getByRole('button', { name: 'Aid' }));
+    const aid = within(screen.getByRole('group', { name: 'Cast Aid at' }));
+    expect(aid.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Cast Aid at level 2',
+    ]);
+  });
+
+  it('gives each level its own dice in Cast at, with the caster’s modifier for SPELL', async () => {
+    const cure = spellRecord('Cure Wounds', 1, 'Instantaneous');
+    (cure.data as { rolls: unknown[] }).rolls = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((level) => ({
+      dice: `${level * 2}d8+SPELL`,
+      description: 'Healing',
+      level,
+    }));
+    vi.mocked(window.trifold.compendium.findByKey).mockImplementation(async (_kind, key) =>
+      key === 'cure wounds' ? [cure] : [],
+    );
+    const user = userEvent.setup();
+    render(
+      <AtTheTable
+        start={{
+          ...linked,
+          sheet: {
+            ...linked.sheet!,
+            spells: [
+              { id: 'c1', name: 'Cure Wounds', level: 1, prepared: true, ref: ref('Cure Wounds') },
+            ],
+          },
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Cure Wounds' }));
+    const at = within(await screen.findByRole('group', { name: 'Cast Cure Wounds at' }));
+    // Wisdom 18 is +4; the sheet's slots go to level 2, so Cast at stops there.
+    await waitFor(() => expect(at.getByText('2d8+4')).toBeInTheDocument());
+    expect(at.getByText('4d8+4')).toBeInTheDocument();
+    expect(at.queryByText('6d8+4')).toBeNull();
+    // The record's own roll buttons give way to Cast at.
+    expect(screen.queryByText(/Healing \(level/)).toBeNull();
   });
 
   it('casts with the next slot up when the spell’s own level is spent', () => {

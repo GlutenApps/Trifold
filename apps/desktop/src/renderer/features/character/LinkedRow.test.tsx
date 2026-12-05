@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
@@ -97,7 +97,7 @@ describe('linked rows on a sheet', () => {
     expect(screen.getByTestId('linked-record')).not.toHaveTextContent('Classes');
   });
 
-  it('offers an opened spell’s rolls only at the levels the character can cast', async () => {
+  it('casts an opened spell only at the levels the character can cast', async () => {
     const cure = {
       ...fireBolt,
       id: 'r2',
@@ -139,12 +139,15 @@ describe('linked rows on a sheet', () => {
       />,
     );
     await user.click(screen.getByText('Cure Wounds'));
-    const record = await screen.findByTestId('linked-record');
-    expect(
-      within(record)
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Healing (level 1): 2d8', 'Healing (level 2): 4d8']);
+    await screen.findByTestId('linked-record');
+    // Cast at has a line per slot level the sheet has, with that level's dice; the record's own
+    // roll buttons, a level each up to 9, give way to it.
+    const at = within(screen.getByRole('group', { name: 'Cast Cure Wounds at' }));
+    await waitFor(() => expect(at.getByText('4d8')).toBeInTheDocument());
+    expect(at.getByText('Level 1')).toBeInTheDocument();
+    expect(at.getByText('2d8')).toBeInTheDocument();
+    expect(at.queryByText('Level 3')).toBeNull();
+    expect(within(screen.getByTestId('linked-record')).queryByRole('button')).toBeNull();
   });
 
   it('says so when the record is not in the compendium now', async () => {

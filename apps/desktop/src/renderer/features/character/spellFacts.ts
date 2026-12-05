@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SheetRef, SheetSpell } from '@trifold/schema';
+import type { Roll, SheetRef, SheetSpell } from '@trifold/schema';
 
 /**
  * What a spell row shows and casting needs from a linked spell's compendium record
@@ -15,6 +15,8 @@ export interface SpellFacts {
   /** What a reaction answers ("which you take when…"), shown in the row's tooltip. */
   when?: string;
   range: string;
+  /** Its rolls by level, as the record has them; the sheet picks the ones it can cast. */
+  rolls: Roll[];
 }
 
 /**
@@ -48,6 +50,7 @@ export function spellFacts(ref: SheetRef): Promise<SpellFacts | null> {
           ritual: d.ritual,
           ...castingTime(d.time),
           range: d.range.trim(),
+          rolls: d.rolls,
         };
       })
       .catch(() => null);

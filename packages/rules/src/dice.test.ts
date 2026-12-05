@@ -3,6 +3,7 @@ import {
   average,
   DiceError,
   doubleDice,
+  spellRollDice,
   formatTerms,
   isDiceExpression,
   parseDice,
@@ -116,5 +117,26 @@ describe('average and crits', () => {
   it('doubles dice but not modifiers on a crit', () => {
     expect(formatTerms(doubleDice(parseDice('2d6+3')))).toBe('4d6+3');
     expect(formatTerms(doubleDice(parseDice('(1d8+2)+(1d6)')))).toBe('(2d8+2)+(2d6)');
+  });
+});
+
+describe('spellRollDice', () => {
+  it('puts the caster’s modifier where a book wrote SPELL or %0', () => {
+    expect(spellRollDice('2d8+SPELL', 3)).toEqual({ dice: '2d8+3', leftOut: false });
+    expect(spellRollDice('10d8+%0', 3)).toEqual({ dice: '10d8+3', leftOut: false });
+    expect(spellRollDice('2d8+spell', -1)).toEqual({ dice: '2d8-1', leftOut: false });
+    expect(spellRollDice('2d8+SPELL', 0)).toEqual({ dice: '2d8', leftOut: false });
+    expect(spellRollDice('1d4+1+SPELL', 2)).toEqual({ dice: '1d4+1+2', leftOut: false });
+    expect(spellRollDice('SPELL', 4)).toEqual({ dice: '4', leftOut: false });
+  });
+
+  it('leaves the modifier out with no caster, and says so', () => {
+    expect(spellRollDice('2d8+SPELL', null)).toEqual({ dice: '2d8', leftOut: true });
+    expect(spellRollDice('10d8+%0', null)).toEqual({ dice: '10d8', leftOut: true });
+  });
+
+  it('keeps a roll with no placeholder as it is', () => {
+    expect(spellRollDice('8d6', 3)).toEqual({ dice: '8d6', leftOut: false });
+    expect(spellRollDice('8d6', null)).toEqual({ dice: '8d6', leftOut: false });
   });
 });

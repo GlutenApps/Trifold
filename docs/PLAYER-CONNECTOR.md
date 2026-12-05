@@ -526,4 +526,4 @@ logged through `log.ts`. Tokens never reach the log.
 
 ## Not built yet
 
-Editing a character's name or picture from the phone, and the table server's port in Settings: `DESIGN.md` §10 items 27 and 38.
+Editing a character's name or picture from the phone, and the table server's port in Settings: `DESIGN.md` §10 items 26 and 37.
