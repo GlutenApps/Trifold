@@ -153,9 +153,10 @@ export class PhoneAudioReceiver {
     deviceId: string,
     onMessage: (message: HelperMessage) => void,
   ): ChildProcess {
-    const script =
-      `$Mode='${mode}'; $DeviceId='${deviceId.replace(/'/g, "''")}'; $ParentPid=${process.pid};\n` +
-      this.script;
+    // PowerShell ends a single-quoted string at a typographic quote as well as the plain one,
+    // so each is doubled.
+    const id = deviceId.replace(/['‘’‚‛]/g, '$&$&');
+    const script = `$Mode='${mode}'; $DeviceId='${id}'; $ParentPid=${process.pid};\n` + this.script;
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     const child = this.spawn(
       POWERSHELL,

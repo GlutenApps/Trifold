@@ -106,6 +106,13 @@ describe('PhoneAudioReceiver', () => {
     expect(receiver.status().device).toEqual(phone);
   });
 
+  it('doubles a typographic quote in the device id, which PowerShell also ends a string at', async () => {
+    const { receiver, launched } = harness();
+    receiver.connect({ id: 'a\u2019b', name: 'Odder' });
+    await tick();
+    expect(launched[0]!.script).toContain("$DeviceId='a\u2019\u2019b'");
+  });
+
   it('reports a helper that fails or dies, and a PowerShell that will not start', async () => {
     const { receiver, launched } = harness();
     receiver.connect(phone);

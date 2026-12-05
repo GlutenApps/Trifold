@@ -19,6 +19,7 @@ import { CharacterPicture } from './CharacterPicture';
 import { GuidedBuilder } from './builder/GuidedBuilder';
 import { GuidedBuilder2014 } from './builder/GuidedBuilder2014';
 import { PdfImport } from './PdfImport';
+import { CharacterSaveError } from './CharacterSaveError';
 
 /**
  * Library › Characters (docs/PLAYER-MODE.md, Part 3; ADR 0068): the player's characters, shared
@@ -474,10 +475,8 @@ export function CharactersPage() {
   const characters = useCharacterStore((s) => s.characters);
   const loaded = useCharacterStore((s) => s.loaded);
   const openId = useCharacterStore((s) => s.openId);
-  const error = useCharacterStore((s) => s.error);
   const load = useCharacterStore((s) => s.load);
   const open = useCharacterStore((s) => s.open);
-  const clearError = useCharacterStore((s) => s.clearError);
   const building = useCharacterStore((s) => s.building);
   const cancelBuilding = useCharacterStore((s) => s.cancelBuilding);
   const createBuilt = useCharacterStore((s) => s.createBuilt);
@@ -497,27 +496,33 @@ export function CharactersPage() {
   const current = characters.find((c) => c.id === openId) ?? null;
   if (building && !building.forJoined && building.way === 'pdf') {
     return (
-      <PdfImport
-        name={building.name}
-        initial={building.preview}
-        onCancel={cancelBuilding}
-        onDone={(preview, name, edition) =>
-          void createImported(name, preview, edition).then((made) => made && open(made.id))
-        }
-      />
+      <>
+        <CharacterSaveError />
+        <PdfImport
+          name={building.name}
+          initial={building.preview}
+          onCancel={cancelBuilding}
+          onDone={(preview, name, edition) =>
+            void createImported(name, preview, edition).then((made) => made && open(made.id))
+          }
+        />
+      </>
     );
   }
   if (building && !building.forJoined) {
     const Builder = building.edition === '2014' ? GuidedBuilder2014 : GuidedBuilder;
     return (
-      <Builder
-        name={building.name}
-        builtFor={building.builtFor}
-        onCancel={cancelBuilding}
-        onFinish={(sheet, build) =>
-          void createBuilt(building.name, sheet, build).then((made) => made && open(made.id))
-        }
-      />
+      <>
+        <CharacterSaveError />
+        <Builder
+          name={building.name}
+          builtFor={building.builtFor}
+          onCancel={cancelBuilding}
+          onFinish={(sheet, build) =>
+            void createBuilt(building.name, sheet, build).then((made) => made && open(made.id))
+          }
+        />
+      </>
     );
   }
   if (current) return <CharacterEditor character={current} onBack={() => open(null)} />;
@@ -537,14 +542,7 @@ export function CharactersPage() {
           New character
         </button>
       </div>
-      {error && (
-        <div className="banner error" role="alert">
-          <span>{error}</span>
-          <button type="button" className="btn small" onClick={clearError}>
-            Dismiss
-          </button>
-        </div>
-      )}
+      <CharacterSaveError />
       {adding && <NewCharacterPanel onClose={() => setAdding(false)} />}
       {loaded && characters.length === 0 && !adding && (
         <p className="muted">No characters yet. Press New character to make one.</p>

@@ -182,7 +182,7 @@ export function readScore(values: string[]): { score: number | null; modifier: n
   return { score, modifier };
 }
 
-/** "Artificer 6 / Bard 2", "Cleric 2 (Life)", "Fighter (Champion) 5". */
+/** "Wizard 6 / Bard 2", "Cleric 2 (Life)", "Fighter (Champion) 5". */
 export function readClasses(text: string): Sheet['classes'] {
   const parts = text
     .split(/\s*[/,]\s*/)
@@ -675,7 +675,7 @@ function readSpells(
 }
 
 /**
- * Features. The export writes `FeaturesTraits1`… as "=== ARTIFICER FEATURES ===" sections of
+ * Features. The export writes `FeaturesTraits1`… as "=== WIZARD FEATURES ===" sections of
  * "* Name • Source page" entries with their text below; a sheet that is free text becomes one
  * feature per paragraph, named by its first line.
  */
@@ -696,7 +696,7 @@ function readFeatures(
       const line = raw.trimEnd();
       const section = /^===\s*(.+?)\s*===$/.exec(line.trim());
       if (section) {
-        // "ROCK GNOME SPECIES TRAITS" → "Rock gnome"; "ARTIFICER FEATURES" → "Artificer".
+        // "ROCK GNOME SPECIES TRAITS" → "Rock gnome"; "WIZARD FEATURES" → "Wizard".
         const words = section[1]!.replace(/\s+(?:species\s+)?(?:features?|traits?)$/i, '');
         from = words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
         current = null;
