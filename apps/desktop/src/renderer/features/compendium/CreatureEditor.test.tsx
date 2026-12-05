@@ -1,18 +1,15 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { parseCompendiumXml } from '@trifold/importers';
 import type { CampaignBundle } from '@trifold/api';
-import type { CompendiumRecord, MonsterRecord } from '@trifold/schema';
+import type { CompendiumRecord } from '@trifold/schema';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
+import { goblinWarrior, sampleRecords } from '../../test/fixtures';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { CreatureEditor } from './CreatureEditor';
 
-const { records } = parseCompendiumXml(fixture, { sourceId: 'srd', defaultEdition: '2024' });
-const goblin = records.find(
-  (r): r is MonsterRecord => r.kind === 'monster' && r.name === 'Goblin Warrior [5.5e]',
-)!;
+const records = sampleRecords('srd', '2024');
+const goblin = goblinWarrior(records);
 // The unsaved copy an Edit opens on, as homebrew.draft makes it.
 const copy = { ...goblin, id: 'homebrew:monster:draft', sourceId: 'homebrew' } as CompendiumRecord;
 const original = {

@@ -1,37 +1,16 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { _electron as electron, expect, test, type Locator, type Page } from '@playwright/test';
+import { readdir, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
 import { tvOnPrimary } from './tv';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster, reopenCampaign } from './firstRun';
+import { collectRendererErrors, launchTrifold as launch, openTool, tempDir } from './launch';
 
 /**
  * Timers (ADR 0021) inside real Electron: two timers run at once, one is on the TV and the
  * player window counts it down and alerts at zero on its own clock, and after a restart the
  * definitions are back with every run reset.
  */
-
-const { ELECTRON_RUN_AS_NODE: _dropped, ...env } = process.env;
-const exe = process.env['TRIFOLD_SMOKE_EXE'];
-
-function launch(userData: string, library: string) {
-  return electron.launch({
-    ...(exe ? { executablePath: exe, args: [] } : { args: [resolve(__dirname, '..')] }),
-    env: { ...env, TRIFOLD_USER_DATA: userData, TRIFOLD_NO_SPLASH: '1', TRIFOLD_LIBRARY: library },
-  });
-}
-
-/** Opens a dock tool, retrying while the campaign's saved layout settles (see counters.spec). */
-async function openTool(page: Page, tool: string, marker: Locator) {
-  const button = page
-    .getByTestId('dock')
-    .getByRole('button', { name: `${tool} tool`, exact: true });
-  await expect(async () => {
-    if (!(await marker.isVisible())) await button.click();
-    await expect(marker).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-}
 
 const openTimers = (page: Page) =>
   openTool(page, 'Timers', page.getByRole('button', { name: 'New timer', exact: true }));
@@ -46,17 +25,14 @@ async function newTimer(page: Page, name: string, duration: string) {
 }
 
 test('timers run side by side, count down on the TV, and come back idle after a restart', async () => {
-  const userData = await mkdtemp(join(tmpdir(), 'trifold-userdata-'));
-  const library = await mkdtemp(join(tmpdir(), 'trifold-library-'));
+  const userData = await tempDir('trifold-userdata-');
+  const library = await tempDir('trifold-library-');
   let app = await launch(userData, library);
 
   try {
     let page = await app.firstWindow();
     await chooseGameMaster(page);
-    const rendererErrors: string[] = [];
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') rendererErrors.push(msg.text());
-    });
+    const rendererErrors = collectRendererErrors(page);
     await page
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })

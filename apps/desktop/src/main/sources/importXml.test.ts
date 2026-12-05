@@ -2,14 +2,14 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IMPORTER_VERSION } from '@trifold/importers';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
-import type { Logger } from '../log';
+import { SAMPLE_XML, testLogger } from '../test/support';
 import { importXmlSource, isStale, reimportSource, type ImportContext } from './importXml';
 import { SourceRepository } from './repository';
 
-const FIXTURE = join(__dirname, '..', '..', '..', '..', '..', 'fixtures', 'compendium-sample.xml');
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const FIXTURE = SAMPLE_XML;
+const logger = testLogger();
 
 let dir: string;
 let ctx: ImportContext;

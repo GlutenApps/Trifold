@@ -1,11 +1,11 @@
 import { createServer, type Server } from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { _electron as electron, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster } from './firstRun';
+import { collectRendererErrors, launchTrifold, tempDir } from './launch';
 
 /**
  * Web tabs (ADR 0011) inside real Electron: the webview attaches, loads a page from a local
@@ -29,24 +29,16 @@ function serve(): Promise<Server> {
 }
 
 test('a web tab hosts a page, follows its title and survives in the Library', async () => {
-  const userData = await mkdtemp(join(tmpdir(), 'trifold-userdata-'));
-  const library = await mkdtemp(join(tmpdir(), 'trifold-library-'));
+  const userData = await tempDir('trifold-userdata-');
+  const library = await tempDir('trifold-library-');
   const server = await serve();
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/notes`;
-  const { ELECTRON_RUN_AS_NODE: _dropped, ...env } = process.env;
-  const exe = process.env['TRIFOLD_SMOKE_EXE'];
-  const app = await electron.launch({
-    ...(exe ? { executablePath: exe, args: [] } : { args: [resolve(__dirname, '..')] }),
-    env: { ...env, TRIFOLD_USER_DATA: userData, TRIFOLD_NO_SPLASH: '1', TRIFOLD_LIBRARY: library },
-  });
+  const app = await launchTrifold(userData, library);
 
   try {
     const console_ = await app.firstWindow();
     await chooseGameMaster(console_);
-    const rendererErrors: string[] = [];
-    console_.on('console', (msg) => {
-      if (msg.type() === 'error') rendererErrors.push(msg.text());
-    });
+    const rendererErrors = collectRendererErrors(console_);
     await console_
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })

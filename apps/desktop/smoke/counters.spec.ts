@@ -1,41 +1,16 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { _electron as electron, expect, test, type Locator, type Page } from '@playwright/test';
+import { readdir, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
 import { tvOnPrimary } from './tv';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster, reopenCampaign } from './firstRun';
+import { collectRendererErrors, launchTrifold as launch, openTool, tempDir } from './launch';
 
 /**
  * Counters (ADR 0019) inside real Electron: make two counters in the dock tool, change them,
  * hit a bound, put one on the TV, quit, and find the same values after a restart on the same
  * Library.
  */
-
-const { ELECTRON_RUN_AS_NODE: _dropped, ...env } = process.env;
-const exe = process.env['TRIFOLD_SMOKE_EXE'];
-
-function launch(userData: string, library: string) {
-  return electron.launch({
-    ...(exe ? { executablePath: exe, args: [] } : { args: [resolve(__dirname, '..')] }),
-    env: { ...env, TRIFOLD_USER_DATA: userData, TRIFOLD_NO_SPLASH: '1', TRIFOLD_LIBRARY: library },
-  });
-}
-
-/**
- * Opens a dock tool: a section in a wide dock, a flyout on a narrow (CI) screen. Just after a
- * campaign opens, its saved layout can still replace the one a first click changed, so the click
- * is repeated until `marker` (something inside the tool) is on screen.
- */
-async function openTool(page: Page, tool: string, marker: Locator) {
-  const button = page
-    .getByTestId('dock')
-    .getByRole('button', { name: `${tool} tool`, exact: true });
-  await expect(async () => {
-    if (!(await marker.isVisible())) await button.click();
-    await expect(marker).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-}
 
 const openCounters = (page: Page) =>
   openTool(page, 'Counters', page.getByRole('button', { name: 'New counter', exact: true }));
@@ -50,17 +25,14 @@ async function newCounter(page: Page, name: string, fields: Record<string, strin
 }
 
 test('counters are made, changed, held at their bounds, shown on the TV and kept through a restart', async () => {
-  const userData = await mkdtemp(join(tmpdir(), 'trifold-userdata-'));
-  const library = await mkdtemp(join(tmpdir(), 'trifold-library-'));
+  const userData = await tempDir('trifold-userdata-');
+  const library = await tempDir('trifold-library-');
   let app = await launch(userData, library);
 
   try {
     let page = await app.firstWindow();
     await chooseGameMaster(page);
-    const rendererErrors: string[] = [];
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') rendererErrors.push(msg.text());
-    });
+    const rendererErrors = collectRendererErrors(page);
     await page
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })

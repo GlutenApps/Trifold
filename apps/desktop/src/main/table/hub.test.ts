@@ -1,10 +1,9 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import type {
   SheetOffer,
@@ -27,7 +26,7 @@ import type { AppConfigStore } from '../appConfig';
 import type { IconResources } from '../icons';
 import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
-import type { Logger } from '../log';
+import { sampleXml, testLogger } from '../test/support';
 import { TableHub } from './hub';
 import { lanAddresses, type LanAddress } from './listen';
 
@@ -44,7 +43,7 @@ const LAN: LanAddress | undefined = lanAddresses().find((a) => a.family === 'IPv
 if (!LAN && process.env['CI']) throw new Error('no private IPv4 address to test the table on');
 const HOST = LAN?.host ?? '';
 const CAMPAIGN = 'c1';
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 
 const stats = {
   inFight: false,
@@ -824,10 +823,7 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
 });
 
 describe.skipIf(!LAN)('homebrew sent to the GM', () => {
-  const fixture = readFileSync(
-    join(__dirname, '..', '..', '..', '..', '..', 'fixtures', 'compendium-sample.xml'),
-    'utf8',
-  );
+  const fixture = sampleXml();
   const records = parseCompendiumXml(fixture, {
     sourceId: 'homebrew',
     defaultEdition: '2014',

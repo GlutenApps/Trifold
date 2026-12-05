@@ -2,9 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { CampaignBundle, CompendiumRow } from '@trifold/api';
-import { parseCompendiumXml } from '@trifold/importers';
-import type { MonsterRecord, NPC, PCCard } from '@trifold/schema';
-import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
+import type { NPC, PCCard } from '@trifold/schema';
+import { goblinWarrior, sampleRecords } from '../../test/fixtures';
 import {
   blankNpc,
   blankPc,
@@ -14,12 +13,7 @@ import {
   type StatBlockEdit,
 } from './CharacterEditors';
 
-const goblin = parseCompendiumXml(fixture, {
-  sourceId: 'srd',
-  defaultEdition: '2014',
-}).records.find(
-  (r): r is MonsterRecord => r.kind === 'monster' && r.name === 'Goblin Warrior [5.5e]',
-)!;
+const goblin = goblinWarrior(sampleRecords('srd', '2014'));
 
 const thora: PCCard = {
   ...blankPc(),

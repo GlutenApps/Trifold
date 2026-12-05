@@ -1,18 +1,15 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { parseCompendiumXml } from '@trifold/importers';
 import { scaleCr, SCALE_PARTS } from '@trifold/rules';
 import type { MonsterRecord } from '@trifold/schema';
 import { describe, expect, it, vi } from 'vitest';
-import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
+import { goblinWarrior, sampleRecords } from '../../test/fixtures';
 import { CrScalePanel } from './CrScalePanel';
 import { StatBlock } from './StatBlock';
 
 /** The CR scaler in the monster editor (ADR 0038): preview, untick, apply to the form. */
-const { records } = parseCompendiumXml(fixture, { sourceId: 'src', defaultEdition: '2014' });
-const goblin = records.find(
-  (r): r is MonsterRecord => r.kind === 'monster' && r.name === 'Goblin Warrior [5.5e]',
-)!;
+const records = sampleRecords('src', '2014');
+const goblin = goblinWarrior(records);
 
 describe('CrScalePanel', () => {
   it('previews each change, leaves out an unticked part and applies to the form', async () => {

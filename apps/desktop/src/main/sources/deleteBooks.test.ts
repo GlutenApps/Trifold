@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { bookKey, unnamedBookKey } from '@trifold/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
-import type { Logger } from '../log';
+import { SAMPLE_XML, testLogger } from '../test/support';
 import { bookOfRecord, deleteBooks, withoutDeletedChoices } from './deleteBooks';
 import { importXmlSource, reimportSource, type ImportContext } from './importXml';
 import { SourceRepository } from './repository';
 
-const FIXTURE = join(__dirname, '..', '..', '..', '..', '..', 'fixtures', 'compendium-sample.xml');
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const FIXTURE = SAMPLE_XML;
+const logger = testLogger();
 const SRD51 = bookKey('System Reference Document 5.1');
 
 let dir: string;

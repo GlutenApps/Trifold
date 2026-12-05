@@ -1,0 +1,87 @@
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import {
+  _electron as electron,
+  expect,
+  type ElectronApplication,
+  type Locator,
+  type Page,
+} from '@playwright/test';
+
+// Editors and extension hosts export ELECTRON_RUN_AS_NODE=1, which would make electron.exe run
+// as plain Node and reject Chromium switches. Never pass it through to the app under test.
+const { ELECTRON_RUN_AS_NODE: _dropped, ...env } = process.env;
+
+// TRIFOLD_SMOKE_EXE points at a packaged build (dist/win-unpacked/Trifold.exe, or on macOS
+// dist/mac*/Trifold.app/Contents/MacOS/Trifold) to run the same specs against the installer's
+// app instead of out/.
+export const exe = process.env['TRIFOLD_SMOKE_EXE'];
+
+/** The app's folder (apps/desktop), which Electron is given when no packaged build is named. */
+export const appDir = resolve(__dirname, '..');
+
+/** A new empty folder in the OS temp folder, its name starting with `prefix`. */
+export function tempDir(prefix: string): Promise<string> {
+  return mkdtemp(join(tmpdir(), prefix));
+}
+
+/**
+ * The environment the app under test starts with: the shell's, without ELECTRON_RUN_AS_NODE, plus
+ * its own user data and Library folders and no splash. `extra` adds a spec's own variables.
+ */
+export function launchEnv(
+  userData: string,
+  library: string,
+  extra: Record<string, string> = {},
+): Record<string, string> {
+  const base = Object.fromEntries(
+    Object.entries(env).filter((e): e is [string, string] => e[1] !== undefined),
+  );
+  return {
+    ...base,
+    TRIFOLD_USER_DATA: userData,
+    TRIFOLD_NO_SPLASH: '1',
+    TRIFOLD_LIBRARY: library,
+    ...extra,
+  };
+}
+
+/** Starts Trifold (out/, or the packaged build) on the given user data and Library folders. */
+export function launchTrifold(
+  userData: string,
+  library: string,
+  extra: Record<string, string> = {},
+): Promise<ElectronApplication> {
+  return electron.launch({
+    ...(exe ? { executablePath: exe, args: [] } : { args: [appDir] }),
+    env: launchEnv(userData, library, extra),
+  });
+}
+
+/**
+ * Collects what the page logs to its console as errors from now on. A spec ends its session with
+ * `expect(errors).toEqual([])`.
+ */
+export function collectRendererErrors(page: Page): string[] {
+  const rendererErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') rendererErrors.push(msg.text());
+  });
+  return rendererErrors;
+}
+
+/**
+ * Opens a dock tool: a section in a wide dock, a flyout on a narrow (CI) screen. Just after a
+ * campaign opens, its saved layout can still replace the one a first click changed, so the click
+ * is repeated until `marker` (something inside the tool) is on screen.
+ */
+export async function openTool(page: Page, tool: string, marker: Locator): Promise<void> {
+  const button = page
+    .getByTestId('dock')
+    .getByRole('button', { name: `${tool} tool`, exact: true });
+  await expect(async () => {
+    if (!(await marker.isVisible())) await button.click();
+    await expect(marker).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}

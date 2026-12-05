@@ -36,7 +36,8 @@ apps/desktop/            Electron main + preload + renderer (hash routes #/conso
   src/renderer/          React app: features/{shell,library,compendium,campaign,counters,timers,encounters,presenter,players,joined,character,music,dice,settings},
                          stores/ (Zustand), styles/ (global.css tokens, shell, compendium, map, responsive), hotkeys.ts, platform.ts,
                          navigate.ts (deep links, ADR 0017: navigate/useNavTarget/landOn; see docs/DEEP-LINKS.md)
-  smoke/                 Playwright specs that drive the real app (app.spec.ts, webtabs.spec.ts, players.spec.ts, …)
+  smoke/                 Playwright specs that drive the real app (app.spec.ts, webtabs.spec.ts, players.spec.ts, …);
+                         launch.ts starts the app for all of them
   build/                 icon.icns/.png/.ico, installer and DMG art, copied unchanged from the brand kit's build/ (docs/brand/BRAND.md)
 packages/schema/         Zod schemas + TS types for every stored object (src/), migrations/
 packages/api/            the single TypeScript interface between renderer and main

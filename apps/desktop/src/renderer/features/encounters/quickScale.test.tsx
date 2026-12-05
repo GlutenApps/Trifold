@@ -1,10 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { parseCompendiumXml } from '@trifold/importers';
 import type { CombatantTemplate, CompendiumRecord, MonsterRecord } from '@trifold/schema';
 import { describe, expect, it, vi } from 'vitest';
-import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
+import { goblinWarrior, sampleRecords } from '../../test/fixtures';
 import { DifficultyBar } from './DifficultyBar';
 import {
   canRescaleInPlace,
@@ -16,10 +15,8 @@ import {
 } from './quickScale';
 
 /** Quick scale in the encounter builder (ADR 0038 §7). */
-const { records } = parseCompendiumXml(fixture, { sourceId: 'srd', defaultEdition: '2014' });
-const goblin = records.find(
-  (r): r is MonsterRecord => r.kind === 'monster' && r.name === 'Goblin Warrior [5.5e]',
-)!;
+const records = sampleRecords('srd', '2014');
+const goblin = goblinWarrior(records);
 
 const row = (id: string, patch: Partial<CombatantTemplate> = {}): CombatantTemplate => ({
   id,

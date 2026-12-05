@@ -1,9 +1,9 @@
-import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { keepLogs } from './keepLogs';
-import { _electron as electron, expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { chooseGameMaster } from './firstRun';
+import { launchTrifold, openTool, tempDir } from './launch';
 
 /**
  * The player connector (ADR 0043, docs/PLAYER-CONNECTOR.md) inside real Electron: the
@@ -13,32 +13,10 @@ import { chooseGameMaster } from './firstRun';
  * the table stop. No WebSocket frame ever names what is hidden or fogged.
  */
 
-const { ELECTRON_RUN_AS_NODE: _dropped, ...env } = process.env;
-const exe = process.env['TRIFOLD_SMOKE_EXE'];
 const PORT = 18130;
 
-function launch(userData: string, library: string) {
-  return electron.launch({
-    ...(exe ? { executablePath: exe, args: [] } : { args: [resolve(__dirname, '..')] }),
-    env: {
-      ...env,
-      TRIFOLD_USER_DATA: userData,
-      TRIFOLD_NO_SPLASH: '1',
-      TRIFOLD_LIBRARY: library,
-      TRIFOLD_TABLE_PORT: String(PORT),
-    },
-  });
-}
-
-async function openTool(page: Page, tool: string, marker: Locator) {
-  const button = page
-    .getByTestId('dock')
-    .getByRole('button', { name: `${tool} tool`, exact: true });
-  await expect(async () => {
-    if (!(await marker.isVisible())) await button.click();
-    await expect(marker).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-}
+const launch = (userData: string, library: string) =>
+  launchTrifold(userData, library, { TRIFOLD_TABLE_PORT: String(PORT) });
 
 /** The sample campaign's folder once the first run has written its party and scenes. */
 async function sampleDir(library: string): Promise<string> {
@@ -84,8 +62,8 @@ async function editJson(file: string, edit: (doc: Record<string, unknown>) => vo
 }
 
 test('players join on the LAN, claim a PC, see only what they may, and are released', async () => {
-  const userData = await mkdtemp(join(tmpdir(), 'trifold-userdata-'));
-  const library = await mkdtemp(join(tmpdir(), 'trifold-library-'));
+  const userData = await tempDir('trifold-userdata-');
+  const library = await tempDir('trifold-library-');
 
   // First run: the Library gets the sample campaign (ADR 0016). Then set the table up on disk.
   let app = await launch(userData, library);

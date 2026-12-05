@@ -11,12 +11,12 @@
     "dev": "node ../../scripts/dev.mjs",
     "dev:player": "node ../../scripts/dev-player.mjs",
     "build:bundle": "electron-vite build && vite build -c vite.web.config.ts",
-    "prebuild": "node --import tsx ../../scripts/build-sample.ts && node ../../scripts/check-content.mjs",
-    "build": "electron-vite build && vite build -c vite.web.config.ts && node ../../scripts/third-party-notices.mjs && electron-builder --config electron-builder.yml",
+    "build:sample": "node --import tsx ../../scripts/build-sample.ts",
+    "prebuild": "pnpm build:sample && node ../../scripts/check-content.mjs",
+    "build": "pnpm build:bundle && node ../../scripts/third-party-notices.mjs && electron-builder --config electron-builder.yml",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "postinstall": "node ../../scripts/rebuild-native.mjs",
-    "smoke": "node --import tsx ../../scripts/build-sample.ts && electron-vite build && vite build -c vite.web.config.ts && playwright test -c smoke/playwright.config.ts",
-    "build:web": "vite build -c vite.web.config.ts"
+    "smoke": "pnpm build:sample && pnpm build:bundle && playwright test -c smoke/playwright.config.ts"
   },
   "dependencies": {
     "better-sqlite3": "12.11.1",

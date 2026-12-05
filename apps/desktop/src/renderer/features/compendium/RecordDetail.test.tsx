@@ -1,13 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { parseCompendiumXml } from '@trifold/importers';
 import type { CompendiumRecord } from '@trifold/schema';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
+import { sampleRecords } from '../../test/fixtures';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { RecordDetail } from './RecordDetail';
 
-const { records } = parseCompendiumXml(fixture, { sourceId: 'src', defaultEdition: '2014' });
+const records = sampleRecords('src', '2014');
 
 function record(name: string): CompendiumRecord {
   const r = records.find((x) => x.name === name);

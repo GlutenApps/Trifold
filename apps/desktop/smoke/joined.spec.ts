@@ -1,10 +1,10 @@
-import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { keepLogs } from './keepLogs';
-import { _electron as electron, expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { fieldPdf } from './fieldPdf';
 import { chooseGameMaster } from './firstRun';
+import { launchTrifold as launch, tempDir } from './launch';
 
 /**
  * Join a campaign (docs/PLAYER-MODE.md) with two real copies of the app on one machine: a GM's
@@ -15,22 +15,7 @@ import { chooseGameMaster } from './firstRun';
  * campaign, picks a character and sees the GM's live map in the player console.
  */
 
-const { ELECTRON_RUN_AS_NODE: _dropped, ...env } = process.env;
-const exe = process.env['TRIFOLD_SMOKE_EXE'];
 const PORT = 18140;
-
-function launch(userData: string, library: string, extra: Record<string, string> = {}) {
-  return electron.launch({
-    ...(exe ? { executablePath: exe, args: [] } : { args: [resolve(__dirname, '..')] }),
-    env: {
-      ...env,
-      TRIFOLD_USER_DATA: userData,
-      TRIFOLD_NO_SPLASH: '1',
-      TRIFOLD_LIBRARY: library,
-      ...extra,
-    },
-  });
-}
 
 async function campaignsPage(page: Page) {
   await page
@@ -40,10 +25,10 @@ async function campaignsPage(page: Page) {
 }
 
 test('a player’s Trifold joins a GM’s table on the local network', async () => {
-  const gmData = await mkdtemp(join(tmpdir(), 'trifold-gm-data-'));
-  const gmLibrary = await mkdtemp(join(tmpdir(), 'trifold-gm-library-'));
-  const playerData = await mkdtemp(join(tmpdir(), 'trifold-player-data-'));
-  const playerLibrary = await mkdtemp(join(tmpdir(), 'trifold-player-library-'));
+  const gmData = await tempDir('trifold-gm-data-');
+  const gmLibrary = await tempDir('trifold-gm-library-');
+  const playerData = await tempDir('trifold-player-data-');
+  const playerLibrary = await tempDir('trifold-player-library-');
 
   const gm = await launch(gmData, gmLibrary, { TRIFOLD_TABLE_PORT: String(PORT) });
   let player: Awaited<ReturnType<typeof launch>> | null = null;

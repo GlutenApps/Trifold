@@ -2,10 +2,10 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import type { ChildProcess } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
-import type { Logger } from '../log';
+import { testLogger } from '../test/support';
 import { PhoneAudioReceiver, type ReceiverStatus, type SpawnHelper } from './receiver';
 
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 const phone = { id: String.raw`\\?\BTHENUM#{0000110a}\SNK`, name: "Ian's iPhone" };
 
 /** A fake PowerShell: scripts land in `launched`, output is pushed by the test. */

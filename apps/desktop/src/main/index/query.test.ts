@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { parseCompendiumXml } from '@trifold/importers';
 import { describe, expect, it } from 'vitest';
+import { SAMPLE_XML } from '../test/support';
 import {
   buildFtsMatch,
   buildSearch,
@@ -17,7 +17,7 @@ import {
   splitSnippet,
 } from './query';
 
-const FIXTURE = join(__dirname, '..', '..', '..', '..', '..', 'fixtures', 'compendium-sample.xml');
+const FIXTURE = SAMPLE_XML;
 const { records } = parseCompendiumXml(readFileSync(FIXTURE, 'utf8'), {
   sourceId: 'src',
   defaultEdition: '2014',

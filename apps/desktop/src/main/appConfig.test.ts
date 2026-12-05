@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppConfigStore } from './appConfig';
-import type { Logger } from './log';
+import { testLogger } from './test/support';
 
 let dir: string;
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = testLogger();
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'trifold-config-'));

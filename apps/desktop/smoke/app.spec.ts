@@ -1,12 +1,12 @@
 import { deflateSync } from 'node:zlib';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
-import { _electron as electron, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { TrifoldBridge } from '@trifold/api';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster } from './firstRun';
+import { collectRendererErrors, launchTrifold, tempDir } from './launch';
 import { tvOnPrimary } from './tv';
 
 // Page-side callbacks in `evaluate` run in the renderer, where the preload exposes window.trifold.
@@ -27,28 +27,14 @@ const FIXTURE = resolve(__dirname, '..', '..', '..', 'fixtures', 'compendium-sam
  * the on-close backup. Comments at each step say what that step proves.
  */
 test('console, Library, import, search, stat block and player window all work end to end', async () => {
-  const userData = await mkdtemp(join(tmpdir(), 'trifold-userdata-'));
-  const library = await mkdtemp(join(tmpdir(), 'trifold-library-'));
-  const away = await mkdtemp(join(tmpdir(), 'trifold-backup-copy-'));
+  const userData = await tempDir('trifold-userdata-');
+  const library = await tempDir('trifold-library-');
+  const away = await tempDir('trifold-backup-copy-');
   let backupsAfterClose: string[] = [];
 
-  // Editors and extension hosts export ELECTRON_RUN_AS_NODE=1, which would make electron.exe run
-  // as plain Node and reject Chromium switches. Never pass it through to the app under test.
-  const { ELECTRON_RUN_AS_NODE: _dropped, ...env } = process.env;
-
-  // TRIFOLD_SMOKE_EXE points at a packaged build (dist/win-unpacked/Trifold.exe, or on macOS
-  // dist/mac*/Trifold.app/Contents/MacOS/Trifold) to run this same test against the installer's
-  // app instead of out/.
-  const exe = process.env['TRIFOLD_SMOKE_EXE'];
-  const app = await electron.launch({
-    ...(exe ? { executablePath: exe, args: [] } : { args: [resolve(__dirname, '..')] }),
-    env: {
-      ...env,
-      TRIFOLD_USER_DATA: userData,
-      TRIFOLD_NO_SPLASH: '1',
-      TRIFOLD_LIBRARY: library,
-    },
-  });
+  // Without ELECTRON_RUN_AS_NODE, and against a packaged build when TRIFOLD_SMOKE_EXE names one
+  // (see launch.ts).
+  const app = await launchTrifold(userData, library);
 
   try {
     const console_ = await app.firstWindow();
@@ -61,10 +47,7 @@ test('console, Library, import, search, stat block and player window all work en
     const dockTool = (name: string) =>
       console_.getByTestId('dock').getByRole('button', { name: `${name} tool`, exact: true });
     const strip = console_.getByTestId('live-strip');
-    const rendererErrors: string[] = [];
-    console_.on('console', (msg) => {
-      if (msg.type() === 'error') rendererErrors.push(msg.text());
-    });
+    const rendererErrors = collectRendererErrors(console_);
 
     // Nothing is open, so the window starts in the Library.
     await expect(console_.getByTestId('library')).toBeVisible();
@@ -314,7 +297,7 @@ test('console, Library, import, search, stat block and player window all work en
 
     // Creature art (ADR 0033): Add from folder matches a file to the creature it is named after,
     // fits it to 512 px as PNG in art/, and it shows in Images and on the compendium page.
-    const artDir = await mkdtemp(join(tmpdir(), 'trifold-art-'));
+    const artDir = await tempDir('trifold-art-');
     await writeFile(join(artDir, 'Goblin_Warrior.png'), solidPng(1024, 768));
     await writeFile(join(artDir, 'not-a-creature.png'), solidPng(8, 8));
     await libNav('Images').click();
@@ -787,7 +770,7 @@ test('console, Library, import, search, stat block and player window all work en
     await tab('VTT').click();
 
     // Music: a folder is scanned in place, the track lists, and Play reaches the tray.
-    const songs = await mkdtemp(join(tmpdir(), 'trifold-songs-'));
+    const songs = await tempDir('trifold-songs-');
     await writeFile(join(songs, 'Tavern Night.wav'), silentWav(2));
     await console_.evaluate((dir) => window.trifold.music.addFolder(dir), songs);
     await dockTool('Music').click();

@@ -1,23 +1,17 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
 import { parseCompendiumXml } from '@trifold/importers';
 import type { MonsterRecord } from '@trifold/schema';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
-import type { Logger } from '../log';
+import { goblinWarrior, sampleXml, testLogger } from '../test/support';
 import { campaignCreatures, HomebrewRepository } from './homebrew';
 
-const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-const fixture = readFileSync(
-  join(__dirname, '..', '..', '..', '..', '..', 'fixtures', 'compendium-sample.xml'),
-  'utf8',
-);
+const logger = testLogger();
+const fixture = sampleXml();
 const { records } = parseCompendiumXml(fixture, { sourceId: 'src', defaultEdition: '2014' });
-const goblin = records.find(
-  (r): r is MonsterRecord => r.kind === 'monster' && r.name === 'Goblin Warrior [5.5e]',
-)!;
+const goblin = goblinWarrior(records);
 
 describe('HomebrewRepository', () => {
   let root: string;

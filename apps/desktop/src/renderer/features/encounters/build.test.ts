@@ -1,16 +1,11 @@
-import { parseCompendiumXml } from '@trifold/importers';
 import type { Encounter, MonsterRecord, PCCard } from '@trifold/schema';
 import { describe, expect, it } from 'vitest';
-import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
+import { monsterNamed, sampleRecords } from '../../test/fixtures';
 import { buildCombatants, countersFromMonster, withParty } from './build';
 
-const { records } = parseCompendiumXml(fixture, { sourceId: 'src', defaultEdition: '2014' });
+const records = sampleRecords('src', '2014');
 const byId = new Map(records.map((r) => [r.id, r]));
-const monster = (name: string): MonsterRecord => {
-  const r = records.find((x) => x.kind === 'monster' && x.name === name);
-  if (!r || r.kind !== 'monster') throw new Error(name);
-  return r;
-};
+const monster = (name: string): MonsterRecord => monsterNamed(records, name);
 
 const pc: PCCard = {
   schemaVersion: 2,
