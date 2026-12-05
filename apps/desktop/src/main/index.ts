@@ -111,7 +111,7 @@ async function main(): Promise<void> {
   // backup, then let the close through. Every later close attempt is let through at once.
   const saves = new SaveFlush();
   let closing: 'open' | 'busy' | 'done' = 'open';
-  const finishBeforeClose = async () => {
+  const finishBeforeClose = async (quitting: boolean) => {
     const flushed = await saves.request(
       () => windows.sendToConsole(EVENT_CHANNELS.flushSaves, {}),
       3000,
@@ -119,6 +119,16 @@ async function main(): Promise<void> {
     if (flushed === 'timeout') logger.warn('console did not confirm its last saves before close');
     windows.hideConsole();
     windows.closePlayer();
+    if (quitting) {
+      // The table's players file and a joined campaign's last saves are written before the
+      // backup is taken and before Trifold quits; neither is waited on for long. Restart to
+      // update leaves both running, since it carries on when the installer does not start.
+      joined.stop();
+      await Promise.race([
+        Promise.allSettled([table.stop(), joined.settled()]),
+        new Promise((done) => setTimeout(done, 5_000)),
+      ]);
+    }
     await Promise.race([
       runQuitBackup({ session: activeSession, logger }),
       new Promise((done) => setTimeout(done, 60_000)),
@@ -140,7 +150,7 @@ async function main(): Promise<void> {
       config.update({ consoleWindow: bounds }).catch((err: unknown) => {
         logger.warn(`could not save window bounds: ${errorMessage(err)}`);
       });
-      void finishBeforeClose().finally(() => {
+      void finishBeforeClose(true).finally(() => {
         closing = 'done';
         windows.closeConsole();
       });
@@ -247,7 +257,7 @@ async function main(): Promise<void> {
     closing = 'busy';
     const bounds = windows.consoleBounds();
     if (bounds) await config.update({ consoleWindow: bounds }).catch(() => undefined);
-    await finishBeforeClose();
+    await finishBeforeClose(false);
     closing = 'done';
     if (updates.install()) {
       app.quit();

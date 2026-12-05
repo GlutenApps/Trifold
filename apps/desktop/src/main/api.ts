@@ -615,9 +615,10 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       async setEnabled(sourceId, enabled) {
         const { store, sources, bundled, index } = ctx.session.require();
         if (bundled.has(sourceId)) {
-          const disabled = store.getSettings().disabledSourceIds.filter((id) => id !== sourceId);
-          await store.updateSettings({
-            disabledSourceIds: enabled ? disabled : [...disabled, sourceId],
+          // Read when its turn comes, so two switches flipped together both count.
+          await store.updateSettings((s) => {
+            const disabled = s.disabledSourceIds.filter((id) => id !== sourceId);
+            return { disabledSourceIds: enabled ? disabled : [...disabled, sourceId] };
           });
           index.setSourceEnabled(sourceId, enabled);
           const updated = bundled
@@ -777,8 +778,10 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       },
       async update(keys, patch) {
         const { index, store } = ctx.session.require();
-        const books = withBookSettings(store.getSettings().books, keys, patch);
-        await store.updateSettings({ books });
+        // Read when its turn comes, so two books starred together both count.
+        const { books } = await store.updateSettings((s) => ({
+          books: withBookSettings(s.books, keys, patch),
+        }));
         index.applyBookSettings(books);
         void ctx.joined.ownSourcesChanged();
         return listBooks(index, books);
@@ -837,21 +840,22 @@ export function createApi(ctx: ApiContext): TrifoldApi {
         // A book still in another place (an opted-in document) keeps its settings.
         const left = new Set(listBooks(index, store.getSettings().books).map((b) => b.key));
         const gone = keys.filter((k) => !left.has(k));
-        const settings = store.getSettings();
-        const books = { ...settings.books };
-        for (const k of gone) delete books[k];
-        await store.updateSettings({
-          books,
-          collections: settings.collections.map((c) => ({
-            ...c,
-            bookKeys: c.bookKeys.filter((k) => !gone.includes(k)),
-          })),
-          duplicateChoices: withoutDeletedChoices(
-            settings.duplicateChoices,
-            keys,
-            result.files,
-            result.removedFiles,
-          ),
+        await store.updateSettings((settings) => {
+          const books = { ...settings.books };
+          for (const k of gone) delete books[k];
+          return {
+            books,
+            collections: settings.collections.map((c) => ({
+              ...c,
+              bookKeys: c.bookKeys.filter((k) => !gone.includes(k)),
+            })),
+            duplicateChoices: withoutDeletedChoices(
+              settings.duplicateChoices,
+              keys,
+              result.files,
+              result.removedFiles,
+            ),
+          };
         });
         markLibraryChoices(index, store);
         void ctx.joined.ownSourcesChanged();

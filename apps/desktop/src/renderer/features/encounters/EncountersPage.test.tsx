@@ -292,3 +292,83 @@ describe('EncountersPage: builder autosave (ADR 0015)', () => {
     }
   });
 });
+
+describe('EncountersPage: saves that fail, and what could make one fail', () => {
+  beforeEach(() => {
+    useCampaignStore.setState({ current: bundle(), error: null });
+    useCombatStore.setState({ encounterId: null, state: null, finished: null });
+    vi.mocked(window.trifold.encounters.save).mockClear();
+  });
+
+  it('says in this panel when an encounter could not be saved', async () => {
+    vi.mocked(window.trifold.encounters.save).mockRejectedValueOnce(new Error('disk full'));
+    render(<EncountersPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'New encounter' }));
+    const alert = await screen.findByTestId('campaign-error');
+    expect(alert).toHaveTextContent('disk full');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('campaign-error')).toBeNull();
+  });
+
+  it('holds How many to a whole number from 1 to 50, whatever is typed', async () => {
+    render(<EncountersPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Bridge ambush' }));
+    const howMany = screen.getByRole('spinbutton', { name: 'How many Bandit' });
+    fireEvent.change(howMany, { target: { value: '500' } });
+    expect(howMany).toHaveValue(50);
+    fireEvent.change(howMany, { target: { value: '2.5' } });
+    expect(howMany).toHaveValue(2);
+    fireEvent.change(howMany, { target: { value: '0' } });
+    expect(howMany).toHaveValue(1);
+  });
+
+  it('saves under the last name while the name box is empty', async () => {
+    render(<EncountersPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Bridge ambush' }));
+    await userEvent.clear(screen.getByLabelText('Encounter name'));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'How many Bandit' }), {
+      target: { value: '4' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Back to list' }));
+    await waitFor(() => expect(window.trifold.encounters.save).toHaveBeenCalled());
+    const saved = vi.mocked(window.trifold.encounters.save).mock.calls.at(-1)![0];
+    expect(saved).toMatchObject({ id: 'e1', name: 'Bridge ambush' });
+    expect(saved.combatants[0]!.quantity).toBe(4);
+    expect(screen.queryByTestId('campaign-error')).toBeNull();
+  });
+
+  it('keeps a row added while Track as NPC was still saving', async () => {
+    const b = bundle();
+    b.npcs = [
+      {
+        schemaVersion: 1,
+        id: 'n9',
+        name: 'Captain Vey',
+        role: '',
+        location: '',
+        notes: '',
+        isAlive: true,
+        hp: { current: 20, max: 20, temp: 0 },
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+    useCampaignStore.setState({ current: b });
+    let finishSave = (_npc: unknown) => {};
+    vi.mocked(window.trifold.npcs.save).mockImplementationOnce(
+      (npc) =>
+        new Promise((done) => {
+          finishSave = () => done({ ...npc, id: 'n1' });
+        }) as never,
+    );
+    render(<EncountersPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Bridge ambush' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Track Bandit as NPC' }));
+    // The NPC's save is still out; the DM adds another NPC meanwhile.
+    await userEvent.click(screen.getByRole('button', { name: 'Add Captain Vey' }));
+    await waitFor(() => expect(screen.getAllByTestId('template-row')).toHaveLength(2));
+    await act(async () => finishSave(null));
+    await waitFor(() => expect(screen.getAllByTestId('template-row')).toHaveLength(3));
+    expect(screen.getByRole('button', { name: 'Remove Captain Vey' })).toBeInTheDocument();
+  });
+});

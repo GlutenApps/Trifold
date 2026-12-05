@@ -30,14 +30,11 @@ export class MusicRepository {
 
   private async load(): Promise<MusicLibrary> {
     if (this.library) return this.library;
-    try {
-      this.library = await this.store.readJson(LIBRARY_FILE, MusicLibrary, 'musicLibrary');
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        this.logger.warn(`music/library.json unreadable, starting fresh: ${String(err)}`);
-      }
-      this.library = emptyMusicLibrary();
-    }
+    // An unreadable file is kept beside the new one: it holds folders, gains, trims and tags.
+    this.library =
+      (await this.store.readJsonOrSetAside(LIBRARY_FILE, MusicLibrary, 'musicLibrary', (m) =>
+        this.logger.warn(`music: ${m}; starting fresh`),
+      )) ?? emptyMusicLibrary();
     return this.library;
   }
 

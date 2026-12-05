@@ -92,6 +92,23 @@ describe('LibraryStore paths and json', () => {
     expect(read.enabled).toBe(true);
   });
 
+  it('keeps a file it cannot read beside where a new one will go, and says nothing of a missing one', async () => {
+    const store = await LibraryStore.open(join(dir, 'Library'));
+    const warned: string[] = [];
+    const warn = (m: string) => warned.push(m);
+    expect(await store.readJsonOrSetAside('music/library.json', Source, 'source', warn)).toBeNull();
+    expect(warned).toEqual([]);
+
+    await store.writeText('music/library.json', '{ "half": ');
+    expect(await store.readJsonOrSetAside('music/library.json', Source, 'source', warn)).toBeNull();
+    const files = await readdir(join(store.root, 'music'));
+    const aside = files.find((f) => f.startsWith('library.json.unreadable-'));
+    expect(aside).toBeDefined();
+    expect(files).not.toContain('library.json');
+    expect(await readFile(join(store.root, 'music', aside!), 'utf8')).toBe('{ "half": ');
+    expect(warned).toEqual([expect.stringContaining(`was kept as music/${aside}`)]);
+  });
+
   it('refuses paths that escape the root', async () => {
     const store = await LibraryStore.open(join(dir, 'lib'));
     expect(() => store.resolvePath('../outside.json')).toThrow(/escapes/);

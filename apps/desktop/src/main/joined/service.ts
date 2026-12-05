@@ -140,14 +140,42 @@ const VIEW_FILE = 'last-view.json';
 /** Failed attempts at one address before the next one is tried. */
 const TRIES_PER_ADDRESS = 2;
 
+/**
+ * A response's body, or null once it passes `max` bytes: read piece by piece, so a table that
+ * declares no length (or a false one) cannot make this app hold more than the limit.
+ */
+export async function readLimited(res: Response, max: number): Promise<Uint8Array | null> {
+  const reader = res.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  return out;
+}
+
 async function fetchPicture(url: string): Promise<{ body: Uint8Array; type: string } | null> {
   const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) });
   const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
   if (!res.ok || !type.startsWith('image/')) return null;
   const declared = Number(res.headers.get('content-length') ?? 0);
   if (declared > PICTURE_MAX_BYTES) return null;
-  const body = new Uint8Array(await res.arrayBuffer());
-  return body.length > PICTURE_MAX_BYTES ? null : { body, type };
+  const body = await readLimited(res, PICTURE_MAX_BYTES);
+  return body ? { body, type } : null;
 }
 
 /** Shared content larger than this is not fetched. */
@@ -167,8 +195,8 @@ async function fetchShared(
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok || Number(res.headers.get('content-length') ?? 0) > SHARED_MAX_BYTES) return null;
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.length > SHARED_MAX_BYTES) return null;
+  const bytes = await readLimited(res, SHARED_MAX_BYTES);
+  if (!bytes) return null;
   const body = JSON.parse(new TextDecoder().decode(bytes)) as {
     hash?: unknown;
     records?: unknown;
@@ -245,6 +273,16 @@ export class JoinedService {
     this.writes = run.catch((err: unknown) => {
       this.opts.logger.warn(`joined: could not save ${what}: ${errorMessage(err)}`);
     });
+  }
+
+  /**
+   * Runs one change in the same queue and hands back what it made: the caller hears of a
+   * failure, and the queue goes on to the next change.
+   */
+  private queued<T>(change: (store: JoinedStore) => Promise<T>): Promise<T> {
+    const run = this.writes.then(() => change(this.store()));
+    this.writes = run.catch(() => undefined);
+    return run;
   }
 
   /** Resolves once every save asked for so far has been written (quitting, and tests). */
@@ -338,7 +376,7 @@ export class JoinedService {
   private store(): JoinedStore {
     const store = this.opts.session.store;
     if (!store) throw new Error('No Library is open');
-    return new JoinedStore(store);
+    return new JoinedStore(store, (message) => this.opts.logger.warn(`joined: ${message}`));
   }
 
   /** The search runs while Join a campaign is listing or a campaign is open, and never else. */
@@ -424,12 +462,15 @@ export class JoinedService {
   }): Promise<JoinedSummary> {
     const endpoint = parseTableAddress(input.address);
     if (!endpoint) throw new Error('That is not an address on the local network.');
-    const joined = await this.store().join({
-      campaignId: input.campaignId,
-      campaignName: input.campaignName.trim().slice(0, 200),
-      displayName: input.displayName,
-      address: formatTableAddress(endpoint),
-    });
+    // Joining again changes a file an open connection may be saving to: in the queue with those.
+    const joined = await this.queued((store) =>
+      store.join({
+        campaignId: input.campaignId,
+        campaignName: input.campaignName.trim().slice(0, 200),
+        displayName: input.displayName,
+        address: formatTableAddress(endpoint),
+      }),
+    );
     this.joinedIds.add(joined.campaignId);
     // The id is the GM's; the name is free text from the network, so it stays out of the log.
     this.opts.logger.info(`joined: joined campaign ${joined.campaignId}`);
@@ -503,9 +544,7 @@ export class JoinedService {
   /** Links a character of the Library to a joined campaign (ADR 0068), or unlinks with null. */
   async linkCharacter(campaignId: string, characterId: string | null): Promise<JoinedSummary> {
     // In the same queue as the connection's saves to the file, so neither undoes the other.
-    const run = this.writes.then(() => this.store().update(campaignId, { characterId }));
-    this.writes = run.catch(() => undefined);
-    const next = await run;
+    const next = await this.queued((store) => store.update(campaignId, { characterId }));
     if (!next) throw new Error('This campaign is not joined.');
     const current = this.current;
     if (current?.campaignId === campaignId) {
@@ -574,17 +613,19 @@ export class JoinedService {
         message: 'You already have newer content from your GM for this campaign.',
       };
     }
-    await this.writes;
-    const existing = await store.get(manifest.campaignId);
-    const made =
-      existing ??
-      (await store.join({
-        campaignId: manifest.campaignId,
-        campaignName: manifest.campaignName.trim().slice(0, 200),
-        displayName,
-      }));
-    // The campaign's rules and setting (ADR 0086), as the pack says them.
-    const joined = (await store.update(made.campaignId, campaignRules(manifest))) ?? made;
+    // In the queue with the connection's saves: a pack opened for the campaign that is open
+    // reads and writes the same file they do.
+    const joined = await this.queued(async (shells) => {
+      const made =
+        (await shells.get(manifest.campaignId)) ??
+        (await shells.join({
+          campaignId: manifest.campaignId,
+          campaignName: manifest.campaignName.trim().slice(0, 200),
+          displayName,
+        }));
+      // The campaign's rules and setting (ADR 0086), as the pack says them.
+      return (await shells.update(made.campaignId, campaignRules(manifest))) ?? made;
+    });
     this.joinedIds.add(joined.campaignId);
     const records = cleanShared(manifest.campaignId, pack.records);
     await store.writeShared(

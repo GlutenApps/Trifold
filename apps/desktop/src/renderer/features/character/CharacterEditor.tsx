@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { classLine } from '@trifold/rules';
 import type { Character } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
+import { CharacterSaveError } from './CharacterSaveError';
 import { Icon } from '../shell/icons';
 import { CharacterPicture } from './CharacterPicture';
 import { ExternalForm } from './ExternalForm';
@@ -120,6 +121,7 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
           </button>
         </span>
       </div>
+      <CharacterSaveError />
       {exported && (
         <p className="muted small" role="status" data-testid="character-exported">
           Saved a copy to {exported}.

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Scene, Token } from '@trifold/schema';
-import { hasPendingSave, scheduleSave } from './pendingSaves';
+import { hasPendingSave, sceneSlot, scheduleSave } from './pendingSaves';
 import { useCampaignStore } from './campaignStore';
 import { useMusicStore } from './musicStore';
 import { usePresenterStore } from './presenterStore';
@@ -38,9 +38,6 @@ interface SceneState {
   reset(): void;
 }
 
-/** The draft's autosave slot (ADR 0015). */
-const SCENE_SLOT = 'scene';
-
 export function isMapScene(scene: Scene | null): boolean {
   return !!scene && (scene.kind === 'map' || scene.kind === 'blankGrid');
 }
@@ -65,7 +62,9 @@ export const useSceneStore = create<SceneState>((set, get) => ({
     set({ draft: scene });
     const liveId = usePresenterStore.getState().state.scene?.id ?? null;
     if (scene.id === liveId) usePresenterStore.getState().syncLiveScene(scene);
-    scheduleSave(SCENE_SLOT, () => useCampaignStore.getState().saveScene(scene), 350);
+    // Each scene has its own slot (ADR 0015), so an edit to another scene straight after does
+    // not drop this one's.
+    scheduleSave(sceneSlot(scene.id), () => useCampaignStore.getState().saveScene(scene), 350);
   },
 
   send(scene) {
@@ -83,6 +82,8 @@ export const useSceneStore = create<SceneState>((set, get) => ({
       get().setDraft(fn(draft));
       return;
     }
+    // The campaign store puts a saved scene into the bundle at once, so a second patch in the
+    // same moment starts from the first.
     const scene = useCampaignStore.getState().current?.scenes.find((s) => s.id === sceneId);
     if (!scene) return;
     const next = fn(scene);
@@ -125,7 +126,7 @@ useCampaignStore.subscribe((s, prev) => {
   }
   // An edit still waiting to be saved wins: anything else saved in the campaign meanwhile (a
   // session log entry, a fight's result) would otherwise put the older copy back over it.
-  if (draft?.id === saved.id && hasPendingSave(SCENE_SLOT)) return;
+  if (draft?.id === saved.id && hasPendingSave(sceneSlot(saved.id))) return;
   if (!draft || saved.updatedAt !== draft.updatedAt) useSceneStore.setState({ draft: saved });
 });
 

@@ -250,6 +250,20 @@ describe('CharactersPage (ADR 0068)', () => {
     expect(window.trifold.characters.remove).toHaveBeenCalledWith('C1');
     expect(await screen.findByText(/No characters yet/)).toBeInTheDocument();
   });
+  it('says a save failed on the open character, not only on the list', async () => {
+    const user = userEvent.setup();
+    render(<CharactersPage />);
+    await user.click(await screen.findByRole('button', { name: 'Open Aria' }));
+    await screen.findByTestId('character-editor');
+    vi.mocked(window.trifold.characters.save).mockRejectedValueOnce(new Error('disk full'));
+    useCharacterStore.getState().change('C1', { notes: 'New' });
+    await useCharacterStore.getState().flush('C1');
+    const alert = await screen.findByTestId('character-save-error');
+    expect(alert).toHaveTextContent('Aria was not saved: disk full');
+    expect(within(screen.getByTestId('character-editor')).getByRole('alert')).toBe(alert);
+    await user.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('character-save-error')).toBeNull();
+  });
 });
 
 describe('For which campaign? (ADR 0086)', () => {

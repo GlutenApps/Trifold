@@ -400,6 +400,24 @@ describe('LanClient', () => {
     expect(h.sockets[0]!.sent[1]).toEqual({ type: 'switch' });
   });
 
+  it('drops a message that is not shaped like its type: a table is network input', () => {
+    const h = harness();
+    h.client.start();
+    h.sockets[0]!.open();
+    h.sockets[0]!.receive(h.campaign());
+    const before = h.messages.length;
+    const raw = (msg: object) => h.sockets[0]!.receive(JSON.stringify(msg));
+    raw({ type: 'state' });
+    raw({ type: 'state', mine: 'p1', picker: [] });
+    raw({ type: 'token', token: 7, campaignId: 'c1' });
+    raw({ type: 'token', token: 'x'.repeat(513), campaignId: 'c1' });
+    raw({ type: 'shared' });
+    expect(h.messages.length).toBe(before);
+    expect(h.tokens).toEqual([]);
+    raw({ type: 'state', mine: [], picker: [] });
+    expect(h.messages.slice(before)).toEqual(['state']);
+  });
+
   it('keeps a new token, and uses it after a reconnect', () => {
     const h = harness();
     h.client.start();

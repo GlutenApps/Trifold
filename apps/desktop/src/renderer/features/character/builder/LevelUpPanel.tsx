@@ -266,7 +266,7 @@ function LevelUpBody({
     improvedAbilities(sheet.abilities, improvement ?? undefined),
     total,
   );
-  // What Tough and the like add for the new level (ADR 0085 §3).
+  // What features that add hit points give for the new level (ADR 0085 §3).
   const featureTotal = (classes: Sheet['classes']) =>
     featureHitPoints({ classes, features: sheet.features }).reduce((n, f) => n + f.hp, 0);
   const featureHp =

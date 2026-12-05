@@ -239,11 +239,19 @@ export type EntityRef = z.infer<typeof EntityRef>;
 export const CombatRole = z.enum(['ally', 'enemy', 'neutral']);
 export type CombatRole = z.infer<typeof CombatRole>;
 
+/** The most of one creature an encounter row holds. */
+export const MAX_QUANTITY = 50;
+
+/** What a How many box holds: a whole number from 1 to `MAX_QUANTITY`, whatever was typed. */
+export function clampQuantity(typed: string | number): number {
+  return Math.min(MAX_QUANTITY, Math.max(1, Math.trunc(Number(typed)) || 1));
+}
+
 export const CombatantTemplate = z.object({
   id: z.string().min(1),
   ref: EntityRef,
   label: z.string().optional(),
-  quantity: int.min(1).max(50).default(1),
+  quantity: int.min(1).max(MAX_QUANTITY).default(1),
   /**
    * A horde (ADR 0047): with quantity > 1, the creatures fight as one combatant with one token,
    * one turn and their hit points pooled. Absent or off, each is its own combatant with its own

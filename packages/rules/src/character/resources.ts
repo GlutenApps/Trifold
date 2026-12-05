@@ -9,13 +9,12 @@ import { scoreModifier } from './derive';
 
 export type HitDie = '6' | '8' | '10' | '12';
 
-/** Each class's hit die, by name; the SRD's classes and a few common others. */
+/** Each class's hit die, by name; the SRD's classes. */
 const HIT_DIE: Readonly<Record<string, HitDie>> = {
   barbarian: '12',
   fighter: '10',
   paladin: '10',
   ranger: '10',
-  artificer: '8',
   bard: '8',
   cleric: '8',
   druid: '8',

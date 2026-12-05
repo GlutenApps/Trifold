@@ -35,7 +35,10 @@ const ADDRESSES_KEPT = 4;
  * Nothing here touches the network.
  */
 export class JoinedStore {
-  constructor(private readonly store: LibraryStore) {}
+  constructor(
+    private readonly store: LibraryStore,
+    private readonly warn: (message: string) => void = () => undefined,
+  ) {}
 
   private file(campaignId: string): string {
     // The id names a folder, and it came from the network: refuse anything but a plain name.
@@ -86,7 +89,14 @@ export class JoinedStore {
     address?: string;
     now?: Date;
   }): Promise<JoinedCampaign> {
-    const existing = await this.get(input.campaignId);
+    // A shell that cannot be read is kept beside the new one: it holds this device's token and
+    // its character link.
+    const existing = await this.store.readJsonOrSetAside(
+      this.file(input.campaignId),
+      JoinedCampaign,
+      'joined',
+      this.warn,
+    );
     const next = JoinedCampaign.parse({
       ...(existing ?? {
         schemaVersion: JOINED_SCHEMA_VERSION,
