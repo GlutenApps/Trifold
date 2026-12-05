@@ -3,6 +3,7 @@ import type { Sheet } from '@trifold/schema';
 import { blankSheet } from './derive';
 import {
   spellRollsFor,
+  spellUpcasts,
   hitDice,
   castSpell,
   endConcentration,
@@ -252,5 +253,40 @@ describe('spellRollsFor', () => {
     const plain: { dice: string; level?: number }[] = [{ dice: '1d6' }];
     expect(spellRollsFor(flat, 0, wizard(3, []))).toHaveLength(1);
     expect(spellRollsFor(plain, 3, wizard(3, [4, 2]))).toHaveLength(1);
+  });
+});
+
+describe('spellUpcasts', () => {
+  const spell = (level: number, text: string, rolls: { level?: number }[] = []) => ({
+    level,
+    text,
+    rolls,
+  });
+
+  it('says a spell does more with a higher slot when its text or its rolls say so', () => {
+    // The SRDs' heading, compendium XML's, and a sentence with no heading.
+    expect(
+      spellUpcasts(
+        spell(1, 'Using a Higher-Level Spell Slot. You can target one additional creature.'),
+      ),
+    ).toBe(true);
+    expect(spellUpcasts(spell(1, 'At Higher Levels: The duration increases.'))).toBe(true);
+    expect(
+      spellUpcasts(
+        spell(
+          3,
+          'If you cast this spell using a spell slot of 4th level or higher, it lasts longer.',
+        ),
+      ),
+    ).toBe(true);
+    expect(spellUpcasts(spell(1, '', [{ level: 1 }, { level: 2 }]))).toBe(true);
+  });
+
+  it('says it does not when nothing changes, and never for a cantrip', () => {
+    expect(spellUpcasts(spell(1, 'You set an alarm against intrusion.', [{ level: 1 }]))).toBe(
+      false,
+    );
+    expect(spellUpcasts(spell(1, '', [{}]))).toBe(false);
+    expect(spellUpcasts(spell(0, 'At Higher Levels: more damage.', [{ level: 5 }]))).toBe(false);
   });
 });

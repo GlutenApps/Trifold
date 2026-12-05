@@ -23,7 +23,8 @@ import {
  */
 /** Bump when normalization changes in a way that makes existing records.jsonl files stale. */
 // 5: a citation's page is split from its book when a tag or a second book follows it (§2.9).
-export const IMPORTER_VERSION = 5;
+// 6: a spell's rolls listed one per slot or cantrip step with no level get their levels (§2.14).
+export const IMPORTER_VERSION = 6;
 
 export interface CompendiumImportOptions {
   sourceId: string;
