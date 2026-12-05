@@ -311,8 +311,8 @@ export function ScenesTool() {
         </p>
       )}
 
-      {/* The row shows selection, live state, Send to TV and Edit, so only the edit form
-          opens here, from the row's Edit button. */}
+      {/* The row shows selection, live state, Set active scene and Edit, so only the edit
+          form opens here, from the row's Edit button. */}
       {editOpen && selected && draft && (
         <div className="card selected-card" data-testid="scene-editor">
           <div className="row">

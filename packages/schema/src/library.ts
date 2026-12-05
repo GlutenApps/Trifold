@@ -336,7 +336,7 @@ export const LibrarySettings = z.object({
    */
   sampleCampaign: z.object({ added: z.boolean().default(false) }).prefault({}),
   /**
-   * How this Library is used (ADR 0077), asked once of a new Library while player mode is on:
+   * How this Library is used (ADR 0077), asked once of a new Library:
    * a game master gets the sample campaign, a player gets Join a campaign first. Null for a
    * Library made before the question or never asked, which works as a game master's. Additive
    * with a default; no schema bump.

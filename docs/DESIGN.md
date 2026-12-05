@@ -19,7 +19,7 @@ The app is first a **DM console**. Players can keep their characters wherever th
 5. **Music**: a local-file player with crossfades and scene-linked playlists, or the DM's phone played through the computer.
 6. **Dice and table tools**: a roller with a log and pinned rolls, counters, timers, quick notes.
 7. **Player connector**: a page the DM's Trifold serves on the local network, where players claim a character and update its HP, conditions, initiative and position from their phones. Off until the DM starts it.
-8. **Player mode** (§6.10, [PLAYER-MODE.md](PLAYER-MODE.md)): a player's own Trifold joins the DM's table on the local network and opens a player console (the live map, their characters, initiative, quick notes, dice and the compendium). Their characters live in their Library, as a sheet kept in another app, a sheet imported from a PDF, or a Trifold sheet built with the guided builder, with resources, rests and rolls. Behind the `TRIFOLD_PLAYER_MODE` flag until it is released.
+8. **Player mode** (§6.10, [PLAYER-MODE.md](PLAYER-MODE.md)): a player's own Trifold joins the DM's table on the local network and opens a player console (the live map, their characters, initiative, quick notes, dice and the compendium). Their characters live in their Library, as a sheet kept in another app, a sheet imported from a PDF, or a Trifold sheet built with the guided builder, with resources, rests and rolls.
 
 ### 1.2 Non-goals
 

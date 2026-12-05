@@ -273,7 +273,6 @@ export function combatantFromNpc(
   };
 }
 
-/** The template as seen by its i-th creature: that creature's own token when one was placed. */
 /**
  * One member's combatant made into a horde of `size` (ADR 0047): its hit points pooled, its
  * masked name "Humanoid horde", and the member's HP kept so the tracker knows how many stand.
@@ -289,6 +288,7 @@ export function asHorde(member: Combatant, size: number): Combatant {
   };
 }
 
+/** The template as seen by its i-th creature: that creature's own token when one was placed. */
 function forToken(template: CombatantTemplate, i: number): CombatantTemplate {
   const tokenId = template.tokenIds?.[i] ?? template.tokenId;
   const { tokenId: _shared, ...rest } = template;

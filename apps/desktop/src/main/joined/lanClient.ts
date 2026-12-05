@@ -201,9 +201,10 @@ export interface LanClientOptions {
   onMessage(msg: ServerMessage): void;
   /** A new device token, to keep: the claim. */
   onToken(token: string): void;
-  /** The table answered and it is this campaign's; its name as the GM has it now. */
-  /** The table said which campaign it is, and its app version when it says (ADR 0076). */
-  /** The table said which campaign it is; `rules` only from a table that knows the setting. */
+  /**
+   * The table said it is this campaign: its name and, when it says, its app version (ADR 0076).
+   * `rules` only from a table on this protocol that knows the setting.
+   */
   onCampaign?(campaignName: string, appVersion?: string, rules?: unknown): void;
   open?: (url: string, origin: string) => LanSocket;
   /** Tests replace the timers' clock. */

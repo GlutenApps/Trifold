@@ -45,11 +45,6 @@ export const CharacterEdition = z.enum(['2024', '2014']);
 export type CharacterEdition = z.infer<typeof CharacterEdition>;
 
 /**
- * A compendium record a sheet names, by kind, key and name: it still reads by name when the
- * record is gone (shared content after leaving a campaign, a removed file), and resolves again
- * when a record with the same kind and key comes back.
- */
-/**
  * Where an option on a sheet came from (ADR 0086): the bundled SRD, what the GM shared, the
  * player's own imported book, or homebrew; with the book's name where there is one. The rules
  * check reads it for options outside a campaign's Player Character Content.
@@ -60,6 +55,11 @@ export const SheetRefFrom = z.object({
 });
 export type SheetRefFrom = z.infer<typeof SheetRefFrom>;
 
+/**
+ * A compendium record a sheet names, by kind, key and name: it still reads by name when the
+ * record is gone (shared content after leaving a campaign, a removed file), and resolves again
+ * when a record with the same kind and key comes back.
+ */
 export const SheetRef = z.object({
   kind: RecordKind,
   key: z.string().min(1),

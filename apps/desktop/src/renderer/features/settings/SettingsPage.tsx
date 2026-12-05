@@ -15,8 +15,10 @@ import gplText from '../../../../../../LICENSE?raw';
 /**
  * Library › Settings (ADR 0054): one column of sections in the order a DM needs them. Table
  * display, Appearance, Backups, Updates, Library, Troubleshooting, About. About carries the SRD
- * and game-icons attribution the content policy requires (DESIGN.md §6.1 and §8); the statements
- * and license texts come from main, never from this file. Sources live under Library ›
+ * and game-icons attribution the content policy requires (DESIGN.md §6.1 and §8); the SRD
+ * statements and licence texts and the icon credits come from main, never from this file. The
+ * sample map credit and the font credit are written here; the map credit repeats
+ * samples/greyford/images/CREDITS.md and must match it. Sources live under Library ›
  * Compendium, music under the Music tool and the table server under the VTT tab, where they are
  * used; Rebuild index is here as a repair (ADR 0026), since the index keeps itself in step.
  */

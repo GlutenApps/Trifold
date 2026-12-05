@@ -11,12 +11,13 @@ import { Icon } from '../shell/icons';
 import { summonableEntry } from './SummonableToggle';
 
 /**
- * Campaign › Summons (ADR 0043): the creatures players may summon from their phones in
+ * Campaign › Companions (ADR 0043): the creatures players may summon from their phones in
  * this campaign. Add one from the compendium, make a new one (a spiritual weapon, a homebrew
  * familiar), or customise one: editing a stock creature makes this campaign's own copy and the
- * list points at it, so the compendium's original never changes. The paw on a compendium page
- * adds to the same list.
+ * list points at it, so the compendium's original never changes. The companion button on a
+ * compendium page adds to the same list.
  */
+
 type View =
   | { kind: 'list' }
   | { kind: 'edit'; record: MonsterRecord; isNew: boolean; replaces: string | null };

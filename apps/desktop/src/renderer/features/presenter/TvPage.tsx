@@ -37,10 +37,10 @@ type Pop = 'overlays' | 'break' | 'players';
  * The TV major (ADR 0008): the screen. It shows the selected scene of any kind (or the live one
  * when nothing is selected), with the map editor for maps and blank grids, and carries every
  * control for what is on the TV, in the order a DM needs them: the TV itself (a red on-air
- * tally while the window is open), what to show (Send to TV, Blackout, Break) as text buttons,
- * then the tools (undo, overlays) as icons. The live strip mirrors the one-tap ones; nothing
- * lives only there. Handouts are parked: the player still renders them but the console has no
- * control for them yet.
+ * tally while the window is open), what to show (Set active scene, Blackout, Break) as text
+ * buttons, then the tools (undo, overlays) as icons. The live strip mirrors the one-tap ones;
+ * nothing lives only there. Handouts are parked: the player still renders them but the console
+ * has no control for them yet.
  */
 export function TvPage() {
   const slug = useCampaignStore((s) => s.current?.campaign.slug ?? '');
@@ -112,7 +112,8 @@ export function TvPage() {
 
 /**
  * Previous / next and a jump list over the prepared scenes. Selecting here never sends: the DM
- * steps to a scene, adjusts it, then presses Send to TV. Adding and editing stay in Scenes.
+ * steps to a scene, adjusts it, then presses Set active scene. Adding and editing stay in
+ * Scenes.
  */
 function ScenePicker({
   scenes,

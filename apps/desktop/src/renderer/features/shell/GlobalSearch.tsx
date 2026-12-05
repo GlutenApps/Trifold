@@ -117,11 +117,11 @@ export const SearchField = forwardRef<HTMLInputElement, { autoFocus?: boolean }>
   },
 );
 
-/** The field in the top bar, or the button that opens it in a narrow window. */
 /** What the console's field searches, as its name: a player has notes and no campaign to search. */
 const searchWhat = (role: 'gm' | 'player') =>
   role === 'player' ? 'Search your notes and the compendium' : 'Search the campaign and compendium';
 
+/** The field in the top bar, or the button that opens it in a narrow window. */
 export function GlobalSearch() {
   const compact = useShellStore((s) => s.viewportWidth < SEARCH_COMPACT_BELOW);
   const open = useShellStore((s) => s.pop === 'search');

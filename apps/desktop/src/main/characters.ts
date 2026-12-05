@@ -19,8 +19,9 @@ import { PdfLockedError, readPdfFields } from './pdfFields';
 
 /**
  * The player's characters (docs/PLAYER-MODE.md, Part 3; ADR 0068): one JSON file each under
- * `Library/characters/`, read and written only through `LibraryStore`. A character can also be
- * exported as a file of its own and imported into another Library.
+ * `Library/characters/`, read and written through `LibraryStore`; deleting one removes its file
+ * directly. A character can also be exported as a file of its own and imported into another
+ * Library.
  */
 const DIR = 'characters';
 /** Characters' pictures (fitted PNGs), one file each; never shared between two characters. */

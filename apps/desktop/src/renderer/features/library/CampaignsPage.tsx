@@ -25,17 +25,6 @@ import { CampaignExportPanel, useCampaignPackageImport } from './CampaignPackage
 import { CardPicture, LibraryCard } from './LibraryCard';
 import { UpdatePrompt } from '../settings/Updates';
 
-/**
- * Library › Campaigns: one Create campaign button opens its steps (a blank campaign, a Trifold
- * campaign file or a Game Master XML file, then what that way needs), and a card per campaign with Open (Back to console for the open one), Import into this
- * campaign, Export campaign inline in the card (ADR 0015) and a typed-DELETE removal. Opening a
- * campaign leaves the Library for the console (ADR 0004).
- *
- * With player mode on (docs/PLAYER-MODE.md) the page also has Join a campaign, and splits into
- * Running, the campaigns this Library runs, and Playing, the ones it joined. A Library that has
- * joined nothing shows no split.
- */
-
 /** Inline confirm on a campaign card: the DM types DELETE before the folder goes. */
 function DeleteCampaignConfirm({
   campaign,
@@ -306,8 +295,16 @@ function CreateCampaignPanel({
 }
 
 /**
- * Library › Campaigns: create, import, open. Opening one enters the console. Both sections list
- * the most recently opened first, and a Library with many campaigns gets a filter by name.
+ * Library › Campaigns: one Create campaign button opens its steps (a blank campaign, a Trifold
+ * campaign file or a Game Master XML file, then what that way needs), and a card per campaign
+ * with Open (Back to console for the open one, which also has Import Game Master XML), Export
+ * campaign inline in the card (ADR 0015), Duplicate and a typed-DELETE removal. Opening a
+ * campaign leaves the Library for the console (ADR 0004).
+ *
+ * The page also has Join a campaign (docs/PLAYER-MODE.md), and splits into Running, the
+ * campaigns this Library runs, and Playing, the ones it joined. A Library that has joined
+ * nothing shows no split. Both sections list the most recently opened first, and a Library with
+ * many campaigns gets a filter by name.
  */
 export function CampaignsPage() {
   const campaigns = useCampaignStore((s) => s.campaigns);

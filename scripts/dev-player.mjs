@@ -3,7 +3,7 @@
 //
 // The second copy has its own user data and its own Library, in .dev-player/ at the repo root
 // (git-ignored), so it is a separate install as far as the app can tell: its own single-instance
-// lock, its own settings, its own joined campaigns, kept between runs. Player mode's flag is on.
+// lock, its own settings, its own joined campaigns, kept between runs.
 //
 // It runs the main process `pnpm dev` last built into out/. With `pnpm dev` running it loads the
 // renderer from the dev server, so renderer edits reload here too; without it, it uses the

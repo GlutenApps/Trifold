@@ -404,12 +404,14 @@ function DeviceList({
   );
 }
 
+/** One empty list for a campaign without a summon list, so the selector below stays stable. */
+const NO_SUMMONS: never[] = [];
+
 /**
  * Player summoning (ADR 0043): on, ask me first, or off; how many summons a character
  * may have in play; and how many creatures are on the summon list, which lives in
- * Campaign › Summons (and the paw on a compendium page).
+ * Campaign › Companions (and the companion button on a compendium page).
  */
-const NO_SUMMONS: never[] = [];
 function SummoningSettings({ status }: { status: TableStatus }) {
   const setSummoning = useTableStore((s) => s.setSummoning);
   const list = useCampaignStore((s) => s.current?.campaign.settings.summonable ?? NO_SUMMONS);

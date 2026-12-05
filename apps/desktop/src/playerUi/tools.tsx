@@ -80,7 +80,7 @@ export function ToolIcon({ tool }: { tool: Tool }) {
   );
 }
 
-/** The four tool buttons. `toggles`: a second tap on the open tool closes it (phone layouts). */
+/** The four tool buttons. What a tap on the open one does is up to `onPick`. */
 export function ToolTabs({
   open,
   onPick,
@@ -415,7 +415,7 @@ export function ConditionsTool({ creature, send }: { creature: CreatureView; sen
   );
 }
 
-/** Companions in play, with Remove confirmed in the row. Adding arrives with summoning. */
+/** Companions in play, with Remove confirmed in the row. `footer` is where the page puts Add. */
 export function CompanionsTool({
   companions,
   onRemove,

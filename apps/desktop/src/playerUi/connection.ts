@@ -10,8 +10,9 @@ import { syncClock } from './clock';
  */
 
 /**
- * The link's state. The last two are the player console's alone (docs/PLAYER-MODE.md): a table
- * that is up with another campaign, and an address that is not one to connect to.
+ * The link's state. The last four are the player console's alone (docs/PLAYER-MODE.md): a table
+ * that is up with another campaign, an address that is not one to connect to, and a table on
+ * another protocol, where the GM's Trifold or this one needs an update (ADR 0076).
  */
 export type Link = PlayerLink;
 
