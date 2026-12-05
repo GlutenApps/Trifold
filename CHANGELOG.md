@@ -19,6 +19,8 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Level up keeps spell slots it does not work out.** When the class has no slot table of its own, slots typed by hand or read from a PDF (a subclass that casts, for example) were emptied. They now stay; a casting subclass from an imported book gets its own table; and a character with a class no book defines keeps the slots on the sheet.
+- **Level up asks for a new hit point roll when you change the class**, instead of applying one class's roll to another's die.
 - **Opening another Library shows that Library.** The campaigns, characters, music and layouts on screen stayed the last Library's until Trifold was restarted, and changes made there were lost behind error messages. Trifold now writes what was waiting, closes the open campaign and reads everything again.
 - **Restoring a backup keeps the layouts and web tabs it holds.** They were written over a moment later with the ones from before the restore.
 - **A restore that stops part-way says so and names the copy of the Library as it was**, and Trifold opens the Library again instead of carrying on over half-restored files. A file a sync program or antivirus holds for a moment no longer stops a restore.

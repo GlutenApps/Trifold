@@ -439,6 +439,22 @@ describe('Multiclassing (ADR 0085 item 6)', () => {
     });
   });
 
+  it('asks for a new roll when the class changes: one class’s die is not another’s', async () => {
+    shown = [...records, plainClass('c3', 'rogue', 'Rogue', 8, 'Dexterity')];
+    const user = userEvent.setup();
+    render(
+      <LevelUpPanel character={character(3)} onApply={() => undefined} onClose={() => undefined} />,
+    );
+    await screen.findByText('Level up to Fighter 4');
+    await user.click(screen.getByRole('radio', { name: /Roll d10/ }));
+    await user.click(screen.getByRole('button', { name: 'Roll' }));
+    expect(screen.getByTestId('levelup-hp')).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Level up in' }), 'new:rogue');
+    expect(screen.getByRole('radio', { name: /Roll d8/ })).toBeChecked();
+    expect(screen.queryByTestId('levelup-hp')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Level up' })).toBeDisabled();
+  });
+
   it('asks once which class a sheet with several started in, and keeps the answer', async () => {
     const user = userEvent.setup();
     const onApply = vi.fn();

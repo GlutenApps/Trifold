@@ -341,6 +341,40 @@ function rebuildMulticlass(
   };
 }
 
+/**
+ * The spell slots after the level, read the way the rules check reads them. One class: its own
+ * table by edition (a 2014 build follows the 2014 slots: half casters from 2nd level, the
+ * warlock's table), or its subclass's when the class has none (a casting subclass from a
+ * book). Several classes: the multiclass rules (ADR 0085 item 6), when every one of them has a
+ * definition. Where the rules give no slots, or cannot say, the sheet's own stand: slots typed
+ * by hand or read from a PDF are not Level up's to take away.
+ */
+function slotsAfter(
+  c: LevelUpChoices,
+  classes: Sheet['classes'],
+  levelled: number,
+  level: number,
+): number[] {
+  const any = (slots: readonly number[]) => slots.some((n) => n > 0);
+  const named = classes.flatMap((r, i) => (normalizeKey(r.name) ? [{ r, i }] : []));
+  if (named.length > 1) {
+    const known = named.flatMap(({ r, i }) => {
+      const cls = i === levelled ? c.cls : findClass(r, { classes: c.definitions?.classes ?? [] });
+      return cls ? [{ cls, level: r.level }] : [];
+    });
+    if (known.length < named.length) return c.sheet.slots;
+    const slots = multiclassSlots(known, c.build.edition);
+    return any(slots) ? slots : c.sheet.slots;
+  }
+  const own =
+    c.build.edition === '2014'
+      ? spellSlots2014(c.cls, level, spellSlots(c.cls, level))
+      : spellSlots(c.cls, level);
+  if (any(own)) return own;
+  const fromSubclass = c.subclass?.option.slots?.(level) ?? [];
+  return any(fromSubclass) ? fromSubclass : c.sheet.slots;
+}
+
 export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: CharacterBuild } {
   const ref = c.classRef ?? c.build.class;
   const found = c.sheet.classes.findIndex((r) => sameClass(r, ref));
@@ -404,7 +438,6 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   const classes: Sheet['classes'] = row
     ? c.sheet.classes.map((r, i) => (i === rowIndex ? { ...r, level, ...subclassName } : r))
     : [...c.sheet.classes, { name: c.cls.name, ref, subclass: '', level: 1, ...subclassName }];
-  const named = classes.filter((r) => normalizeKey(r.name));
 
   const sheet: Sheet = {
     ...c.sheet,
@@ -424,24 +457,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       return { ...log, rolls: [...log.rolls, Math.min(20, Math.max(1, roll))] };
     })(),
     features,
-    // A 2014 build follows the 2014 slots (half casters from 2nd level, the warlock's table);
-    // several classes, the multiclass rules (ADR 0085 item 6).
-    slots:
-      named.length > 1
-        ? multiclassSlots(
-            classes.flatMap((r, i) => {
-              if (!normalizeKey(r.name)) return [];
-              const cls =
-                i === (row ? rowIndex : classes.length - 1)
-                  ? c.cls
-                  : findClass(r, { classes: c.definitions?.classes ?? [] });
-              return cls ? [{ cls, level: r.level }] : [];
-            }),
-            c.build.edition,
-          )
-        : c.build.edition === '2014'
-          ? spellSlots2014(c.cls, level, spellSlots(c.cls, level))
-          : spellSlots(c.cls, level),
+    slots: slotsAfter(c, classes, row ? rowIndex : classes.length - 1, level),
     spells: [
       ...c.sheet.spells,
       ...(c.spells ?? []).map((s) => ({
