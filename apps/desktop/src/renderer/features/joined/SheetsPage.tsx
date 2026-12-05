@@ -12,6 +12,7 @@ import { CharacterPicture } from '../character/CharacterPicture';
 import { GuidedBuilder } from '../character/builder/GuidedBuilder';
 import { GuidedBuilder2014 } from '../character/builder/GuidedBuilder2014';
 import { PdfImport } from '../character/PdfImport';
+import { CharacterSaveError } from '../character/CharacterSaveError';
 import { SheetSetup } from './SheetSetup';
 import { FormSheet, FormsSection } from '../character/Forms';
 import { useJoinedStore } from '../../stores/joinedStore';
@@ -191,6 +192,7 @@ export function SheetsPage() {
   if (building?.forJoined && building.way === 'pdf') {
     return (
       <div className="sheets-page" data-testid="sheets-page">
+        <CharacterSaveError />
         <PdfImport
           name={building.name}
           initial={building.preview}
@@ -210,6 +212,7 @@ export function SheetsPage() {
     const Builder = building.edition === '2014' ? GuidedBuilder2014 : GuidedBuilder;
     return (
       <div className="sheets-page" data-testid="sheets-page">
+        <CharacterSaveError />
         <Builder
           name={building.name}
           builtFor={building.builtFor}
@@ -226,6 +229,7 @@ export function SheetsPage() {
 
   return (
     <div className="sheets-page" data-testid="sheets-page">
+      <CharacterSaveError />
       {(mine.length > 1 || forms.length > 0) && (
         <div className="subtablist" role="tablist" aria-label="Whose sheet">
           {mine.map((c) => {
