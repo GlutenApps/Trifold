@@ -29,6 +29,7 @@ import { FormsSection } from './Forms';
 import { toggleItem, useAttunementNeeded } from './itemFacts';
 import { damageDice } from './sheetRolls';
 import { SheetRow } from './LinkedRow';
+import { spellColumnSplit } from './spellColumns';
 import { AddPanel, ItemEditor, type Added } from './SheetEdit';
 import {
   AddBar,
@@ -676,12 +677,18 @@ export function EdSpells({
         meta={<AddButton label="Add a spell" open={adding} onClick={() => setAdding(!adding)} />}
       >
         {adding && <AddPanel kind="spell" onAdd={addSpell} onClose={() => setAdding(false)} />}
-        <div className="ed-lvls">
-          {levels.map((level) => {
+        {(() => {
+          // Laid out as on the sheet: the levels fill two columns in order (spellColumnSplit),
+          // prepared spells first and tinted.
+          const blocks = levels.map((level) => {
             const list = sheet.spells
               .filter((s) => s.level === level)
-              .sort((a, b) => a.name.localeCompare(b.name));
-            return (
+              .sort(
+                (a, b) =>
+                  (level > 0 ? Number(b.prepared) - Number(a.prepared) : 0) ||
+                  a.name.localeCompare(b.name),
+              );
+            const block = (
               <div key={level} className="ed-lvl" data-testid={`edit-level-${level}`}>
                 <div className="ed-lvl-head">
                   <h3>{level === 0 ? 'Cantrips' : `Level ${level}`}</h3>
@@ -714,7 +721,7 @@ export function EdSpells({
                       name={name}
                       {...(s.ref ? { sheetRef: s.ref } : {})}
                       muted={unready}
-                      after={unready ? <span className="badge">not prepared</span> : undefined}
+                      marked={level > 0 && s.prepared}
                       actions={
                         <ChangeRemove
                           name={name}
@@ -796,8 +803,18 @@ export function EdSpells({
                 })}
               </div>
             );
-          })}
-        </div>
+            return { rows: Math.max(1, list.length), block };
+          });
+          const split = spellColumnSplit(blocks.map((b) => b.rows));
+          return (
+            <div className="sh-lvls ed-lvls">
+              <div className="sh-lvl-col">{blocks.slice(0, split).map((b) => b.block)}</div>
+              {split < blocks.length && (
+                <div className="sh-lvl-col">{blocks.slice(split).map((b) => b.block)}</div>
+              )}
+            </div>
+          );
+        })()}
       </EdSection>
     </>
   );
