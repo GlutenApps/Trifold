@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import {
   idleRun,
-  moveCounter,
-  nextCounterOrder,
+  moveOrdered,
+  nextListOrder,
   pauseRun,
   remainingMs,
   settleRun,
-  sortCounters,
   startRun,
   type TimerRun,
 } from '@trifold/rules';
 import { CAMPAIGN_SCHEMA_VERSION, errorMessage, nowIso, type CampaignTimer } from '@trifold/schema';
+import { bundleList, openCampaignId as campaignId } from './bundleList';
 import { useCampaignStore } from './campaignStore';
 import { useMusicStore } from './musicStore';
 import { useShellStore } from './shellStore';
@@ -31,11 +31,12 @@ export interface TimerFields {
   chime: boolean;
 }
 
-const NONE: readonly CampaignTimer[] = [];
+/** The bundle's timers: `put` replaces them, if the same campaign is still open. */
+const { useList, list, put } = bundleList('timers');
 
 /** The open campaign's timers, in list order. */
 export function useTimers(): readonly CampaignTimer[] {
-  return useCampaignStore((s) => s.current?.timers ?? NONE);
+  return useList();
 }
 
 /** The clock, re-read every `everyMs` while `active`: what a countdown redraws from. */
@@ -48,21 +49,6 @@ export function useNow(active: boolean, everyMs = 250): number {
     return () => window.clearInterval(timer);
   }, [active, everyMs]);
   return active ? now : Date.now();
-}
-
-function list(): readonly CampaignTimer[] {
-  return useCampaignStore.getState().current?.timers ?? NONE;
-}
-
-function campaignId(): string | null {
-  return useCampaignStore.getState().current?.campaign.id ?? null;
-}
-
-/** Replaces the bundle's timers, if the same campaign is still open. */
-function put(owner: string, timers: readonly CampaignTimer[]): void {
-  const current = useCampaignStore.getState().current;
-  if (!current || current.campaign.id !== owner) return;
-  useCampaignStore.setState({ current: { ...current, timers: sortCounters(timers) } });
 }
 
 interface TimersState {
@@ -208,7 +194,7 @@ export const useTimersStore = create<TimersState>((set, get) => {
           name: fields.name,
           durationSec: fields.durationSec,
           chime: fields.chime,
-          order: nextCounterOrder(list()),
+          order: nextListOrder(list()),
           createdAt: at,
           updatedAt: at,
         });
@@ -252,7 +238,7 @@ export const useTimersStore = create<TimersState>((set, get) => {
     async move(id, index) {
       const owner = campaignId();
       if (!owner) return;
-      const changed = moveCounter(list(), id, index);
+      const changed = moveOrdered(list(), id, index);
       if (!changed.length) return;
       const byId = new Map(changed.map((t) => [t.id, t]));
       put(

@@ -5,6 +5,7 @@ import {
   formatClock,
   formatDurationLabel,
   remainingMs,
+  timerMainAction,
 } from '@trifold/rules';
 import type { CampaignCounter, CampaignTimer, MinorKind, TrayItem } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -40,15 +41,10 @@ export function TimerTraySection({ timer }: { timer: CampaignTimer }) {
   const current = run ?? runOf(timer);
   const now = useNow(current.status === 'running');
   const { name } = timer;
-  const done = current.status === 'done';
-  const main =
-    current.status === 'running'
-      ? { label: 'Pause', icon: 'pause' as const, act: () => pause(timer.id) }
-      : current.status === 'paused'
-        ? { label: 'Resume', icon: 'play' as const, act: () => start(timer.id) }
-        : done
-          ? { label: 'Start again', icon: 'play' as const, act: () => start(timer.id) }
-          : { label: 'Start', icon: 'play' as const, act: () => start(timer.id) };
+  const action = timerMainAction(current.status);
+  const main = action.pauses
+    ? { label: action.label, icon: 'pause' as const, act: () => pause(timer.id) }
+    : { label: action.label, icon: 'play' as const, act: () => start(timer.id) };
   return (
     <div
       className={`strip-sec tray-item status-${current.status}`}

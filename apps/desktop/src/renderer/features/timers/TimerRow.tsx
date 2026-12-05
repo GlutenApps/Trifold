@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { formatClock, formatDurationLabel, remainingMs, type TimerRun } from '@trifold/rules';
+import {
+  formatClock,
+  formatDurationLabel,
+  remainingMs,
+  timerMainAction,
+  type TimerRun,
+} from '@trifold/rules';
 import type { CampaignTimer } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
@@ -49,14 +55,10 @@ export function TimerRow({
   const done = run.status === 'done';
   const onTv = !!timer.showOnTv;
 
-  const main =
-    run.status === 'running'
-      ? { label: 'Pause', icon: 'pause' as const, run: onPause }
-      : run.status === 'paused'
-        ? { label: 'Resume', icon: 'play' as const, run: onStart }
-        : done
-          ? { label: 'Start again', icon: 'play' as const, run: onStart }
-          : { label: 'Start', icon: 'play' as const, run: onStart };
+  const action = timerMainAction(run.status);
+  const main = action.pauses
+    ? { label: action.label, icon: 'pause' as const, run: onPause }
+    : { label: action.label, icon: 'play' as const, run: onStart };
 
   const tvTitle = onTv
     ? 'Take off the TV'

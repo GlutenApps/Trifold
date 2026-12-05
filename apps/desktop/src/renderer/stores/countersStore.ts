@@ -5,7 +5,6 @@ import {
   moveCounter,
   nextCounterOrder,
   setCounterValue,
-  sortCounters,
   type CounterChange,
   type CounterFields,
 } from '@trifold/rules';
@@ -15,7 +14,7 @@ import {
   nowIso,
   type CampaignCounter,
 } from '@trifold/schema';
-import { useCampaignStore } from './campaignStore';
+import { bundleList, openCampaignId as campaignId } from './bundleList';
 import { cancelSave, flushSave, scheduleSave } from './pendingSaves';
 import { useShellStore } from './shellStore';
 
@@ -32,26 +31,12 @@ const VALUE_SAVE_MS = 300;
 
 const counterSlot = (id: string) => `counter:${id}`;
 
-const NONE: readonly CampaignCounter[] = [];
+/** The bundle's counters: `put` replaces them, if the same campaign is still open. */
+const { useList, list, put } = bundleList('counters');
 
 /** The open campaign's counters, in list order. */
 export function useCounters(): readonly CampaignCounter[] {
-  return useCampaignStore((s) => s.current?.counters ?? NONE);
-}
-
-function list(): readonly CampaignCounter[] {
-  return useCampaignStore.getState().current?.counters ?? NONE;
-}
-
-/** Replaces the bundle's counters, if the same campaign is still open. */
-function put(campaignId: string, counters: readonly CampaignCounter[]): void {
-  const current = useCampaignStore.getState().current;
-  if (!current || current.campaign.id !== campaignId) return;
-  useCampaignStore.setState({ current: { ...current, counters: sortCounters(counters) } });
-}
-
-function campaignId(): string | null {
-  return useCampaignStore.getState().current?.campaign.id ?? null;
+  return useList();
 }
 
 interface CountersState {

@@ -63,6 +63,7 @@ import { hk } from '../../platform';
 import { MapPop } from './MapPop';
 import { creatureGroupNames, isHorde, withParty } from '../encounters/build';
 import { TokenDisc } from './TokenDisc';
+import { DEFAULT_MASK, maskedLabelFor, newToken } from './tokenBuild';
 import {
   combatantCandidates,
   sceneInPlay,
@@ -442,19 +443,14 @@ export function MapEditor({
     };
   };
 
-  const pcToken = (pc: PCCard, at: Point): Token => ({
-    id: ulid(),
-    kind: 'pc',
-    ref: { kind: 'pc', pcId: pc.id, name: pc.name },
-    label: pc.name,
-    x: at.x,
-    y: at.y,
-    footprint: 1,
-    role: 'ally',
-    hidden: false,
-    nameMasked: false,
-    dead: false,
-  });
+  const pcToken = (pc: PCCard, at: Point): Token =>
+    newToken({
+      kind: 'pc',
+      ref: { kind: 'pc', pcId: pc.id, name: pc.name },
+      label: pc.name,
+      at,
+      role: 'ally',
+    });
 
   /**
    * A campaign NPC's token (DESIGN.md §6.5): tied to the NPC by identity like an encounter's NPC
@@ -462,21 +458,18 @@ export function MapEditor({
    */
   const npcToken = (p: Extract<Pending, { kind: 'npc' }>, at: Point): Token => {
     const glyph = glyphFor({ name: p.npc.name, ...(p.type ? { type: p.type } : {}) }, 'creature');
-    return {
-      id: ulid(),
+    return newToken({
       kind: 'creature',
       ref: { kind: 'npc', npcId: p.npc.id, name: p.npc.name },
       label: p.npc.name,
-      maskedLabel: p.type ? capitalize(p.type) : 'Creature',
-      x: at.x,
-      y: at.y,
+      maskedLabel: maskedLabelFor(p.type),
+      at,
       footprint: footprintForSize(p.size),
       role: 'neutral',
-      hidden: false,
       nameMasked: true,
       dead: !p.npc.isAlive,
-      ...(glyph ? { glyph } : {}),
-    };
+      glyph,
+    });
   };
 
   /** Starts placing an NPC once its stat block's size and type are known. */
@@ -532,22 +525,15 @@ export function MapEditor({
         : null;
     const token: Token =
       pending.kind === 'marker'
-        ? {
-            id: ulid(),
+        ? newToken({
             kind: 'marker',
             ref: { kind: 'custom', name: 'Marker' },
             label: 'Marker',
-            x: cell.x,
-            y: cell.y,
-            footprint: 1,
+            at: cell,
             role: 'neutral',
-            hidden: false,
-            nameMasked: false,
-            dead: false,
-            ...(markerGlyph ? { glyph: markerGlyph } : {}),
-          }
-        : {
-            id: ulid(),
+            glyph: markerGlyph,
+          })
+        : newToken({
             kind: 'creature',
             ref: {
               kind: 'record',
@@ -564,16 +550,13 @@ export function MapEditor({
               pending.row.displayName,
               scene.tokens.map((t) => t.label),
             ),
-            maskedLabel: pending.row.type ? capitalize(pending.row.type) : 'Creature',
-            x: cell.x,
-            y: cell.y,
+            maskedLabel: maskedLabelFor(pending.row.type),
+            at: cell,
             footprint: footprintForSize(pending.row.size),
             role: 'enemy',
-            hidden: false,
             nameMasked: true,
-            dead: false,
-            ...(creatureGlyph ? { glyph: creatureGlyph } : {}),
-          };
+            glyph: creatureGlyph,
+          });
     patch({ tokens: [...scene.tokens, token] });
     selectToken(token.id);
   };
@@ -1097,22 +1080,19 @@ export function MapEditor({
       const tokenIds = names.map((label, i) => {
         const kept = had[i];
         if (kept && onMap.has(kept)) return kept;
-        const token: Token = {
-          id: ulid(),
+        const token = newToken({
           kind: 'creature',
           ref: template.ref,
           label,
           // A horde is one token, at least two squares across, named as a horde (ADR 0047).
-          maskedLabel: `${type ? capitalize(type) : 'Creature'}${horde ? ' horde' : ''}`,
-          x: 0,
-          y: 0,
+          maskedLabel: `${maskedLabelFor(type)}${horde ? ' horde' : ''}`,
+          at: { x: 0, y: 0 },
           footprint: horde && footprintForSize(size) < 2 ? 2 : footprintForSize(size),
           role: template.role,
           hidden: true,
           nameMasked: true,
-          dead: false,
-          ...(glyph ? { glyph } : {}),
-        };
+          glyph,
+        });
         added.push(token);
         return token.id;
       });
@@ -2302,7 +2282,7 @@ export function MapEditor({
                   aria-pressed={areaTool.kind === k}
                   onClick={() => pickArea({ kind: k, sizeFt: AREA_DEFAULT_FT[k] })}
                 >
-                  {k[0]!.toUpperCase() + k.slice(1)}
+                  {capitalize(k)}
                 </button>
               ))}
             </span>
@@ -2530,8 +2510,8 @@ export function MapEditor({
                   aria-pressed={selectedToken.nameMasked}
                   title={
                     selectedToken.nameMasked
-                      ? `Players see "${selectedToken.maskedLabel ?? 'Creature'}". Reveal "${selectedToken.label}"`
-                      : `Players see "${selectedToken.label}". Mask it as "${selectedToken.maskedLabel ?? 'Creature'}"`
+                      ? `Players see "${selectedToken.maskedLabel ?? DEFAULT_MASK}". Reveal "${selectedToken.label}"`
+                      : `Players see "${selectedToken.label}". Mask it as "${selectedToken.maskedLabel ?? DEFAULT_MASK}"`
                   }
                   onClick={() =>
                     patchToken(selectedToken.id, { nameMasked: !selectedToken.nameMasked })

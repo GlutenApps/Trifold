@@ -15,6 +15,7 @@ export * from './tree';
 export * from './noteSearch';
 export * from './nameSearch';
 export * from './quickNotes';
+export * from './listOrder';
 export * from './counters';
 export * from './timers';
 export * from './sourceOrder';

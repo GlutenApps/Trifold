@@ -97,6 +97,10 @@ export const useTableStore = create<TableState>((set) => {
 });
 
 /** Whether the server is serving the open campaign. */
+/** The device that holds a PC or NPC, if any does. */
+export const holderOf = (status: TableStatus | null, kind: 'pc' | 'npc', id: string) =>
+  status?.devices.find((d) => d.claims.some((c) => c.kind === kind && c.id === id));
+
 export const tableOn = (status: TableStatus | null, campaignId: string | undefined): boolean =>
   status?.state === 'on' && !!campaignId && status.campaignId === campaignId;
 

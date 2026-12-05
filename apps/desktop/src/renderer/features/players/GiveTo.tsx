@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useCampaignStore } from '../../stores/campaignStore';
-import { tableOn, useTableStore } from '../../stores/tableStore';
+import { holderOf, tableOn, useTableStore } from '../../stores/tableStore';
 import { MapPop } from '../presenter/MapPop';
 import { Icon } from '../shell/icons';
 
@@ -27,7 +27,7 @@ export function GiveTo({
   const campaignId = useCampaignStore((s) => s.current?.campaign.id);
   const devices = tableOn(status, campaignId) ? status!.devices.filter((d) => d.online) : [];
   if (!id || !devices.length) return null;
-  const holder = status!.devices.find((d) => d.claims.some((c) => c.kind === kind && c.id === id));
+  const holder = holderOf(status, kind, id);
   const label = `Give ${name} to a player`;
   return (
     <MapPop

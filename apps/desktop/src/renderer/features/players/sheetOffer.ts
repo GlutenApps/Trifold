@@ -4,6 +4,7 @@ import {
   autoApprove,
   characterContentOf,
   checkSheet,
+  combatantFor,
   type Finding,
   type SheetOfferStatus,
 } from '@trifold/rules';
@@ -140,9 +141,7 @@ export async function applyTableSheet(event: TableSheetEvent): Promise<void> {
   const next = withSheetOffer(pc, event.offer);
   void campaign.savePc(next);
   const combat = useCombatStore.getState();
-  const fighter = combat.state?.combatants.find(
-    (c) => c.ref.kind === 'pc' && c.ref.pcId === event.pcId,
-  );
+  const fighter = combatantFor(combat.state?.combatants ?? [], 'pc', event.pcId);
   if (!fighter) return;
   const status = event.offer.status;
   combat.fromDevice(event.deviceLabel, () => {

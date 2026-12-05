@@ -13,7 +13,14 @@ import { placeItem } from '@trifold/rules';
 import { useTreeDnd } from '../../treeDnd';
 import { createScene } from './createScene';
 import { SceneEditor } from './SceneEditor';
-import { firstChildOf, flattenTree, matchesQuery, parentOf, siblingAt } from './sceneTree';
+import {
+  firstChildOf,
+  flattenTree,
+  matchesQuery,
+  parentOf,
+  sceneKindIcon,
+  siblingAt,
+} from './sceneTree';
 
 /**
  * The Scenes dock tool (ADR 0004, amended by ADR 0008): the list. It is the only place scenes
@@ -126,17 +133,6 @@ export function ScenesTool() {
 
   if (!current) return <p className="muted">Open a campaign first.</p>;
 
-  const kindIcon = (scene: Scene) =>
-    scene.kind === 'folder'
-      ? 'folder'
-      : scene.kind === 'image'
-        ? 'image'
-        : scene.kind === 'map'
-          ? 'map'
-          : scene.kind === 'blankGrid'
-            ? 'grid'
-            : 'card';
-
   const hoverRow = (scene: Scene, el: HTMLElement | null) => {
     setHover(scene.id);
     if (!el || scene.kind === 'folder') {
@@ -240,7 +236,7 @@ export function ScenesTool() {
               {...dnd.rowProps(scene)}
             >
               <span className="scene-title">
-                <Icon name={kindIcon(scene)} size={14} />
+                <Icon name={sceneKindIcon(scene)} size={14} />
                 <span className="scene-name">{scene.title}</span>
               </span>
               {isLive && <span className="badge live">live</span>}

@@ -6,7 +6,14 @@ import {
   type TableToken,
   type TokenStyle,
 } from '@trifold/api';
-import { activeFog, isClaimable, mapImageKey, upNextIndex, type Role } from '@trifold/rules';
+import {
+  activeFog,
+  combatantFor,
+  isClaimable,
+  mapImageKey,
+  upNextIndex,
+  type Role,
+} from '@trifold/rules';
 import type {
   CampaignSettings,
   CombatState,
@@ -168,12 +175,7 @@ export function tableScene(input: SnapshotInput): TableSnapshot['scene'] {
 export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
   const scene = tableScene(input);
   const combatants = input.combat?.combatants ?? [];
-  const fighterFor = (kind: 'pc' | 'npc', id: string) =>
-    combatants.find((c) =>
-      kind === 'pc'
-        ? c.ref.kind === 'pc' && c.ref.pcId === id
-        : c.ref.kind === 'npc' && c.ref.npcId === id,
-    );
+  const fighterFor = (kind: 'pc' | 'npc', id: string) => combatantFor(combatants, kind, id);
   const rolesFor = (id: string): Role[] => [
     ...(input.liveScene?.tokens ?? [])
       .filter((t) => t.ref.kind === 'npc' && t.ref.npcId === id)

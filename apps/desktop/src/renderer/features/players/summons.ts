@@ -1,6 +1,12 @@
-import { ulid } from 'ulid';
 import type { TableSummonEvent } from '@trifold/api';
-import { carriedOut, activeFog, freeCellsNear, summonExpired, summonLabels } from '@trifold/rules';
+import {
+  carriedOut,
+  activeFog,
+  combatantFor,
+  freeCellsNear,
+  summonExpired,
+  summonLabels,
+} from '@trifold/rules';
 import type { Combatant, Scene, Token } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
@@ -8,6 +14,7 @@ import { useIconStore } from '../../stores/iconStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { useSceneStore } from '../../stores/sceneStore';
 import { DEFAULT_GRID, footprintForSize, mapSize } from '../presenter/mapMath';
+import { newToken } from '../presenter/tokenBuild';
 
 /**
  * Player summoning on the console (ADR 0043). Main has checked the request; here a summon
@@ -104,11 +111,9 @@ export async function spawnSummons(
   );
   const combat = useCombatStore.getState();
   const fight = combat.state;
-  const ownerFighter = fight?.combatants.find((c) =>
-    event.ownerKind === 'pc'
-      ? c.ref.kind === 'pc' && c.ref.pcId === event.ownerId
-      : c.ref.kind === 'npc' && c.ref.npcId === event.ownerId,
-  );
+  const ownerFighter = fight
+    ? combatantFor(fight.combatants, event.ownerKind, event.ownerId)
+    : undefined;
   // The creature as it is now, in case it was edited since it went on the list.
   const fresh = await window.trifold.compendium.get(option.ref.recordId).catch(() => null);
   const stats =
@@ -123,18 +128,15 @@ export async function spawnSummons(
     );
   const hp = stats.hp ?? 1;
   const tokens: Token[] = cells.map((cell, i) => ({
-    id: ulid(),
-    kind: 'creature',
-    ref: { kind: 'record', ref: option.ref, name: option.name },
-    label: labels[i]!,
-    x: cell.x,
-    y: cell.y,
-    footprint: footprint as Token['footprint'],
-    role: 'ally',
-    hidden: false,
-    nameMasked: false,
-    dead: false,
-    ...(glyph ? { glyph } : {}),
+    ...newToken({
+      kind: 'creature',
+      ref: { kind: 'record', ref: option.ref, name: option.name },
+      label: labels[i]!,
+      at: cell,
+      footprint: footprint as Token['footprint'],
+      role: 'ally',
+      glyph,
+    }),
     summon: {
       ownerKind: event.ownerKind,
       ownerId: event.ownerId,
