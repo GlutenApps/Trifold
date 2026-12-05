@@ -658,7 +658,7 @@ describe('changing spells and equipment in their tabs (ADR 0082)', () => {
 });
 
 describe('spells at the table (docs/CHARACTER-SHEET.md, items 13 to 15)', () => {
-  const spellRecord = (name: string, level: number, duration: string, ritual = false) =>
+  const spellRecord = (name: string, level: number, duration: string, ritual = false, text = '') =>
     ({
       kind: 'spell',
       key: name.toLowerCase(),
@@ -673,14 +673,20 @@ describe('spells at the table (docs/CHARACTER-SHEET.md, items 13 to 15)', () => 
         components: 'V, S',
         duration,
         classes: [],
-        text: '',
+        text,
         rolls: [],
         modifiers: [],
         extra: {},
       },
     }) as unknown as CompendiumRecord;
   const records: Record<string, CompendiumRecord> = {
-    bless: spellRecord('Bless', 1, 'Concentration, up to 1 minute'),
+    bless: spellRecord(
+      'Bless',
+      1,
+      'Concentration, up to 1 minute',
+      false,
+      'Using a Higher-Level Spell Slot. You can target one additional creature for each spell slot level above 1.',
+    ),
     guidance: spellRecord('Guidance', 0, 'Concentration, up to 1 minute'),
     'detect magic': spellRecord('Detect Magic', 1, 'Concentration, up to 10 minutes', true),
   };
@@ -726,11 +732,11 @@ describe('spells at the table (docs/CHARACTER-SHEET.md, items 13 to 15)', () => 
     render(<AtTheTable seen={seen} start={linked} />);
     // One row per spell: no upcast menu on the row.
     expect(screen.queryByRole('button', { name: /with a higher slot/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Detect Magic' }));
-    const at = within(screen.getByRole('group', { name: 'Cast Detect Magic at' }));
+    await user.click(screen.getByRole('button', { name: 'Bless' }));
+    const at = within(screen.getByRole('group', { name: 'Cast Bless at' }));
+    await waitFor(() => expect(at.getByText('2 left')).toBeInTheDocument());
     expect(at.getByText('3 left')).toBeInTheDocument();
-    expect(at.getByText('2 left')).toBeInTheDocument();
-    await user.click(at.getByRole('button', { name: 'Cast Detect Magic at level 2' }));
+    await user.click(at.getByRole('button', { name: 'Cast Bless at level 2' }));
     await waitFor(() => expect(seen.mock.lastCall![0].slotsUsed).toEqual([1, 1]));
     expect(screen.getByTestId('sheet-last-roll')).toHaveTextContent(
       'cast with a level 2 slot (upcast), 1 left',
@@ -741,6 +747,23 @@ describe('spells at the table (docs/CHARACTER-SHEET.md, items 13 to 15)', () => 
     expect(aid.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
       'Cast Aid at level 2',
     ]);
+  });
+
+  it('shows one Cast at line for a spell a higher slot does nothing more for', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<AtTheTable start={linked} />);
+    await user.click(screen.getByRole('button', { name: 'Detect Magic' }));
+    const at = within(screen.getByRole('group', { name: 'Cast Detect Magic at' }));
+    await waitFor(() => expect(at.queryByText('Level 2')).toBeNull());
+    expect(at.getByText('Level 1')).toBeInTheDocument();
+    expect(at.getByText('A higher slot does nothing more for this spell.')).toBeInTheDocument();
+    // Its own level spent: the line is the lowest slot left, the one the row's Cast uses.
+    unmount();
+    render(<AtTheTable start={{ ...linked, sheet: { ...linked.sheet!, slotsUsed: [4] } }} />);
+    await user.click(screen.getByRole('button', { name: 'Detect Magic' }));
+    const spent = within(await screen.findByRole('group', { name: 'Cast Detect Magic at' }));
+    await waitFor(() => expect(spent.getByText('Level 2')).toBeInTheDocument());
+    expect(spent.queryByText('Level 1')).toBeNull();
   });
 
   it('gives each level its own dice in Cast at, with the caster’s modifier for SPELL', async () => {

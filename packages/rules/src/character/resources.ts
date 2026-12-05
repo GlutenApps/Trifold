@@ -166,6 +166,26 @@ export function spellRollsFor<R extends { level?: number | undefined }>(
   return rolls.filter((r) => r.level === undefined || (r.level >= spellLevel && r.level <= top));
 }
 
+/** A higher-level section, or a sentence that names casting with a higher slot. */
+const HIGHER_SLOT =
+  /\bat higher levels\b|\bhigher-level spell slot\b|\bspell slot of \w+ level or higher\b|\bslot levels? above\b/i;
+
+/**
+ * Whether casting a spell with a higher slot does more than with its own: its rolls change by
+ * slot, or its text says what a higher slot does (the SRDs' "Using a Higher-Level Spell Slot",
+ * compendium XML's "At Higher Levels"). A cantrip has no slot. Cast at shows a line for each
+ * higher slot only for a spell that does (ADR 0089).
+ */
+export function spellUpcasts(spell: {
+  level: number;
+  text: string;
+  rolls: readonly { level?: number | undefined }[];
+}): boolean {
+  if (spell.level === 0) return false;
+  if (spell.rolls.some((r) => r.level !== undefined && r.level > spell.level)) return true;
+  return HIGHER_SLOT.test(spell.text);
+}
+
 /**
  * Casting a spell (docs/CHARACTER-SHEET.md, items 13 and 14): a cantrip spends nothing, any
  * other spell a slot of `slotLevel` (its own level or higher, to upcast). A concentration spell

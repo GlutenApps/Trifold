@@ -24,6 +24,7 @@ import {
   type NormalizeContext,
 } from './context';
 import { children, collectExtra, text, textBlocks, type XmlNode } from '../xml/tree';
+import { levelSpellRolls } from './spellRollLevels';
 
 /**
  * Normalizers for the non-monster kinds (DATA-FORMATS.md §2.7, §2.8 and §2.11 to §2.13): spell,
@@ -75,7 +76,7 @@ export function normalizeSpell(node: XmlNode, ctx: NormalizeContext): SpellRecor
       duration: text(node, 'duration') ?? '',
       classes: parseCommaList(text(node, 'classes')),
       text: body.text,
-      rolls: readRolls(node),
+      rolls: levelSpellRolls(level, readRolls(node), body.text),
       modifiers: readModifiers(node, ctx),
       ...(special ? { special } : {}),
       extra: collectExtra(node, SPELL_KNOWN),

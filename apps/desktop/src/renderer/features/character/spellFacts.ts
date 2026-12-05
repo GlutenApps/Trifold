@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { spellUpcasts } from '@trifold/rules';
 import type { Roll, SheetRef, SheetSpell } from '@trifold/schema';
 
 /**
@@ -17,6 +18,8 @@ export interface SpellFacts {
   range: string;
   /** Its rolls by level, as the record has them; the sheet picks the ones it can cast. */
   rolls: Roll[];
+  /** Whether a higher slot does more (`spellUpcasts`): Cast at shows only one line when not. */
+  upcasts: boolean;
 }
 
 /**
@@ -51,6 +54,7 @@ export function spellFacts(ref: SheetRef): Promise<SpellFacts | null> {
           ...castingTime(d.time),
           range: d.range.trim(),
           rolls: d.rolls,
+          upcasts: spellUpcasts(d),
         };
       })
       .catch(() => null);
