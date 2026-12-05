@@ -343,8 +343,9 @@ function LevelUpBody({
           aria-label="Level up in"
           value={target}
           onChange={(e) => {
-            // Another class: its own subclass, choices, improvement and spells.
+            // Another class: its own subclass, choices, improvement, spells and hit die.
             setInto(e.target.value);
+            setRolled(null);
             setSubclassKey('');
             setPicks({});
             setSpellKeys([]);

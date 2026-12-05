@@ -252,6 +252,51 @@ describe('Level up (docs/BUILDER.md)', () => {
     expect(out.sheet.slots).toEqual([4, 2]);
     expect(out.sheet.spells.map((s) => [s.name, s.prepared])).toEqual([['Web', true]]);
   });
+
+  it('leaves slots the rules do not give alone: typed by hand or read from a PDF', () => {
+    const out = levelUpSheet({
+      sheet: Sheet.parse({ ...sheet(3), slots: [2] }),
+      build,
+      cls: fighter,
+      hitPoints: 8,
+    });
+    expect(out.sheet.classes[0]).toMatchObject({ level: 4 });
+    expect(out.sheet.slots).toEqual([2]);
+  });
+
+  it('gives a casting subclass its own slots when the class has none', () => {
+    const casting = { ...champion, slots: (level: number) => (level >= 4 ? [3] : [2]) };
+    const out = levelUpSheet({
+      sheet: Sheet.parse({
+        ...sheet(3),
+        classes: [{ name: 'Fighter', subclass: 'Champion', level: 3 }],
+        slots: [2],
+      }),
+      build,
+      cls: fighter,
+      hitPoints: 8,
+      subclass: { option: casting, ref: { kind: 'class', key: 'champion', name: 'Champion' } },
+    });
+    expect(out.sheet.slots).toEqual([3]);
+  });
+
+  it('keeps the sheet’s slots when one of several classes has no definition', () => {
+    const out = levelUpSheet({
+      sheet: Sheet.parse({
+        ...sheet(3),
+        classes: [
+          { name: 'Fighter', subclass: '', level: 3 },
+          { name: 'Lamplighter', subclass: '', level: 2 },
+        ],
+        slots: [3],
+      }),
+      build,
+      cls: fighter,
+      hitPoints: 8,
+      definitions: { classes: [fighter] },
+    });
+    expect(out.sheet.slots).toEqual([3]);
+  });
 });
 
 describe('Level up for every character (ADR 0085 §4)', () => {
