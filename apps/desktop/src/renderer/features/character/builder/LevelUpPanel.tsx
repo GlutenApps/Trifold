@@ -9,6 +9,8 @@ import {
   featIncrease,
   findClass,
   findSubclass,
+  featureIsNew,
+  featuresBelow,
   fixedHitPointsPerLevel,
   improvedAbilities,
   levelUpBlocked,
@@ -307,14 +309,21 @@ function LevelUpBody({
       !known.has(s.key) &&
       (s.data.level === 0 ? more.cantrips > 0 : more.prepared > 0 && s.data.level <= top),
   );
-  // Features already on the sheet (one imported from a PDF may list them) are not added again.
-  const onSheet = new Set(sheet.features.map((f) => normalizeKey(f.name)));
+  // The same test Level up applies (`featureIsNew`): a feature the sheet lists is not added
+  // again, unless the class gives the name once more at this level with other text.
   const newFeatures = [
     ...option
       .features(level)
-      .filter((f) => !/^(ability score improvement|.* subclass(es)?)$/i.test(f.name)),
-    ...(subclass ? subclass.option.features(level) : []),
-  ].filter((f) => !onSheet.has(normalizeKey(f.name)));
+      .filter((f) => !/^(ability score improvement|.* subclass(es)?)$/i.test(f.name))
+      .filter((f) => featureIsNew(sheet.features, f, featuresBelow(option.features, level))),
+    ...(subclass
+      ? subclass.option
+          .features(level)
+          .filter((f) =>
+            featureIsNew(sheet.features, f, featuresBelow(subclass.option.features, level)),
+          )
+      : []),
+  ];
   const book = bookOf(option);
 
   const ready =

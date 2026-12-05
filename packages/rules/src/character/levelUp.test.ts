@@ -335,6 +335,44 @@ describe('Level up for every character (ADR 0085 §4)', () => {
     expect(out.build).toMatchObject({ asImported: { level: 1 }, hitPoints: [8] });
   });
 
+  it('adds a feature the class gives again at a later level with other text', () => {
+    const twice: ClassOption = {
+      ...fighter,
+      features: (level) =>
+        ({
+          2: [{ name: 'Action Surge', text: 'Take one additional action.' }],
+          5: [{ name: 'Action Surge (two uses)', text: 'You can use it twice.' }],
+          6: [{ name: 'Action Surge', text: 'Take one additional action.' }],
+        })[level] ?? [],
+    };
+    const at = (level: number, features: unknown[]) =>
+      levelUpSheet({
+        sheet: Sheet.parse({ ...sheet(level), features }),
+        build: { ...build, hitPoints: Array.from({ length: level - 1 }, () => 6) },
+        cls: twice,
+        hitPoints: 6,
+      }).sheet.features.map((f) => `${f.name} | ${f.from}`);
+    const first = {
+      id: 'a',
+      name: 'Action Surge',
+      from: 'Fighter 2',
+      text: 'Take one  additional action.',
+    };
+    // The second Action Surge is its own row, beside the first.
+    expect(at(4, [first])).toEqual([
+      'Action Surge | Fighter 2',
+      'Action Surge (two uses) | Fighter 5',
+    ]);
+    // The same text again adds nothing, and nor does a level whose row is already there.
+    const second = { id: 'b', name: 'Action Surge (two uses)', from: '', text: 'Twice.' };
+    expect(at(5, [first, second])).toHaveLength(2);
+    expect(at(4, [first, second])).toHaveLength(2);
+    // A sheet from a PDF, with its own wording and nothing given before: not added twice.
+    expect(
+      at(1, [{ id: 'p', name: 'Action Surge', from: 'Fighter 2', text: 'Mine.' }]),
+    ).toHaveLength(1);
+  });
+
   it('adds the option picked for a choice feature, and sets limited uses from the book', () => {
     const counted: ClassOption = {
       ...fighter,
