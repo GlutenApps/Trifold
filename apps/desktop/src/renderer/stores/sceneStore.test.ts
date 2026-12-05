@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignBundle } from '@trifold/api';
 import type { Scene } from '@trifold/schema';
 import { useCampaignStore } from './campaignStore';
-import { discardPendingSaves } from './pendingSaves';
+import { discardPendingSaves, flushPendingSaves, hasPendingSave, sceneSlot } from './pendingSaves';
 import { useSceneStore } from './sceneStore';
 
 /** The scene draft and the saved copy flowing back into it. */
@@ -46,5 +46,42 @@ describe('scene draft', () => {
     const current = useCampaignStore.getState().current!;
     useCampaignStore.setState({ current: { ...current, scenes: [saved] } });
     expect(useSceneStore.getState().draft?.title).toBe('Renamed elsewhere');
+  });
+
+  it('gives each scene its own waiting save, so an edit to another does not drop this one’s', async () => {
+    const other = scene('2026-11-15T01:00:00.000Z', { id: 's2', title: 'Crypt' });
+    const current = useCampaignStore.getState().current!;
+    useCampaignStore.setState({ current: { ...current, scenes: [...current.scenes, other] } });
+    vi.mocked(window.trifold.scenes.save).mockClear();
+    useSceneStore.getState().setDraft(scene('2026-11-15T01:00:00.000Z', { title: 'New bridge' }));
+    useSceneStore.getState().select('s2');
+    useSceneStore.getState().setDraft({ ...other, title: 'Deep crypt' });
+    expect(hasPendingSave(sceneSlot('s1'))).toBe(true);
+    await flushPendingSaves();
+    const titles = vi.mocked(window.trifold.scenes.save).mock.calls.map((c) => c[0].title);
+    expect(titles.sort()).toEqual(['Deep crypt', 'New bridge']);
+  });
+
+  it('drops a scene’s waiting save when the scene is deleted, so it is not written back', async () => {
+    vi.mocked(window.trifold.scenes.save).mockClear();
+    useSceneStore.getState().setDraft(scene('2026-11-15T01:00:00.000Z', { title: 'New bridge' }));
+    await useCampaignStore.getState().removeScene('s1');
+    await flushPendingSaves();
+    expect(window.trifold.scenes.save).not.toHaveBeenCalled();
+    expect(useCampaignStore.getState().current!.scenes).toEqual([]);
+  });
+
+  it('starts a second patch to a scene that is not open from the first', () => {
+    useSceneStore.setState({ selectedId: null, draft: null });
+    const tokens = (ids: string[]) => ids.map((id) => ({ id, dead: false }) as never);
+    const current = useCampaignStore.getState().current!;
+    useCampaignStore.setState({
+      current: { ...current, scenes: [{ ...current.scenes[0]!, tokens: tokens(['a', 'b']) }] },
+    });
+    // Two creatures drop in the same moment: each patch marks one token.
+    useSceneStore.getState().patchTokenAnywhere('a', { dead: true });
+    useSceneStore.getState().patchTokenAnywhere('b', { dead: true });
+    const shown = useCampaignStore.getState().current!.scenes[0]!;
+    expect(shown.tokens.map((t) => t.dead)).toEqual([true, true]);
   });
 });

@@ -76,6 +76,8 @@ const request = {
   persistent: false,
 };
 
+/** The scene as the campaign holds it, which is what the map and the phones show. */
+const shownScene = () => useCampaignStore.getState().current!.scenes.find((x) => x.id === 's1')!;
 const lastSavedScene = () =>
   (window.trifold.scenes.save as unknown as { mock: { calls: unknown[][] } }).mock.calls.at(
     -1,
@@ -182,7 +184,7 @@ describe('summons leaving play', () => {
     );
   });
 
-  it('runs upkeep: rounds run out, concentration breaks, and the fight end takes non-staying summons', () => {
+  it('runs upkeep: rounds run out, concentration breaks, and the fight end takes non-staying summons', async () => {
     const owner = Combatant.parse({
       id: 'k',
       name: 'Brannoc Hale',
@@ -212,10 +214,10 @@ describe('summons leaving play', () => {
     useCombatStore.setState({ state: fight(3, true) });
     expect(lastSavedScene()!.tokens.map((t) => t.id)).not.toContain('tw');
 
+    // The scene's next write waits for the last; the campaign shows the change at once.
     useCombatStore.setState({ state: fight(3, false) });
-    expect(lastSavedScene()!.tokens.find((t) => t.id === 'to')!.summon!.concentrationLost).toBe(
-      true,
-    );
+    expect(shownScene().tokens.map((t) => t.id)).not.toContain('tw');
+    expect(shownScene().tokens.find((t) => t.id === 'to')!.summon!.concentrationLost).toBe(true);
 
     useCombatStore.setState({
       state: null,
@@ -224,9 +226,54 @@ describe('summons leaving play', () => {
         result: { endedAt: T, rounds: 3, xpEarned: 0, casualties: [], log: [] },
       },
     });
-    const left = lastSavedScene()!.tokens.map((t) => t.id);
-    expect(left).toContain('tf');
-    expect(left).not.toContain('to');
+    expect(shownScene().tokens.map((t) => t.id)).toEqual(['tb', 'tf']);
+    await vi.waitFor(() => expect(lastSavedScene()!.tokens.map((t) => t.id)).toEqual(['tb', 'tf']));
+    off();
+  });
+
+  it('keeps a staying companion’s HP and conditions when the fight ends as the tracker ends it', async () => {
+    const familiar = { ...owlToken({ persistent: true }), id: 'tf', label: 'Familiar' };
+    const wisp = { ...owlToken(), id: 'tw', label: 'Wisp' };
+    setUp([brannoc, familiar, wisp]);
+    const fighting = (tokenId: string, id: string, current: number) =>
+      Combatant.parse({
+        id,
+        name: id,
+        maskedName: id,
+        ref: { kind: 'custom', name: id },
+        role: 'ally',
+        tokenId,
+        hp: { current, max: 9, temp: 0 },
+        conditions: [{ id: 'c1', name: 'Poisoned' }],
+      });
+    useCombatStore.setState({
+      encounterId: 'e',
+      state: {
+        round: 2,
+        turnIndex: 0,
+        combatants: [fighting('tf', 'kf', 4), fighting('tw', 'kw', 2)],
+        log: [],
+        startedAt: T,
+      } as CombatState,
+      finished: null,
+    });
+    const off = installSummonUpkeep();
+    vi.mocked(window.trifold.scenes.save).mockClear();
+    // End combat puts the fight down, then names it finished: two changes, as in the store.
+    useCombatStore.setState({ encounterId: null, state: null });
+    useCombatStore.setState({
+      finished: {
+        encounterId: 'e',
+        result: { endedAt: T, rounds: 2, xpEarned: 0, casualties: [], log: [] },
+      },
+    });
+    const kept = shownScene().tokens.find((t) => t.id === 'tf')!.summon!;
+    expect(kept.hp).toMatchObject({ current: 4, max: 9 });
+    expect(kept.conditions).toMatchObject([{ name: 'Poisoned' }]);
+    expect(shownScene().tokens.map((t) => t.id)).toEqual(['tb', 'tf']);
+    // One write for the scene, with both in it.
+    expect(window.trifold.scenes.save).toHaveBeenCalledTimes(1);
+    expect(lastSavedScene()!.tokens.find((t) => t.id === 'tf')!.summon!.hp.current).toBe(4);
     off();
   });
 });

@@ -53,6 +53,11 @@ export function encounterSlot(encounterId: string): string {
   return `encounter:${encounterId}`;
 }
 
+/** One scene's slot for its draft: selecting another scene leaves this one's save to land. */
+export function sceneSlot(sceneId: string): string {
+  return `scene:${sceneId}`;
+}
+
 /** The running fight's notes: `end()` writes them before the result, so none land after it. */
 export const COMBAT_NOTES_SLOT = 'combat-notes';
 
