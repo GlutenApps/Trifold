@@ -321,7 +321,9 @@ export class JoinedService {
     this.sharedSync = this.sharedSync
       .then(async () => {
         const store = this.store();
-        if ((await store.sharedHash(campaignId)) === hash) return;
+        const held = await store.sharedInfo(campaignId);
+        // Nothing shared and nothing held, or the same set: done.
+        if (hash ? held?.hash === hash : !held) return;
         let count = 0;
         if (!hash) {
           await store.removeShared(campaignId);
@@ -330,10 +332,16 @@ export class JoinedService {
           const url = `${tableUrl(current.endpoint.host, current.endpoint.port)}/shared`;
           const got = await (this.opts.fetchShared ?? fetchShared)(url, current.token);
           if (!got) return;
-          const records = cleanShared(campaignId, got.records);
-          await store.writeShared(campaignId, { hash: got.hash, records });
-          count = records.length;
-          this.opts.logger.info(`joined: shared content updated, ${records.length} records`);
+          if (!got.hash) {
+            // The GM unshared everything while this was on its way: the answer is the newer
+            // word, and an empty copy would only hide that nothing is shared.
+            await store.removeShared(campaignId);
+          } else {
+            const records = cleanShared(campaignId, got.records);
+            await store.writeShared(campaignId, { hash: got.hash, records });
+            count = records.length;
+            this.opts.logger.info(`joined: shared content updated, ${records.length} records`);
+          }
         }
         await this.opts.onShared?.(campaignId, count);
       })

@@ -546,6 +546,50 @@ describe('JoinedService: an open campaign', () => {
     expect(service.openSharedSourceId()).toBeNull();
   });
 
+  it('drops its copy when the answer to a fetch is that nothing is shared any more', async () => {
+    const { service, net } = await setup();
+    const store = new JoinedStore(await LibraryStore.open(root));
+    await service.open('c1');
+    net.all[0]!.receive(campaign);
+    net.all[0]!.receive({ type: 'token', token: 'secret', campaignId: 'c1' });
+    const ward = {
+      schemaVersion: 1,
+      id: 'shared:c1:ward',
+      kind: 'feat',
+      key: 'ward',
+      name: 'Ward',
+      displayName: 'Ward',
+      sourceId: 'shared:c1',
+      edition: '2024',
+      data: { text: 'Text.' },
+    };
+    sharedAnswer = { hash: 'h1', records: [ward] };
+    net.all[0]!.receive({ type: 'shared', hash: 'h1' });
+    await service.settled();
+    expect(await store.sharedInfo('c1')).not.toBeNull();
+
+    // The GM unshares one thing and then the rest, quickly: by the time this Library asks for
+    // the first change, the table has nothing left to hand over.
+    sharedAnswer = { hash: '', records: [] };
+    net.all[0]!.receive({ type: 'shared', hash: 'h2' });
+    net.all[0]!.receive({ type: 'shared', hash: '' });
+    await service.settled();
+    expect(await store.sharedInfo('c1')).toBeNull();
+    expect(shared).toEqual(['c1:0', 'c1:1', 'c1:0']);
+  });
+
+  it('removes an empty copy left by an older build when nothing is shared', async () => {
+    const { service, net } = await setup();
+    const store = new JoinedStore(await LibraryStore.open(root));
+    await service.open('c1');
+    net.all[0]!.receive(campaign);
+    await service.settled();
+    await store.writeShared('c1', { hash: '', records: [] });
+    net.all[0]!.receive({ type: 'shared', hash: '' });
+    await service.settled();
+    expect(await store.sharedInfo('c1')).toBeNull();
+  });
+
   it('keeps what it has when the table will not hand the content over', async () => {
     const { service, net } = await setup();
     const store = new JoinedStore(await LibraryStore.open(root));
