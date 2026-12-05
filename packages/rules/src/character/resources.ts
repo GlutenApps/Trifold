@@ -145,7 +145,8 @@ export function slotChoices(
  * level 9); `level` means the slot for a spell of level 1 or more, and the character's level for
  * a cantrip (DATA-FORMATS.md §2, `<roll level>`). A spell keeps the rolls from its own level to
  * the highest slot the sheet has; a cantrip keeps the one for the character's level, the
- * highest at or under it. A roll with no level, or a cantrip's level 0, is always kept.
+ * highest at or under it, its level-0 roll being the first step (Fire Bolt 1d10 at 0, 2d10 at
+ * 5). A roll with no level is always kept.
  */
 export function spellRollsFor<R extends { level?: number | undefined }>(
   rolls: readonly R[],
@@ -154,8 +155,11 @@ export function spellRollsFor<R extends { level?: number | undefined }>(
 ): R[] {
   if (spellLevel === 0) {
     const level = characterLevel(sheet);
-    const tier = Math.max(0, ...rolls.map((r) => r.level ?? 0).filter((l) => l > 0 && l <= level));
-    return rolls.filter((r) => !r.level || r.level === tier);
+    const tiers = rolls
+      .map((r) => r.level)
+      .filter((l): l is number => l !== undefined && l <= level);
+    const tier = tiers.length ? Math.max(...tiers) : null;
+    return rolls.filter((r) => r.level === undefined || r.level === tier);
   }
   const highest = sheet.slots.reduce((top, n, i) => (n > 0 ? i + 1 : top), 0);
   const top = Math.max(spellLevel, highest);

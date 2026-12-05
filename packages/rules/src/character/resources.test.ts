@@ -238,6 +238,13 @@ describe('spellRollsFor', () => {
     expect(dice(4)).toEqual(['1d10']);
     expect(dice(5)).toEqual(['2d10']);
     expect(dice(17)).toEqual(['4d10']);
+    // The bundled SRD and compendium XML start at level 0: that roll is the first step.
+    const fromZero = [0, 5, 11, 17].map((level, i) => ({ dice: `${i + 1}d10`, level }));
+    const atLevel = (level: number) =>
+      spellRollsFor(fromZero, 0, wizard(level, [])).map((r) => r.dice);
+    expect(atLevel(3)).toEqual(['1d10']);
+    expect(atLevel(5)).toEqual(['2d10']);
+    expect(atLevel(20)).toEqual(['4d10']);
   });
 
   it('keeps a roll that does not scale', () => {

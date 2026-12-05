@@ -14,13 +14,13 @@ import type {
   Edition,
   Feature,
   MonsterData,
-  Roll,
   SimpleTrait,
   Size,
 } from '@trifold/schema';
 import { RECORD_SCHEMA_VERSION } from '@trifold/schema';
 import { equipmentOptions } from '@trifold/rules';
 import { attackFromText } from '../compendium/feature';
+import { spellRolls } from './spellRolls';
 import type {
   O5eAction,
   O5eAttack,
@@ -361,29 +361,9 @@ export function normalizeSpell(raw: O5eSpell, ctx: Open5eContext): CompendiumRec
   if (raw.somatic) components.push('S');
   if (raw.material) components.push(raw.material_specified ? `M (${raw.material_specified})` : 'M');
   const duration = text(raw.duration);
-  const rolls: Roll[] = [];
-  const damageTypes = (raw.damage_types ?? [])
-    .map((d) => (typeof d === 'string' ? d : (d.name ?? d.key ?? '')))
-    .filter(Boolean)
-    .join(', ');
   const level = raw.level ?? 0;
-  if (raw.damage_roll) {
-    rolls.push({
-      dice: raw.damage_roll.replace(/\s+/g, ''),
-      description: damageTypes ? `${damageTypes} damage` : 'Damage',
-      level,
-    });
-  }
-  for (const opt of raw.casting_options ?? []) {
-    const m = /^slot_level_(\d+)$/.exec(opt.type ?? '');
-    if (m?.[1] && opt.damage_roll) {
-      rolls.push({
-        dice: opt.damage_roll.replace(/\s+/g, ''),
-        description: damageTypes ? `${damageTypes} damage` : 'Damage',
-        level: Number(m[1]),
-      });
-    }
-  }
+  // Damage, healing, a cantrip's steps and the caster's modifier (DATA-FORMATS.md §4).
+  const rolls = spellRolls(raw, text(raw.desc), text(raw.higher_level));
   const body = [
     text(raw.desc),
     raw.higher_level ? `Using a Higher-Level Spell Slot. ${text(raw.higher_level)}` : '',

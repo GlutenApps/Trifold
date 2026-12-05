@@ -217,7 +217,7 @@ Spell, item, feat, species, background, class, condition and rule records keep t
 
 ### 6.1 Compendium and sources
 
-**Bundled SRD.** A build script (`scripts/fetch-open5e.ts`) pulls the SRD 5.2.1 and SRD 5.1 documents from Open5e's v2 API, normalizes them into Trifold records, and writes `resources/srd-2024.jsonl` and `resources/srd-2014.jsonl` into the app package. `resources/srd-manifest.json` records the pinned document keys (`srd-2024`, `srd-2014`), counts, fetch date and license texts. Optional open third-party documents would come in the same way, opt-in **(not built, §10 item 53)**.
+**Bundled SRD.** A build script (`scripts/fetch-open5e.ts`) pulls the SRD 5.2.1 and SRD 5.1 documents from Open5e's v2 API, normalizes them into Trifold records, and writes `resources/srd-2024.jsonl` and `resources/srd-2014.jsonl` into the app package. `resources/srd-manifest.json` records the pinned document keys (`srd-2024`, `srd-2014`), counts, fetch date and license texts. Optional open third-party documents would come in the same way, opt-in **(not built, §10 item 52)**.
 
 **XML import.** Library › Compendium › Sources has the import. It accepts Lion's Den compendium XML (`<compendium>`), Game Master campaign XML (`<campaign>`), and Fight Club GM exports (a `<campaign>` holding one `<pc>`). Import runs in the main process and streams the file, so a 30 MB file never blocks the UI. It writes `original.xml` and `records.jsonl`, then indexes. Importing the same file again (by hash) changes nothing; importing a changed file compares by `key` and reports added, changed and removed counts. Sources can be enabled, disabled and deleted.
 
@@ -244,7 +244,7 @@ Spell, item, feat, species, background, class, condition and rule records keep t
 - Copies carry `basedOn` provenance.
 - **Monster editor**: every field in §5.1. Ability scores with their modifiers, saves and skills as proficiency toggles or numbers, AC with a note, HP with its formula (and "roll average from formula"), speeds, senses, languages, CR with proficiency bonus and XP filled in, damage and condition lists as chips, and feature lists for traits, actions, bonus actions, reactions, legendary and lair actions with uses, recharge, attack triples and save calls.
 - **CR scaler** (ADR 0038): **Scale to another CR**, at the top of the monster editor's Challenge section, with − and + to step one CR and a list to jump. Each number moves by how much a typical monster's does between the two CRs (a fit to the SRD 5.2 monsters), so the monster keeps its shape: AC, attack bonuses and save DCs by the difference; HP and damage by the ratio, with the same dice sizes; saving throws and skills with the proficiency bonus. The Multiattack moves to a typical count for the new CR (1 below CR 3, 2 to CR 10, 3 above), each attack its own roll with its share of the target's damage per round; going below CR 10 drops legendary actions, and going past it adds legendary actions (Strike, Shift; Legendary Resistance from CR 16) and an area attack, all within the same damage budget (ADR 0051). Every change shows as old → new with a checkbox, all ticked, and the CR follows what is ticked: each part lands at the target or stays, blended by weight (HP and damage per round 35% each, AC 15%, attack bonus and save DC 7.5% each), so leaving any out lowers the CR (ADR 0048); **Tune** gives each part its own CR stepper, attacks per turn and the extras, shows the CR they add up to, and **Balance** brings it back to the chosen CR by moving hit points (or damage) (ADR 0051). **Apply to the form** changes only the form. The name stays; `scaled: { fromCr, toCr }` shows as a **Scaled CR 1 → 5** tag on the stat block.
-- **Other editors**: item, spell, feat, species, background, condition and class editors are forms in titled sections with the XML's field names; classes are built level by level (features, ability score improvements, spell slots). Rules are read-only. Subclasses have no editor **(not built, §10 item 52)**.
+- **Other editors**: item, spell, feat, species, background, condition and class editors are forms in titled sections with the XML's field names; classes are built level by level (features, ability score improvements, spell slots). Rules are read-only. Subclasses have no editor **(not built, §10 item 51)**.
 - **Encounter-level tweaks**: a row's label and HP override live on the encounter. A compendium creature's row has Edit (above), with the label as the copy's name and the HP override as its HP.
 - **Replace references**: the page of the DM's own copy (homebrew or a campaign creature) offers **Replace <original> in this campaign…** and, while the campaign uses the copy, **Put <original> back in this campaign…**, so a wide choice at Save can always be undone. Each confirms inline with what it would change ("Use Grik in place of Goblin in 3 encounters (5 rows), 1 fight and 4 tokens?"), then switches every encounter row that uses it, the running and paused fights of those encounters (HP, conditions and turn order kept) and map tokens. Rows keep their labels and HP overrides; campaign NPCs keep their stat block. A reference matches by record id, or by key in the same source after a re-import.
 - **Duplicate** is on encounters, scenes (with or without their subtree), NPCs, PC cards and playlists too.
@@ -263,7 +263,7 @@ Spell, item, feat, species, background, class, condition and rule records keep t
 - **PC cards** carry current HP, which a fight starts from and writes back when it ends; **Long rest** on the Party tab heals everyone and lowers Exhaustion a level (ADR 0012). PC cards and NPCs also carry conditions between fights, set from their rows or a player's phone, into and out of fights like HP, durations dropped (ADR 0049). Import from a Fight Club GM export fills what the stat block provides (AC, HP, saves, skills, passives, spells). A player's exported PDF character sheet imports too, read locally (ADR 0073).
 - **Companions**: the creatures players may bring into play from their phones, summons included. The tab lists them; a creature's compendium page has **Available as a companion**, and the tab has **New companion**. An NPC can also be the **Companion of** a PC, claimed and released with it.
 - **Session log** (ADR 0040): the first fight that ends, scene that goes on the TV or NPC that dies opens a session, which fills itself with the fights (XP, XP per PC, rounds, casualties), the scenes shown and the NPCs who died. The DM adds a title and a recap in the notes editor. A session takes events until play has stopped for six hours, so a game past midnight stays one session; **New session** starts one by hand. The Sessions tab lists them newest first under the campaign's XP so far. Each encounter also keeps its own results (XP, rounds, casualties, the fight's log).
-- **Quick notes** (ADR 0018): a dock tool, also `Ctrl+N` from anywhere in the console, with a title (required), the notes editor and Save (`Ctrl+S` inside the form; Escape drops the draft). Save files the note in the Quick Notes folder (made at the end of the root when missing, found by `role: quickNotes`) with `capture.at`, and focus returns where the DM was. Below the form, every note in that folder, newest first, with find; one opens with the note pane's tools plus Move to and Open in Notes. A note moved out of the folder is an ordinary note. In-game timestamps are **(not built, §10 item 32)**.
+- **Quick notes** (ADR 0018): a dock tool, also `Ctrl+N` from anywhere in the console, with a title (required), the notes editor and Save (`Ctrl+S` inside the form; Escape drops the draft). Save files the note in the Quick Notes folder (made at the end of the root when missing, found by `role: quickNotes`) with `capture.at`, and focus returns where the DM was. Below the form, every note in that folder, newest first, with find; one opens with the note pane's tools plus Move to and Open in Notes. A note moved out of the folder is an ordinary note. In-game timestamps are **(not built, §10 item 31)**.
 - **Counters** (ADR 0019): a dock tool, also `Ctrl+Alt+C`, of the campaign's counters in the DM's order. A new counter takes a name, an initial value (0), optional minimum and maximum, a primary step (1) and an optional alternate step. Each counter has −primary and +primary around its value, and −alternate and +alternate outside those when it has an alternate step; clicking the value types one. Show on TV, reset, edit and delete (inline confirm) are its row actions; its range, when it has bounds, sits under the buttons; rows drag to reorder. With focus in a counter, ↑ and ↓ change it by the primary step, Shift+↑/↓ and PageUp/PageDown by the alternate step (else the primary), and Home and End go to a bound. The mouse wheel never changes a counter. Values are clamped to the bounds; a counter at one shows it, and a change that runs into one flashes. Up to three counters marked Show on TV appear in the player window's bottom-left corner ("Name value / max"), hidden as a group by the Counters switch in the TV tab's overlays.
 - **Timers** (ADR 0021): a dock tool, also `Ctrl+Alt+T`, of named countdowns in the DM's order. A new timer takes a name, a duration (typed as `90`, `1:30`, `2m` or `1m 30s`, or a 30s, 1m or 5m preset) and Chime at zero. Each timer shows its time left and one main button (Start, Pause, Resume, Start again); chime, show on TV, reset, edit and delete (inline confirm) are its row actions; rows drag to reorder; any number run at once. A run is kept as its end time (or the time left while paused), so it never drifts. Runs are not stored, and every timer is idle after a restart. At zero the row turns red, pulses and says Time's up, the Timers dock icon shows an alert pip, and a chiming timer plays a short tone on the effects layer without touching the music. One timer at a time can be on the TV, large, above the counters in the bottom-left corner.
 
@@ -271,7 +271,7 @@ Spell, item, feat, species, background, class, condition and rule records keep t
 
 One **Encounters** tab holds the list and the builder; while a fight is loaded, the combat tracker takes its place. **Back** pauses the fight, and any number of fights can wait in progress, for a split party (ADR 0022).
 
-**Encounter builder.** Add PCs (all or some) and creatures from the compendium. Quantity, label, role and hidden flag per row. Creatures of the same name are numbered across the encounter (Goblin 1, Goblin 2), and the numbers follow them onto tokens and into the tracker. Difficulty uses the **2024 XP budget** (§7.4): creature XP is summed (no multiplier) and set against the party's Low, Moderate and High budgets, with Trifold's own Trivial below Low and **Impossible** from twice High; a horde counts the XP of the CR it fights like (ADR 0052). One row at the top of the builder shows the band, XP per PC and a meter against the budgets. **Scale** there gives each compendium creature a CR picker; the band follows the picks, and Apply saves same-named scaled copies to the campaign. An **encounter assistant** that suggests a group for a budget is **(not built, §10 item 45)**.
+**Encounter builder.** Add PCs (all or some) and creatures from the compendium. Quantity, label, role and hidden flag per row. Creatures of the same name are numbered across the encounter (Goblin 1, Goblin 2), and the numbers follow them onto tokens and into the tracker. Difficulty uses the **2024 XP budget** (§7.4): creature XP is summed (no multiplier) and set against the party's Low, Moderate and High budgets, with Trifold's own Trivial below Low and **Impossible** from twice High; a horde counts the XP of the CR it fights like (ADR 0052). One row at the top of the builder shows the band, XP per PC and a meter against the budgets. **Scale** there gives each compendium creature a CR picker; the band follows the picks, and Apply saves same-named scaled copies to the campaign. An **encounter assistant** that suggests a group for a budget is **(not built, §10 item 44)**.
 
 **Starting combat.** Every creature rolls its own initiative, and a horde one for all its members (ADR 0047). PCs prompt for their rolled initiative or roll from the card's bonus; a player connected from a phone gets a box for it instead. Surprise gives a combatant disadvantage on its initiative roll. A "Lair" entry joins at initiative 20 when any combatant has lair actions. Ties go to Dexterity, then to the DM's drag. The fight is whoever is here (ADR 0044): from a map, the party on it plus any PCs the encounter names; from the Encounters tab, the PCs it names; the whole party when that would leave nobody.
 
@@ -316,7 +316,7 @@ The presenter is two pieces: **Scenes**, the scene list in the dock, and the **V
 
 **Images.** Import copies the file into `campaigns/<slug>/images/`, stores its size, and makes a display-size version (long edge ≤ 4096 px, JPEG, `<id>.display.jpg`) for the player window. PNG, JPG and WebP are supported.
 
-**Grid.** Square cells, 5 ft each. Per-scene `cellPx`, `offsetX/Y`, color, opacity and `showToPlayers`. Alignment by typed numbers, or a two-click tool (click opposite corners of one cell) that works out the cell size and offset. Tokens snap to the grid; hold Alt to place freely. Hex grids are **(not built, §10 item 51)**.
+**Grid.** Square cells, 5 ft each. Per-scene `cellPx`, `offsetX/Y`, color, opacity and `showToPlayers`. Alignment by typed numbers, or a two-click tool (click opposite corners of one cell) that works out the cell size and offset. Tokens snap to the grid; hold Alt to place freely. Hex grids are **(not built, §10 item 50)**.
 
 **Tokens.** PC tokens from cards, NPC tokens from the campaign's NPCs, creature tokens from the compendium or an encounter, and markers. The Add creature or marker pop-up lists the campaign's NPCs above the creature search: an NPC token is sized and masked from its stat block (one cell and "Creature" without one), starts neutral and dead when the NPC is, and like a PC has one token per map, so placing it again moves it. Footprint comes from size (T, S, M = 1; L = 2; H = 3; G = 4). Drag on the console; the TV follows within a frame. Per token: hidden (DM only), masked name (the TV shows creature type and number), HP display, condition icons, an active-turn ring and a dead marker. The right-click menu reveals, masks, marks dead, removes and sets art.
 
@@ -328,11 +328,11 @@ During a fight, on the map in play (the live map, else the encounter's map), a t
 
 **Overlays on the TV.** Scene title (a campaign setting with a per-scene override), the initiative strip, PC health bars, round counter, counters and a timer (bottom-left), the break screen (a title and an optional countdown; music keeps playing), and blackout, a curtain over everything. Each overlay has its own switch on the TV tab. **Take off TV** (the live scene's stop button, the TV tab, the strip, `Ctrl+Shift+X`) ends the live scene and leaves the overlays up; it can be undone (ADR 0030). The player window can also show a handout over the live scene, which has no console control yet.
 
-**Transitions.** Scene changes fade over 300 ms in the player window. A per-scene cut is **(not built, §10 item 35)**.
+**Transitions.** Scene changes fade over 300 ms in the player window. A per-scene cut is **(not built, §10 item 34)**.
 
 **Combat integration.** **Start combat** on a map builds an encounter from the placed creature tokens and the party on the map, or opens the linked encounter with tokens matched by `tokenId` and adds the party on the map. **Place encounter…** drops a built encounter's creatures on the map, hidden from the players, and links it, so the DM can position them before starting (ADR 0005). During combat the active token is highlighted on both screens and a dead combatant's token grays.
 
-**Fog of war.** A mask per scene, saved with it, made of shapes in map pixels: rectangles (snapped to grid cells when the scene has a grid) and polygons, each revealing or hiding, plus Reveal all and Hide all. The player window draws fog opaque; the console's map draws it as a light mist with dark hatching, which reads on dark and light maps alike. Tokens whose centre is under fog are never sent to the player window or to phones. **Fog of war** in the map toolbar (`F`) opens a bar under the map with **Fog on**, **Reveal** or **Hide**, **Rectangle** (drag; Alt draws freely) or **Polygon** (click the corners; the first corner, a double-click or Enter closes it), **Reveal all**, **Hide all** and **Undo** (`Ctrl+Z` while the bar is open; this session only). Right-drag pans while drawing. Only the DM changes fog. A freehand brush and soft edges are **(not built, §10 item 50)**; line-of-sight reveal is a non-goal (§1.2).
+**Fog of war.** A mask per scene, saved with it, made of shapes in map pixels: rectangles (snapped to grid cells when the scene has a grid) and polygons, each revealing or hiding, plus Reveal all and Hide all. The player window draws fog opaque; the console's map draws it as a light mist with dark hatching, which reads on dark and light maps alike. Tokens whose centre is under fog are never sent to the player window or to phones. **Fog of war** in the map toolbar (`F`) opens a bar under the map with **Fog on**, **Reveal** or **Hide**, **Rectangle** (drag; Alt draws freely) or **Polygon** (click the corners; the first corner, a double-click or Enter closes it), **Reveal all**, **Hide all** and **Undo** (`Ctrl+Z` while the bar is open; this session only). Right-drag pans while drawing. Only the DM changes fog. A freehand brush and soft edges are **(not built, §10 item 49)**; line-of-sight reveal is a non-goal (§1.2).
 
 **Movement ruler.** **Ruler** in the map toolbar (`R`) measures on a map or blank grid in squares and feet, from square centre to square centre, and keeps the reading until Escape or a new drag (a second Escape leaves the ruler); right-drag pans. Dragging any token shows how far it has moved from where the drag began. Every square is 5 ft, diagonals too. While the map is live the TV shows the same line and reading, except for a measurement that ends under fog or on a hidden token. A player's move from a phone shows its ruler on the DM's map and the TV too.
 
@@ -356,7 +356,7 @@ An **Audio source** toggle at the top of the Music tool chooses "This computer" 
 
 ### 6.7 Dice and reference
 
-- **Roller**: a dice pool built by clicking (each click on d4…d100 adds one; right-click takes one away), a modifier stepper, advantage or disadvantage for a lone d20, then Roll. One pool is shared app-wide: the Dice pop-up and the live strip's pool show and edit the same selection (ADR 0009). A typed expression (`2d6+3`, `4d6kh3`, `d20 adv`) is a second field. The roll log is shared with combat and the compendium and reads oldest first, with the newest roll and its reveal at the bottom; the reveal plays only for a fresh roll. Any roll can be pinned to the campaign under a name until it is unpinned (ADR 0031). Roll sounds are **(not built, §10 item 37)**.
+- **Roller**: a dice pool built by clicking (each click on d4…d100 adds one; right-click takes one away), a modifier stepper, advantage or disadvantage for a lone d20, then Roll. One pool is shared app-wide: the Dice pop-up and the live strip's pool show and edit the same selection (ADR 0009). A typed expression (`2d6+3`, `4d6kh3`, `d20 adv`) is a second field. The roll log is shared with combat and the compendium and reads oldest first, with the newest roll and its reveal at the bottom; the reveal plays only for a fresh roll. Any roll can be pinned to the campaign under a name until it is unpinned (ADR 0031). Roll sounds are **(not built, §10 item 36)**.
 - **Rules** (ADR 0041): the SRD rules chapters as a Rules kind in the compendium, one record per rule with its section, per edition like conditions, the text rendered as markdown, searchable and reachable by deep link. SRD 5.1 gives 239 rules in 41 sections (actions, cover, movement, travel, spellcasting, traps…); SRD 5.2.1 gives its 58 play-chapter rules but not its Rules Glossary, which no source carries cleanly. Rules are read-only; custom pages are what notes are for.
 
 ### 6.8 Token art pipeline
@@ -516,7 +516,7 @@ Around that core the app also has the console shell with layouts, global search 
 
 Everything planned or wanted and not built is in this list, and only here (ADR 0088). Other documents keep their designs and reasons, and point here by item number; an ADR's "Not done" line names an item rather than listing ideas of its own. The groups are in the order they are built, and the items within groups 1, 2, 5 and 6 too (ADR 0087, set by Ian on 2026-12-04). Groups 3 and 4 came together on 2026-12-04 from the other documents and are not ordered yet. New ideas join the end of group 2, or group 7 when large, until Ian orders them. Sizes are rough: S a day or so, M a few days, L a week or more.
 
-Built from the beta list: the opt-in update check and in-app updates on Windows, editing a creature where it is, replace references, per-campaign sources, fog of war (shapes), the CR scaler, the movement ruler, the session log, rules in the compendium, creature art, the player connector and player mode. Built from the first group of this list (2026-12-04): the picture in the character editor (#157), creature art in campaign export (#158), "no longer available" for a character that leaves a campaign (#159), duplicating a campaign (#160), and max HP worked out from the build log with the count of ASIs or feats in the rules check (#161).
+Built from the beta list: the opt-in update check and in-app updates on Windows, editing a creature where it is, replace references, per-campaign sources, fog of war (shapes), the CR scaler, the movement ruler, the session log, rules in the compendium, creature art, the player connector and player mode. Built from the first group of this list (2026-12-04): the picture in the character editor (#157), creature art in campaign export (#158), "no longer available" for a character that leaves a campaign (#159), duplicating a campaign (#160), and max HP worked out from the build log with the count of ASIs or feats in the rules check (#161). Built from the second group (2026-12-05): fuller spell rolls from the bundled SRD, with cantrip steps, healing and the caster's modifier (`DATA-FORMATS.md` §4).
 
 **1. Before the public beta** (mostly decisions)
 
@@ -533,68 +533,67 @@ Built from the beta list: the opt-in update check and in-app updates on Windows,
 8. **Private handouts or messages** between the GM and one player (`PLAYER-MODE.md` schedule item 15). M
 9. **A player's own token art**, from their character's picture (`PLAYER-MODE.md` schedule item 15). S–M
 10. **Archiving campaigns**: an **Archive** action on a campaign card (running or playing) that takes a finished campaign out of the Campaigns page and the top bar's switcher until **Show archived** brings it back. Nothing is deleted. Recent-first order, the switcher's five most recent and the filter (built) cover most Libraries; this is for one with dozens of campaigns. S–M
-11. **Fuller spell rolls from the bundled SRD.** The build-time conversion (`packages/importers/src/open5e/normalize.ts`) reads only Open5e's damage roll and its slot-level options, so a cantrip gets one roll with no character-level steps (Fire Bolt 1d10 at every level; its text says 2d10 at 5, 3d10 at 11, 4d10 at 17), and a roll with no damage type is called Damage and has no spellcasting modifier (Cure Wounds' 2d8 for 2d8 plus the modifier, which heals). Read the steps, the modifier (as `SPELL`, ADR 0089) and healing from the source, then fetch the snapshot again (`pnpm fetch:content`) and update its manifest. S–M
 
 **3. The character sheet** (not ordered; from the audit in `CHARACTER-SHEET.md`, whose number and first-suggestion priority, A to C, are in brackets)
 
-12. **Actions grouped by what they cost**: All, Attack, Action, Bonus action, Reaction, Other, as filter chips on the Actions tab (9, A). M
-13. **Concentration at the table**: prompt the Constitution save when the table records damage, and end concentration at 0 HP. Both need the table's HP events in the sheet (ADR 0083). M
-14. **Consumables and ammunition** that count down when used (6, B). S–M
-15. **Weight and encumbrance**, switched on per character (7, B). M
-16. **Custom actions**: a feature with its own roll and action type (10, B). M
-17. **Attack and damage in one roll**, with critical hits doubling the dice, versatile damage and extra damage lines (11, B). M
-18. **Weapon properties and mastery** shown on the attack (12, B). S
-19. **The preparation count**: "Prepared 7 of 9" on Spells (16, B). S
-20. **Always-prepared spells**, and a wizard's spellbook apart from what is prepared (17, B). S–M
-21. **Exhaustion applied** to the sheet's rolls and speed while connected (22, B). M
-22. **The table's death saves** in the turn bar at 0 HP (24, B). S
-23. **Who the character is**: personality traits, ideals, bonds, flaws, appearance, backstory and allies as named fields (25, B). S
-24. **Print or export the sheet to PDF** (30, B). M
-25. **Smaller sheet details**: an item's value and notes (8), containers that hold other items (3), Pact Magic shown as its own pool (18), costly material components (19), alignment, age and similar details (27), XP or milestones with a Level up nudge (28), languages and tools as lists (29), and favourites at the top of Actions (32). All C; S each.
-26. **Class rules Level up does not cover yet** (ADR 0085): a new class's multiclass proficiencies (the 2024 snapshot lacks each class's list); the 2024 Metamagic and Eldritch Invocation options (not in the snapshot either); a subclass's own choices and limited uses (the Champion's Additional Fighting Style); swapping a choice later (a Fighting Style on a new Fighter level, a weapon mastery after a Long Rest); and the 2014 Rogue's thieves' tools Expertise. M
-27. **A character's name and picture from the phone page**, the picture uploaded and saved as its creature art at 512 px (`PLAYER-CONNECTOR.md`). S–M
+11. **Actions grouped by what they cost**: All, Attack, Action, Bonus action, Reaction, Other, as filter chips on the Actions tab (9, A). M
+12. **Concentration at the table**: prompt the Constitution save when the table records damage, and end concentration at 0 HP. Both need the table's HP events in the sheet (ADR 0083). M
+13. **Consumables and ammunition** that count down when used (6, B). S–M
+14. **Weight and encumbrance**, switched on per character (7, B). M
+15. **Custom actions**: a feature with its own roll and action type (10, B). M
+16. **Attack and damage in one roll**, with critical hits doubling the dice, versatile damage and extra damage lines (11, B). M
+17. **Weapon properties and mastery** shown on the attack (12, B). S
+18. **The preparation count**: "Prepared 7 of 9" on Spells (16, B). S
+19. **Always-prepared spells**, and a wizard's spellbook apart from what is prepared (17, B). S–M
+20. **Exhaustion applied** to the sheet's rolls and speed while connected (22, B). M
+21. **The table's death saves** in the turn bar at 0 HP (24, B). S
+22. **Who the character is**: personality traits, ideals, bonds, flaws, appearance, backstory and allies as named fields (25, B). S
+23. **Print or export the sheet to PDF** (30, B). M
+24. **Smaller sheet details**: an item's value and notes (8), containers that hold other items (3), Pact Magic shown as its own pool (18), costly material components (19), alignment, age and similar details (27), XP or milestones with a Level up nudge (28), languages and tools as lists (29), and favourites at the top of Actions (32). All C; S each.
+25. **Class rules Level up does not cover yet** (ADR 0085): a new class's multiclass proficiencies (the 2024 snapshot lacks each class's list); the 2024 Metamagic and Eldritch Invocation options (not in the snapshot either); a subclass's own choices and limited uses (the Champion's Additional Fighting Style); swapping a choice later (a Fighting Style on a new Fighter level, a weapon mastery after a Long Rest); and the 2014 Rogue's thieves' tools Expertise. M
+26. **A character's name and picture from the phone page**, the picture uploaded and saved as its creature art at 512 px (`PLAYER-CONNECTOR.md`). S–M
 
 **4. The console and the table, smaller ideas** (not ordered; each was a "Not done" line in the ADR named)
 
-28. **The shell**: hotkeys for the major tools, a third stage group and more minor tools (ADR 0004). S–M
-29. **The tray**: dragging sections to reorder, a hotkey per slot, more than four sections, and pinning from a timer or counter row (ADR 0023). S–M
-30. **Pop-up tools** that remember their size, can be dragged, and open more than one at once (ADR 0009). M
-31. **Search**: tracks and playlists in global search, and a hotkey to open a result in the other group (ADR 0017); compendium results in the Library's search, and a campaign filter there (ADR 0024). S–M
-32. **Quick notes**: in-game timestamps, a capture template, and tagging a note to an NPC or an encounter while writing it (ADR 0018, §6.3). M
-33. **Counters**: a player-facing name, choosing where on the TV they sit, ticking with combat rounds, resetting on a rest, and reordering from the keyboard (ADR 0019). S–M
-34. **Timers**: counting up past zero, adding time to a running timer, a timer tied to combat rounds, and a choice of chimes (ADR 0021). S–M
-35. **The TV**: a picture-in-picture of the live output while another scene is selected (ADR 0008), and a per-scene cut in place of the fade (§6.5). S–M
-36. **Web tabs**: find in page, downloads from a page, and an app-mode window with the system browser's own profile (ADR 0011). M
-37. **Roll sounds** (§6.7). S
-38. **The table server's port** in Settings (`PLAYER-CONNECTOR.md`). S
-39. **Backups**: encrypted backups, more than one copy location, relinking music after a restore, and moving `index.sqlite` out of a synced Library (ADR 0015). M
-40. **The brand's last pieces**: a tray icon, the player-window watermark and a static first-run splash (`brand/BRAND.md`). S
+27. **The shell**: hotkeys for the major tools, a third stage group and more minor tools (ADR 0004). S–M
+28. **The tray**: dragging sections to reorder, a hotkey per slot, more than four sections, and pinning from a timer or counter row (ADR 0023). S–M
+29. **Pop-up tools** that remember their size, can be dragged, and open more than one at once (ADR 0009). M
+30. **Search**: tracks and playlists in global search, and a hotkey to open a result in the other group (ADR 0017); compendium results in the Library's search, and a campaign filter there (ADR 0024). S–M
+31. **Quick notes**: in-game timestamps, a capture template, and tagging a note to an NPC or an encounter while writing it (ADR 0018, §6.3). M
+32. **Counters**: a player-facing name, choosing where on the TV they sit, ticking with combat rounds, resetting on a rest, and reordering from the keyboard (ADR 0019). S–M
+33. **Timers**: counting up past zero, adding time to a running timer, a timer tied to combat rounds, and a choice of chimes (ADR 0021). S–M
+34. **The TV**: a picture-in-picture of the live output while another scene is selected (ADR 0008), and a per-scene cut in place of the fade (§6.5). S–M
+35. **Web tabs**: find in page, downloads from a page, and an app-mode window with the system browser's own profile (ADR 0011). M
+36. **Roll sounds** (§6.7). S
+37. **The table server's port** in Settings (`PLAYER-CONNECTOR.md`). S
+38. **Backups**: encrypted backups, more than one copy location, relinking music after a restore, and moving `index.sqlite` out of a synced Library (ADR 0015). M
+39. **The brand's last pieces**: a tray icon, the player-window watermark and a static first-run splash (`brand/BRAND.md`). S
 
 **5. When what they need arrives** (a file, a report or a machine)
 
-41. **The Fight Club GM export** checked against a real file (`DATA-FORMATS.md` §3.3). The importer reads a `<campaign>` with one `<pc>` and merges by name, tested on a synthetic file only.
-42. **The 2024 encounter budget and CR tables** in `packages/rules/src/tables.ts` checked against the published rules (§7.4).
-43. **Mixed-DPI displays for the player window on macOS**, checked by hand as Windows was (ADR 0006).
-44. **Manual PDF field matching**, if real sheets fail to import (`PLAYER-MODE.md` schedule item 14). M
-45. **The encounter assistant** (§6.4), if quick scale turns out not to be enough.
+40. **The Fight Club GM export** checked against a real file (`DATA-FORMATS.md` §3.3). The importer reads a `<campaign>` with one `<pc>` and merges by name, tested on a synthetic file only.
+41. **The 2024 encounter budget and CR tables** in `packages/rules/src/tables.ts` checked against the published rules (§7.4).
+42. **Mixed-DPI displays for the player window on macOS**, checked by hand as Windows was (ADR 0006).
+43. **Manual PDF field matching**, if real sheets fail to import (`PLAYER-MODE.md` schedule item 14). M
+44. **The encounter assistant** (§6.4), if quick scale turns out not to be enough.
 
 **6. Before 1.0**
 
-46. **macOS notarization** (Developer ID, hardened runtime) and a public Mac release (Releases, above).
-47. **The sample campaign's maps** replaced with openly licensed ones, or 2-Minute Tabletop's written permission obtained: they are CC BY-NC 4.0 (ADR 0016, `RELEASING.md`). S–M
-48. **The sample campaign's handout letter picture** replaced (Ian, 2026-11-19). S
+45. **macOS notarization** (Developer ID, hardened runtime) and a public Mac release (Releases, above).
+46. **The sample campaign's maps** replaced with openly licensed ones, or 2-Minute Tabletop's written permission obtained: they are CC BY-NC 4.0 (ADR 0016, `RELEASING.md`). S–M
+47. **The sample campaign's handout letter picture** replaced (Ian, 2026-11-19). S
 
 **7. Large, and later**
 
-49. **The 2024 Rules Glossary** in the compendium. The SRD 5.2.1 has it; the snapshot it is fetched from does not, so it needs its own build-time step (ADR 0041). M–L
-50. **Fog of war with a freehand brush and soft edges** (§6.5). M–L
-51. **Hex grids** (§6.5). L
-52. **Subclass editors** (subclasses need a data model first; §6.2). L
-53. **Optional open third-party content** (§6.1), each document's license checked and shipped with its notices. L
-54. **Situational effects** turned on and off on the sheet (Bless, Rage, a magic weapon's bonus): an effects model, which SRD data rarely describes in a form a program can read (`CHARACTER-SHEET.md` 23). L
-55. **The full sheet on a phone**, at the phone page's width (`CHARACTER-SHEET.md` 31). L
-56. **The phone's audio inside Trifold's mixer**, so levels and panic mute reach it. It needs native code on each platform (ADR 0007). L
-57. **Remote play** (`PLAYER-MODE.md` Part 4, paused): off-site players over peer-to-peer connections, with its own ADR and the open questions there settled first. XL
+48. **The 2024 Rules Glossary** in the compendium. The SRD 5.2.1 has it; the snapshot it is fetched from does not, so it needs its own build-time step (ADR 0041). M–L
+49. **Fog of war with a freehand brush and soft edges** (§6.5). M–L
+50. **Hex grids** (§6.5). L
+51. **Subclass editors** (subclasses need a data model first; §6.2). L
+52. **Optional open third-party content** (§6.1), each document's license checked and shipped with its notices. L
+53. **Situational effects** turned on and off on the sheet (Bless, Rage, a magic weapon's bonus): an effects model, which SRD data rarely describes in a form a program can read (`CHARACTER-SHEET.md` 23). L
+54. **The full sheet on a phone**, at the phone page's width (`CHARACTER-SHEET.md` 31). L
+55. **The phone's audio inside Trifold's mixer**, so levels and panic mute reach it. It needs native code on each platform (ADR 0007). L
+56. **Remote play** (`PLAYER-MODE.md` Part 4, paused): off-site players over peer-to-peer connections, with its own ADR and the open questions there settled first. XL
 
 Ambience and effects layers, stingers and ducking, `[[links]]` between notes, drag-and-drop art on records, pre-filling PCs from an online character service, uploading backups to a cloud service, and a cloud or account affordance in the shell are out of scope (ADR 0029, ground rule 1). Importing a player's exported PDF sheet, once in Later, is built with player characters (ADR 0073).
 
@@ -602,4 +601,4 @@ Ambience and effects layers, stingers and ducking, `[[links]]` between notes, dr
 
 ## 11. Open questions
 
-The open questions that were here are items 41 to 43 in §10.
+The open questions that were here are items 40 to 42 in §10.
