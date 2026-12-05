@@ -26,7 +26,9 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
   const [byAddress, setByAddress] = useState(false);
   const [address, setAddress] = useState('');
   const [asking, setAsking] = useState(false);
+  // The address form's problem and the file's, each shown in its own block.
   const [problem, setProblem] = useState<string | null>(null);
+  const [packProblem, setPackProblem] = useState<string | null>(null);
   /** The table being joined: the name step. */
   const [chosen, setChosen] = useState<FoundTableSummary | null>(null);
   const [name, setName] = useState('');
@@ -72,7 +74,7 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
   };
 
   const choosePack = async () => {
-    setProblem(null);
+    setPackProblem(null);
     try {
       const info = await window.trifold.joined.choosePack();
       if (!info) return;
@@ -83,7 +85,7 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
       );
       setPack(info);
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : String(err));
+      setPackProblem(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -99,10 +101,10 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
         onSubmit={(e) => {
           e.preventDefault();
           setBusy(true);
-          setProblem(null);
+          setPackProblem(null);
           void openPack(pack.path, name).then((failed) => {
             setBusy(false);
-            if (failed) setProblem(failed);
+            if (failed) setPackProblem(failed);
             else onClose();
           });
         }}
@@ -144,9 +146,9 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
               />
             </>
           )}
-          {problem && (
+          {packProblem && (
             <p className="small join-problem" role="alert">
-              {problem}
+              {packProblem}
             </p>
           )}
           <div className="row">
@@ -300,9 +302,9 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
             Open a player pack…
           </button>
         </div>
-        {problem && !byAddress && (
+        {packProblem && (
           <p className="small join-problem" role="alert">
-            {problem}
+            {packProblem}
           </p>
         )}
       </div>

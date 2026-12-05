@@ -111,6 +111,9 @@ export function useClassDefinitions(
 ): CheckDefinitions | null {
   const campaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
   const sources = useSourcesStore((s) => s.sources);
+  // Read again when what cleared the cache above changes, not only when the sheet remounts.
+  const settings = useCampaignStore((s) => s.current?.campaign.settings);
+  const joined = useJoinedStore((s) => s.joined);
   const key = `${edition}|${contentFor === undefined ? `open:${campaignId ?? ''}` : `for:${contentFor ?? ''}`}`;
   const [defs, setDefs] = useState<{ key: string; d: CheckDefinitions } | null>(null);
   useEffect(() => {
@@ -119,7 +122,7 @@ export function useClassDefinitions(
     return () => {
       live = false;
     };
-  }, [edition, contentFor, campaignId, sources, key]);
+  }, [edition, contentFor, campaignId, sources, settings, joined, key]);
   return defs && defs.key === key ? defs.d : null;
 }
 

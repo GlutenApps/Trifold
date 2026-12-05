@@ -253,6 +253,28 @@ function optionalText(node: XmlNode, name: string): Record<string, string> {
 
 // ---------- race → species (DATA-FORMATS.md §2.11) ----------
 
+/**
+ * A species' or a background's traits with the Source line taken out of the one that carries it
+ * (DATA-FORMATS.md §2.9): the citation goes to the record's header, the first one found.
+ */
+function citedTraits<T extends { text: string }>(
+  traits: T[],
+): { traits: T[]; cited: { sourceBook?: string; sourcePage?: number } } {
+  let cited: { sourceBook?: string; sourcePage?: number } = {};
+  const cleaned = traits.map((t) => {
+    const split = splitSource(t.text);
+    if (!split.sourceBook) return t;
+    if (!cited.sourceBook) {
+      cited = {
+        sourceBook: split.sourceBook,
+        ...(split.sourcePage !== undefined ? { sourcePage: split.sourcePage } : {}),
+      };
+    }
+    return { ...t, text: split.text };
+  });
+  return { traits: cleaned, cited };
+}
+
 const SPECIES_KNOWN = new Set([
   'name',
   'size',
@@ -272,7 +294,6 @@ const SPECIES_KNOWN = new Set([
   'speedOther',
   'trait',
   'ancestry',
-  'text',
 ]);
 
 export function normalizeSpecies(node: XmlNode, ctx: NormalizeContext): SpeciesRecord | null {
@@ -281,8 +302,7 @@ export function normalizeSpecies(node: XmlNode, ctx: NormalizeContext): SpeciesR
     ctx.warn('race without a name skipped');
     return null;
   }
-  const traits = readTraits(node, ctx);
-  const cited = splitSource(traits.map((t) => t.text).join('\n\n'));
+  const { traits, cited } = citedTraits(readTraits(node, ctx));
   const header = makeHeader(ctx, name, cited);
   return {
     ...header,
@@ -312,7 +332,7 @@ export function normalizeSpecies(node: XmlNode, ctx: NormalizeContext): SpeciesR
 
 // ---------- background (DATA-FORMATS.md §2.13) ----------
 
-const BACKGROUND_KNOWN = new Set(['name', 'proficiency', 'trait', 'modifier', 'ancestry', 'text']);
+const BACKGROUND_KNOWN = new Set(['name', 'proficiency', 'trait', 'modifier', 'ancestry']);
 
 export function normalizeBackground(node: XmlNode, ctx: NormalizeContext): BackgroundRecord | null {
   const name = requireName(node);
@@ -320,8 +340,7 @@ export function normalizeBackground(node: XmlNode, ctx: NormalizeContext): Backg
     ctx.warn('background without a name skipped');
     return null;
   }
-  const traits = readTraits(node, ctx);
-  const cited = splitSource(traits.map((t) => t.text).join('\n\n'));
+  const { traits, cited } = citedTraits(readTraits(node, ctx));
   const header = makeHeader(ctx, name, cited);
   return {
     ...header,
@@ -350,7 +369,6 @@ const CLASS_KNOWN = new Set([
   'spellAbility',
   'slotsReset',
   'autolevel',
-  'text',
 ]);
 
 export function normalizeClass(node: XmlNode, ctx: NormalizeContext): ClassRecord | null {

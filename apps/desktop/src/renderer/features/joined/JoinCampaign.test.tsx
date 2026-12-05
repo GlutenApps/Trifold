@@ -128,6 +128,21 @@ describe('Join a campaign', () => {
     expect(window.trifold.joined.peek).toHaveBeenLastCalledWith('trifold.local');
   });
 
+  it('shows a file problem under From a file, not under the address', async () => {
+    const user = userEvent.setup();
+    window.trifold.joined.choosePack = vi.fn(async () => {
+      throw new Error('That file is not a player pack.');
+    });
+    render(<CampaignsPage />);
+    await user.click(screen.getByRole('button', { name: 'Join a campaign' }));
+    await user.click(screen.getByRole('button', { name: 'Enter an address instead' }));
+    await user.click(screen.getByRole('button', { name: 'Open a player pack…' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('not a player pack');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(alert.closest('form')).toBeNull();
+  });
+
   it('leaves a campaign only after the inline confirm', async () => {
     const user = userEvent.setup();
     window.trifold.joined.list = vi.fn(async () => [joinedGreyford]);

@@ -976,10 +976,19 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       async findByKey(kind, key) {
         return ctx.session
           .require()
-          .index.findByKey(kind, key, false, ctx.session.openCampaignId(), openCampaignBooks());
+          .index.findByKey(
+            kind,
+            key,
+            false,
+            ctx.session.openCampaignId(),
+            openCampaignBooks(),
+            ctx.joined.openSharedSourceId(),
+          );
       },
       async facets(kind) {
-        return ctx.session.require().index.facets(kind);
+        return ctx.session
+          .require()
+          .index.facets(kind, scopeSourceId(), ctx.session.openCampaignId());
       },
       async suggest(text, opts) {
         return ctx.session.require().index.suggest(text, {

@@ -20,8 +20,22 @@ const formRef = (r: Pick<CompendiumRecord | CompendiumRow, 'key' | 'displayName'
 });
 
 /** The character's forms, with a search to add one: in the character's editor. */
-export function FormsSection({ character }: { character: Character }) {
-  const change = useCharacterStore((s) => s.change);
+export function FormsSection({
+  character,
+  onChange,
+}: {
+  character: Character;
+  /**
+   * Takes the new list in place of the store, with what changed in words: the sheet's editing
+   * state passes its own, so a form added or removed is a step Undo knows.
+   */
+  onChange?: (forms: SheetRef[], label: string) => void;
+}) {
+  const store = useCharacterStore((s) => s.change);
+  const change = (id: string, patch: { forms: SheetRef[] }, label: string): void => {
+    if (onChange) onChange(patch.forms, label);
+    else store(id, patch);
+  };
   const forms = character.forms ?? [];
   const [text, setText] = useState('');
   const [found, setFound] = useState<CompendiumRow[]>([]);
@@ -47,7 +61,11 @@ export function FormsSection({ character }: { character: Character }) {
 
   const add = (row: CompendiumRow) => {
     if (!forms.some((f) => f.key === row.key)) {
-      change(character.id, { forms: [...forms, formRef(row)] });
+      change(
+        character.id,
+        { forms: [...forms, formRef(row)] },
+        `added the form ${row.displayName}`,
+      );
     }
     setText('');
   };
@@ -71,7 +89,11 @@ export function FormsSection({ character }: { character: Character }) {
                   aria-label={`Remove ${f.name}`}
                   title="Remove"
                   onClick={() =>
-                    change(character.id, { forms: forms.filter((x) => x.key !== f.key) })
+                    change(
+                      character.id,
+                      { forms: forms.filter((x) => x.key !== f.key) },
+                      `removed the form ${f.name}`,
+                    )
                   }
                 >
                   <Icon name="trash" />

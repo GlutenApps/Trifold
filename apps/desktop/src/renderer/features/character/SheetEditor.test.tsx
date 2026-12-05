@@ -83,6 +83,25 @@ describe('the edit bar', () => {
     expect(undo).toBeDisabled();
   });
 
+  it('takes back a form on its own, and leaves it alone when undoing something else', async () => {
+    window.trifold.compendium.search = vi.fn(async () => ({
+      rows: [{ id: 'r1', key: 'wolf', displayName: 'Wolf', kind: 'monster' }],
+      total: 1,
+    })) as never;
+    const user = setup();
+    const forms = () => useCharacterStore.getState().characters[0]!.forms ?? [];
+    await user.click(screen.getByRole('button', { name: 'More Strength' }));
+    await user.click(screen.getByRole('tab', { name: 'Forms' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Add a form' }), 'wolf');
+    await user.click(await screen.findByRole('button', { name: /Wolf/ }));
+    expect(forms().map((f) => f.key)).toEqual(['wolf']);
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveAttribute('title', 'Undo: added the form Wolf');
+    await user.click(undo);
+    expect(forms()).toEqual([]);
+    expect(sheet().abilities.str).toBe(17);
+  });
+
   it('lists what is not set yet, and each goes to its place', async () => {
     const user = setup(make({ species: '', attacks: [], equipment: [] }));
     const missing = within(screen.getByRole('group', { name: 'Not set yet' }));

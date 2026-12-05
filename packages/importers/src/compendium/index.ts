@@ -24,7 +24,9 @@ import {
 /** Bump when normalization changes in a way that makes existing records.jsonl files stale. */
 // 5: a citation's page is split from its book when a tag or a second book follows it (§2.9).
 // 6: a spell's rolls listed one per slot or cantrip step with no level get their levels (§2.14).
-export const IMPORTER_VERSION = 6;
+// 7: a species' or a background's Source line leaves its trait (§2.9); their top-level <text>
+// is kept as an unknown element.
+export const IMPORTER_VERSION = 7;
 
 export interface CompendiumImportOptions {
   sourceId: string;

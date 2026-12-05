@@ -321,13 +321,20 @@ export class MdnsResponder {
     // packets is harmless: a probe counts only answers for addresses that are not ours.
     const mdns = makeMdns({ reuseAddr: true, loopback: true });
     this.mdns = mdns;
+    // From the start, so a socket error while the name is still being probed is not unhandled.
+    mdns.on('error', () => undefined);
+    // Stopped (or started again) while this start was still waiting: it gives up its name.
+    const stopped = (): boolean => this.mdns !== mdns;
     await new Promise<void>((resolve, reject) => {
       mdns.once('ready', () => resolve());
       mdns.once('error', reject);
     });
+    if (stopped()) throw new Error('stopped before a name was found');
     for (let n = 1; n <= 9; n++) {
       const name = candidateName(n);
-      if (!(await this.probe(name))) {
+      const taken = await this.probe(name);
+      if (stopped()) throw new Error('stopped before a name was found');
+      if (!taken) {
         this.name = name;
         break;
       }
@@ -346,7 +353,6 @@ export class MdnsResponder {
         else mdns.respond(answer);
       }
     });
-    mdns.on('error', () => undefined);
     this.announce();
     setTimeout(() => this.announce(), 1000);
     return name;

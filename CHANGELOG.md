@@ -4,6 +4,18 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Fixed
+
+- **Undo while editing a character** now knows forms: a form added or removed is its own step, and undoing another change no longer takes a form with it.
+- **Join a campaign** shows a problem with the address under the address, and a problem with a file under From a file, each once.
+- **An open sheet follows a change to Player Character Content** or to what a GM shares, without being closed and opened again.
+- **Changes from original** lists changed, added and removed traits on a homebrew species or background, and says so when the original is no longer in the compendium.
+- **A link or a sheet lookup** no longer finds a record another joined campaign's GM shared, and the compendium's type, size and environment filters offer only what the open campaign can list.
+- **A player's move ghost and ruler** leave the GM's map when the GM releases the creature, another device takes it over, or the player releases a companion mid-move.
+- **Stopping the table straight after starting it** no longer leaves its local name behind for the next start.
+- **Imported species and backgrounds** no longer show the Source line inside a trait; it is on the record's header, as for other kinds. Imported sources read again once to pick this up.
+- **A campaign import** says what a repeated stat block lacks once, not once for every combatant.
+
 ## [0.5.0-beta.5] - 2026-12-05
 
 Upcasting and concentration on the sheet, editing a character on the sheet itself, and the fixes from a full review of the code: saves that could be lost, switching Library and restoring backups, Level up, music, and many smaller bugs.

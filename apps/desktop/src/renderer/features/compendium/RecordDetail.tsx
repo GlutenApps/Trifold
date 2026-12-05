@@ -59,7 +59,8 @@ function HomebrewBar({
   actions: NonNullable<Props['homebrew']>;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const [diff, setDiff] = useState<DiffLine[] | null>(null);
+  // 'gone' when the record it was copied from is no longer in the compendium.
+  const [diff, setDiff] = useState<DiffLine[] | 'gone' | null>(null);
   const own = isOwnRecord(record);
   const campaignCreature = isCampaignSource(record.sourceId);
   useEffect(() => {
@@ -75,7 +76,7 @@ function HomebrewBar({
     const original = record.basedOn
       ? await window.trifold.compendium.get(record.basedOn.recordId)
       : null;
-    setDiff(original ? diffRecords(original, record) : []);
+    setDiff(original ? diffRecords(original, record) : 'gone');
   };
   return (
     <div className="homebrew-bar" data-testid="homebrew-bar">
@@ -123,7 +124,9 @@ function HomebrewBar({
       </div>
       {diff && (
         <div className="diff" data-testid="record-diff">
-          {diff.length === 0 ? (
+          {diff === 'gone' ? (
+            <p className="muted small">The original is no longer in the compendium.</p>
+          ) : diff.length === 0 ? (
             <p className="muted small">No changes from the original.</p>
           ) : (
             <dl className="sb-details">

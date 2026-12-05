@@ -252,6 +252,9 @@ const ENCOUNTER_META = new Set([
  * `options.statBlockSourceId` and are deduplicated by kind and key; what could not be read
  * becomes a warning, and the root element is reported so main can refuse a non-campaign file.
  */
+/** As the compendium importer caps its own. */
+const MAX_STAT_BLOCK_WARNINGS = 1000;
+
 export function createCampaignParser(options: CampaignImportOptions) {
   const warnings: string[] = [];
   const statBlocks: CompendiumRecord[] = [];
@@ -270,12 +273,21 @@ export function createCampaignParser(options: CampaignImportOptions) {
     rootElement: null,
   };
 
+  // A stat block repeated for each combatant (DATA-FORMATS.md §3.1) says what it lacks once,
+  // and a file full of them cannot fill the report.
+  const warned = new Set<string>();
+  const warnOnce = (message: string): void => {
+    if (warned.has(message) || warned.size >= MAX_STAT_BLOCK_WARNINGS) return;
+    warned.add(message);
+    warnings.push(message);
+  };
+
   const ctxFor = (label: string): NormalizeContext => ({
     sourceId: options.statBlockSourceId,
     defaultEdition: options.defaultEdition,
     edition2024Books: options.edition2024Books ?? [],
     newId,
-    warn: (m) => warnings.push(`${label}: ${m}`),
+    warn: (m) => warnOnce(`${label}: ${m}`),
   });
 
   const emit = (record: CompendiumRecord | null, label: string): string | undefined => {

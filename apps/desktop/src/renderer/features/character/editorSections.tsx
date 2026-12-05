@@ -1202,6 +1202,12 @@ export function EdNotes({ ed }: { ed: EditApi }) {
   );
 }
 
-export function EdForms({ character }: { character: Character }) {
-  return <FormsSection character={character} />;
+export function EdForms({ ed }: { ed: EditApi }) {
+  // Through the edit history, so Undo takes back a form like any other change.
+  return (
+    <FormsSection
+      character={ed.character}
+      onChange={(forms, label) => ed.setCharacter({ forms }, label)}
+    />
+  );
 }
