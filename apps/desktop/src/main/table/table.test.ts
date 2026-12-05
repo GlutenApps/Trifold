@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import dnsPacket from 'dns-packet';
@@ -91,6 +91,24 @@ describe('PlayersStore', () => {
     await store.writeText('campaigns/g/players.json', '{ nope');
     const players = await PlayersStore.open(store, 'campaigns/g/players.json');
     expect(players.devices).toEqual([]);
+  });
+
+  it('keeps a file it cannot read beside the new one, and says so', async () => {
+    await store.writeText('campaigns/g/players.json', '{ nope');
+    const warned: string[] = [];
+    const players = await PlayersStore.open(store, 'campaigns/g/players.json', (m) =>
+      warned.push(m),
+    );
+    await players.claim('pc', 'brannoc', null, "Sam's phone");
+    const files = await readdir(join(root, 'campaigns', 'g'));
+    const aside = files.find((f) => f.startsWith('players.json.unreadable-'));
+    expect(aside).toBeDefined();
+    expect(await readFile(join(root, 'campaigns', 'g', aside!), 'utf8')).toBe('{ nope');
+    expect(warned).toEqual([expect.stringContaining(`was kept as campaigns/g/${aside}`)]);
+    // A missing file is not news.
+    const quiet: string[] = [];
+    await PlayersStore.open(store, 'campaigns/h/players.json', (m) => quiet.push(m));
+    expect(quiet).toEqual([]);
   });
 
   it('keeps a PIN only as a salted hash, and checks it', async () => {

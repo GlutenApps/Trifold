@@ -525,6 +525,7 @@ export class TableHub {
       this.players = await PlayersStore.open(
         store,
         await campaigns.campaignDir(campaignId, 'players.json'),
+        (message) => logger.warn(`table server: ${message}`),
       );
       this.wss = new WebSocketServer({ noServer: true, maxPayload: SHEET_SHARE_BYTES });
       this.addresses = (this.opts.addresses ?? lanAddresses)();
@@ -608,16 +609,19 @@ export class TableHub {
     this.clients.clear();
     this.wss?.close();
     this.wss = null;
-    await Promise.all([...this.servers.values()].map(({ listener }) => listener.close()));
-    this.servers.clear();
-    this.unbindable.clear();
-    if (this.mdns) await this.mdns.stop().catch(() => undefined);
-    this.localName = null;
+    // Who was last seen is written before anything that can take long: a listener waits for
+    // its sockets, and a phone that is asleep holds one open for half a minute, by which time
+    // Trifold may have quit.
     if (this.players) {
       await this.players.save().catch((err: unknown) => {
         this.opts.logger.warn(`could not save players.json: ${errorMessage(err)}`);
       });
     }
+    await Promise.all([...this.servers.values()].map(({ listener }) => listener.close()));
+    this.servers.clear();
+    this.unbindable.clear();
+    if (this.mdns) await this.mdns.stop().catch(() => undefined);
+    this.localName = null;
     const wasOn = this.state !== 'off';
     this.players = null;
     this.approvals = [];

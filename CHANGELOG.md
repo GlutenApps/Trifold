@@ -19,6 +19,9 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **A campaign's own settings are no longer undone by a save beside them.** Renaming a campaign, sharing a book or changing its cover while a fight or a note was saving could be written back over. Changes to a campaign's file, and to the Library's settings, now run one at a time, each from the last.
+- **A file Trifold cannot read is kept, not written over.** A damaged players file, music library or joined campaign was treated as empty and then replaced. It is now renamed beside the new one (`.unreadable-` and the time) and the log says so.
+- **Closing Trifold writes who was at the table and a joined campaign's last changes** before it quits, instead of leaving them to chance.
 - **Campaign saves that fail say so where you are.** A failed encounter save, Start combat or quick note showed its reason only in the Campaign panel, and opening that panel wiped it. The reason now shows in Encounters, the tracker and Quick notes too, and stays until you dismiss it.
 - **Editing a PC or NPC no longer takes back what changed meanwhile.** Saving the form writes only the fields you changed, so HP, conditions and approvals a fight or a player's phone wrote while the form was open stay.
 - **Encounter builder:** How many holds to a whole number from 1 to 50 (a larger or fractional number stopped the encounter saving, without a word), an emptied name box no longer stops the autosave, and a row added while another add was still loading is kept.

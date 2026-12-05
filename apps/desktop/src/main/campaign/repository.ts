@@ -361,23 +361,9 @@ export class CampaignRepository {
     );
   }
 
-  async updateCampaign(patch: Partial<Campaign>): Promise<Campaign> {
-    const slug = this.requireSlug();
-    const current = await this.store.readJson(
-      this.dir(slug, 'campaign.json'),
-      Campaign,
-      'campaign',
-    );
-    const next = Campaign.parse({
-      ...current,
-      ...patch,
-      id: current.id,
-      slug: current.slug,
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      updatedAt: nowIso(),
-    });
-    await this.store.writeJson(this.dir(slug, 'campaign.json'), next);
-    return next;
+  /** Changes the open campaign's own file. The slug is the one open when this is called. */
+  updateCampaign(patch: Partial<Campaign>): Promise<Campaign> {
+    return this.updateCampaignOf(this.requireSlug(), () => patch);
   }
 
   /** Every campaign's own file, by campaign id; unreadable ones are skipped. */
@@ -398,26 +384,43 @@ export class CampaignRepository {
     return out;
   }
 
-  /** Changes one campaign's own file, open or not. Resolves to the written campaign. */
-  async updateCampaignOf(
+  /** Each campaign's changes to its own file, in the order they came. */
+  private readonly campaignQueues = new Map<string, Promise<unknown>>();
+
+  /**
+   * Changes one campaign's own file, open or not. Resolves to the written campaign. Changes to
+   * one campaign run one at a time, each reading the file the one before wrote: every entity
+   * save touches campaign.json, and one that had read the old file could write it back over a
+   * change made meanwhile (a renamed campaign, a shared book, a new cover).
+   */
+  updateCampaignOf(
     slug: string,
     change: (campaign: Campaign) => Partial<Campaign>,
   ): Promise<Campaign> {
-    const current = await this.store.readJson(
-      this.dir(slug, 'campaign.json'),
-      Campaign,
-      'campaign',
-    );
-    const next = Campaign.parse({
-      ...current,
-      ...change(current),
-      id: current.id,
-      slug: current.slug,
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      updatedAt: nowIso(),
+    const run = (this.campaignQueues.get(slug) ?? Promise.resolve()).then(async () => {
+      const current = await this.store.readJson(
+        this.dir(slug, 'campaign.json'),
+        Campaign,
+        'campaign',
+      );
+      const next = Campaign.parse({
+        ...current,
+        ...change(current),
+        id: current.id,
+        slug: current.slug,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+        updatedAt: nowIso(),
+      });
+      await this.store.writeJson(this.dir(slug, 'campaign.json'), next);
+      return next;
     });
-    await this.store.writeJson(this.dir(slug, 'campaign.json'), next);
-    return next;
+    // A failed change fails only its own caller; the next still runs.
+    const tail = run.catch(() => undefined);
+    this.campaignQueues.set(slug, tail);
+    void tail.then(() => {
+      if (this.campaignQueues.get(slug) === tail) this.campaignQueues.delete(slug);
+    });
+    return run;
   }
 
   async touch(): Promise<void> {

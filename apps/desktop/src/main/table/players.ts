@@ -62,14 +62,17 @@ export class PlayersStore {
     private readonly relative: string,
   ) {}
 
-  /** Loads the campaign's file; a missing or unreadable one starts empty. */
-  static async open(store: LibraryStore, relative: string): Promise<PlayersStore> {
+  /**
+   * Loads the campaign's file; a missing one starts empty. So does one that cannot be read,
+   * which is kept beside it under another name rather than written over (`warn` hears of it).
+   */
+  static async open(
+    store: LibraryStore,
+    relative: string,
+    warn: (message: string) => void = () => undefined,
+  ): Promise<PlayersStore> {
     const out = new PlayersStore(store, relative);
-    try {
-      out.data = await store.readJson(relative, PlayersFile, 'players');
-    } catch {
-      out.data = empty();
-    }
+    out.data = (await store.readJsonOrSetAside(relative, PlayersFile, 'players', warn)) ?? empty();
     return out;
   }
 
