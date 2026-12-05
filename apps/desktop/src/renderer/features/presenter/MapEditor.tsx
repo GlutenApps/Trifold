@@ -29,6 +29,7 @@ import {
   type Scene,
   type SceneFog,
   type Token,
+  errorMessage,
 } from '@trifold/schema';
 import { capitalize } from '../compendium/formatting';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -829,7 +830,7 @@ export function MapEditor({
       ),
     });
   };
-  const failed = (err: unknown) => setArtError(err instanceof Error ? err.message : String(err));
+  const failed = (err: unknown) => setArtError(errorMessage(err));
 
   /**
    * Set art…: where it goes first (This token or Every <name>, asked where it was clicked), then

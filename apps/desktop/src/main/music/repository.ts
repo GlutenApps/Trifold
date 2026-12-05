@@ -5,7 +5,7 @@ import { ulid } from 'ulid';
 import type { MusicLibraryView, MusicScanProgress, TrackView } from '@trifold/api';
 import { MusicLibrary, Playlist, Track, emptyMusicLibrary, nowIso } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
-import type { Logger } from '../log';
+import { errorMessage, type Logger } from '../log';
 
 /**
  * The music library (DESIGN.md §6.6, DATA-FORMATS.md §5.5): `music/library.json` lists the
@@ -201,7 +201,7 @@ export class MusicRepository {
         addedAt: nowIso(),
       });
     } catch (err) {
-      this.logger.warn(`could not read tags from ${file}: ${String(err)}`);
+      this.logger.warn(`could not read tags from ${file}: ${errorMessage(err)}`);
       return Track.parse({
         id: ulid(),
         path: file,
@@ -241,7 +241,7 @@ export class MusicRepository {
       try {
         out.push(await this.store.readJson(`${PLAYLISTS_DIR}/${name}`, Playlist, 'playlist'));
       } catch (err) {
-        this.logger.warn(`skipping playlist ${name}: ${String(err)}`);
+        this.logger.warn(`skipping playlist ${name}: ${errorMessage(err)}`);
       }
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -333,7 +333,7 @@ async function walk(dir: string, out: string[], logger: Logger): Promise<boolean
   try {
     entries = await readdir(dir, { withFileTypes: true });
   } catch (err) {
-    logger.warn(`music folder unreadable: ${dir} (${String(err)})`);
+    logger.warn(`music folder unreadable: ${dir} (${errorMessage(err)})`);
     return false;
   }
   for (const entry of entries) {

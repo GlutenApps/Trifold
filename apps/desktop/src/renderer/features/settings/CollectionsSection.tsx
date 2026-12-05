@@ -7,6 +7,7 @@ import { useCampaignStore } from '../../stores/campaignStore';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { errorMessage } from '@trifold/schema';
 
 /**
  * Collections on the Books tab (ADR 0062): named groups of books. A campaign that uses a
@@ -85,7 +86,7 @@ export function CollectionsSection({
       if (active === id) onPick('');
       await reloadOpenCampaign();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   };
   const share = async (id: string, campaignIds: string[]) => {
@@ -93,7 +94,7 @@ export function CollectionsSection({
       onShared(await window.trifold.books.shareCollection(id, campaignIds));
       await reloadOpenCampaign();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   };
 

@@ -2,6 +2,7 @@ import { updateText } from './PlayerTable';
 import { useEffect, useState } from 'react';
 import type { FoundTableSummary, PlayerPackInfo } from '@trifold/api';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { errorMessage } from '@trifold/schema';
 
 /**
  * Join a campaign (docs/PLAYER-MODE.md, "Joining"): the tables on the local network, each with
@@ -85,7 +86,7 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
       );
       setPack(info);
     } catch (err) {
-      setPackProblem(err instanceof Error ? err.message : String(err));
+      setPackProblem(errorMessage(err));
     }
   };
 

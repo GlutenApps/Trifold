@@ -43,7 +43,7 @@ import type {
   SaveCall,
   Token,
 } from '@trifold/schema';
-import { nowIso } from '@trifold/schema';
+import { nowIso, errorMessage } from '@trifold/schema';
 import {
   buildCombatants,
   combatantFromMonster,
@@ -256,7 +256,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       'combat',
       () =>
         window.trifold.encounters.saveState(encounterId, state).catch((err: unknown) => {
-          set({ error: err instanceof Error ? err.message : String(err) });
+          set({ error: errorMessage(err) });
         }),
       250,
     );
@@ -604,7 +604,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         useCampaignStore.getState().putEncounter(saved);
       } catch (err) {
         // Keep the fight loaded rather than drop state that did not reach the disk.
-        set({ error: err instanceof Error ? err.message : String(err) });
+        set({ error: errorMessage(err) });
         return false;
       }
       // Another fight may have loaded while the write was in flight.
@@ -1332,7 +1332,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         await window.trifold.encounters.saveState(encounterId, state);
         await window.trifold.encounters.finish(encounterId, result);
       } catch (err) {
-        set({ error: err instanceof Error ? err.message : String(err) });
+        set({ error: errorMessage(err) });
         return null;
       }
       get().leave();

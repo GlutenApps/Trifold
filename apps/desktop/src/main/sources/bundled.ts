@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { AttributionEntry } from '@trifold/api';
 import { SRD_ATTRIBUTION, type SrdManifest, type SrdManifestDocument } from '@trifold/importers';
-import { CompendiumRecord, type RecordKind, type Source } from '@trifold/schema';
+import { CompendiumRecord, type RecordKind, type Source, errorMessage } from '@trifold/schema';
 import type { Logger } from '../log';
 
 /**
@@ -50,9 +50,7 @@ export class BundledSources {
       this.documents = present;
       this.logger.info(`bundled sources: ${present.map((d) => d.key).join(', ') || 'none'}`);
     } catch (err) {
-      this.logger.error(
-        `bundled SRD manifest unreadable: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      this.logger.error(`bundled SRD manifest unreadable: ${errorMessage(err)}`);
     }
   }
 

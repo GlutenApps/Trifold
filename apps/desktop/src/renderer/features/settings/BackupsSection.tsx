@@ -7,6 +7,7 @@ import { reloadForLibrary } from '../../stores/libraryChange';
 import { flushPendingSaves } from '../../stores/pendingSaves';
 import { Icon } from '../shell/icons';
 import { SettingRow, SettingsSection } from './SettingsLayout';
+import { errorMessage } from '@trifold/schema';
 
 /**
  * The Backups section of Library › Settings (DESIGN.md §4.2 and §10 M1 item 8, ADR 0015): the
@@ -153,7 +154,7 @@ export function BackupsSection() {
     try {
       await work();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : String(err));
+      setMessage(errorMessage(err));
     } finally {
       setBusy(null);
     }

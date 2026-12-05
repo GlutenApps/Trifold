@@ -4,7 +4,13 @@ import { dialog } from 'electron';
 import { ulid } from 'ulid';
 import type { TrifoldApi } from '@trifold/api';
 import { linkSheetRecords, readPdfSheet, type PdfSheetProblem } from '@trifold/importers';
-import { CHARACTER_SCHEMA_VERSION, Character, migrate, nowIso } from '@trifold/schema';
+import {
+  CHARACTER_SCHEMA_VERSION,
+  Character,
+  migrate,
+  nowIso,
+  errorMessage,
+} from '@trifold/schema';
 import { chooseImage, fitArt } from './art';
 import type { LibraryStore } from './library/LibraryStore';
 import type { LibrarySession } from './library/session';
@@ -55,9 +61,7 @@ export class CharactersRepository {
       try {
         out.push(await this.store.readJson(`${DIR}/${file}`, Character, 'character'));
       } catch (err) {
-        this.logger.warn(
-          `${DIR}/${file} skipped: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        this.logger.warn(`${DIR}/${file} skipped: ${errorMessage(err)}`);
       }
     }
     return out.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -267,7 +271,7 @@ export function createCharactersApi(
           fields = await readPdfFields(new Uint8Array(await readFile(path)));
         } catch (err) {
           if (err instanceof PdfLockedError) throw err;
-          logger.warn(`PDF sheet ${basename(path)} unreadable: ${String(err)}`);
+          logger.warn(`PDF sheet ${basename(path)} unreadable: ${errorMessage(err)}`);
           throw new Error('Trifold could not read this file as a PDF.');
         }
         const read = readPdfSheet(fields);

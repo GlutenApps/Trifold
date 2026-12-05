@@ -218,7 +218,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       reviews.set(cacheKey, review);
       return review;
     } catch (err) {
-      ctx.logger.warn(`could not review the books in source ${source.id}: ${String(err)}`);
+      ctx.logger.warn(`could not review the books in source ${source.id}: ${errorMessage(err)}`);
       return undefined;
     }
   };

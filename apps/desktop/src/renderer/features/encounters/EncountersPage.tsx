@@ -8,6 +8,7 @@ import {
   type Encounter,
   type NPC,
   type PCCard,
+  errorMessage,
 } from '@trifold/schema';
 import { CampaignErrorBanner } from '../campaign/CampaignErrorBanner';
 import { landOn, navKey, selectPhrase, useNavTarget } from '../../navigate';
@@ -396,7 +397,7 @@ function Builder({
       for (const id of unused) await window.trifold.homebrew.remove(id);
       stopScaling();
     } catch (err) {
-      setScaleError(err instanceof Error ? err.message : String(err));
+      setScaleError(errorMessage(err));
     } finally {
       setScaleBusy(false);
     }

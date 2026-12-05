@@ -1,5 +1,6 @@
 import type { LibraryInfo } from '@trifold/api';
 import type { ApiContext } from './api';
+import { errorMessage } from './log';
 
 /**
  * Opening a Library from the app's side: the session opens it, the app config records it as
@@ -41,7 +42,7 @@ export async function runDailyBackup(ctx: Pick<ApiContext, 'session' | 'logger'>
   try {
     await backups.runDailyIfDue(settings.keepDays);
   } catch (err) {
-    ctx.logger.error(`daily backup failed: ${String(err)}`);
+    ctx.logger.error(`daily backup failed: ${errorMessage(err)}`);
   }
 }
 
@@ -54,6 +55,6 @@ export async function runQuitBackup(ctx: Pick<ApiContext, 'session' | 'logger'>)
   try {
     await backups.runOnQuitIfChanged(settings.keepDays);
   } catch (err) {
-    ctx.logger.error(`on-close backup failed: ${String(err)}`);
+    ctx.logger.error(`on-close backup failed: ${errorMessage(err)}`);
   }
 }

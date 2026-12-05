@@ -1,7 +1,7 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { ulid } from 'ulid';
 import type { TrifoldApi } from '@trifold/api';
-import { NOTE_TEMPLATE_SCHEMA_VERSION, NoteTemplate, nowIso } from '@trifold/schema';
+import { NOTE_TEMPLATE_SCHEMA_VERSION, NoteTemplate, nowIso, errorMessage } from '@trifold/schema';
 import type { LibraryStore } from './library/LibraryStore';
 import type { LibrarySession } from './library/session';
 import type { Logger } from './log';
@@ -74,9 +74,7 @@ export class NoteTemplatesRepository {
       try {
         out.push(await this.store.readJson(`${DIR}/${file}`, NoteTemplate, 'noteTemplate'));
       } catch (err) {
-        this.logger.warn(
-          `${DIR}/${file} skipped: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        this.logger.warn(`${DIR}/${file} skipped: ${errorMessage(err)}`);
       }
     }
     return out.sort(

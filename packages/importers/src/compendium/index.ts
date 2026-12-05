@@ -1,5 +1,5 @@
 import { ulid } from 'ulid';
-import { CompendiumRecord, type Edition, type RecordKind } from '@trifold/schema';
+import { CompendiumRecord, type Edition, type RecordKind, errorMessage } from '@trifold/schema';
 import type { ImportResult } from '../index';
 import { createRecordStream } from '../xml/recordStream';
 import { text, type XmlNode } from '../xml/tree';
@@ -130,9 +130,7 @@ export function createCompendiumImporter(
     try {
       record = normalize(kind, node, ctx);
     } catch (err) {
-      pushWarning(
-        `${label}: failed to normalize (${err instanceof Error ? err.message : String(err)})`,
-      );
+      pushWarning(`${label}: failed to normalize (${errorMessage(err)})`);
       skipped += 1;
       return;
     }

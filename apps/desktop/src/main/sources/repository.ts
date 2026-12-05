@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
-import { CompendiumRecord, Source } from '@trifold/schema';
+import { CompendiumRecord, Source, errorMessage } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
 import type { Logger } from '../log';
 
@@ -40,9 +40,7 @@ export class SourceRepository {
     } catch (err) {
       const code = (err as { code?: string }).code;
       if (code !== 'ENOENT') {
-        this.logger.warn(
-          `source ${sourceId} skipped: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        this.logger.warn(`source ${sourceId} skipped: ${errorMessage(err)}`);
       }
       return null;
     }
