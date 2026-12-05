@@ -7,7 +7,8 @@ import { InlineConfirm } from '../shell/InlineConfirm';
 import { RollReveal, useRollReveal } from '../dice/RollReveal';
 import { Icon } from '../shell/icons';
 import { compendiumActions, logDiceRoll } from './compendiumRolls';
-import { itemTypeName } from './formatting';
+import { itemTypeName, SCHOOL_NAMES, spellLevelLabel } from './formatting';
+import { editionLabel } from '../../format';
 import { isOwnRecord, isSharedRecord } from './homebrew';
 import { MarkdownView } from './MarkdownView';
 import { diffRecords, type DiffLine } from './recordDiff';
@@ -147,17 +148,6 @@ function HomebrewBar({
   );
 }
 
-const SCHOOLS: Record<string, string> = {
-  A: 'Abjuration',
-  C: 'Conjuration',
-  D: 'Divination',
-  EN: 'Enchantment',
-  EV: 'Evocation',
-  I: 'Illusion',
-  N: 'Necromancy',
-  T: 'Transmutation',
-};
-
 const BULLET = /^\s*[*-]\s+/;
 
 /**
@@ -290,8 +280,8 @@ export function RecordBody({
         <article className="statblock">
           <h2>{record.displayName}</h2>
           <p className="muted">
-            {d.level === 0 ? 'Cantrip' : `Level ${d.level}`}
-            {d.school ? ` ${SCHOOLS[d.school] ?? d.school}` : ''}
+            {spellLevelLabel(d.level)}
+            {d.school ? ` ${SCHOOL_NAMES[d.school] ?? d.school}` : ''}
             {d.ritual ? ' (ritual)' : ''}
           </p>
           <Rows
@@ -506,7 +496,7 @@ export function RecordDetail({
             ))}
           </select>
         ) : (
-          <span className="badge">{record.edition === '2014' ? 'legacy' : record.edition}</span>
+          <span className="badge">{editionLabel(record.edition)}</span>
         )}
         {record.sourceBook &&
           !(editions.length > 1 && record.sourceBook === sourceNames[record.sourceId]) && (

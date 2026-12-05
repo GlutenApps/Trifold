@@ -4,6 +4,7 @@ import { errorMessage, type RecordKind } from '@trifold/schema';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { KIND_NAMES } from '../compendium/homebrew';
 import { Icon } from '../shell/icons';
+import { editionLabel } from '../../format';
 
 /**
  * Library › Compendium › New homebrew (ADR 0026): pick a kind, then start blank or copy an
@@ -23,7 +24,6 @@ const KINDS: RecordKind[] = [
 const PICK_LIMIT = 8;
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const editionLabel = (e: string) => (e === '2014' ? 'legacy' : e);
 
 export function NewHomebrewPanel({ onClose }: { onClose(): void }) {
   const current = useCompendiumStore((s) => s.kind);

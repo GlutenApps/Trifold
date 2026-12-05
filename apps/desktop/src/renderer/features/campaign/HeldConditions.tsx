@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ulid } from 'ulid';
 import { CONDITION_NAMES, withCondition, withoutCondition } from '@trifold/rules';
 import type { ConditionInstance } from '@trifold/schema';
 import { Icon } from '../shell/icons';
+import { useMenuAnchor } from '../shell/useDismiss';
 
 /**
  * The conditions a PC card or an NPC carries between fights (ADR 0049), on its row in the
@@ -71,28 +72,10 @@ function ConditionMenu({
   onPick(condition: string): void;
 }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    ref.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
+  const { ref, onKeyDown } = useMenuAnchor<HTMLSpanElement>(open, () => setOpen(false));
   const label = `Add a condition to ${name}`;
   return (
-    <span
-      className="menu-anchor"
-      ref={ref}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && open) {
-          e.stopPropagation();
-          setOpen(false);
-        }
-      }}
-    >
+    <span className="menu-anchor" ref={ref} onKeyDown={onKeyDown}>
       <button
         type="button"
         className={`chrome-btn xs${open ? ' on' : ''}`}

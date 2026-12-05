@@ -11,20 +11,19 @@ import {
 } from '@trifold/rules';
 import { ABILITIES } from '@trifold/schema';
 import type { Feature, MonsterRecord } from '@trifold/schema';
-import { Icon } from '../shell/icons';
 import { CrScalePanel } from './CrScalePanel';
 import {
   Check,
   EditorHead,
   ListField,
-  moved,
+  NamedTextRows,
   NumberField,
-  RowActions,
   Section,
   SelectField,
   TextBlock,
   TextField,
 } from './editorParts';
+import { signed, SIZE_NAMES } from './formatting';
 
 type Data = MonsterRecord['data'];
 type FeatureList = 'traits' | 'actions' | 'bonusActions' | 'reactions' | 'lair';
@@ -37,15 +36,7 @@ const ABILITY_LABEL: Record<(typeof ABILITIES)[number], string> = {
   wis: 'WIS',
   cha: 'CHA',
 };
-const SIZES: Array<readonly [string, string]> = [
-  ['', '—'],
-  ['T', 'Tiny'],
-  ['S', 'Small'],
-  ['M', 'Medium'],
-  ['L', 'Large'],
-  ['H', 'Huge'],
-  ['G', 'Gargantuan'],
-];
+const SIZES: Array<readonly [string, string]> = [['', '—'], ...Object.entries(SIZE_NAMES)];
 const SPEEDS = [
   ['walk', 'Walk'],
   ['fly', 'Fly'],
@@ -67,45 +58,19 @@ function FeatureListEditor({
   features: Feature[];
   onChange(features: Feature[]): void;
 }) {
-  const update = (i: number, patch: Partial<Feature>) =>
-    onChange(features.map((f, j) => (j === i ? { ...f, ...patch } : f)));
-  const singular = label.toLowerCase().replace(/s$/, '');
-  const nameOf = (f: Feature, i: number) => f.name.trim() || `${singular} ${i + 1}`;
   return (
     <section className="editor-section" aria-label={label}>
       <h3>{label}</h3>
-      {features.map((f, i) => (
-        <div key={i} className="feature-edit">
-          <div className="row">
-            <input
-              type="text"
-              className="grow"
-              aria-label={`${label} name`}
-              placeholder="Name, e.g. Bite or Fire Breath (Recharge 5–6)"
-              value={f.name}
-              onChange={(e) => update(i, { name: e.target.value, displayName: e.target.value })}
-            />
-            <RowActions
-              name={nameOf(f, i)}
-              index={i}
-              count={features.length}
-              onMove={(step) => onChange(moved(features, i, step))}
-              onRemove={() => onChange(features.filter((_, j) => j !== i))}
-            />
-          </div>
-          <textarea
-            aria-label={`${label} text`}
-            rows={3}
-            placeholder="Text. Attack rolls, damage and saving throws are read from it."
-            value={f.text}
-            onChange={(e) => update(i, { text: e.target.value })}
-          />
-        </div>
-      ))}
-      <button type="button" className="btn" onClick={() => onChange([...features, blankFeature()])}>
-        <Icon name="plus" />
-        Add {singular}
-      </button>
+      <NamedTextRows
+        items={features}
+        blank={blankFeature}
+        onChange={onChange}
+        field={label}
+        noun={label.toLowerCase().replace(/s$/, '')}
+        namePlaceholder="Name, e.g. Bite or Fire Breath (Recharge 5–6)"
+        textPlaceholder="Text. Attack rolls, damage and saving throws are read from it."
+        rename={(name) => ({ name, displayName: name })}
+      />
     </section>
   );
 }
@@ -357,7 +322,7 @@ export function MonsterFields({
               ariaLabel={ABILITY_LABEL[a]}
               label={
                 <span>
-                  {ABILITY_LABEL[a]} <span className="muted">{mod >= 0 ? `+${mod}` : mod}</span>
+                  {ABILITY_LABEL[a]} <span className="muted">{signed(mod)}</span>
                 </span>
               }
               value={d.abilities[a]}

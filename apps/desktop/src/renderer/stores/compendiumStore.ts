@@ -88,6 +88,18 @@ const EMPTY_FACETS: CompendiumFacets = { types: [], sizes: [], environments: [] 
 
 let searchSeq = 0;
 
+const RECORD_GONE = 'That record is no longer in an enabled source.';
+
+/** A record and every edition of it, or null when no enabled source has it now. */
+async function fetchRecord(
+  recordId: string,
+): Promise<{ record: CompendiumRecord; editions: CompendiumRecord[] } | null> {
+  const record = await window.trifold.compendium.get(recordId);
+  if (!record) return null;
+  const editions = await window.trifold.compendium.findByKey(record.kind, record.key);
+  return { record, editions };
+}
+
 export const useCompendiumStore = create<CompendiumState>((set, get) => ({
   kind: 'monster',
   filters: { edition: 'all', npc: 'any' },
@@ -174,13 +186,12 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
 
   async select(recordId) {
     try {
-      const record = await window.trifold.compendium.get(recordId);
-      if (!record) {
-        set({ error: 'That record is no longer in an enabled source.' });
+      const found = await fetchRecord(recordId);
+      if (!found) {
+        set({ error: RECORD_GONE });
         return;
       }
-      const editions = await window.trifold.compendium.findByKey(record.kind, record.key);
-      set({ selected: record, editions, history: [] });
+      set({ selected: found.record, editions: found.editions, history: [] });
     } catch (err) {
       set({ error: errorMessage(err) });
     }
@@ -188,12 +199,12 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
 
   async openRecord(recordId) {
     try {
-      const record = await window.trifold.compendium.get(recordId);
-      if (!record) {
-        set({ error: 'That record is no longer in an enabled source.' });
+      const found = await fetchRecord(recordId);
+      if (!found) {
+        set({ error: RECORD_GONE });
         return false;
       }
-      const editions = await window.trifold.compendium.findByKey(record.kind, record.key);
+      const { record, editions } = found;
       if (record.kind !== get().kind) {
         set({
           kind: record.kind,

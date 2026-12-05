@@ -10,6 +10,7 @@ import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { flushPendingSaves } from '../../stores/pendingSaves';
 import { builderDraftFor } from '../encounters/builderDraft';
+import { monsterRowCache } from '../encounters/templates';
 import { statBlockFate } from './npcRemoval';
 
 /**
@@ -87,13 +88,9 @@ export async function saveStatBlock(
 /** The numbers an encounter row shows for this NPC; one with no stat block has only its own HP. */
 export function npcRowCache(npc: NPC, record: MonsterRecord | null): CombatantTemplate['cache'] {
   if (!record) return { xp: 0, cr: '', type: '', hp: npc.hp?.max ?? 0, ac: 10 };
-  return {
-    xp: record.data.xp,
-    cr: record.data.cr,
-    type: record.data.type,
-    hp: npc.hp?.max ?? record.data.hp?.average ?? 0,
-    ac: record.data.ac?.value ?? 10,
-  };
+  // The NPC's own HP comes before the stat block's average.
+  const cache = monsterRowCache(record);
+  return { ...cache, hp: npc.hp?.max ?? cache.hp };
 }
 
 /** The rows holding this NPC with its new numbers; null when none does. */

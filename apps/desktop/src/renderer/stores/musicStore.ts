@@ -126,6 +126,12 @@ export function newPlaylist(name: string): Playlist {
   };
 }
 
+/** The title of the track at the play position, or null when nothing is there. */
+export function useNowPlayingTitle(): string | null {
+  const id = useMusicStore((s) => s.order[s.index] ?? null);
+  return useMusicStore((s) => s.library?.tracks.find((t) => t.id === id)?.title ?? null);
+}
+
 export const useMusicStore = create<MusicState>((set, get) => {
   const fail = (err: unknown) => set({ error: errorMessage(err) });
   /** Whether the playing playlist loops: a scene's override, else its saved setting. */

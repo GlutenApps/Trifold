@@ -6,18 +6,13 @@ import type { RecordIdentity } from '../encounters/templates';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { identityOf } from './creatureSave';
 
 /**
  * Replace references on a homebrew monster's page (DESIGN.md §6.2, Beta 4): use this copy in
  * place of its original across the open campaign, or put the original back. Each shows what it
  * would change before anything is written; the counts come from the campaign as it is now.
  */
-
-const identity = (r: CompendiumRecord): RecordIdentity => ({
-  id: r.id,
-  sourceId: r.sourceId,
-  key: r.key,
-});
 
 export function ReplaceInCampaign({ record }: { record: CompendiumRecord }) {
   const current = useCampaignStore((s) => s.current);
@@ -52,12 +47,12 @@ export function ReplaceInCampaign({ record }: { record: CompendiumRecord }) {
   const live = fightId && fight ? { encounterId: fightId, combatants: fight.combatants } : null;
   // Without the original record its key is unknown, so only its id can be matched.
   const from: RecordIdentity = original
-    ? identity(original)
+    ? identityOf(original)
     : { id: basedOn.recordId, sourceId: basedOn.sourceId, key: '' };
   const originalName = original?.displayName ?? 'the original';
   const forward = planReplace(current, from, recordTarget(record), live);
   const back = original
-    ? planReplace(current, identity(record), recordTarget(original), live)
+    ? planReplace(current, identityOf(record), recordTarget(original), live)
     : null;
   const forwardWhat = describePlan(forward);
   const backWhat = back ? describePlan(back) : '';
@@ -70,7 +65,7 @@ export function ReplaceInCampaign({ record }: { record: CompendiumRecord }) {
       kind === 'replace'
         ? await replaceInCampaign(from, recordTarget(record))
         : original
-          ? await replaceInCampaign(identity(record), recordTarget(original))
+          ? await replaceInCampaign(identityOf(record), recordTarget(original))
           : null;
     setBusy(false);
     if (!plan) return;

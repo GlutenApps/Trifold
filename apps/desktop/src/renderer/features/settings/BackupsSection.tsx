@@ -6,6 +6,7 @@ import { useJoinedStore } from '../../stores/joinedStore';
 import { reloadForLibrary } from '../../stores/libraryChange';
 import { flushPendingSaves } from '../../stores/pendingSaves';
 import { Icon } from '../shell/icons';
+import { formatWhen, plural } from '../../format';
 import { SettingRow, SettingsSection } from './SettingsLayout';
 import { errorMessage } from '@trifold/schema';
 
@@ -31,19 +32,14 @@ const KIND_LABEL: Record<BackupInfo['kind'], string> = {
 /** A copy older than this is called out on the card (ADR 0015). */
 const STALE_COPY_MS = 3 * 86_400_000;
 
-function when(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
-
 /** What a picked zip holds, from its manifest, for the restore confirmation. */
 function contents(file: BackupFileInfo): string {
   const m = file.manifest;
   if (!m) return file.name;
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   return `${file.name}: ${plural(m.counts.campaigns, 'campaign')}, ${plural(
     m.counts.homebrew,
     'homebrew record',
-  )}, ${plural(m.counts.sources, 'imported source')}${m.createdAt ? `, made ${when(m.createdAt)}` : ''}`;
+  )}, ${plural(m.counts.sources, 'imported source')}${m.createdAt ? `, made ${formatWhen(m.createdAt)}` : ''}`;
 }
 
 function CopyStatusLine({ status }: { status: BackupCopyStatus }) {
@@ -64,7 +60,7 @@ function CopyStatusLine({ status }: { status: BackupCopyStatus }) {
   const stale = Date.now() - Date.parse(status.lastCopyAt) > STALE_COPY_MS;
   return (
     <p className={stale ? 'warn-text small' : 'muted small'} data-testid="backup-copy-status">
-      Last copied {when(status.lastCopyAt)}
+      Last copied {formatWhen(status.lastCopyAt)}
       {stale ? '. That is more than 3 days ago.' : ''}
     </p>
   );
@@ -382,7 +378,7 @@ export function BackupsSection() {
                   <tbody>
                     {backups.map((b) => (
                       <tr key={b.name} className="backup-row" data-testid="backup-row">
-                        <td title={`Made ${when(b.createdAt)}`}>{b.name}</td>
+                        <td title={`Made ${formatWhen(b.createdAt)}`}>{b.name}</td>
                         <td className="muted small">{KIND_LABEL[b.kind]}</td>
                         <td className="muted small">{size(b.sizeBytes)}</td>
                         <td>

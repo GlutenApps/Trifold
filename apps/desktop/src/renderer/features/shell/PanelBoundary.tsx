@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { asError, reportBoundaryError } from '../../reportUncaught';
 
 /**
  * The safety net around each panel: a stage tab, a dock tool, a fly-out, a pop-up. An error
@@ -19,23 +20,15 @@ interface State {
   error: Error | null;
 }
 
-/** How much of an error goes to the log: its message and where in the panel it was thrown. */
-const DETAIL_MAX = 4000;
-
 export class PanelBoundary extends Component<Props, State> {
   override state: State = { error: null };
 
   static getDerivedStateFromError(error: unknown): State {
-    return { error: error instanceof Error ? error : new Error(String(error)) };
+    return { error: asError(error) };
   }
 
   override componentDidCatch(error: unknown, info: ErrorInfo): void {
-    const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-    const detail = `${message}\n${info.componentStack ?? ''}`.slice(0, DETAIL_MAX);
-    // Logging must never be what breaks the panel a second time.
-    void Promise.resolve()
-      .then(() => window.trifold.app.reportError(this.props.name, detail))
-      .catch(() => undefined);
+    reportBoundaryError(this.props.name, error, info);
   }
 
   override render(): ReactNode {

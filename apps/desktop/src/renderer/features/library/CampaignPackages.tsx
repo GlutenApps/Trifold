@@ -14,6 +14,7 @@ import { flushPendingSaves } from '../../stores/pendingSaves';
 import { useShellStore } from '../../stores/shellStore';
 import { CharacterContentPicker } from '../campaign/CharacterContentPicker';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { plural } from '../../format';
 
 /**
  * Campaign export and import (ADR 0015). `CampaignExportPanel` sits inline in a campaign's card;
@@ -21,7 +22,6 @@ import { InlineConfirm } from '../shell/InlineConfirm';
  * campaign… action (`pick`) and the panel that shows what a picked file holds before anything is written, offering Replace or
  * Import as a copy when the Library already has the campaign.
  */
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** "Book A", "Book A and Book B", "Book A, Book B and Book C". */
 const joinNames = (names: readonly string[]) =>
   names.length < 2

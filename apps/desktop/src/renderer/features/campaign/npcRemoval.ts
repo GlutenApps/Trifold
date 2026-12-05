@@ -3,8 +3,8 @@ import type { Combatant, EntityRef, Encounter, NPC, Scene } from '@trifold/schem
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { flushPendingSaves } from '../../stores/pendingSaves';
-import { builderDraftFor } from '../encounters/builderDraft';
-import type { ReplacePlan } from '../encounters/replaceReferences';
+import { editEncounterRows } from '../encounters/builderDraft';
+import { planUses, type ReplacePlan } from '../encounters/replaceReferences';
 import { withoutFighters } from '../encounters/templates';
 
 /**
@@ -53,33 +53,16 @@ export function planRemoval(
   test: RefTest,
   live?: { encounterId: string; combatants: readonly Combatant[] } | null,
 ): ReplacePlan {
-  const encounters: Encounter[] = [];
-  let rows = 0;
-  let rowEncounters = 0;
-  let fights = 0;
-  for (const e of bundle.encounters) {
-    const used = e.combatants.filter((t) => test(t.ref)).length;
-    const fighters = live?.encounterId === e.id ? live.combatants : (e.state?.combatants ?? []);
-    const inFight = fighters.some((c) => test(c.ref));
-    if (!used && !inFight) continue;
-    rows += used;
-    if (used) rowEncounters += 1;
-    if (inFight) fights += 1;
-    encounters.push({
-      ...e,
-      combatants: e.combatants.filter((t) => !test(t.ref)),
-      ...(e.state ? { state: withoutFighters(e.state, test) } : {}),
-    });
-  }
-  const scenes: Scene[] = [];
-  let tokens = 0;
-  for (const s of bundle.scenes) {
-    const used = s.tokens.filter((t) => t.kind !== 'marker' && test(t.ref)).length;
-    if (!used) continue;
-    tokens += used;
-    scenes.push({ ...s, tokens: s.tokens.filter((t) => t.kind === 'marker' || !test(t.ref)) });
-  }
-  return { encounters, rowEncounters, rows, fights, scenes, tokens };
+  return planUses(
+    bundle,
+    test,
+    {
+      rows: (templates) => templates.filter((t) => !test(t.ref)),
+      fight: (state) => withoutFighters(state, test),
+      tokens: (tokens) => tokens.filter((t) => t.kind === 'marker' || !test(t.ref)),
+    },
+    live,
+  );
 }
 
 /** The plan against the open campaign, with the tracker's fight as it is now. */
@@ -109,16 +92,11 @@ export async function removeNpcEverywhere(npc: NPC): Promise<void> {
   const test = usesOf(npc.id, fate.creatureId);
   const combat = useCombatStore.getState();
   for (const encounter of plan.encounters) {
-    if (combat.encounterId === encounter.id && combat.state) {
-      combat.removeWhere(test);
-      continue;
-    }
-    const builder = builderDraftFor(encounter.id);
-    if (builder) {
-      builder.editTemplates((templates) => templates.filter((t) => !test(t.ref)));
-      continue;
-    }
-    await useCampaignStore.getState().saveEncounter(encounter);
+    await editEncounterRows(encounter.id, combat, {
+      fight: () => combat.removeWhere(test),
+      rows: (templates) => templates.filter((t) => !test(t.ref)),
+      saved: () => useCampaignStore.getState().saveEncounter(encounter),
+    });
   }
   for (const scene of plan.scenes) await useCampaignStore.getState().saveScene(scene);
   await useCampaignStore.getState().removeNpc(npc.id);

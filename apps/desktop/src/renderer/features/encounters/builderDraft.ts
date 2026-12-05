@@ -22,3 +22,22 @@ export function registerBuilderDraft(draft: BuilderDraft | null): void {
 export function builderDraftFor(encounterId: string): BuilderDraft | null {
   return open?.encounterId === encounterId ? open : null;
 }
+
+/**
+ * Edits an encounter where it lives now: the fight loaded in the tracker, else the builder's open
+ * copy, else the saved encounter. `combat` is the combat store as the caller read it.
+ */
+export async function editEncounterRows(
+  encounterId: string,
+  combat: { encounterId: string | null; state: unknown },
+  ways: {
+    fight(): void;
+    rows(templates: CombatantTemplate[]): CombatantTemplate[];
+    saved(): Promise<unknown>;
+  },
+  builder: BuilderDraft | null = builderDraftFor(encounterId),
+): Promise<void> {
+  if (combat.encounterId === encounterId && combat.state) ways.fight();
+  else if (builder) builder.editTemplates(ways.rows);
+  else await ways.saved();
+}

@@ -248,6 +248,14 @@ interface CombatStoreState {
 
 const LOG_LIMIT = 2000;
 
+/** What `compareInitiative` orders a combatant by; `order` is its place in the list, for ties. */
+const initiativeKey = (c: Combatant, order: number) => ({
+  initiative: c.initiative,
+  dexterity: c.dexterity,
+  order,
+  isLair: c.isLair,
+});
+
 export const useCombatStore = create<CombatStoreState>((set, get) => {
   const persist = () => {
     const { encounterId, state } = get();
@@ -400,16 +408,11 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
   /** Puts a newcomer where its initiative belongs without reordering anyone else. */
   const insertCombatant = (c: Combatant) => {
     update((s) => {
-      const key = (x: Combatant, order: number) => ({
-        initiative: x.initiative,
-        dexterity: x.dexterity,
-        order,
-        isLair: x.isLair,
-      });
       let at = s.combatants.length;
       if (c.initiative !== null) {
         const found = s.combatants.findIndex(
-          (x, i) => compareInitiative(key(c, s.combatants.length), key(x, i)) < 0,
+          (x, i) =>
+            compareInitiative(initiativeKey(c, s.combatants.length), initiativeKey(x, i)) < 0,
         );
         if (found !== -1) at = found;
       }
@@ -528,18 +531,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         turnIndex: -1,
         combatants: [...built.combatants].sort((a, b) =>
           compareInitiative(
-            {
-              initiative: a.initiative,
-              dexterity: a.dexterity,
-              order: built.combatants.indexOf(a),
-              isLair: a.isLair,
-            },
-            {
-              initiative: b.initiative,
-              dexterity: b.dexterity,
-              order: built.combatants.indexOf(b),
-              isLair: b.isLair,
-            },
+            initiativeKey(a, built.combatants.indexOf(a)),
+            initiativeKey(b, built.combatants.indexOf(b)),
           ),
         ),
         log: [],
@@ -660,18 +653,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         const active = s.combatants[s.turnIndex]?.id;
         const sorted = [...s.combatants].sort((a, b) =>
           compareInitiative(
-            {
-              initiative: a.initiative,
-              dexterity: a.dexterity,
-              order: s.combatants.indexOf(a),
-              isLair: a.isLair,
-            },
-            {
-              initiative: b.initiative,
-              dexterity: b.dexterity,
-              order: s.combatants.indexOf(b),
-              isLair: b.isLair,
-            },
+            initiativeKey(a, s.combatants.indexOf(a)),
+            initiativeKey(b, s.combatants.indexOf(b)),
           ),
         );
         const turnIndex = active ? sorted.findIndex((c) => c.id === active) : s.turnIndex;

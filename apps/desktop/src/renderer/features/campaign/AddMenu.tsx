@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Icon, type IconName } from '../shell/icons';
+import { useMenuAnchor } from '../shell/useDismiss';
 
 /**
  * The Party and NPCs tabs' one plus (ADR 0037): a menu of the ways to add one, the same on both
@@ -13,29 +14,10 @@ export interface AddChoice {
 
 export function AddMenu({ label, choices }: { label: string; choices: readonly AddChoice[] }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    ref.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
+  const { ref, onKeyDown } = useMenuAnchor<HTMLSpanElement>(open, () => setOpen(false));
 
   return (
-    <span
-      className="menu-anchor"
-      ref={ref}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && open) {
-          e.stopPropagation();
-          setOpen(false);
-        }
-      }}
-    >
+    <span className="menu-anchor" ref={ref} onKeyDown={onKeyDown}>
       <button
         type="button"
         className={`chrome-btn primary${open ? ' on' : ''}`}

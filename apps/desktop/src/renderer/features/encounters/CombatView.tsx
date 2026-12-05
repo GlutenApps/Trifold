@@ -21,6 +21,7 @@ import { useSceneStore } from '../../stores/sceneStore';
 import { AddToFight } from './AddToFight';
 import { StatBlock } from '../compendium/StatBlock';
 import { logTestRoll } from '../compendium/compendiumRolls';
+import { signed } from '../compendium/formatting';
 import { DEFAULT_GRID, footprintForSize, mapSize, pixelToGrid } from '../presenter/mapMath';
 import { sceneInPlay, tokenCandidates } from '../presenter/tokenLinks';
 import { Icon } from '../shell/icons';
@@ -36,6 +37,7 @@ import { hk } from '../../platform';
  * dead flags write through to its token (ADR 0012).
  */
 const NO_SCENES: Scene[] = [];
+const NO_COMBATANTS: Combatant[] = [];
 
 /** The map the running fight is compared against, if any (ADR 0012). */
 function useMapInPlay(): Scene | null {
@@ -85,10 +87,6 @@ function hpClass(c: Combatant): string {
   if (c.dead) return 'hp dead';
   if (c.hp.max > 0 && c.hp.current <= c.hp.max / 2) return 'hp bloodied';
   return 'hp';
-}
-
-function signedText(n: number): string {
-  return `${n >= 0 ? '+' : ''}${n}`;
 }
 
 function CombatantRow({
@@ -312,7 +310,7 @@ function CombatantDrawer({
       <div className="drawer-body" role="region" aria-label={`${c.name} controls`}>
         <div className="row drawer-head">
           <span className="muted">
-            {c.ac !== undefined ? `AC ${c.ac} · ` : ''}init {signedText(c.initiativeBonus)}
+            {c.ac !== undefined ? `AC ${c.ac} · ` : ''}init {signed(c.initiativeBonus)}
           </span>
           <span className="spacer" />
           <span className="icon-toolbar state-toolbar" role="group" aria-label="Combatant actions">
@@ -793,7 +791,7 @@ function affinity(c: Combatant, types: string[]): string | null {
  * (CLAUDE.md: no modal dialogs during combat).
  */
 function DamagePopup({ request, queued }: { request: DamageRequest; queued: number }) {
-  const combatants = useCombatStore((s) => s.state?.combatants ?? []);
+  const combatants = useCombatStore((s) => s.state?.combatants ?? NO_COMBATANTS);
   const [shares, setShares] = useState<Record<string, Share>>(request.initial);
   const [amount, setAmount] = useState(request.amount ? String(request.amount) : '');
   const [type, setType] = useState(request.type ?? '');
@@ -1066,7 +1064,7 @@ function useDamageRequest(
       };
     }
     for (const p of call.pcs) {
-      notes[p.id] = { text: signedText(p.bonus), title: 'Ask the player to roll' };
+      notes[p.id] = { text: signed(p.bonus), title: 'Ask the player to roll' };
     }
     return {
       queued,

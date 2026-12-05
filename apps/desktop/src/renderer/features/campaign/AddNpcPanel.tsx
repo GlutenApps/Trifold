@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CompendiumRow } from '@trifold/api';
 import { Icon } from '../shell/icons';
-import { useOtherCampaignRows } from './CharacterEditors';
+import { OtherCampaignList, useOtherCampaignRows } from './CharacterEditors';
 
 /**
  * Add an NPC (ADR 0037), opened from the NPCs tab's Add menu on the list picked there (a blank
@@ -109,13 +109,6 @@ export function AddNpcPanel({
   const found = useCompendiumCreatures(query, namedOnly, mode === 'compendium');
   const creatures = found.rows;
 
-  const shownNpcs = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (npcs ?? []).filter(
-      (r) => !q || r.name.toLowerCase().includes(q) || r.campaignName.toLowerCase().includes(q),
-    );
-  }, [npcs, query]);
-
   return (
     <div className="copy-from-campaign add-npc" aria-label={TITLE[mode]}>
       <div className="row">
@@ -154,35 +147,7 @@ export function AddNpcPanel({
         onChange={(e) => setQuery(e.target.value)}
       />
       {mode === 'campaigns' ? (
-        npcs === null ? (
-          <p className="muted">Loading…</p>
-        ) : npcs.length === 0 ? (
-          <p className="muted">No other campaign has NPCs yet.</p>
-        ) : shownNpcs.length === 0 ? (
-          <p className="muted">Nothing matches.</p>
-        ) : (
-          <ul className="picker-list">
-            {shownNpcs.map((r) => (
-              <li key={`${r.campaignId}/${r.id}`} data-testid="copy-row">
-                <span>
-                  <strong>{r.name}</strong>{' '}
-                  <span className="muted small">
-                    {[r.detail, r.campaignName].filter(Boolean).join(' · ')}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  className="chrome-btn xs"
-                  aria-label={`Copy ${r.name} from ${r.campaignName}`}
-                  title="Copy into this campaign"
-                  onClick={() => onCopy(r.campaignId, r.id)}
-                >
-                  <Icon name="plus" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )
+        <OtherCampaignList rows={npcs} query={query} none="NPCs" onCopy={onCopy} />
       ) : creatures === null ? (
         <p className="muted">Loading…</p>
       ) : creatures.length === 0 ? (

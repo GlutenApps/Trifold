@@ -10,6 +10,7 @@ import { useTreeDnd } from '../../treeDnd';
 import { Icon } from '../shell/icons';
 import { AUTOSAVE_MS } from './autosave';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { useMenuAnchor } from '../shell/useDismiss';
 import { NoteEditor, type Highlight } from './NoteEditor';
 import { useNotesSource } from './notesSource';
 import { TemplatesPane } from './TemplatesPane';
@@ -315,16 +316,8 @@ function TemplateMenu({
   onManage(): void;
 }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
+  // Unlike the other menus, opening this one leaves the focus on its button.
+  const { ref, onKeyDown } = useMenuAnchor<HTMLSpanElement>(open, () => setOpen(false), false);
 
   const item = (label: string, run: () => void) => (
     <button
@@ -341,16 +334,7 @@ function TemplateMenu({
   );
 
   return (
-    <span
-      className="menu-anchor"
-      ref={ref}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && open) {
-          e.stopPropagation();
-          setOpen(false);
-        }
-      }}
-    >
+    <span className="menu-anchor" ref={ref} onKeyDown={onKeyDown}>
       <button
         type="button"
         className="chrome-btn"

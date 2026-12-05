@@ -6,6 +6,7 @@ import {
 } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { usePresenterStore } from '../../stores/presenterStore';
+import { plural } from '../../format';
 
 /**
  * The session log (DESIGN.md §6.3, Beta 10, ADR 0040). The first thing that happens at the table
@@ -84,8 +85,6 @@ export function campaignXp(sessions: readonly Pick<Session, 'events'>[]): {
     { xp: 0, perPc: 0 },
   );
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "2 fights · 450 XP · 3 scenes · 1 death", for a folded session. */
 export function sessionSummary(session: Pick<Session, 'events'>): string {

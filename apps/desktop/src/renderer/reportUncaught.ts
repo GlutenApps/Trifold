@@ -8,9 +8,40 @@ const UNCAUGHT_MAX = 10;
 
 type Report = (where: string, detail: string) => Promise<void>;
 
+/** How much of an error goes to the log. */
+const DETAIL_MAX = 4000;
+
 function describe(reason: unknown): string {
   if (reason instanceof Error) return reason.stack ?? reason.message;
   return String(reason);
+}
+
+/** Sends one trimmed report. Logging must never be what throws next. */
+function send(report: Report, where: string, detail: string): void {
+  void Promise.resolve()
+    .then(() => report(where, detail.slice(0, DETAIL_MAX)))
+    .catch(() => undefined);
+}
+
+/** What an error boundary keeps of whatever was thrown. */
+export function asError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+/**
+ * What both error boundaries write to the log: the error and where in the tree it was thrown,
+ * under the boundary's name.
+ */
+export function reportBoundaryError(
+  name: string,
+  error: unknown,
+  info: { componentStack?: string | null },
+): void {
+  send(
+    (where, detail) => window.trifold.app.reportError(where, detail),
+    name,
+    `${describe(error)}\n${info.componentStack ?? ''}`,
+  );
 }
 
 export function reportUncaught(
@@ -19,19 +50,16 @@ export function reportUncaught(
   max = UNCAUGHT_MAX,
 ): void {
   let sent = 0;
-  const send = (where: string, detail: string) => {
+  const sendOne = (where: string, detail: string) => {
     if (sent >= max) return;
     sent += 1;
-    // Logging must never be what throws next.
-    void Promise.resolve()
-      .then(() => report(where, detail.slice(0, 4000)))
-      .catch(() => undefined);
+    send(report, where, detail);
   };
   target.addEventListener('error', (event) => {
     const e = event as ErrorEvent;
-    send('uncaught error', e.error !== undefined ? describe(e.error) : e.message);
+    sendOne('uncaught error', e.error !== undefined ? describe(e.error) : e.message);
   });
   target.addEventListener('unhandledrejection', (event) => {
-    send('unhandled rejection', describe((event as PromiseRejectionEvent).reason));
+    sendOne('unhandled rejection', describe((event as PromiseRejectionEvent).reason));
   });
 }

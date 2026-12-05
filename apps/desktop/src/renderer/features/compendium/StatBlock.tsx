@@ -1,4 +1,4 @@
-import type { RollMode } from '@trifold/rules';
+import { abilityModifier, type RollMode } from '@trifold/rules';
 import { libraryUrl } from '@trifold/api';
 import { useArtStore } from '../../stores/artStore';
 import { ArtThumb } from '../shell/ArtThumb';
@@ -368,7 +368,7 @@ export function StatBlock({ record, onOpenSpell, actions }: Props) {
         <tbody>
           {ABILITIES.map(([key, label]) => {
             const score = d.abilities[key];
-            const mod = Math.floor((score - 10) / 2);
+            const mod = abilityModifier(score);
             const save = d.saves[key] ?? mod;
             return (
               <tr key={key}>

@@ -1,5 +1,15 @@
 import { ulid } from 'ulid';
-import type { Combatant, CombatantTemplate, EntityRef, NPC, Token } from '@trifold/schema';
+import type { CompendiumRow } from '@trifold/api';
+import type {
+  Combatant,
+  CombatantTemplate,
+  CompendiumRecord,
+  EntityRef,
+  MonsterRecord,
+  NPC,
+  RecordRef,
+  Token,
+} from '@trifold/schema';
 
 /** Edits to an encounter's templates that the running fight makes on its own (ADR 0012). */
 
@@ -85,6 +95,40 @@ export function retargetToNpc(
 export interface RecordTarget {
   ref: Extract<CombatantTemplate['ref'], { kind: 'record' }>;
   cache: NonNullable<CombatantTemplate['cache']>;
+}
+
+/** The numbers an encounter row caches from a creature's stat block. */
+export function monsterRowCache(record: MonsterRecord): RecordTarget['cache'] {
+  return {
+    xp: record.data.xp,
+    cr: record.data.cr,
+    type: record.data.type,
+    hp: record.data.hp?.average ?? 0,
+    ac: record.data.ac?.value ?? 10,
+  };
+}
+
+/**
+ * The cached numbers for a creature picked from a search: its record's, or what the search row
+ * itself knows when the record is gone or is not a creature.
+ */
+export function searchRowCache(
+  row: CompendiumRow,
+  record: CompendiumRecord | null | undefined,
+): RecordTarget['cache'] {
+  return record?.kind === 'monster'
+    ? monsterRowCache(record)
+    : { xp: 0, cr: row.cr ?? '', type: row.type ?? '', hp: 0, ac: 10 };
+}
+
+/** A search row as the reference a row, a token or an NPC keeps to its record. */
+export function recordRefOfRow(row: CompendiumRow): RecordRef {
+  return {
+    recordId: row.id,
+    sourceId: row.sourceId,
+    key: row.key,
+    edition: row.edition as RecordRef['edition'],
+  };
 }
 
 /**
