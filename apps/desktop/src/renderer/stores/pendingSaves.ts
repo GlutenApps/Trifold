@@ -48,14 +48,14 @@ export async function flushSave(key: unknown): Promise<void> {
   await Promise.resolve().then(entry.run);
 }
 
-/** The builder's slot for one encounter: switching encounters leaves the last one's save to land. */
-export function encounterSlot(encounterId: string): string {
-  return `encounter:${encounterId}`;
-}
-
 /** One scene's slot for its draft: selecting another scene leaves this one's save to land. */
 export function sceneSlot(sceneId: string): string {
   return `scene:${sceneId}`;
+}
+
+/** The builder's slot for one encounter: switching encounters leaves the last one's save to land. */
+export function encounterSlot(encounterId: string): string {
+  return `encounter:${encounterId}`;
 }
 
 /** The running fight's notes: `end()` writes them before the result, so none land after it. */

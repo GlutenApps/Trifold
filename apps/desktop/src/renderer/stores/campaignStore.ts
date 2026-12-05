@@ -20,6 +20,16 @@ import {
 import { childrenOf, descendantsOf, nextOrder, placeItem } from '@trifold/rules';
 import { cancelSave, encounterSlot, flushPendingSaves, sceneSlot } from './pendingSaves';
 
+/** One card's or scene's writes that are still out (see `saveInOrder`). */
+interface Lane {
+  tail: Promise<unknown>;
+  out: number;
+  /** The last copy main confirmed. */
+  confirmed: unknown;
+}
+const lanes = new Map<string, Lane>();
+const laneKey = (kind: 'pc' | 'npc' | 'scene', id: string) => `${kind}:${id}`;
+
 /**
  * The one owner of the open campaign: `current` is the CampaignBundle (campaign, notes, PCs,
  * NPCs, scenes, encounters) that main loaded from the campaign's folder (DESIGN.md §4.2, §5.2).
@@ -93,16 +103,6 @@ interface CampaignState {
   /** A campaign's picture on its Library card: asks for an image (null to take it off). */
   setCover(campaignId: string, remove?: boolean): Promise<void>;
 }
-
-/** One card's or scene's writes that are still out (see `saveInOrder`). */
-interface Lane {
-  tail: Promise<unknown>;
-  out: number;
-  /** The last copy main confirmed. */
-  confirmed: unknown;
-}
-const lanes = new Map<string, Lane>();
-const laneKey = (kind: 'pc' | 'npc' | 'scene', id: string) => `${kind}:${id}`;
 
 export const useCampaignStore = create<CampaignState>((set, get) => {
   const guard = async <T>(task: () => Promise<T>): Promise<T | null> => {
