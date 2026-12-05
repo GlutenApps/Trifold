@@ -18,9 +18,8 @@ interface AppState {
   error: string | null;
 
   load(): Promise<void>;
-  chooseLibrary(): Promise<void>;
-  /** Switches to the Library at `path` (Settings › Library's recent list). */
-  openLibrary(path: string): Promise<void>;
+  /** Takes the Library main has just opened. Switching goes through `libraryChange.ts`. */
+  setLibrary(library: LibraryInfo): void;
   openLibraryFolder(): Promise<void>;
   updateSettings(patch: Partial<LibrarySettings>): Promise<void>;
   /** The first-run choice, or a later change in Settings (ADR 0077). */
@@ -58,23 +57,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  async chooseLibrary() {
-    try {
-      const path = await window.trifold.library.chooseFolder();
-      if (path) await get().openLibrary(path);
-    } catch (err) {
-      set({ error: errorMessage(err) });
-    }
-  },
-
-  async openLibrary(path) {
-    try {
-      const library = await window.trifold.library.open(path);
-      set({ library, error: library.ok ? null : library.error });
-      applyTheme(library.settings?.theme);
-    } catch (err) {
-      set({ error: errorMessage(err) });
-    }
+  setLibrary(library) {
+    set({ library, error: library.ok ? null : library.error });
+    applyTheme(library.settings?.theme);
   },
 
   async openLibraryFolder() {

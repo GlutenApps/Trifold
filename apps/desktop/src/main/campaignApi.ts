@@ -54,11 +54,11 @@ export function createCampaignApi(
     await syncIndex(index, catalog, store, logger);
   };
   /** When each campaign was last opened (library.json), so the lists can put recent ones first. */
-  const openedAt = () => session.require().store.getSettings().campaignOpenedAt;
+  const openedAt = () => session.requireStore().getSettings().campaignOpenedAt;
   /** Records an open, or forgets a deleted campaign. Never fails the action it follows. */
   const setOpenedAt = async (campaignId: string, at: string | null) => {
     try {
-      await session.require().store.updateSettings((s) => {
+      await session.requireStore().updateSettings((s) => {
         const next = { ...s.campaignOpenedAt };
         if (at) next[campaignId] = at;
         else delete next[campaignId];

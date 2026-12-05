@@ -6,7 +6,13 @@ import { pipeline } from 'node:stream/promises';
 import yauzl from 'yauzl';
 import yazl from 'yazl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BackupService, COPY_SUBFOLDER, copiesToPrune, type BackupCopyTarget } from './backups';
+import {
+  BackupService,
+  COPY_SUBFOLDER,
+  copiesToPrune,
+  RestoreInterrupted,
+  type BackupCopyTarget,
+} from './backups';
 import { LibraryStore } from './library/LibraryStore';
 import type { Logger } from './log';
 
@@ -151,6 +157,39 @@ describe('BackupService', () => {
     const kinds = (await service.list()).map((b) => b.kind).sort();
     expect(kinds).toEqual(['manual', 'preRestore']);
     await expect(service.restore('../evil.zip')).rejects.toThrow('Not a backup file');
+  });
+
+  it('empties a Library folder the backup holds nothing of, and leaves the DM’s own files', async () => {
+    const backup = await service.create('manual');
+    // Made after the backup, in a folder that was empty then: no zip entry names it.
+    await mkdir(join(root, 'characters'), { recursive: true });
+    await writeFile(join(root, 'characters', 'later.json'), '{}');
+    await writeFile(join(root, 'my-own-notes.txt'), 'mine');
+    await service.restore(backup!.name);
+    await expect(stat(join(root, 'characters', 'later.json'))).rejects.toThrow();
+    expect(await readFile(join(root, 'my-own-notes.txt'), 'utf8')).toBe('mine');
+  });
+
+  it('names the copy of the Library as it was when a restore stops part-way', async () => {
+    // An entry that is a file where a later entry needs a folder: extraction fails half done.
+    const broken = await makeZip(join(root, 'broken.zip'), {
+      'library.json': await readFile(join(root, 'library.json'), 'utf8'),
+      homebrew: 'not a folder',
+      'homebrew/a.json': '{}',
+    });
+    const failure = await service.restoreFile(broken).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(RestoreInterrupted);
+    const safety = /saved as (\S+-pre-restore\.zip);/.exec((failure as Error).message)?.[1];
+    expect(safety).toBeDefined();
+    // The Library is part old, part backup now; the named copy brings it back.
+    await expect(stat(join(root, 'campaigns', 'one', 'campaign.json'))).rejects.toThrow();
+    // (From a copy: a second restore in the same second would name its own safety zip the same.)
+    const kept = join(root, 'kept.zip');
+    await writeFile(kept, await readFile(join(root, 'backups', safety!)));
+    await service.restoreFile(kept);
+    expect(await readFile(join(root, 'campaigns', 'one', 'campaign.json'), 'utf8')).toBe(
+      '{"name":"one"}',
+    );
   });
 
   it('restores a zip from anywhere on disk', async () => {

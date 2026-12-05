@@ -19,6 +19,11 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Opening another Library shows that Library.** The campaigns, characters, music and layouts on screen stayed the last Library's until Trifold was restarted, and changes made there were lost behind error messages. Trifold now writes what was waiting, closes the open campaign and reads everything again.
+- **Restoring a backup keeps the layouts and web tabs it holds.** They were written over a moment later with the ones from before the restore.
+- **A restore that stops part-way says so and names the copy of the Library as it was**, and Trifold opens the Library again instead of carrying on over half-restored files. A file a sync program or antivirus holds for a moment no longer stops a restore.
+- **A restore empties the folders the backup had nothing in.** Characters, joined campaigns or note templates first added after the backup used to survive it.
+- **A damaged search index is rebuilt when the Library opens.** It used to leave the compendium and the campaign list unavailable until `index.sqlite` was deleted by hand.
 - **SRD attribution.** Settings › About now shows each System Reference Document's attribution statement word for word as the document gives it. The statements had been put together from the snapshot's metadata, which named the 2024 document 5.2 and the 2014 one as under two licences at once.
 - **A campaign's own settings are no longer undone by a save beside them.** Renaming a campaign, sharing a book or changing its cover while a fight or a note was saving could be written back over. Changes to a campaign's file, and to the Library's settings, now run one at a time, each from the last.
 - **A file Trifold cannot read is kept, not written over.** A damaged players file, music library or joined campaign was treated as empty and then replaced. It is now renamed beside the new one (`.unreadable-` and the time) and the log says so.

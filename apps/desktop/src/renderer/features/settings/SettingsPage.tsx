@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AttributionEntry, IconCreditsInfo, RecentLibrary } from '@trifold/api';
 import { errorMessage, type TextSize } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
+import { chooseLibrary, openLibrary } from '../../stores/libraryChange';
 import { BrandLockup } from '../shell/Brand';
 import { Icon } from '../shell/icons';
 import { BackupsSection } from './BackupsSection';
@@ -169,8 +170,6 @@ function AppearanceSection({ hasLibrary }: { hasLibrary: boolean }) {
 /** Settings › Library: the open Library, the others opened on this computer, the sample. */
 function LibrarySection({ hasLibrary }: { hasLibrary: boolean }) {
   const library = useAppStore((s) => s.library);
-  const chooseLibrary = useAppStore((s) => s.chooseLibrary);
-  const openLibrary = useAppStore((s) => s.openLibrary);
   const openLibraryFolder = useAppStore((s) => s.openLibraryFolder);
   const [recent, setRecent] = useState<RecentLibrary[]>([]);
 

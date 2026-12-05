@@ -11,6 +11,7 @@ import {
   CharacterContent,
   LIBRARY_SCHEMA_VERSION,
 } from '@trifold/schema';
+import { renameWithRetry } from './library/atomicWrite';
 import type { LibraryStore } from './library/LibraryStore';
 import { errorMessage, type Logger } from './log';
 import { addFileLazily, writeZipTo } from './zipWrite';
@@ -27,7 +28,39 @@ const SKIP_TOP_LEVEL = new Set([
   'index.sqlite-shm',
   'index.sqlite-journal',
 ]);
+/**
+ * The Library's own folders (DESIGN.md §4.2). A restore clears them even when the zip holds
+ * nothing under them: a folder that was empty when the backup was made is empty afterwards.
+ * Anything else the DM keeps in the Library root is left alone unless the zip names it.
+ */
+const LIBRARY_FOLDERS = [
+  'sources',
+  'homebrew',
+  'art',
+  'campaigns',
+  'characters',
+  'joined',
+  'templates',
+  'music',
+];
 const MANIFEST = 'manifest.json';
+
+/**
+ * A restore that failed after it began changing the Library: the files are part old, part
+ * backup, and whoever holds the Library open must open it again. The message names the copy of
+ * the Library as it was, which restores it.
+ */
+export class RestoreInterrupted extends Error {
+  constructor(reason: string, safety: string | null) {
+    super(
+      `The restore stopped part-way: ${reason}. ` +
+        (safety
+          ? `The Library as it was is saved as ${safety}; restore that backup to go back.`
+          : 'Restore another backup to finish.'),
+    );
+    this.name = 'RestoreInterrupted';
+  }
+}
 const ZIP_NAME = /^(\d{4}-\d{2}-\d{2})(-\d{6})?(-pre-restore|-quit)?\.zip$/;
 /** The second location keeps one zip a week for this long beyond `keepDays` (ADR 0015). */
 const WEEKLY_KEEP_DAYS = 56;
@@ -435,9 +468,11 @@ export class BackupService {
   }
 
   /**
-   * Replaces the Library with a backup's contents: a safety zip is written first, then every
-   * top-level entry the zip holds is cleared and extracted, so the result is the backup's state.
-   * Entries that would escape the Library are refused; `backups/` and `logs/` are never touched.
+   * Replaces the Library with a backup's contents: a safety zip is written first, then the
+   * Library's own folders and every top-level entry the zip holds are cleared and the zip is
+   * extracted, so the result is the backup's state. Entries that would escape the Library are
+   * refused; `backups/` and `logs/` are never touched. A failure once the clearing has begun
+   * is a `RestoreInterrupted`.
    */
   async restoreFile(zipPath: string): Promise<{ restored: number; safety: string | null }> {
     const checked = await this.inspect(zipPath);
@@ -446,13 +481,35 @@ export class BackupService {
     const safety = await this.create('preRestore');
     const root = resolve(this.store.root);
 
-    const topLevel = new Set(
-      names
+    const topLevel = new Set([
+      ...LIBRARY_FOLDERS,
+      ...names
         .map((n) => posix.normalize(n).split('/')[0] ?? '')
         .filter((n) => n && n !== '..' && n !== MANIFEST && !SKIP_TOP_LEVEL.has(n)),
-    );
-    for (const name of topLevel) await rm(join(root, name), { recursive: true, force: true });
+    ]);
+    let restored: number;
+    try {
+      // Sync clients and antivirus hold files for a moment on Windows; wait them out.
+      for (const name of topLevel) {
+        await rm(join(root, name), {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 100,
+        });
+      }
+      restored = await this.extract(zipPath, root);
+    } catch (err) {
+      const stopped = new RestoreInterrupted(errorMessage(err), safety?.name ?? null);
+      this.logger.error(`restore of ${zipPath}: ${stopped.message}`);
+      throw stopped;
+    }
+    this.logger.info(`restored ${restored} files from ${zipPath}`);
+    return { restored, safety: safety?.name ?? null };
+  }
 
+  /** Writes every entry of a backup under `root`; resolves to how many files it wrote. */
+  private async extract(zipPath: string, root: string): Promise<number> {
     let restored = 0;
     await new Promise<void>((done, fail) => {
       yauzl.open(zipPath, { lazyEntries: true }, (err, zipfile) => {
@@ -482,7 +539,7 @@ export class BackupService {
             if (streamErr || !stream) return fail(streamErr ?? new Error('bad entry'));
             void mkdir(dirname(target), { recursive: true })
               .then(() => pipeline(stream, createWriteStream(`${target}.partial`)))
-              .then(() => rename(`${target}.partial`, target))
+              .then(() => renameWithRetry(`${target}.partial`, target))
               .then(() => {
                 restored += 1;
                 zipfile.readEntry();
@@ -493,7 +550,6 @@ export class BackupService {
         zipfile.readEntry();
       });
     });
-    this.logger.info(`restored ${restored} files from ${zipPath}`);
-    return { restored, safety: safety?.name ?? null };
+    return restored;
   }
 }

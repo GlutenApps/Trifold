@@ -120,11 +120,17 @@ export class IndexDb {
 
   static open(file: string): IndexDb {
     const db = new Database(file);
-    db.pragma('journal_mode = WAL');
-    db.pragma('synchronous = NORMAL');
-    const index = new IndexDb(db);
-    index.ensureSchema();
-    return index;
+    try {
+      db.pragma('journal_mode = WAL');
+      db.pragma('synchronous = NORMAL');
+      const index = new IndexDb(db);
+      index.ensureSchema();
+      return index;
+    } catch (err) {
+      // A file that opens but cannot be used must not stay open: it could not be deleted.
+      db.close();
+      throw err;
+    }
   }
 
   /** Drops and recreates the derived tables when the layout version changes. */

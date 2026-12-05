@@ -15,6 +15,7 @@ import { campaignCreatures, campaignSourceId, HomebrewRepository } from '../sour
 import { linkCampaignFileSources, type CampaignView } from '../sources/campaignScope';
 import { SourceRepository } from '../sources/repository';
 import { listBooks } from '../sources/books';
+import { INDEX_FILE, INDEX_FILES, openOrRebuild } from './indexOpen';
 import { LibraryStore } from './LibraryStore';
 
 /**
@@ -112,13 +113,31 @@ export class LibrarySession {
     }
 
     if (this.store && this.catalog) {
+      const { store, catalog, logger } = this;
       try {
-        this.index = IndexDb.open(join(this.store.root, 'index.sqlite'));
+        const { index, stats } = await openOrRebuild({
+          open: () => IndexDb.open(join(store.root, INDEX_FILE)),
+          fill: (opened) => syncIndex(opened, catalog, store, logger),
+          discard: async () => {
+            for (const file of INDEX_FILES) await store.removeFile(file);
+          },
+          onRebuild: (reason) =>
+            logger.warn(`index could not be used (${reason}); building it again from the files`),
+        });
+        this.index = index;
         this.indexError = null;
-        const stats = await syncIndex(this.index, this.catalog, this.store, this.logger);
-        this.logger.info(
+        logger.info(
           `index ready: ${stats.records} records from ${stats.sources} sources (${stats.tookMs} ms)`,
         );
+      } catch (err) {
+        this.index = null;
+        this.indexError = errorMessage(err);
+        logger.error(`Index failed to open: ${this.indexError}`);
+      }
+    }
+    // What follows needs the index but is not the index: a failure here leaves it open.
+    if (this.store && this.index) {
+      try {
         if (this.sources && this.campaigns) {
           await linkCampaignFileSources(
             { store: this.store, sources: this.sources, index: this.index, logger: this.logger },
@@ -135,12 +154,16 @@ export class LibrarySession {
         });
         if (!this.needsRole) await this.sample.seedOnce(this.store, this.packager());
       } catch (err) {
-        this.index = null;
-        this.indexError = errorMessage(err);
-        this.logger.error(`Index failed to open: ${this.indexError}`);
+        this.logger.error(`Library opened, but getting it ready failed: ${errorMessage(err)}`);
       }
     }
     return this.info();
+  }
+
+  /** The open Library's files, for callers that need no index: they work while it is down. */
+  requireStore(): LibraryStore {
+    if (!this.store) throw new Error('No Library is open');
+    return this.store;
   }
 
   /** The open store, sources, catalog and index, or a clear error for API callers. */
@@ -236,6 +259,7 @@ export class LibrarySession {
   close(): void {
     this.index?.close();
     this.index = null;
+    this.needsRole = false;
     this.catalog = null;
     this.homebrew = null;
     this.campaigns = null;
