@@ -23,9 +23,9 @@ import {
  */
 
 /**
- * Roll handlers: the combat tracker supplies them all, the compendium everything but `onSave`
- * (there is nobody to call a feature's save against outside a fight). Without a handler a badge
- * is inert.
+ * Roll handlers: the combat tracker supplies everything but `onDice` (the hit point formula is
+ * not a button there), the compendium everything but `onSave` (there is nobody to call a
+ * feature's save against outside a fight). Without a handler a badge is inert.
  */
 export interface StatBlockActions {
   onAttack(feature: Feature, attack: Attack, mode: RollMode): void;

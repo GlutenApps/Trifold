@@ -859,7 +859,6 @@ export function normalizeClass(raw: O5eClass, ctx: Open5eContext): CompendiumRec
   return record;
 }
 
-/** Dispatches one raw Open5e record by endpoint kind; `raw` is cast, not validated. */
 /**
  * A condition for one document. Conditions are `core` records with a description per document,
  * so the text is the one filed under `ctx.sourceId`; `describesDocument` says whether there is
@@ -882,6 +881,7 @@ export function describesDocument(raw: O5eCondition, documentKey: string): boole
   return (raw.descriptions ?? []).some((d) => d.document === documentKey && text(d.desc));
 }
 
+/** Dispatches one raw Open5e record by endpoint kind; `raw` is cast, not validated. */
 export function normalizeOpen5e(kind: O5eKind, raw: O5eBase, ctx: Open5eContext): CompendiumRecord {
   switch (kind) {
     case 'conditions':

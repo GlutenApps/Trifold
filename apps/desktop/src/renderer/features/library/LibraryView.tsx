@@ -14,7 +14,7 @@ import { hk } from '../../platform';
 
 /**
  * The Library space (ADR 0004, Spaces): what every campaign shares, outside the console. A nav
- * of five pages and the chosen page's content; `LibraryView` below reads the page from the
+ * of six pages and the chosen page's content; `LibraryView` below reads the page from the
  * shell store.
  */
 const PAGES: Array<{ id: LibraryPage; label: string; icon: IconName }> = [

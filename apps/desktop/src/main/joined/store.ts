@@ -31,8 +31,8 @@ const ADDRESSES_KEPT = 4;
 
 /**
  * The Library's joined campaigns (docs/PLAYER-MODE.md): one folder each under `joined/`, named
- * by the GM's campaign id, with `joined.json` inside. Every write goes through `LibraryStore`.
- * Nothing here touches the network.
+ * by the GM's campaign id, with `joined.json` inside. Every write goes through `LibraryStore`;
+ * deletes remove the file or the folder directly. Nothing here touches the network.
  */
 export class JoinedStore {
   constructor(

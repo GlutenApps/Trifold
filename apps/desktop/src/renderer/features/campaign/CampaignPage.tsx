@@ -38,15 +38,15 @@ import { describePlan } from '../encounters/replaceReferences';
 import { planNpcRemoval, removeNpcEverywhere } from './npcRemoval';
 import { editsInPlace, refreshNpcRows, saveStatBlock } from './npcStatBlock';
 
-/**
- * The NPC delete confirm (ADR 0037): where it is used, which it leaves, and whether its stat
- * block goes with it.
- */
 /** A PC card's HP as the tracker counts it: what it carries, else full. */
 function pcHp(pc: PCCard) {
   return { current: pc.currentHp ?? pc.maxHp, max: pc.maxHp, temp: pc.tempHp ?? 0 };
 }
 
+/**
+ * The NPC delete confirm (ADR 0037): where it is used, which it leaves, and whether its stat
+ * block goes with it.
+ */
 export function deleteNpcQuestion(npc: NPC): string {
   const planned = planNpcRemoval(npc);
   if (!planned) return `Delete ${npc.name}?`;
@@ -74,10 +74,12 @@ export function statBlockHome(sourceId: string, sourceNames: ReadonlyMap<string,
 
 /**
  * The Campaign major (DESIGN.md §6.3). `CampaignPage` at the end of the file is the tab;
- * before it come the PC card editor and the Party and NPCs sub-tabs, which show the HP carried
- * between fights with Long rest and Restore (ADR 0012). The Notes sub-tab lives in
- * CampaignNotes.tsx (ADR 0010).
+ * before it come the Party and NPCs sub-tabs, which show the HP carried between fights with
+ * Long rest and Restore (ADR 0012). The PC card and NPC editors live in CharacterEditors.tsx,
+ * the Notes sub-tab in CampaignNotes.tsx (ADR 0010), Sessions in SessionsTab.tsx, and
+ * Companions and Shared sources in ../players.
  */
+
 type CampaignTab = 'party' | 'npcs' | 'summons' | 'shared' | 'notes' | 'sessions';
 
 /** What the Party and NPCs tabs show: their list, a form in its place, or the copy picker. */
@@ -756,8 +758,9 @@ function NpcsTab() {
 }
 
 /**
- * The Campaign major (DESIGN.md §6.3): the open campaign's header, then Party, NPCs and Notes as
- * sub-tabs. Notes fills the panel (ADR 0010); adventures are folders in that tree now.
+ * The Campaign major (DESIGN.md §6.3): the open campaign's header, then Party, NPCs, Companions,
+ * Shared sources, Notes and Sessions as sub-tabs. Notes fills the panel (ADR 0010); adventures
+ * are folders in that tree now.
  */
 export function CampaignPage() {
   const current = useCampaignStore((s) => s.current);

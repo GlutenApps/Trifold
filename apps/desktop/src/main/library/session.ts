@@ -33,10 +33,9 @@ export interface OpenSession {
   index: IndexDb;
 }
 
-/** The one open Library (DESIGN.md §4.2: several Libraries are supported, one open at a time). */
 /**
- * Whether a Library waits for the first-run choice (ADR 0077): only while player mode is on, only
- * a new one (never asked, no sample added, no campaigns), so existing Libraries work as before.
+ * Whether a Library waits for the first-run choice (ADR 0077): only a new one (never asked, no
+ * sample added, no campaigns), so existing Libraries work as before.
  */
 export function waitsForRole(l: {
   role: 'gm' | 'player' | null;
@@ -46,6 +45,7 @@ export function waitsForRole(l: {
   return l.role === null && !l.sampleAdded && l.campaigns === 0;
 }
 
+/** The one open Library (DESIGN.md §4.2: several Libraries are supported, one open at a time). */
 export class LibrarySession {
   store: LibraryStore | null = null;
   sources: SourceRepository | null = null;

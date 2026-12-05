@@ -7,9 +7,9 @@ import { useShellStore } from '../../stores/shellStore';
 import { Icon } from '../shell/icons';
 
 /**
- * The first-run choice (ADR 0077): a new Library asks once, while player mode is on, how it will
- * be used. A game master's gets the sample campaign; a player's opens Join a campaign, with
- * Characters beside it. Settings changes it later.
+ * The first-run choice (ADR 0077): a new Library asks once how it will be used. A game
+ * master's gets the sample campaign; a player's opens Join a campaign, with Characters beside
+ * it. Settings changes it later.
  */
 export function FirstRunChoice() {
   const setRole = useAppStore((s) => s.setRole);

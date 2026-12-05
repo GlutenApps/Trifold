@@ -492,7 +492,8 @@ export class BackupService {
   /**
    * Replaces the Library with a backup's contents: a safety zip is written first, then the
    * Library's own folders and every top-level entry the zip holds are cleared and the zip is
-   * extracted, so the result is the backup's state. Entries that would escape the Library are
+   * extracted. The result is the backup's state for those; anything else in the Library root
+   * that the zip does not name is left as it was. Entries that would escape the Library are
    * refused; `backups/` and `logs/` are never touched. A failure once the clearing has begun
    * is a `RestoreInterrupted`.
    */

@@ -76,15 +76,11 @@ export type {
  * The one interface between the renderer and the main process (DESIGN.md §4.4).
  * The preload script turns it into `window.trifold` mechanically from `API_METHODS`, and the main
  * process registers one IPC handler per method from the same table. Add a method here, implement it
- * in `apps/desktop/src/main/api.ts`, list it in `API_METHODS`, and the compile-time check below fails
- * until all three agree.
+ * in the main process (`apps/desktop/src/main/api.ts`, or the module that builds its namespace, such
+ * as `campaignApi.ts` or `musicApi.ts`), list it in `API_METHODS`, and the compile-time check below
+ * fails until all three agree.
  */
 
-/**
- * Features that are being built on `main` and must stay out of sight until they are finished
- * (CLAUDE.md ground rule 7). Every flag is off unless its environment variable turns it on, so a
- * released build never shows a half-built feature and dev and smoke runs can.
- */
 /** A character sheet read from a PDF (ADR 0073), before the player confirms it. */
 export interface PdfSheetPreview {
   /** The file's name, without its folder. */
@@ -150,7 +146,7 @@ export interface LibraryInfo {
   index: IndexInfo;
   /**
    * A new Library waiting for its first-run choice (ADR 0077), Game master or Player, before
-   * anything is added to it. Only while player mode is on.
+   * anything is added to it.
    */
   needsRole?: boolean;
 }
@@ -518,10 +514,6 @@ export interface IconCreditsInfo {
 }
 
 /**
- * A file inside `campaigns/<slug>/` (a scene image, token art), served by main from the open
- * Library.
- */
-/**
  * A file anywhere in the Library (creature art, ADR 0033). `version` changes the URL when the
  * file is replaced, so a picture that changed is never served from cache.
  */
@@ -547,6 +539,10 @@ export interface ArtFolderFile {
   name: string;
 }
 
+/**
+ * A file inside `campaigns/<slug>/` (a scene image, token art), served by main from the open
+ * Library.
+ */
 export function mediaUrl(campaignSlug: string, relativePath: string): string {
   const parts = [`campaigns`, campaignSlug, ...relativePath.split('/')].map(encodeURIComponent);
   return `${MEDIA_SCHEME}://library/${parts.join('/')}`;
@@ -585,7 +581,6 @@ export interface PhoneAudioStatus {
 
 // ---------- sources and compendium (DESIGN.md §6.1) ----------
 
-/** A source on disk plus whether its records predate the current importer. */
 /** A book across the imported files (ADR 0061): the unit Library › Compendium › Sources manages. */
 export interface BookSummary {
   /** `bookKey(name)`, or `file:<sourceId>` for a file's records that name no book. */
@@ -694,6 +689,7 @@ export interface SharingOverview {
   homebrewByCampaign: Record<string, number>;
 }
 
+/** A source on disk plus whether its records predate the current importer. */
 export interface SourceSummary extends Source {
   /**
    * Imported with an older parser, and its original file is kept, so Re-parse can bring its

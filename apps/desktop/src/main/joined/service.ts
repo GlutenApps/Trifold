@@ -44,8 +44,7 @@ import { readPlayerPack, type PlayerPackManifest } from '../table/playerPack';
  * open one, which keeps a connection to its GM's table for as long as it is open.
  *
  * The network is used only by the search, `peek` and an open campaign, all started by the
- * player, all on the local network, and not at all while player mode is switched off (CLAUDE.md
- * ground rule 1).
+ * player, all on the local network (CLAUDE.md ground rule 1).
  */
 export interface JoinedServiceOptions {
   session: LibrarySession;
@@ -90,7 +89,6 @@ export interface JoinedServiceOptions {
   ) => Promise<{ hash: string; records: unknown[] } | null>;
 }
 
-/** What the renderer sees of a joined campaign: never the device token, only that there is one. */
 /**
  * The campaign's rules and setting from a table or a player pack (ADR 0086), checked: they came
  * from another computer. Whatever does not parse is left as it was.
@@ -110,6 +108,7 @@ export function campaignRules(
   };
 }
 
+/** What the renderer sees of a joined campaign: never the device token, only that there is one. */
 export function summarize(joined: JoinedCampaign): JoinedSummary {
   return {
     campaignId: joined.campaignId,
@@ -1031,7 +1030,7 @@ export class JoinedService {
     }
   }
 
-  /** The app is quitting or the Library is changing: nothing keeps looking or stays connected. */
+  /** The app is quitting: nothing keeps looking or stays connected. */
   stop(): void {
     if (this.current) this.close(this.current.campaignId);
     this.searching = false;

@@ -69,18 +69,18 @@ An Ed25519 key pair. The private half lives only in your password manager and th
 
 ### Testing an update from one version to the next
 
-Use a Windows machine or VM that has never had Trifold installed, and a Library you don't mind losing. The test uses pre-release tags on the real repository, which only pre-release builds see.
+Use a Windows machine or VM that has never had Trifold installed, and a Library you don't mind losing. The test uses pre-release tags on the real repository, which only pre-release builds see. `X.Y.Z-test.1`, `-test.2` and `-test.3` below are placeholders: put a version number in place of `X.Y.Z` and keep the `-test.N` ending, which no real release uses. Each has to sort above the one before it, as these do, because the update check compares versions.
 
-1. **Version A.** With the keys set up, bump to `0.5.0-beta.1`, tag, and let the workflow finish. Check that the draft has `latest.yml` and `latest.yml.sig` beside the Setup exe, publish it as a **pre-release**, and install the Setup exe.
+1. **Version A.** With the keys set up, bump to `X.Y.Z-test.1`, tag, and let the workflow finish. Check that the draft has `latest.yml` and `latest.yml.sig` beside the Setup exe, publish it as a **pre-release**, and install the Setup exe.
 2. In A, answer **Turn on** to the update question (or switch it on in Settings › Updates). Settings says it's the newest version.
-3. **Version B.** Bump to `0.5.0-beta.2`, add a visible change (a CHANGELOG line shows on About), tag, and publish it as a pre-release.
-4. **Download.** Quit and reopen A. Within about ten seconds the top bar shows **Update available**. Settings › Updates shows the download's progress, then that 0.5.0-beta.2 is ready to install, and the top bar reads **Restart to update**.
+3. **Version B.** Bump to `X.Y.Z-test.2`, add a visible change (a CHANGELOG line shows on About), tag, and publish it as a pre-release.
+4. **Download.** Quit and reopen A. Within about ten seconds the top bar shows **Update available**. Settings › Updates shows the download's progress, then that X.Y.Z-test.2 is ready to install, and the top bar reads **Restart to update**.
 5. **Nothing happens by itself.** Start a combat, change some HP and a note, and wait. Trifold must not restart. Clicking the top bar button only opens Settings.
-6. **Restart now.** Trifold closes, a small "Updating Trifold" window shows the progress (no other installer pages), and Trifold reopens on 0.5.0-beta.2. About shows the new version, the combat and note edits are there, today's on-close backup is in Settings › Backups, and the Library's log shows `installing 0.5.0-beta.2 and restarting`.
-7. **A bad signature is refused.** Make `0.5.0-beta.3` as a draft, download its `latest.yml`, change one character, upload it back over the original, and publish as a pre-release. Press Check now: Settings says the signature didn't verify, nothing installs, and **Download 0.5.0-beta.3** opens the release page. Delete that release.
+6. **Restart now.** Trifold closes, a small "Updating Trifold" window shows the progress (no other installer pages), and Trifold reopens on X.Y.Z-test.2. About shows the new version, the combat and note edits are there, today's on-close backup is in Settings › Backups, and the Library's log shows `installing X.Y.Z-test.2 and restarting`.
+7. **A bad signature is refused.** Make `X.Y.Z-test.3` as a draft, download its `latest.yml`, change one character, upload it back over the original, and publish as a pre-release. Press Check now: Settings says the signature didn't verify, nothing installs, and **Download X.Y.Z-test.3** opens the release page. Delete that release.
 8. **Offline.** Turn the network off and reopen Trifold: Settings › Updates says the computer is offline and nothing else appears. Turn the network back on: within five minutes, or on Check now, the check succeeds.
-9. **Other builds.** Run beta.1's portable exe: it offers **Download** (the release page) and never downloads by itself.
-10. **Clean up.** Delete the test releases and their tags (`git push origin :refs/tags/v0.5.0-beta.1` and so on).
+9. **Other builds.** Run test.1's portable exe: it offers **Download** (the release page) and never downloads by itself.
+10. **Clean up.** Delete only the releases and tags this walkthrough created in steps 1, 3 and 7 (`git push origin :refs/tags/vX.Y.Z-test.1` and so on). Leave every other release and tag alone: installed copies download their update from the tag's folder.
 
 ## Building by hand
 

@@ -297,7 +297,6 @@ export class IndexDb {
     return parsed.success ? parsed.data : null;
   }
 
-  /** Source priority (ADR 0027): `order[0]` answers first; sources not in it go last. */
   /**
    * Books (ADR 0061): marks each record of a starred book and of a book that is off, from
    * library.json's `books`. Run after every sync, since replaced rows start unmarked.
@@ -444,6 +443,7 @@ export class IndexDb {
     return out;
   }
 
+  /** Source priority (ADR 0027): `order[0]` answers first; sources not in it go last. */
   applySourceOrder(order: readonly string[]): void {
     const reset = this.db.prepare('UPDATE sources SET priority = 1000000');
     const set = this.db.prepare('UPDATE sources SET priority = ? WHERE id = ?');

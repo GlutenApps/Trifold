@@ -27,12 +27,14 @@ import type { Logger } from '../log';
 
 /**
  * The campaign folder on disk (DESIGN.md §5.2, DATA-FORMATS.md §5.4): `campaigns/<slug>/` with
- * `campaign.json` and one JSON file per PC card, encounter, adventure, note, NPC and scene.
- * This module owns the folder, the open-campaign state, PC cards and encounters, including what
- * a finished fight writes back to cards and NPCs (ADR 0012); `CampaignEntities` handles the
- * other kinds through the helpers here. Reads validate and migrate; writes go through
- * `LibraryStore`, so they are atomic.
+ * `campaign.json` and one JSON file per PC card, encounter, adventure, note, NPC, scene, counter,
+ * timer, pinned roll and session. This module owns the folder, the open-campaign state, PC cards
+ * and encounters, including what a finished fight writes back to cards and NPCs (ADR 0012);
+ * `CampaignEntities` handles the other kinds through the helpers here. Reads validate and
+ * migrate; writes go through `LibraryStore`, so they are atomic; deletes remove the file or the
+ * folder directly.
  */
+
 /** The entity folders CampaignEntities writes through the helpers here. */
 export type EntityFolder =
   'adventures' | 'notes' | 'npcs' | 'scenes' | 'counters' | 'timers' | 'pinnedRolls' | 'sessions';
@@ -63,12 +65,6 @@ function slugify(name: string): string {
 }
 
 /**
- * One campaign is open at a time (`current`, for this run only: every launch starts on the
- * Library, ADR 0079); any campaign can be
- * read with `bundleOf`, which is what export uses. Entity lists come back sorted (PCs and NPCs
- * by name, encounters newest first, adventures and scenes by `order`, notes in tree order).
- */
-/**
  * `<id>.json`, an entity's file name inside its folder. An id is a name, never a path: one with
  * a separator, or `.` or `..`, would name a file somewhere else in the Library, so it is refused
  * here whatever its origin (the console, a player at the table, an imported file).
@@ -78,6 +74,12 @@ export function entityFile(id: string): string {
   return `${id}.json`;
 }
 
+/**
+ * One campaign is open at a time (`current`, for this run only: every launch starts on the
+ * Library, ADR 0079); any campaign can be
+ * read with `bundleOf`, which is what export uses. Entity lists come back sorted (PCs and NPCs
+ * by name, encounters newest first, adventures and scenes by `order`, notes in tree order).
+ */
 export class CampaignRepository {
   private currentSlug: string | null = null;
   private currentCampaignId: string | null = null;
@@ -210,7 +212,7 @@ export class CampaignRepository {
         const c = await this.store.readJson(this.dir(slug, 'campaign.json'), Campaign, 'campaign');
         if (c.id === campaignId || c.slug === campaignId) return slug;
       } catch {
-        // skipped above
+        // A campaign.json that cannot be read is not the one asked for: skip it.
       }
     }
     throw new Error(`Campaign ${campaignId} not found`);

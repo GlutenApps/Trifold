@@ -48,8 +48,10 @@ interface CampaignState {
   error: string | null;
 
   load(): Promise<void>;
-  /** A `new` campaign starts with the Player Character Content picked (ADR 0086). */
-  /** Imports a campaign XML: the file given, or one asked for when none is. */
+  /**
+   * Imports a campaign XML: the file given, or one asked for when none is. A `new` campaign
+   * starts with the Player Character Content picked (ADR 0086).
+   */
   importXml(
     mode: 'new' | 'merge',
     characterContent?: CharacterContent,

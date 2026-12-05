@@ -173,7 +173,8 @@ export function gmToCompendiumMonster(node: XmlNode): XmlNode {
   }
   for (const l of abilityLeaves(node)) push(l);
   for (const tag of ABILITY_TAGS) {
-    // Compendium-shaped ability leaves (str, dex…) on the same node win over the csv.
+    // Compendium-shaped ability leaves (str, dex…) on the same node are used only when there
+    // is no csv; the csv wins.
     const direct = text(node, tag);
     if (direct !== undefined && !text(node, 'abilities')) push(leaf(tag, direct));
   }
