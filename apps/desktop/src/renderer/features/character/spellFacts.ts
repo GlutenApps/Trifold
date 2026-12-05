@@ -10,8 +10,26 @@ import type { SheetRef, SheetSpell } from '@trifold/schema';
 export interface SpellFacts {
   concentration: boolean;
   ritual: boolean;
+  /** The casting time, short: "Action", "Reaction", "1 minute". */
   time: string;
+  /** What a reaction answers ("which you take when…"), shown in the row's tooltip. */
+  when?: string;
   range: string;
+}
+
+/**
+ * A casting time as a row shows it. The two SRDs write the same time three ways ("1 action",
+ * "Action", "Bonus-action"); the row reads "Action", "Bonus action" or "Reaction". A reaction's
+ * trigger, after the first comma, is too long for a row and goes to `when`.
+ */
+export function castingTime(raw: string): { time: string; when?: string } {
+  const text = raw.trim().replace(/(\w)-(\w)/g, '$1 $2');
+  const comma = text.indexOf(',');
+  const head = (comma >= 0 ? text.slice(0, comma) : text).trim();
+  const rest = comma >= 0 ? text.slice(comma + 1).trim() : '';
+  const kind = /^(?:1\s+)?(action|bonus action|reaction)$/i.exec(head)?.[1];
+  const time = kind ? kind[0]!.toUpperCase() + kind.slice(1).toLowerCase() : head;
+  return rest ? { time, when: rest } : { time };
 }
 
 const cache = new Map<string, Promise<SpellFacts | null>>();
@@ -28,8 +46,7 @@ export function spellFacts(ref: SheetRef): Promise<SpellFacts | null> {
         return {
           concentration: /^\s*concentration/i.test(d.duration),
           ritual: d.ritual,
-          // The SRD snapshot writes "Bonus-action"; the row reads "Bonus action".
-          time: d.time.trim().replace(/(\w)-(\w)/g, '$1 $2'),
+          ...castingTime(d.time),
           range: d.range.trim(),
         };
       })

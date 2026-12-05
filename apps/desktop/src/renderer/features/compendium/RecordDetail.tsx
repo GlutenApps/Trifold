@@ -244,9 +244,15 @@ function Rows({ rows }: { rows: Array<[string, string | undefined | null]> }) {
 export function RecordBody({
   record,
   onOpenSpell,
+  classes = true,
 }: {
   record: CompendiumRecord;
   onOpenSpell(key: string): void;
+  /**
+   * A spell's class list. A sheet leaves it out: the spell is already the character's, and a full
+   * compendium's list (every class and subclass in every book) runs to a paragraph.
+   */
+  classes?: boolean;
 }) {
   const actions = useMemo(
     () => (record.kind === 'monster' ? compendiumActions(record) : undefined),
@@ -271,7 +277,7 @@ export function RecordBody({
               ['Range', d.range],
               ['Components', d.components],
               ['Duration', d.duration],
-              ['Classes', d.classes.join(', ')],
+              ['Classes', classes ? d.classes.join(', ') : undefined],
             ]}
           />
           <RollPills actor={record.displayName} rolls={d.rolls} />

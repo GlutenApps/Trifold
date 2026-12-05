@@ -60,7 +60,7 @@ const character: Character = {
         prepared: false,
         ref: { kind: 'spell', key: 'fire bolt', name: 'Fire Bolt' },
       },
-      { id: 's2', name: 'Quick Clothier', level: 1, prepared: true },
+      { id: 's2', name: 'Tidy Charm', level: 1, prepared: true },
     ],
     equipment: [
       {
@@ -93,6 +93,8 @@ describe('linked rows on a sheet', () => {
     await user.click(screen.getByText('Fire Bolt'));
     expect(await screen.findByTestId('linked-record')).toHaveTextContent('You hurl a mote of fire');
     expect(window.trifold.compendium.findByKey).toHaveBeenCalledWith('spell', 'fire bolt');
+    // A spell's class list is the compendium's, not the sheet's: the spell is already this one's.
+    expect(screen.getByTestId('linked-record')).not.toHaveTextContent('Classes');
   });
 
   it('says so when the record is not in the compendium now', async () => {
@@ -169,7 +171,7 @@ describe('linked rows on a sheet', () => {
 
   it('leaves a row without a link as plain text', () => {
     render(<SheetView character={character} />);
-    expect(screen.getByText('Quick Clothier').closest('details')).toBeNull();
+    expect(screen.getByText('Tidy Charm').closest('details')).toBeNull();
   });
 });
 
@@ -178,7 +180,7 @@ describe('linked rows on the sheet being edited', () => {
     useCharacterStore.setState({ characters: [character], openId: 'K1' });
     const user = userEvent.setup();
     render(<SheetEditor character={character} onDone={() => {}} />);
-    expect(screen.getByText('Quick Clothier').closest('button')).toBeNull();
+    expect(screen.getByText('Tidy Charm').closest('button')).toBeNull();
     const cantrips = within(screen.getByTestId('edit-level-0'));
     await user.click(cantrips.getByRole('button', { name: 'Fire Bolt' }));
     expect(await screen.findByTestId('linked-record')).toHaveTextContent('You hurl a mote of fire');

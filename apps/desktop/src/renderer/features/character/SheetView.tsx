@@ -43,6 +43,7 @@ import { signed } from './fields';
 import { d20, damageDice, rollFromSheet, type SheetRollOptions } from './sheetRolls';
 import { toggleItem, useAttunementNeeded } from './itemFacts';
 import { AddPanel, ItemEditor, UpcastMenu, type Added } from './SheetEdit';
+import { spellColumnSplit } from './spellColumns';
 import { spellFacts, useSpellFacts } from './spellFacts';
 import { useClassCheck } from './classCheck';
 import { useClassDefinitions, useContentFor } from './classDefinitions';
@@ -1090,8 +1091,8 @@ export function SheetView({
               {sheet.spells.length === 0 && (
                 <p className="muted small">No spells on this sheet yet.</p>
               )}
-              <div className="sh-lvls">
-                {levels.map((level) => {
+              {(() => {
+                const blocks = levels.map((level) => {
                   const all = sheet.spells
                     .filter((s) => s.level === level)
                     .sort(
@@ -1102,7 +1103,8 @@ export function SheetView({
                   const list = prepOnly && level > 0 ? all.filter((s) => s.prepared) : all;
                   const hidden = all.length - list.length;
                   const { max, left } = slotsAt(sheet, level);
-                  return (
+                  const rows = list.length + (hidden > 0 ? 1 : 0);
+                  const block = (
                     <div key={level} className="sh-lvl" data-testid={`spell-level-${level}`}>
                       <div className="sh-lvl-head">
                         <h4>{level === 0 ? 'Cantrips' : `Level ${level}`}</h4>
@@ -1154,10 +1156,14 @@ export function SheetView({
                             name={name}
                             sheetRef={s.ref}
                             muted={unready}
+                            marked={level > 0 && s.prepared}
                             after={
                               <>
                                 {known && (known.time || known.range) && (
-                                  <span className="sh-src sh-spell-meta">
+                                  <span
+                                    className="sh-src sh-spell-meta"
+                                    title={known.when ? `${known.time}, ${known.when}` : undefined}
+                                  >
                                     {[known.time, known.range].filter(Boolean).join(' · ')}
                                   </span>
                                 )}
@@ -1171,7 +1177,8 @@ export function SheetView({
                                     R<span className="sr-only">itual</span>
                                   </span>
                                 )}
-                                {unready && <span className="badge">not prepared</span>}
+                                {/* The row says it by its look; a screen reader hears it. */}
+                                {unready && <span className="sr-only">not prepared</span>}
                               </>
                             }
                             actions={
@@ -1250,8 +1257,18 @@ export function SheetView({
                       {hidden > 0 && <p className="sh-lvl-hidden">{hidden} more not prepared</p>}
                     </div>
                   );
-                })}
-              </div>
+                  return { rows, block };
+                });
+                const split = spellColumnSplit(blocks.map((b) => b.rows));
+                return (
+                  <div className="sh-lvls">
+                    <div className="sh-lvl-col">{blocks.slice(0, split).map((b) => b.block)}</div>
+                    {split < blocks.length && (
+                      <div className="sh-lvl-col">{blocks.slice(split).map((b) => b.block)}</div>
+                    )}
+                  </div>
+                );
+              })()}
             </Section>
           );
         })()

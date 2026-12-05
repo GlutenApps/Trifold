@@ -201,7 +201,12 @@ describe('spells', () => {
       'Bless',
       'Shield of Faith',
     ]);
-    expect(one.getByText('not prepared')).toBeInTheDocument();
+    // A prepared spell's row is marked; an unprepared one is dimmed, and says so only to a
+    // screen reader (its Prepare button shows the rest).
+    expect(one.getByText('Bless').closest('.sh-row')).toHaveClass('marked-row');
+    expect(one.getByText('not prepared')).toHaveClass('sr-only');
+    expect(one.getByText('not prepared').closest('.sh-row')).toHaveClass('muted-row');
+    expect(one.getByText('not prepared').closest('.sh-row')).not.toHaveClass('marked-row');
     // Cantrips are always ready, whatever the flag says.
     const cantrips = within(screen.getByTestId('spell-level-0'));
     expect(cantrips.getByText('At will')).toBeInTheDocument();
@@ -594,7 +599,7 @@ describe('spells at the table (docs/CHARACTER-SHEET.md, items 13 to 15)', () => 
     const one = within(screen.getByTestId('spell-level-1'));
     await waitFor(() => expect(one.getAllByTitle('Needs concentration')).toHaveLength(2));
     expect(one.getAllByTitle('Can be cast as a ritual')).toHaveLength(1);
-    expect(one.getAllByText('1 action · 30 feet')).toHaveLength(2);
+    expect(one.getAllByText('Action · 30 feet')).toHaveLength(2);
     // An unlinked spell shows only what the sheet has.
     expect(
       within(screen.getByTestId('spell-level-2')).queryByTitle('Needs concentration'),

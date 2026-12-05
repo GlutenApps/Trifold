@@ -15,6 +15,7 @@ export function SheetRow({
   sheetRef,
   text,
   muted,
+  marked,
   after,
   actions,
   below,
@@ -26,6 +27,8 @@ export function SheetRow({
   text?: string | undefined;
   /** An unprepared spell: the name is dimmed. */
   muted?: boolean;
+  /** A prepared spell: the whole row is tinted, with a bar at its edge. */
+  marked?: boolean;
   /** What follows the name: a source, a badge, a quantity, a row of pips. */
   after?: ReactNode;
   /** Quiet per-row actions (ADR 0020), always on screen, full when the row is hovered. */
@@ -39,7 +42,9 @@ export function SheetRow({
   const live = opens || !!actions;
   return (
     <div className={`sh-item${className ? ` ${className}` : ''}`}>
-      <div className={`sh-row${live ? ' acts' : ''}${muted ? ' muted-row' : ''}`}>
+      <div
+        className={`sh-row${live ? ' acts' : ''}${muted ? ' muted-row' : ''}${marked ? ' marked-row' : ''}`}
+      >
         {opens ? (
           <button
             type="button"
@@ -146,7 +151,7 @@ export function LinkedText({ sheetRef }: { sheetRef: SheetRef }) {
   }
   return (
     <div className="sheet-view-record" data-testid="linked-record">
-      <RecordBody record={record} onOpenSpell={() => undefined} />
+      <RecordBody record={record} onOpenSpell={() => undefined} classes={false} />
     </div>
   );
 }

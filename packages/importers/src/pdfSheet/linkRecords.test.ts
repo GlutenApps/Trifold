@@ -42,7 +42,7 @@ describe('linkSheetRecords', () => {
       spells: [
         { id: id(1), name: 'Fire Bolt', level: 0, prepared: false },
         { id: id(2), name: 'Mage Hand (Tome)', level: 0, prepared: false },
-        { id: id(3), name: 'Quick Clothier', level: 1, prepared: true },
+        { id: id(3), name: 'Tidy Charm', level: 1, prepared: true },
       ],
       equipment: [
         { id: id(4), name: 'Longsword', quantity: 1 },
