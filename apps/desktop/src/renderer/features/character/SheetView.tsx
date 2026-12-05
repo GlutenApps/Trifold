@@ -135,9 +135,9 @@ function RollNum({
 /**
  * Casting at each level, inside an opened spell (ADR 0089): one line per slot level the sheet
  * has from the spell's level up, with that level's dice (the caster's modifier filled in for a
- * book's SPELL), the slots left and a Cast that spends one. A cantrip has one line, at the
- * character's level. It takes the place of the row's old upcast menu and of the record's roll
- * buttons, so a spell stays one row however many levels it can be cast at.
+ * book's SPELL), the slots left and a Cast that spends one. It takes the place of the row's old
+ * upcast menu and of the record's roll buttons, so a spell stays one row however many levels it
+ * can be cast at. A cantrip has none: it has no slot to choose, and its row's Cast is all of it.
  */
 function CastAt({
   name,
@@ -152,7 +152,7 @@ function CastAt({
 }: {
   name: string;
   level: number;
-  /** The slot levels the sheet has from the spell's level up (`slotChoices`); none for a cantrip. */
+  /** The slot levels the sheet has from the spell's level up (`slotChoices`). */
   choices: readonly { level: number; left: number }[];
   /** The record's rolls this character can use (`spellRollsFor`). */
   rolls: readonly RecordRoll[];
@@ -162,7 +162,7 @@ function CastAt({
   why: string;
   /** "; ends concentration on Bless", for a concentration spell while concentrating. */
   ends: string;
-  /** Spends a slot of that level (0 for a cantrip); absent on a sheet that is only read. */
+  /** Spends a slot of that level; absent on a sheet that is only read. */
   onCast: ((slotLevel: number) => void) | null;
   onRoll: Roll;
 }) {
@@ -173,22 +173,17 @@ function CastAt({
     const best = Math.max(0, ...levelled.map((r) => r.level!).filter((l) => l <= at));
     return rolls.filter((r) => !r.level || r.level === best);
   };
-  const lines =
-    level === 0
-      ? [{ level: 0, left: null as number | null }]
-      : choices.map((c) => ({ level: c.level, left: c.left as number | null }));
   return (
     <div className="sh-castat" role="group" aria-label={`Cast ${name} at`}>
-      {lines.length === 0 && (
+      {choices.length === 0 && (
         <p className="muted small">No slots of level {level} or higher on this sheet.</p>
       )}
-      {lines.map((line) => {
+      {choices.map((line) => {
         const at = diceAt(line.level);
         const spent = line.left === 0;
-        const label = line.level === 0 ? 'Cantrip' : `Level ${line.level}`;
         return (
           <div key={line.level} className="sh-castat-line">
-            <span className="sh-castat-level">{label}</span>
+            <span className="sh-castat-level">Level {line.level}</span>
             <span className="sh-castat-dice">
               {at.map((r, i) => {
                 const { dice, leftOut } = spellRollDice(r.dice, modifier);
@@ -197,7 +192,7 @@ function CastAt({
                   <span key={i} className="sh-castat-roll">
                     {at.length > 1 && <span className="sh-subtext">{what}</span>}
                     <RollNum
-                      label={`${name} ${line.level ? `level ${line.level} ` : ''}${what}`}
+                      label={`${name} level ${line.level} ${what}`}
                       expression={dice}
                       onRoll={onRoll}
                       dice
@@ -209,25 +204,19 @@ function CastAt({
                 );
               })}
             </span>
-            <span className="sh-castat-left">
-              {line.left === null ? 'At will' : spent ? 'None left' : `${line.left} left`}
-            </span>
+            <span className="sh-castat-left">{spent ? 'None left' : `${line.left} left`}</span>
             {onCast && (
               <button
                 type="button"
                 className="chrome-btn xs"
                 disabled={!!why || spent}
                 // Named apart from the row's own Cast, which can be on screen beside it.
-                aria-label={
-                  line.level === 0 ? `Cast ${name} at will` : `Cast ${name} at level ${line.level}`
-                }
+                aria-label={`Cast ${name} at level ${line.level}`}
                 title={
                   why ||
                   (spent
                     ? `No level ${line.level} slot left`
-                    : line.level === 0
-                      ? `Cast: a cantrip uses no slot${ends}`
-                      : `Cast: uses a level ${line.level} slot${ends}`)
+                    : `Cast: uses a level ${line.level} slot${ends}`)
                 }
                 onClick={() => onCast(line.level)}
               >
@@ -1288,25 +1277,28 @@ export function SheetView({
                             muted={unready}
                             // With only prepared spells shown, every row would be marked.
                             marked={level > 0 && s.prepared && !prepOnly}
-                            // The record's roll buttons give way to Cast at, which has the
-                            // same dice by level with the caster's modifier in them.
-                            rolls={() => []}
+                            // A spell's roll buttons give way to Cast at, which has the same
+                            // dice by level with the caster's modifier in them; a cantrip keeps
+                            // its roll, the one for the character's level.
+                            rolls={level === 0 ? (all) => spellRollsFor(all, 0, sheet) : () => []}
                             opened={
-                              <CastAt
-                                name={name}
-                                level={level}
-                                choices={choices}
-                                rolls={known ? spellRollsFor(known.rolls, level, sheet) : []}
-                                modifier={
-                                  sheet.spellcastingAbility
-                                    ? n.modifiers[sheet.spellcastingAbility]
-                                    : null
-                                }
-                                why={unready ? 'Not prepared' : ''}
-                                ends={ends}
-                                onCast={save && ((slot) => void cast(s, slot))}
-                                onRoll={roll}
-                              />
+                              level > 0 && (
+                                <CastAt
+                                  name={name}
+                                  level={level}
+                                  choices={choices}
+                                  rolls={known ? spellRollsFor(known.rolls, level, sheet) : []}
+                                  modifier={
+                                    sheet.spellcastingAbility
+                                      ? n.modifiers[sheet.spellcastingAbility]
+                                      : null
+                                  }
+                                  why={unready ? 'Not prepared' : ''}
+                                  ends={ends}
+                                  onCast={save && ((slot) => void cast(s, slot))}
+                                  onRoll={roll}
+                                />
+                              )
                             }
                             after={
                               <>

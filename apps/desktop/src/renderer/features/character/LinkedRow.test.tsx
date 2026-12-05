@@ -93,6 +93,8 @@ describe('linked rows on a sheet', () => {
     await user.click(screen.getByText('Fire Bolt'));
     expect(await screen.findByTestId('linked-record')).toHaveTextContent('You hurl a mote of fire');
     expect(window.trifold.compendium.findByKey).toHaveBeenCalledWith('spell', 'fire bolt');
+    // A cantrip has no slot to choose: no Cast at, its row's Cast is all of it.
+    expect(screen.queryByRole('group', { name: 'Cast Fire Bolt at' })).toBeNull();
     // A spell's class list is the compendium's, not the sheet's: the spell is already this one's.
     expect(screen.getByTestId('linked-record')).not.toHaveTextContent('Classes');
   });
