@@ -249,7 +249,7 @@ export const Sheet = z.object({
   /**
    * Max HP worked out (ADR 0085 §3): what the hit dice gave, without Constitution or features,
    * written by the builder and Level up. With it, max HP is these, plus the Constitution modifier
-   * for each level, plus what features add (Tough), and `maxHp` keeps the result;
+   * for each level, plus what features add, and `maxHp` keeps the result;
    * `overrides.maxHp` sets it by hand. Absent, max HP is `maxHp` as typed.
    */
   hpLog: z

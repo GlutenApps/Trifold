@@ -231,9 +231,9 @@ describe('max HP worked out (ADR 0085 item 4c)', () => {
     expect(workedOutHitPoints(frail)!.total).toBe(6 + 1 + 1);
   });
 
-  it('adds what Tough, Dwarven Toughness and Draconic Resilience give', () => {
+  it('adds what Dwarven Toughness, Draconic Resilience and a feature that says twice the level give', () => {
     const features = [
-      { id: 'a', name: 'Tough' },
+      { id: 'a', name: 'Hardy', text: 'Your hit point maximum increases by twice your level.' },
       { id: 'b', name: 'Dwarven Toughness' },
     ];
     expect(
@@ -242,7 +242,7 @@ describe('max HP worked out (ADR 0085 item 4c)', () => {
         features,
       } as Sheet),
     ).toEqual([
-      { name: 'Tough', hp: 6 },
+      { name: 'Hardy', hp: 6 },
       { name: 'Dwarven Toughness', hp: 3 },
     ]);
     expect(deriveSheet(logged({ features })).maxHp.value).toBe(26 + 9);
@@ -281,8 +281,14 @@ describe('max HP worked out (ADR 0085 item 4c)', () => {
   });
 
   it('starts a log where a typed sheet is, and keeps maxHp as the worked-out number', () => {
-    const typed = logged({ hpLog: undefined, maxHp: 31, features: [{ id: 'a', name: 'Tough' }] });
-    // 31 less Constitution (2 × 3) and Tough (6).
+    const typed = logged({
+      hpLog: undefined,
+      maxHp: 31,
+      features: [
+        { id: 'a', name: 'Hardy', text: 'Your hit point maximum increases by twice your level.' },
+      ],
+    });
+    // 31 less Constitution (2 × 3) and the feature (6).
     const log = hpLogFromSheet(typed);
     expect(log).toEqual({ base: { levels: 3, hp: 19 }, rolls: [] });
     const withLog = Sheet.parse({ ...typed, hpLog: log });

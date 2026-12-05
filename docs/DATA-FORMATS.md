@@ -191,7 +191,7 @@ An `autolevel` with a level outside 1–20 warns and is skipped. The class page 
 - A level is written in many `autolevel` blocks: the class's own, then one or more for each subclass. They are merged by level.
 - The class's own features are not optional and are named `Level N: <Feature>` (sometimes `Level N : …`); the prefix is dropped. Optional features named `Becoming a <Class> as a …` hold the core traits as text and are skipped.
 - A subclass is declared by an optional feature `<Class> Subclass: <Name>`, with no level prefix. A not-optional `Level N: <Class> Subclass` gives the level it is chosen at.
-- A subclass's features are optional and end in the subclass's name in brackets, which can nest: `Level 3: Curving Shot (Arcane Archer (Legacy))` is the `Arcane Archer (Legacy)` subclass's `Curving Shot`. The bracket group is read balanced, from the end, and must name a declared subclass. A few have no bracket; they go with the subclass their block's other features name, and are left out when it names none.
+- A subclass's features are optional and end in the subclass's name in brackets, which can nest: `Level 3: Improved Critical (Champion (Legacy))` is the `Champion (Legacy)` subclass's `Improved Critical`. The bracket group is read balanced, from the end, and must name a declared subclass. A few have no bracket; they go with the subclass their block's other features name, and are left out when it names none.
 - A choice is an optional `Level N: <Feature>: <Option>` beside the not-optional `Level N: <Feature>`. Options, and the parts of a class feature (`Channel Divinity: Turn Undead` beside `Channel Divinity`), are not features of their own.
 - A choice's options become a pick when the feature has two or more: Level up asks for one and adds `<Feature>: <Option>` to the sheet.
 - The core traits text gives the primary ability (`Primary Ability: …`) and the starting equipment: the lines lettered `(A)`, `(B)`, `(C)` after the word "equipment".
@@ -461,7 +461,7 @@ Six tables map words to game-icons names (schema `IconTables` in `packages/schem
 {
   "creatureType": { "undead": "skull", "fiend": "devil-mask", "humanoid": "cowled", "…": "…" },
   "ancestry": { "Dragon": "dragon-head", "Golem": "golem-head", "Lycanthrope": "werewolf", "…": "…" },
-  "nameKeywords": { "goblin": "goblin-head", "wolf": "wolf-head", "mind flayer": "brain-tentacle", "…": "…" },
+  "nameKeywords": { "goblin": "goblin-head", "wolf": "wolf-head", "animated armor": "armor-vest", "…": "…" },
   "synonyms": { "ghoul": "zombie", "wraith": "ghost", "pit fiend": "devil", "young": "", "ancient": "", "…": "…" },
   "itemType": { "LA": "leather-armor", "HA": "breastplate", "P": "potion-ball", "$": "coins", "…": "…" },
   "spellSchool": { "A": "shield", "EV": "bright-explosion", "N": "death-skull", "…": "…" }

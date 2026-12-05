@@ -6,7 +6,7 @@ import { LibraryStore } from '../library/LibraryStore';
 import type { Logger } from '../log';
 import type { Combatant, PCCard } from '@trifold/schema';
 import { CampaignEntities } from './entities';
-import { CampaignRepository } from './repository';
+import { CampaignRepository, entityFile } from './repository';
 
 /** A PC card as the editor sends it: no id, so the repository creates it. */
 function card(name: string, extra: Partial<PCCard> = {}): PCCard {
@@ -46,6 +46,18 @@ afterEach(async () => {
 });
 
 describe('CampaignRepository', () => {
+  it('takes an id as a file name, never as a path', async () => {
+    expect(entityFile('01JD0000000000000000000000')).toBe('01JD0000000000000000000000.json');
+    expect(entityFile('pc-brannoc')).toBe('pc-brannoc.json');
+    for (const id of ['', '.', '..', '../library', 'a/b', 'a\\b', 'a\0b']) {
+      expect(() => entityFile(id)).toThrow('Bad id');
+    }
+    await repo.create('The Sunken Keep');
+    await expect(repo.getEncounter('../campaign')).rejects.toThrow('Bad id');
+    await expect(repo.removePc('../campaign')).rejects.toThrow('Bad id');
+    expect((await repo.list())[0]).toMatchObject({ name: 'The Sunken Keep' });
+  });
+
   it('creates a campaign folder with the layout and opens it', async () => {
     const bundle = await repo.create('The Sunken Keep');
     expect(bundle.campaign).toMatchObject({

@@ -129,13 +129,13 @@ export function findSubclass(
 
 /**
  * Hit points a sheet's features add on top of the classes (the most they can): +2 a level for
- * a Tough-like feat, +1 a level and a little more for Dwarven Toughness or Draconic Resilience.
+ * a feature whose text says twice the level, +1 a level and a little more for Dwarven Toughness or Draconic Resilience.
  */
 function hitPointAllowance(sheet: Sheet, level: number): number {
   let extra = 0;
   for (const f of sheet.features) {
     const text = `${f.name}. ${f.text ?? ''}`;
-    if (/^tough$/i.test(f.name.trim()) || /twice your (?:character )?level/i.test(text)) {
+    if (/twice your (?:character )?level/i.test(text)) {
       extra += 2 * level;
     } else if (
       /\b(toughness|resilience)\b/i.test(f.name) ||
@@ -153,20 +153,16 @@ function savesGranted(sheet: Sheet): { abilities: Set<Ability>; picks: number } 
   let picks = 0;
   for (const f of sheet.features) {
     const sentences = `${f.text ?? ''}`.split(/(?<=\.)\s+/);
-    let named = false;
     for (const s of sentences) {
       if (!/proficiency in [^.]*saving throws?|saving throw proficiency/i.test(s)) continue;
       if (/all saving throws/i.test(s)) {
         ABILITIES.forEach((a) => abilities.add(a));
-        named = true;
         continue;
       }
       const here = ABILITIES.filter((a) => new RegExp(ABILITY_NAMES[a], 'i').test(s));
       here.forEach((a) => abilities.add(a));
-      if (here.length) named = true;
-      else picks += 1;
+      if (!here.length) picks += 1;
     }
-    if (!named && /^resilient\b/i.test(f.name.trim())) picks += 1;
   }
   return { abilities, picks };
 }

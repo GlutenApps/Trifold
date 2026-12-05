@@ -1,7 +1,7 @@
 import { ulid } from 'ulid';
 import type { TableSummonEvent } from '@trifold/api';
 import { carriedOut, activeFog, freeCellsNear, summonExpired, summonLabels } from '@trifold/rules';
-import type { Scene, Token } from '@trifold/schema';
+import type { Combatant, Scene, Token } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { useIconStore } from '../../stores/iconStore';
@@ -190,9 +190,13 @@ export function handleSummonEvent(event: TableSummonEvent): void {
  * fight ends, summons that do not stay go. Returns the unsubscribe.
  */
 export function installSummonUpkeep(): () => void {
+  // The loaded fight's combatants as last seen. Ending a fight puts it down and then names it
+  // finished, as two changes, so by the second there is no state left to read them from.
+  let fought: readonly Combatant[] = useCombatStore.getState().state?.combatants ?? [];
   return useCombatStore.subscribe((s, prev) => {
     const now = s.state;
     const before = prev.state;
+    fought = (now ?? before)?.combatants ?? fought;
     if (now && before && now.round > before.round) {
       const expired = allSummons()
         .filter(({ token }) => summonExpired(token.summon!.expiresAtRound, now.round))
@@ -228,18 +232,21 @@ export function installSummonUpkeep(): () => void {
     if (s.finished && s.finished !== prev.finished) {
       // A companion that stays keeps its HP and conditions on its token, as PCs keep theirs on
       // their cards (ADR 0049); the others leave with the fight.
-      const fought = before?.combatants ?? [];
-      const staying = allSummons().filter(({ token }) => token.summon!.persistent);
+      const summons = allSummons();
       const after = new Map(
-        staying.flatMap(({ token }) => {
-          const c = fought.find((x) => x.tokenId === token.id);
+        summons.flatMap(({ token }) => {
+          const c = token.summon!.persistent && fought.find((x) => x.tokenId === token.id);
           return c ? [[token.id, c] as const] : [];
         }),
       );
-      if (after.size) {
-        patchSummonTokens(new Set(after.keys()), (t) => {
+      const leaving = summons.filter(({ token }) => !token.summon!.persistent);
+      // One patch a scene for both: the ones that stay take their numbers, the others go.
+      patchSummonTokens(
+        new Set([...after.keys(), ...leaving.map(({ token }) => token.id)]),
+        (t) => {
+          if (!t.summon?.persistent) return null;
           const c = after.get(t.id);
-          return c && t.summon
+          return c
             ? {
                 ...t,
                 summon: {
@@ -250,15 +257,9 @@ export function installSummonUpkeep(): () => void {
                 },
               }
             : t;
-        });
-      }
-      removeTokens(
-        new Set(
-          allSummons()
-            .filter(({ token }) => !token.summon!.persistent)
-            .map(({ token }) => token.id),
-        ),
+        },
       );
+      fought = [];
     }
   });
 }

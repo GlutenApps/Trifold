@@ -14,7 +14,7 @@ import { readSubclass, type SubclassOption } from './levelUp';
  * class as many `<autolevel>` blocks a level: the class's own features (`Level 3: Action Surge`),
  * then, for each subclass, an optional declaration (`Fighter Subclass: Champion`) and optional
  * features ending in the subclass's name in brackets, which can nest
- * (`Level 3: Curving Shot (Arcane Archer (Legacy))`). This reads them into the same options the
+ * (`Level 3: Improved Critical (Champion (Legacy))`). This reads them into the same options the
  * SRD's records give. Pure and lenient: what it cannot place is left out, never thrown.
  */
 
@@ -46,8 +46,8 @@ export function isImportedClass(record: ClassRecord): boolean {
 }
 
 /**
- * A name's trailing bracket group, balanced: `Curving Shot (Arcane Archer (Legacy))` gives
- * `Curving Shot` and `Arcane Archer (Legacy)`. Null when the name does not end in one.
+ * A name's trailing bracket group, balanced: `Improved Critical (Champion (Legacy))` gives
+ * `Improved Critical` and `Champion (Legacy)`. Null when the name does not end in one.
  */
 export function trailingGroup(name: string): { head: string; group: string } | null {
   const s = name.trim();
@@ -350,8 +350,8 @@ export function readImportedClass(record: ClassRecord): ClassDefinitions | null 
       : {}),
   };
 
-  // Subclasses whose names have no brackets first, so "Knowledge Domain" is found before
-  // "Knowledge Domain (Legacy)" when a sheet names neither.
+  // Subclasses whose names have no brackets first, so "Life Domain" is found before
+  // "Life Domain (Legacy)" when a sheet names neither.
   const subclasses: SubclassOption[] = [...declared.entries()]
     .map(([key, d]) => {
       const map = bySub.get(key) ?? new Map<number, Feature[]>();

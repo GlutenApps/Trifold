@@ -70,6 +70,7 @@ import { resolveMediaIcon, resolveMediaPath } from '../media';
 import { lanAddresses, listenOnFirstFreePort, type BoundListener, type LanAddress } from './listen';
 import { MdnsResponder } from './mdns';
 import { pinMatches, PlayersStore } from './players';
+import { requestPath } from './requestPath';
 
 /** Client messages, checked before anything reads them (CLAUDE.md: validate every intent). */
 const Int = z.number().int().min(-100_000).max(100_000);
@@ -808,12 +809,7 @@ export class TableHub {
       !!origin &&
       port !== null &&
       this.hosts().some((h) => origin.toLowerCase() === tableUrl(h, port).toLowerCase());
-    if (
-      !this.wss ||
-      !this.allowed(req) ||
-      !sameOrigin ||
-      new URL(req.url ?? '/', 'http://x').pathname !== '/ws'
-    ) {
+    if (!this.wss || !this.allowed(req) || !sameOrigin || requestPath(req.url) !== '/ws') {
       this.opts.logger.warn(`table server: refused a connection from ${req.socket.remoteAddress}`);
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       socket.destroy();
@@ -1809,7 +1805,11 @@ export class TableHub {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
-    const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+    const path = requestPath(req.url);
+    if (path === null) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' }).end('Bad request');
+      return;
+    }
     const common = {
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
@@ -1908,7 +1908,10 @@ export class TableHub {
       'Content-Length': info.size,
       ...(ext === '.svg' ? svgHeaders : { 'Cache-Control': svgHeaders['Cache-Control'] }),
     });
-    createReadStream(file).pipe(res);
+    // A file that goes away or cannot be read mid-answer ends the answer; it is not thrown.
+    createReadStream(file)
+      .on('error', () => res.destroy())
+      .pipe(res);
   }
 
   private async serveStatic(
@@ -1950,6 +1953,9 @@ export class TableHub {
       res.end();
       return;
     }
-    createReadStream(file).pipe(res);
+    // A file that goes away or cannot be read mid-answer ends the answer; it is not thrown.
+    createReadStream(file)
+      .on('error', () => res.destroy())
+      .pipe(res);
   }
 }

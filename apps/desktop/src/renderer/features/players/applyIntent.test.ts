@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignBundle, TableIntent } from '@trifold/api';
 import { Combatant, type NPC, type PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -88,7 +88,7 @@ describe('applyTableIntent in the loaded fight', () => {
     expect(k().hp.temp).toBe(0);
   });
 
-  it('sets max HP and AC on the combatant and the PC card', () => {
+  it('sets max HP and AC on the combatant and the PC card', async () => {
     apply({ kind: 'maxHp', value: 18 });
     expect(k().hp).toMatchObject({ max: 18, current: 18 });
     expect(lastSaved<PCCard>(window.trifold.pcs.save as never)).toMatchObject({
@@ -97,7 +97,13 @@ describe('applyTableIntent in the loaded fight', () => {
     });
     apply({ kind: 'ac', value: 18 });
     expect(k().ac).toBe(18);
-    expect(lastSaved<PCCard>(window.trifold.pcs.save as never)).toMatchObject({ ac: 18 });
+    // The card's second write waits for its first, and carries both changes.
+    await vi.waitFor(() =>
+      expect(lastSaved<PCCard>(window.trifold.pcs.save as never)).toMatchObject({
+        maxHp: 18,
+        ac: 18,
+      }),
+    );
   });
 
   it('adds and removes conditions', () => {
@@ -123,11 +129,29 @@ describe('applyTableIntent outside a fight', () => {
     useCombatStore.setState({ encounterId: null, state: null });
   });
 
-  it('changes the PC card’s HP within 0 and max', () => {
+  it('changes the PC card’s HP within 0 and max', async () => {
     apply({ kind: 'hp', delta: 10 });
     expect(lastSaved<PCCard>(window.trifold.pcs.save as never)).toMatchObject({ currentHp: 24 });
     apply({ kind: 'hp', delta: -99 });
-    expect(lastSaved<PCCard>(window.trifold.pcs.save as never)).toMatchObject({ currentHp: 0 });
+    await vi.waitFor(() =>
+      expect(lastSaved<PCCard>(window.trifold.pcs.save as never)).toMatchObject({ currentHp: 0 }),
+    );
+  });
+
+  it('counts two changes made before the first is saved (a DM’s and a player’s)', async () => {
+    const pcs = () => useCampaignStore.getState().current!.pcs;
+    const before = pcs()[0]!.currentHp ?? pcs()[0]!.maxHp;
+    vi.mocked(window.trifold.pcs.save).mockClear();
+    apply({ kind: 'hp', delta: -5 });
+    apply({ kind: 'hp', delta: -3 });
+    apply({ kind: 'addCondition', name: 'Prone' });
+    // The card shows all three at once, and they reach the file in order, each on the last.
+    expect(pcs()[0]).toMatchObject({ currentHp: before - 8, conditions: [{ name: 'Prone' }] });
+    await vi.waitFor(() => expect(window.trifold.pcs.save).toHaveBeenCalledTimes(3));
+    const written = vi.mocked(window.trifold.pcs.save).mock.calls.map((c) => c[0]);
+    expect(written.map((p) => p.currentHp)).toEqual([before - 5, before - 8, before - 8]);
+    expect(written[2]!.conditions).toMatchObject([{ name: 'Prone' }]);
+    await vi.waitFor(() => expect(pcs()[0]).toMatchObject({ currentHp: before - 8 }));
   });
 
   it('keeps current HP within a lowered max', () => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Note } from '@trifold/schema';
+import { CampaignErrorBanner } from './CampaignErrorBanner';
 import {
   ancestorsOf,
   capturedAt,
@@ -77,6 +78,7 @@ export function QuickNotesTool() {
   if (open) {
     return (
       <div className="quick-notes">
+        <CampaignErrorBanner />
         <NotePane
           key={open.id}
           note={open}
@@ -94,6 +96,7 @@ export function QuickNotesTool() {
 
   return (
     <div className="quick-notes">
+      <CampaignErrorBanner />
       {/* A draft belongs to its campaign: switching campaigns starts a fresh form. */}
       <CaptureForm key={campaignId} capture={source.capture} />
       <div className="quick-list-head row">

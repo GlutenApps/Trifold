@@ -9,7 +9,7 @@ describe('normalizeKey', () => {
 
   it('strips parenthesised tags', () => {
     expect(normalizeKey('Fighter (Legacy)')).toBe('fighter');
-    expect(normalizeKey('Way of Shadow (UA)')).toBe('way of shadow');
+    expect(normalizeKey('Way of the Open Hand (UA)')).toBe('way of the open hand');
   });
 
   it('replaces punctuation with spaces and collapses whitespace', () => {

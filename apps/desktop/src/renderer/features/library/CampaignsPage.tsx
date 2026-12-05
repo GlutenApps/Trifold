@@ -9,6 +9,7 @@ import {
 import type { CharacterContent } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
+import { CampaignErrorBanner } from '../campaign/CampaignErrorBanner';
 import { useJoinedStore } from '../../stores/joinedStore';
 import {
   CharacterContentHelp,
@@ -316,8 +317,6 @@ export function CampaignsPage() {
   const setCover = useCampaignStore((s) => s.setCover);
   const duplicate = useCampaignStore((s) => s.duplicate);
   const lastImport = useCampaignStore((s) => s.lastImport);
-  const error = useCampaignStore((s) => s.error);
-  const clearError = useCampaignStore((s) => s.clearError);
   const [creating, setCreating] = useState(false);
   const joinedCount = useJoinedStore((s) => s.joined.length);
   const playing = joinedCount > 0;
@@ -391,14 +390,7 @@ export function CampaignsPage() {
         </div>
       )}
       {packageImport.panel}
-      {error && (
-        <div className="banner error" role="alert">
-          <span>{error}</span>
-          <button type="button" className="btn small" onClick={clearError}>
-            Dismiss
-          </button>
-        </div>
-      )}
+      <CampaignErrorBanner />
       {lastImport && (
         <p className="muted" data-testid="campaign-import-report">
           {lastImport.mode === 'new' ? 'Imported' : 'Merged'} {lastImport.name}:{' '}

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { nowIso, type Character, type MonsterRecord, type NPC, type PCCard } from '@trifold/schema';
 import { landOn, navKey, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
+import { CampaignErrorBanner } from './CampaignErrorBanner';
+import { editedOnto } from './editedOnto';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useShellStore } from '../../stores/shellStore';
 import { StatBlock } from '../compendium/StatBlock';
@@ -187,12 +189,11 @@ function PartyTab() {
         pc={view.item}
         onCancel={() => toList()}
         onSave={(edited, another) => {
-          // The player's sheet is theirs (ADR 0078): the card keeps the one shared last, even if
-          // a new one arrived while the form was open.
+          // Only what the form changed goes onto the card as it is now: HP, conditions and
+          // approvals a fight or a phone wrote while the form was open stay, and so does the
+          // player's sheet, which is theirs (ADR 0078).
           const latest = useCampaignStore.getState().current?.pcs.find((p) => p.id === edited.id);
-          const { playerSheet: _shown, ...rest } = edited;
-          const pc = latest?.playerSheet ? { ...rest, playerSheet: latest.playerSheet } : rest;
-          void savePc(pc).then((saved) => {
+          void savePc(editedOnto(view.item, edited, latest)).then((saved) => {
             if (!saved) return;
             if (another) setView({ kind: 'edit', item: blankPc(), key: view.key + 1 });
             else toList(saved.id);
@@ -539,10 +540,14 @@ function NpcsTab() {
             setSaving(true);
             setSaveError(null);
             try {
-              let next = npc;
+              // Only what the form changed, onto the NPC as it is now (HP and conditions a
+              // fight or a phone wrote while the form was open stay).
+              const latest = useCampaignStore.getState().current?.npcs.find((n) => n.id === npc.id);
+              const edited = editedOnto(view.item, npc, latest);
+              let next = edited;
               let record = null;
               if (statBlock) {
-                ({ npc: next, record } = await saveStatBlock(npc, statBlock, {
+                ({ npc: next, record } = await saveStatBlock(edited, statBlock, {
                   draft: (id) => window.trifold.homebrew.draft(id, 'campaign'),
                   save: (r) => window.trifold.homebrew.save(r),
                 }));
@@ -742,9 +747,7 @@ function NpcsTab() {
  */
 export function CampaignPage() {
   const current = useCampaignStore((s) => s.current);
-  const error = useCampaignStore((s) => s.error);
   const load = useCampaignStore((s) => s.load);
-  const clearError = useCampaignStore((s) => s.clearError);
   const importXml = useCampaignStore((s) => s.importXml);
   const importing = useCampaignStore((s) => s.importing);
   const lastImport = useCampaignStore((s) => s.lastImport);
@@ -785,14 +788,7 @@ export function CampaignPage() {
 
   return (
     <section className={`campaign${current && tab === 'notes' ? ' fill' : ''}`}>
-      {error && (
-        <div className="banner error" role="alert">
-          <span>{error}</span>
-          <button type="button" className="btn small" onClick={clearError}>
-            Dismiss
-          </button>
-        </div>
-      )}
+      <CampaignErrorBanner />
 
       {lastImport && (
         <p className="muted" data-testid="campaign-import-report">

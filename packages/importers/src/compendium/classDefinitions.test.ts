@@ -39,8 +39,8 @@ describe('class definitions from an imported book (ADR 0085, DATA-FORMATS.md §2
   const sub = (name: string) => defs.subclasses.find((s) => s.name === name)!;
 
   it('reads a bracket group whole, nested or not', () => {
-    expect(trailingGroup('Curving Shot (Champion (Test))')).toEqual({
-      head: 'Curving Shot',
+    expect(trailingGroup('Improved Critical (Champion (Test))')).toEqual({
+      head: 'Improved Critical',
       group: 'Champion (Test)',
     });
     expect(trailingGroup('Second Wind')).toBeNull();

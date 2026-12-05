@@ -56,7 +56,7 @@ import {
   fileName as homebrewFile,
   type HomebrewRepository,
 } from '../sources/homebrew';
-import { CAMPAIGN_LAYOUT, type CampaignRepository } from './repository';
+import { CAMPAIGN_LAYOUT, entityFile, type CampaignRepository } from './repository';
 
 /**
  * Campaign export and import as `.trifold-campaign` zips (ADR 0015). Export is selection
@@ -73,6 +73,12 @@ const MEDIA = ['images', 'tokens'] as const;
 /** The campaign's own creatures (ADR 0035): exported as files, imported with their ids fixed up. */
 const CREATURES = 'creatures';
 const RECORD_ID = /^[A-Za-z0-9:_-]+$/;
+/**
+ * An entity's id as a file may give it: Trifold writes ULIDs, and the sample campaign and older
+ * imports use short plain names. An id is the entity's file name on import, so one that is
+ * anything else (a path, most of all) is skipped like any other entry that does not read.
+ */
+const ENTITY_ID = /^[0-9A-Za-z_-]{1,128}$/;
 
 type EntityFolder =
   | 'pcs'
@@ -98,20 +104,47 @@ const ENTITIES: readonly { folder: EntityFolder; kind: FileKind; schema: ZodType
   { folder: 'sessions', kind: 'session', schema: Session },
 ];
 
-/** Every file in a zip, by entry name, read into memory (campaigns are small; maps are a few MB). */
-export function readAllEntries(zipPath: string): Promise<Map<string, Buffer>> {
+/** A zip holds more than the reader was told to take. */
+export class ZipTooLarge extends Error {
+  constructor() {
+    super('The file holds more than can be read');
+    this.name = 'ZipTooLarge';
+  }
+}
+
+/**
+ * Every file in a zip, by entry name, read into memory (campaigns are small; maps are a few MB).
+ * With `maxBytes`, reading stops with `ZipTooLarge` as soon as the entries' sizes pass it: first
+ * by the sizes the zip declares, before an entry is inflated, then by the bytes that come out.
+ */
+export function readAllEntries(zipPath: string, maxBytes?: number): Promise<Map<string, Buffer>> {
   return new Promise((done, fail) => {
     yauzl.open(zipPath, { lazyEntries: true }, (err, zipfile) => {
       if (err || !zipfile) return fail(err ?? new Error('could not open the file'));
       const out = new Map<string, Buffer>();
+      let declared = 0;
+      let read = 0;
+      const tooLarge = (): void => {
+        zipfile.close();
+        fail(new ZipTooLarge());
+      };
       zipfile.on('error', fail);
       zipfile.on('end', () => done(out));
       zipfile.on('entry', (entry: yauzl.Entry) => {
         if (/\/$/.test(entry.fileName)) return zipfile.readEntry();
+        declared += entry.uncompressedSize;
+        if (maxBytes !== undefined && declared > maxBytes) return tooLarge();
         zipfile.openReadStream(entry, (streamErr, stream) => {
           if (streamErr || !stream) return fail(streamErr ?? new Error('bad entry'));
           const chunks: Buffer[] = [];
-          stream.on('data', (c: Buffer) => chunks.push(c));
+          stream.on('data', (c: Buffer) => {
+            read += c.length;
+            if (maxBytes !== undefined && read > maxBytes) {
+              stream.destroy();
+              return tooLarge();
+            }
+            chunks.push(c);
+          });
           stream.on('error', fail);
           stream.on('end', () => {
             out.set(posix.normalize(entry.fileName), Buffer.concat(chunks));
@@ -375,10 +408,21 @@ export class CampaignPackager {
     };
     const campaign = parse(`${ROOT}/campaign.json`, Campaign, 'campaign');
     if (!campaign) throw new Error('The campaign file in this export could not be read');
-    const group = <T>(folder: EntityFolder, schema: ZodType<T>, kind: FileKind): T[] =>
+    const group = <T extends { id: string }>(
+      folder: EntityFolder,
+      schema: ZodType<T>,
+      kind: FileKind,
+    ): T[] =>
       [...files.keys()]
         .filter((n) => n.startsWith(`${ROOT}/${folder}/`) && n.endsWith('.json'))
-        .map((n) => parse(n, schema, kind))
+        .map((n) => {
+          const item = parse(n, schema, kind);
+          if (item && !ENTITY_ID.test(item.id)) {
+            logger.warn(`campaign import: ${n} skipped: its id is not a plain id`);
+            return null;
+          }
+          return item;
+        })
         .filter((x): x is T => x !== null);
     let parts: CampaignParts = {
       campaign,
@@ -447,7 +491,7 @@ export class CampaignPackager {
     await store.writeJson(`${dir}/campaign.json`, parts.campaign);
     for (const { folder } of ENTITIES) {
       for (const item of parts[folder])
-        await store.writeJson(`${dir}/${folder}/${item.id}.json`, item);
+        await store.writeJson(`${dir}/${folder}/${entityFile(item.id)}`, item);
     }
     for (const [name, data] of files) {
       const media = MEDIA.find((m) => name.startsWith(`${ROOT}/${m}/`));
