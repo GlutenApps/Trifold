@@ -372,13 +372,6 @@
   display: none;
 }
 
-.ring {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--accent);
-}
-
 .tab-drop {
   width: 2px;
   height: 24px;
@@ -789,7 +782,6 @@ body.resizing {
   border-radius: 2px;
 }
 
-.search-more,
 .search-status {
   padding: 4px 8px;
 }
@@ -1888,11 +1880,6 @@ body.resizing {
   -webkit-app-region: no-drag;
 }
 
-.panel-pending {
-  margin: 0;
-  padding: 16px;
-}
-
 /* Join a campaign (docs/PLAYER-MODE.md): the tables found, one row each. */
 .join-tables {
   list-style: none;
@@ -2974,50 +2961,6 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   width: 100%;
 }
 
-/* Compendium › Sources (ADR 0027): each row's priority, 1 at the top. */
-.source-rank {
-  flex: none;
-  min-width: 2ch;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
-/* Source priority (ADR 0027): a notice that says what the order does, and rows dragged by a handle. */
-.priority-notice {
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--bg-panel);
-  padding: 10px 12px;
-  margin: 8px 0 12px;
-}
-
-.priority-notice p {
-  margin: 0;
-}
-
-.priority-notice p + p {
-  margin-top: 4px;
-}
-
-.source-list-end {
-  margin: 0;
-  padding: 2px 0;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.drag-handle {
-  flex: none;
-  cursor: grab;
-  color: var(--text);
-}
-
-.drag-handle:active {
-  cursor: grabbing;
-}
-
 .source-row.dragging {
   opacity: 0.4;
 }
@@ -3089,11 +3032,6 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 
 .books-name {
   overflow-wrap: anywhere;
-}
-
-/* The campaigns a source shows in (ADR 0036), under Only these campaigns. */
-.campaigns-list {
-  margin-left: 24px;
 }
 
 .books-panel-foot {

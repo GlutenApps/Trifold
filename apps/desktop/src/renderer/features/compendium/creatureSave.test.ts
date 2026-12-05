@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CombatantTemplate, CompendiumRecord, Encounter, Scene } from '@trifold/schema';
 import {
-  freeName,
   goesToLibrary,
   homeChoices,
   rehome,
@@ -85,17 +84,12 @@ describe('rehome', () => {
   });
 });
 
-describe('goesToLibrary and freeName', () => {
+describe('goesToLibrary', () => {
   it('knows which saves are listed in the Library, where names must differ', () => {
     expect(goesToLibrary(record, 'library')).toBe(true);
     expect(goesToLibrary(record, 'update')).toBe(true);
     expect(goesToLibrary(record, 'campaign')).toBe(false);
     expect(goesToLibrary({ ...record, sourceId: 'campaign:greyford' }, 'update')).toBe(false);
-  });
-
-  it('suggests the lowest free number, never brackets', () => {
-    const taken = new Set(['goblin', 'goblin 2']);
-    expect(freeName('Goblin', (k) => taken.has(k))).toBe('Goblin 3');
   });
 });
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ShellLayout } from '@trifold/schema';
 import {
   applyPreset,
-  isOpen,
   closeTab,
   pruneTabs,
   pruneTray,
@@ -185,7 +184,7 @@ describe('presets', () => {
       ...table,
       stage: { ...table.stage, groups: [{ tabs: ['campaign'], active: 'campaign' }] },
     });
-    expect(isOpen(noMap, 'map')).toBe(false);
+    expect(groupOf(noMap, 'map')).toBeNull();
   });
 
   it('matches on intent, and a dock collapsed to icons is a change to the layout', () => {

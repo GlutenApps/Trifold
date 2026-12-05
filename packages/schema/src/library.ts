@@ -87,9 +87,6 @@ export const TabKey = z.union([
 export function isWebTabKey(key: string): key is WebTabKey {
   return key.startsWith(WEB_TAB_PREFIX);
 }
-export function isMajorKind(key: string): key is MajorKind {
-  return (MAJOR_KINDS as readonly string[]).includes(key);
-}
 export function webTabKey(id: string): WebTabKey {
   return `${WEB_TAB_PREFIX}${id}`;
 }
@@ -181,10 +178,6 @@ export const PlayerTabKey = z.union([
   PlayerMajorKind,
   z.string().regex(/^web:.+/),
 ]) as unknown as z.ZodType<PlayerTabKey>;
-
-export function isPlayerMajorKind(key: string): key is PlayerMajorKind {
-  return (PLAYER_MAJOR_KINDS as readonly string[]).includes(key);
-}
 
 export const PlayerStageGroup = z.object({
   tabs: z.array(PlayerTabKey).default([]),

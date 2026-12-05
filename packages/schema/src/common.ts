@@ -22,12 +22,6 @@ export type RecordKind = z.infer<typeof RecordKind>;
 export const Ability = z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']);
 export type Ability = z.infer<typeof Ability>;
 
-export const Timestamps = z.object({
-  createdAt: IsoDateTime,
-  updatedAt: IsoDateTime,
-});
-export type Timestamps = z.infer<typeof Timestamps>;
-
 /** The text of a thrown value, for banners and logs: an Error's message, else String(err). */
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);

@@ -313,22 +313,14 @@ export class CampaignRepository {
     return sortCounters(await this.readAll(this.dir(slug, 'timers'), CampaignTimer, 'timer'));
   }
 
-  /** The open campaign's pinned rolls, in the order they were pinned. */
-  async pinnedRolls(): Promise<PinnedRoll[]> {
-    return this.readPinnedRolls(this.requireSlug());
-  }
-
+  /** A campaign's pinned rolls, in the order they were pinned. */
   private async readPinnedRolls(slug: string): Promise<PinnedRoll[]> {
     return (await this.readAll(this.dir(slug, 'pinnedRolls'), PinnedRoll, 'pinnedRoll')).sort(
       (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
     );
   }
 
-  /** The open campaign's sessions, newest first (ADR 0040). */
-  async sessions(): Promise<Session[]> {
-    return this.readSessions(this.requireSlug());
-  }
-
+  /** A campaign's sessions, newest first (ADR 0040). */
   private async readSessions(slug: string): Promise<Session[]> {
     return (await this.readAll(this.dir(slug, 'sessions'), Session, 'session')).sort(
       (a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id),

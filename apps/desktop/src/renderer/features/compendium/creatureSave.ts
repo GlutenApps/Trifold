@@ -1,5 +1,4 @@
 import { ulid } from 'ulid';
-import { normalizeKey } from '@trifold/rules';
 import type { CompendiumRecord, Encounter, Scene } from '@trifold/schema';
 import { HOMEBREW_BOOK, HOMEBREW_SOURCE_ID, isCampaignSource } from './homebrew';
 import { describePlan, planElsewhere, planReplace } from '../encounters/replaceReferences';
@@ -111,19 +110,6 @@ export function rehome(
 /** Whether the record will be listed in the Library's compendium, where names must differ. */
 export const goesToLibrary = (record: CompendiumRecord, home: Home) =>
   home === 'library' || (home !== 'campaign' && record.sourceId === HOMEBREW_SOURCE_ID);
-
-/**
- * A free name for the Library: the name with the lowest number after it not taken. Brackets are
- * never used, since they are ignored when names are matched.
- */
-export function freeName(name: string, taken: (key: string) => boolean): string {
-  const base = name.trim();
-  for (let n = 2; n < 100; n++) {
-    const candidate = `${base} ${n}`;
-    if (!taken(normalizeKey(candidate))) return candidate;
-  }
-  return `${base} ${ulid().slice(-4)}`;
-}
 
 /** What the original is, for the scope choices: what to switch from, and what to call it. */
 export interface Original {

@@ -42,7 +42,7 @@ interface Over {
 }
 
 /** Where in a row the pointer is: a folder offers before, inside and after; a leaf before and after. */
-export function positionIn(rect: DOMRect, clientY: number, folder: boolean): DropPosition {
+function positionIn(rect: DOMRect, clientY: number, folder: boolean): DropPosition {
   const ratio = rect.height ? (clientY - rect.top) / rect.height : 0.5;
   if (folder) return ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside';
   return ratio < 0.5 ? 'before' : 'after';

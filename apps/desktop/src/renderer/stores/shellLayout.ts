@@ -312,10 +312,6 @@ export function groupOf(layout: Layout, kind: StageKey): number | null {
   return i < 0 ? null : i;
 }
 
-export function isOpen(layout: Layout, kind: StageKey): boolean {
-  return groupOf(layout, kind) !== null;
-}
-
 /**
  * Where a deep link opens a closed tab (ADR 0017). An open tab stays where the DM put it, so
  * this returns its group. A closed one joins the only group when there is one; with two, it
@@ -368,11 +364,6 @@ export function normalize<L extends Layout>(
   if (next.dock.state === 'hidden') next.dock.state = 'icons';
   next.tray = [...new Set(next.tray.filter(isTrayItem))].slice(0, TRAY_MAX);
   return next;
-}
-
-/** Whether the tray holds an item. */
-export function inTray(layout: Layout, item: TrayItem): boolean {
-  return layout.tray.includes(item);
 }
 
 /**

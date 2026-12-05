@@ -29,7 +29,7 @@ export function textBlocks(node: XmlNode, name = 'text'): string {
     .join('\n\n');
 }
 
-export function escapeXml(value: string): string {
+function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -38,7 +38,7 @@ export function escapeXml(value: string): string {
 }
 
 /** Serializes a node back to XML so unknown elements can be preserved verbatim in `data.extra`. */
-export function serialize(node: XmlNode): string {
+function serialize(node: XmlNode): string {
   const attrs = Object.entries(node.attrs)
     .map(([k, v]) => ` ${k}="${escapeXml(v)}"`)
     .join('');

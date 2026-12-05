@@ -30,7 +30,7 @@ const NOUNS: Record<string, [string, string]> = {
 };
 
 /** "14 monsters and 3 spells appear twice in this file…", or null when nothing clashes. */
-export function clashLine(source: SourceSummary): string | null {
+function clashLine(source: SourceSummary): string | null {
   const entries = Object.entries(source.review?.duplicates ?? {}).filter(([, n]) => (n ?? 0) > 0);
   if (entries.length === 0) return null;
   const total = entries.reduce((sum, [, n]) => sum + (n ?? 0), 0);
@@ -44,7 +44,7 @@ export function clashLine(source: SourceSummary): string | null {
 }
 
 /** What the Library's homebrew is shared in, for its row. */
-export function homebrewSharedLine(
+function homebrewSharedLine(
   campaigns: readonly CampaignSummary[],
   sharing: SharingOverview | null,
 ): string | null {
@@ -55,7 +55,7 @@ export function homebrewSharedLine(
 }
 
 /** "Only in Silt Springs" for a file limited to some campaigns (ADR 0036), else null. */
-export function limitedLine(
+function limitedLine(
   source: Pick<SourceSummary, 'campaignIds'>,
   campaigns: readonly CampaignSummary[],
 ): string | null {

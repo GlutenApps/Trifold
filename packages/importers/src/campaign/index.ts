@@ -255,7 +255,7 @@ const ENCOUNTER_META = new Set([
 /** As the compendium importer caps its own. */
 const MAX_STAT_BLOCK_WARNINGS = 1000;
 
-export function createCampaignParser(options: CampaignImportOptions) {
+function createCampaignParser(options: CampaignImportOptions) {
   const warnings: string[] = [];
   const statBlocks: CompendiumRecord[] = [];
   const seenKeys = new Set<string>();
@@ -504,5 +504,3 @@ export function parseCampaignXml(xml: string, options: CampaignImportOptions): C
   parser.write(xml);
   return parser.end();
 }
-
-export { GM_SCHOOLS, GM_SKILLS, gmCrToString } from './gmNative';

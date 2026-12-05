@@ -58,18 +58,15 @@ export function poolLabel(pool: DicePool): string {
   return pretty + mode;
 }
 
-// The outcome rule lives with the dice, so the table server marks its rolls the same way.
-export { d20Outcome };
-
 /**
  * Rolls `text` into the shared log. Returns an error message, or null when it rolled. In a
  * player console with Table chosen (ADR 0059) the roll is asked of the GM's Trifold instead,
  * and reaches the log when the table sends it back.
  */
-export function rollAndLog(text: string, actor?: string): string | null {
+export function rollAndLog(text: string): string | null {
   const request = parseRollRequest(text);
   if (!request) return `Cannot read "${text}". Try 2d6+3, 4d6kh3 or d20 adv.`;
-  const toTable = actor ? null : tableRollSender();
+  const toTable = tableRollSender();
   if (toTable) {
     const problem = tableRollProblem(text);
     if (problem) return problem;
@@ -86,7 +83,6 @@ export function rollAndLog(text: string, actor?: string): string | null {
     total: result.total,
     faces: facesText(result),
     source: 'pool',
-    ...(actor ? { actor } : {}),
     ...(outcome ? { outcome } : {}),
   });
   return null;

@@ -236,7 +236,6 @@
   object-fit: cover;
 }
 
-.pc-num,
 .pc-of {
   font-family: var(--font-mono);
 }
@@ -587,32 +586,6 @@ main.pc-center {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.pc-movecard {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--bg-panel);
-}
-
-.pc-movecard-actions {
-  position: absolute;
-  left: 10px;
-  right: 64px;
-  bottom: 10px;
-  z-index: 3;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.pc-movecard-actions .pc-btn {
-  min-height: 48px;
-  border-radius: 14px;
 }
 
 .pc-move-hint {

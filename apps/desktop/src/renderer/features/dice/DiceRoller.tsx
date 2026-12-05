@@ -12,22 +12,14 @@ import { RollReveal, useRollReveal } from './RollReveal';
  * The Dice tool (DESIGN.md §6.7), a pop-up above the strip's dice button (ADR 0009): the pool
  * builder, a typed expression for anything the chips cannot say, and the shared roll log. The
  * strip's chips are a mirror of this tool; the modifier, Adv/Dis, typed rolls and the log live
- * only here. Rolling itself is the pool store's `rollAndLog`, re-exported for convenience.
+ * only here. Rolling itself is the pool store's `rollAndLog`.
  *
  * The log reads like a chat: oldest at the top, the newest roll at the bottom with the reveal,
  * and the list keeps itself scrolled to the bottom so each new roll lands in view.
  */
 
-export { rollAndLog };
-
-interface DiceRollerProps {
-  showLog?: boolean;
-  /** Accessible name of the typed-expression field; a second home must pass a distinct one. */
-  inputLabel?: string;
-}
-
 /** The pool builder with a typed fallback and the shared log (DESIGN.md §6.7). */
-export function DiceRoller({ showLog = true, inputLabel = 'Dice expression' }: DiceRollerProps) {
+export function DiceRoller() {
   const entries = useRollLogStore((s) => s.entries);
   const clear = useRollLogStore((s) => s.clear);
   const latest = entries[0] ?? null;
@@ -53,7 +45,7 @@ export function DiceRoller({ showLog = true, inputLabel = 'Dice expression' }: D
     });
     observer.observe(log);
     return () => observer.disconnect();
-  }, [showLog]);
+  }, []);
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -74,7 +66,7 @@ export function DiceRoller({ showLog = true, inputLabel = 'Dice expression' }: D
         <span className="muted small">Or type</span>
         <input
           type="text"
-          aria-label={inputLabel}
+          aria-label="Dice expression"
           placeholder="4d6kh3, 2d4x10, d20+5 adv"
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -84,69 +76,65 @@ export function DiceRoller({ showLog = true, inputLabel = 'Dice expression' }: D
         </button>
         {error && <span className="muted small">{error}</span>}
       </form>
-      {showLog && (
-        <>
-          <PinnedRolls />
-          <div className="row roll-log-head">
-            <h2 className="mt">Roll log</h2>
-            <span className="muted small">newest at the bottom</span>
-            <span className="spacer" />
-            <button
-              type="button"
-              className="chrome-btn"
-              aria-label="Clear roll log"
-              title="Clear roll log"
-              disabled={entries.length === 0}
-              onClick={clear}
-            >
-              <Icon name="trash" />
-            </button>
-          </div>
-          <ol
-            className="roll-log"
-            aria-label="Roll log"
-            title="Pool, tracker, compendium and save rolls, oldest first"
-            ref={logRef}
-            onScroll={(e) => {
-              const log = e.currentTarget;
-              atEnd.current = log.scrollHeight - log.scrollTop - log.clientHeight < 4;
-            }}
-          >
-            {entries
-              .slice()
-              .reverse()
-              .map((e) =>
-                e === latest ? (
-                  <li
-                    key={e.id}
-                    className={`roll-entry kind-${e.kind} latest`}
-                    data-testid="latest-roll"
-                    aria-live="polite"
-                  >
-                    <RollReveal entry={e} reveal={reveal} className="roll-total" />
-                    <RollLabel entry={e} />
-                    <span
-                      className={`muted roll-faces reveal-detail${reveal.settled ? ' settled' : ''}`}
-                    >
-                      {e.faces}
-                    </span>
-                    <span className="muted roll-time">{new Date(e.at).toLocaleTimeString()}</span>
-                    <PinButton entry={e} />
-                  </li>
-                ) : (
-                  <li key={e.id} className={`roll-entry kind-${e.kind}`}>
-                    <span className="roll-total">{e.total}</span>
-                    <RollLabel entry={e} />
-                    <span className="muted roll-faces">{e.faces}</span>
-                    <span className="muted roll-time">{new Date(e.at).toLocaleTimeString()}</span>
-                    <PinButton entry={e} />
-                  </li>
-                ),
-              )}
-            {entries.length === 0 && <li className="muted">Pick some dice and roll.</li>}
-          </ol>
-        </>
-      )}
+      <PinnedRolls />
+      <div className="row roll-log-head">
+        <h2 className="mt">Roll log</h2>
+        <span className="muted small">newest at the bottom</span>
+        <span className="spacer" />
+        <button
+          type="button"
+          className="chrome-btn"
+          aria-label="Clear roll log"
+          title="Clear roll log"
+          disabled={entries.length === 0}
+          onClick={clear}
+        >
+          <Icon name="trash" />
+        </button>
+      </div>
+      <ol
+        className="roll-log"
+        aria-label="Roll log"
+        title="Pool, tracker, compendium and save rolls, oldest first"
+        ref={logRef}
+        onScroll={(e) => {
+          const log = e.currentTarget;
+          atEnd.current = log.scrollHeight - log.scrollTop - log.clientHeight < 4;
+        }}
+      >
+        {entries
+          .slice()
+          .reverse()
+          .map((e) =>
+            e === latest ? (
+              <li
+                key={e.id}
+                className={`roll-entry kind-${e.kind} latest`}
+                data-testid="latest-roll"
+                aria-live="polite"
+              >
+                <RollReveal entry={e} reveal={reveal} className="roll-total" />
+                <RollLabel entry={e} />
+                <span
+                  className={`muted roll-faces reveal-detail${reveal.settled ? ' settled' : ''}`}
+                >
+                  {e.faces}
+                </span>
+                <span className="muted roll-time">{new Date(e.at).toLocaleTimeString()}</span>
+                <PinButton entry={e} />
+              </li>
+            ) : (
+              <li key={e.id} className={`roll-entry kind-${e.kind}`}>
+                <span className="roll-total">{e.total}</span>
+                <RollLabel entry={e} />
+                <span className="muted roll-faces">{e.faces}</span>
+                <span className="muted roll-time">{new Date(e.at).toLocaleTimeString()}</span>
+                <PinButton entry={e} />
+              </li>
+            ),
+          )}
+        {entries.length === 0 && <li className="muted">Pick some dice and roll.</li>}
+      </ol>
     </div>
   );
 }

@@ -18,7 +18,7 @@ import { SettingRow, SettingsSection } from './SettingsLayout';
  */
 
 /** Where the top bar's button lands: the Updates section in Settings. */
-export const UPDATES_NAV_KEY = 'settings:updates';
+const UPDATES_NAV_KEY = 'settings:updates';
 
 /** Reads the status once and follows main's `updateStatus` events. Mounted by the app shell. */
 export function useUpdateEvents(): void {

@@ -1,7 +1,6 @@
-import type { RollResult } from '@trifold/rules';
+import { d20Outcome, type RollResult } from '@trifold/rules';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  d20Outcome,
   EMPTY_COUNTS,
   poolExpression,
   poolIsSingleD20,

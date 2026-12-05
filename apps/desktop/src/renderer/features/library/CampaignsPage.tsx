@@ -338,7 +338,6 @@ export function CampaignsPage() {
   useEffect(() => {
     void loadJoined();
   }, [loadJoined]);
-  const split = playing;
   const [deleting, setDeleting] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const packageImport = useCampaignPackageImport();
@@ -412,7 +411,7 @@ export function CampaignsPage() {
           onChange={(e) => setFilter(e.target.value)}
         />
       )}
-      {split && <h2>Running</h2>}
+      {playing && <h2>Running</h2>}
       {campaigns.length === 0 ? (
         <p className="muted">No campaigns yet. Start one, or bring one in, with Create campaign.</p>
       ) : running.length === 0 ? (

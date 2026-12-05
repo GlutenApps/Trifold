@@ -10,7 +10,6 @@ import {
   asOwnHomebrew,
   canShareRecord,
   madeFromUserContent,
-  playerFacingCount,
   SendToGm,
   SharedTab,
   ShareToggle,
@@ -109,7 +108,6 @@ describe('SharedTab', () => {
           .map((o) => o.textContent),
       ).toEqual(['Share a book…', 'Tome (42 for players)']),
     );
-    expect(playerFacingCount(source('x'))).toBe(42);
     // Nothing is shared until it is turned on, so nothing is warned about.
     expect(screen.queryByRole('note', { name: 'Sharing user content' })).toBeNull();
     await userEvent.selectOptions(pick, 'tome');

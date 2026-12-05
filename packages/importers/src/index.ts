@@ -30,11 +30,5 @@ export * from './compendium/index';
 export * from './open5e/index';
 export * from './campaign/index';
 export * from './campaign/exportPackage';
-export {
-  createRecordStream,
-  type RecordStream,
-  type RecordStreamHandlers,
-} from './xml/recordStream';
-export type { XmlNode } from './xml/tree';
 export * from './pdfSheet/readPdfSheet';
 export * from './pdfSheet/linkRecords';
