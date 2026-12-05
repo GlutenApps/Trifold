@@ -173,7 +173,7 @@ save slot that ending the fight writes first, so no note lands after the result.
 ### Not done
 
 - Uploading to a cloud service from inside Trifold (ground rule 1).
-- Encrypted backups, more than one copy location, relinking music after a restore, and moving `index.sqlite` out of a synced Library: `DESIGN.md` §10 item 38.
+- Encrypted backups, more than one copy location, relinking music after a restore, and moving `index.sqlite` out of a synced Library: `DESIGN.md` §10 item 39.
 
 ### Open question (answered)
 
