@@ -203,6 +203,39 @@ export const ItemUses = z.object({
 });
 export type ItemUses = z.infer<typeof ItemUses>;
 
+/**
+ * A condition the character has away from a Trifold table (ADR 0090): the table's own shape for a
+ * player's creature (`CreatureCondition`), its name and, for exhaustion, its level. Durations
+ * only run in a fight, so none is kept.
+ */
+export const SheetCondition = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().min(1).max(60),
+  level: int.min(1).max(6).optional(),
+});
+export type SheetCondition = z.infer<typeof SheetCondition>;
+
+/**
+ * What has happened to the character in play (ADR 0090): HP, temporary HP, conditions and death
+ * saves. Played from the Library it is the sheet's own; while the character is at a Trifold
+ * table it follows the table. Absent means full HP and nothing else, as for a character made
+ * before it.
+ */
+export const SheetStatus = z.object({
+  /** Absent means full: the sheet's max HP. */
+  currentHp: int.min(0).max(999).optional(),
+  tempHp: int.min(0).max(999).optional(),
+  conditions: z.array(SheetCondition).max(30).optional(),
+  /** Kept at 0 HP only. */
+  deathSaves: z.object({ successes: int.min(0).max(3), failures: int.min(0).max(3) }).optional(),
+  /**
+   * Changed on the sheet since a Trifold table last set it: offered to the next table the
+   * character joins (ADR 0071's offer), never written to one without the GM.
+   */
+  changedAway: z.boolean().optional(),
+});
+export type SheetStatus = z.infer<typeof SheetStatus>;
+
 export const SheetItem = z.object({
   id: Id,
   name: z.string().max(120).default(''),
@@ -297,6 +330,8 @@ export const Sheet = z.object({
       ref: SheetRef.optional(),
     })
     .optional(),
+  /** HP, conditions and death saves in play (ADR 0090). */
+  status: SheetStatus.optional(),
   attacks: z.array(SheetAttack).max(100).default([]),
   features: z.array(SheetFeature).max(300).default([]),
   spells: z.array(SheetSpell).max(500).default([]),

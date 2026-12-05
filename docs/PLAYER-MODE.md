@@ -398,7 +398,7 @@ A player can edit a character at any time, connected or not. Edits are saved to 
 | --- | --- | --- |
 | Sheet: species, classes and levels, abilities, proficiencies, features, spells, equipment, notes | Player | Player's Library, `characters/<id>.json` |
 | Table numbers: name, class text, level, max HP, AC, initiative bonus, speed, passives, saves, spell save DC, portrait | Player proposes, GM accepts | GM's PC card |
-| Table state: current and temp HP, conditions, position, initiative | GM's console | GM's campaign, as today |
+| Table state: current and temp HP, conditions, position, initiative | GM's console | GM's campaign, as today; the linked sheet's `status` follows it, and offers what changed away from the table (ADR 0090) |
 
 The GM's console stays the only writer of PC files (PLAYER-CONNECTOR.md, Stored data: one writer per file). A player never writes the GM's PC card directly. Table numbers map one to one onto `PCCard` fields. Players can already change max HP and AC by intent; a sheet offer is for the rest and for changing several at once.
 
@@ -409,7 +409,7 @@ The GM's console stays the only writer of PC files (PLAYER-CONNECTOR.md, Stored 
 3. The GM sees what changed (level 4 → 5, max HP 31 → 38) in the Player devices pop-up, with the same dot other requests put on the Player devices button, the VTT tab and the strip's VTT section, and chooses Accept or Dismiss. Accept goes to the console as an event and the console applies it to the PC card through its store, like any intent. The player gets `sheetAnswer {accepted}`.
 4. A per-campaign setting, **Accept sheet updates automatically**, skips the prompt. Default off. It lives in `players.json` beside the reclaim mode and the summoning mode, since main enforces it and the Player devices pop-up already reads those from the hub's status. Additive, no bump.
 
-Built (ADR 0071): steps 1 to 4 as written, with the sheet link travelling in the offer too. Also built (ADR 0072): a GM can create a PC card from a player's offered sheet: **New PC from player sheet** on a request from a player who holds nothing yet. A portrait travels as a picture upload and is left for later (`DESIGN.md` §10 item 27).
+Built (ADR 0071): steps 1 to 4 as written, with the sheet link travelling in the offer too. Also built (ADR 0072): a GM can create a PC card from a player's offered sheet: **New PC from player sheet** on a request from a player who holds nothing yet. A portrait travels as a picture upload and is left for later (`DESIGN.md` §10 item 27). Also built (ADR 0090): HP, temporary HP and conditions changed on the Library sheet away from a table travel in the offer as `status`, for the GM to accept with the numbers; `joined.json` keeps the answer by the numbers alone.
 
 ## Way 1: keep the sheet elsewhere
 

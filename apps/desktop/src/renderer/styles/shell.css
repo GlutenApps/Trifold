@@ -3704,6 +3704,64 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   margin: 0;
 }
 
+/* Playing from the Library (ADR 0090): the last roll with Recent rolls beside it, the list
+   under them, and death saves on their own line like concentration. */
+.tb-rolls {
+  grid-column: 1 / -1;
+  order: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The last roll keeps its place before the button: its grid `order` means nothing here. */
+.tb-rolls > .tb-roll {
+  flex: 1;
+  order: 0;
+}
+
+.tb-recent {
+  grid-column: 1 / -1;
+  order: 4;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.tb-recent > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: var(--control-h-row);
+  padding-right: 4px;
+}
+
+.tb-recent .lr-total {
+  font-size: 13px;
+}
+
+.tb-recent > li.crit .lr-total {
+  color: var(--ok);
+}
+
+.tb-recent > li.fumble .lr-total {
+  color: var(--danger);
+}
+
+.tb-death .sh-pips.ok > .sh-pip.on::before {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.tb-death .sh-pips.bad > .sh-pip.on::before {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
 @container sheet (width < 640px) {
   .turnbar {
     grid-template-columns: minmax(0, 1fr);

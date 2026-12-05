@@ -17,6 +17,18 @@ export interface SheetOffer {
   name: string;
   numbers: TableNumbers;
   sheetUrl?: string;
+  /** What happened to the character away from a Trifold table (ADR 0090), for the card. */
+  status?: SheetOfferStatus;
+}
+
+/**
+ * HP, temporary HP and conditions changed on the player's Library sheet since a table last set
+ * them (ADR 0090): offered with the numbers, written to the card only when the GM accepts.
+ */
+export interface SheetOfferStatus {
+  currentHp: number;
+  tempHp: number;
+  conditions: { name: string; level?: number }[];
 }
 
 /**

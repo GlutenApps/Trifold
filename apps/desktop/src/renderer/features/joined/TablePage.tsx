@@ -6,7 +6,7 @@ import { ScreenView } from '../../../playerUi/ScreenView';
 import { TvBottom, TvTop } from '../../../playerUi/TvOverlays';
 import { useMovePlan } from '../../../playerUi/useMovePlan';
 import { rulerLabel } from '../presenter/ruler';
-import { tableNumbers } from '@trifold/rules';
+import { offeredStatus, tableNumbers } from '@trifold/rules';
 import { ChangeAddress } from './ChangeAddress';
 import { useState } from 'react';
 import { useLinkedCharacter } from './CharacterLink';
@@ -133,6 +133,8 @@ function BringNewCharacter({ conn, label }: { conn: Connection; label: string })
               name: character.name,
               numbers: tableNumbers(character),
               ...(character.sheetUrl ? { sheetUrl: character.sheetUrl } : {}),
+              // Played away from a table first (ADR 0090): the new card starts where it is.
+              ...(offeredStatus(character) ? { status: offeredStatus(character)! } : {}),
             },
           })
         }

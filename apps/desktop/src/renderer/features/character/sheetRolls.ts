@@ -5,6 +5,7 @@ import {
   rollRequest,
   tableRollProblem,
   type RollMode,
+  type RollResult,
 } from '@trifold/rules';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { tableRollSender, type TableRollExtra } from '../../stores/tableRollStore';
@@ -14,7 +15,8 @@ import { tableRollSender, type TableRollExtra } from '../../stores/tableRollStor
  * the way the Dice pop-up rolls. With **Table** chosen and the player at the table, the GM's
  * Trifold makes the roll and every roll log shows it, named for what it was; otherwise it is made
  * here and logged here. An initiative roll at the table is entered there; made here, its total
- * goes to `onInitiative`.
+ * goes to `onInitiative`. The Library's sheet rolls privately (ADR 0090): always here, never at
+ * a table, even while one is connected.
  */
 
 export interface SheetRollOptions {
@@ -25,6 +27,10 @@ export interface SheetRollOptions {
   initiative?: TableRollExtra['initiative'];
   /** A private initiative roll's total, to send as the creature's initiative. */
   onInitiative?(total: number): void;
+  /** Rolled here even with a table connected: the Library's sheet (ADR 0090). */
+  private?: boolean;
+  /** The roll made here, for a caller that acts on it (a death save). */
+  onRolled?(result: RollResult): void;
 }
 
 /** A d20 test's expression: "1d20+5", "1d20-1", "1d20". */
@@ -49,7 +55,7 @@ export function rollFromSheet(
     o.mode !== 'normal' && single
       ? `${expression} ${o.mode === 'advantage' ? 'adv' : 'dis'}`
       : expression;
-  const toTable = tableRollSender();
+  const toTable = o.private ? null : tableRollSender();
   if (toTable) {
     const problem = tableRollProblem(text);
     if (problem) return problem;
@@ -72,5 +78,6 @@ export function rollFromSheet(
     ...(outcome ? { outcome } : {}),
   });
   o.onInitiative?.(result.total);
+  o.onRolled?.(result);
   return null;
 }

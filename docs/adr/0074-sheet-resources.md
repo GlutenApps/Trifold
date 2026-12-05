@@ -1,6 +1,6 @@
 # ADR 0074 — Resources on the Trifold sheet
 
-**Status:** accepted, 2026-11-23. Item 6 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23.
+**Status:** accepted, 2026-11-23. Item 6 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23. Away from a table, the Library sheet now keeps HP and death saves itself, and its hit dice and long rest heal it (ADR 0090).
 
 ## Context
 
