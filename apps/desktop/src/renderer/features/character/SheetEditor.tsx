@@ -904,8 +904,8 @@ export function SheetEditor({
                       </p>
                     )}
                     <p className="small muted">
-                      Constitution, new levels and Tough change it on their own. Set it by hand for
-                      anything else that raises it.
+                      Constitution, new levels and some features, such as Dwarven Toughness, change
+                      it on their own. Set it by hand for anything else that raises it.
                     </p>
                     <ByHandField
                       label="Max HP"

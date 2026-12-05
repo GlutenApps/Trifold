@@ -205,7 +205,7 @@ describe('Level up (docs/BUILDER.md)', () => {
       hitPoints: 8,
       improvement: {
         kind: 'feat',
-        feat: { kind: 'feat', key: 'tough-ish', name: 'Hardy' },
+        feat: { kind: 'feat', key: 'hardy', name: 'Hardy' },
         text: 'Increase your Constitution score by 1.',
         ability: 'con',
       },
@@ -394,7 +394,7 @@ describe('Level up for every character (ADR 0085 §4)', () => {
       });
       expect(rebuildLog(log, at(5), '2024')).toEqual(log);
       // Another subclass named: the log's goes, and Level up reads the sheet's.
-      expect(rebuildLog(log, at(5, 'Battle Master'), '2024')?.subclass).toBeUndefined();
+      expect(rebuildLog(log, at(5, 'Lamplighter'), '2024')?.subclass).toBeUndefined();
     });
 
     it('starts again where the sheet is when it has levels gained elsewhere', () => {

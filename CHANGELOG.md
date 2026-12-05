@@ -15,10 +15,14 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Editing a character is the sheet** (ADR 0084): Edit turns the sheet into its editing state, in Library › Characters and on the Sheets tab, instead of a long page of boxes. Each change saves at once and is named in the bar at the top, with **Undo** and a **Not set yet** list. Scores have − and +, proficiencies are diamonds to press, defences and languages are chips, and worked-out numbers are set by hand only when you ask, with **Set by hand** on each section. Library › Characters now opens a character's sheet, with Edit.
 - **Easier to scan**: skills, passives, attacks and items line up in columns on the sheet and while editing, and a number set by hand shows in gold instead of with a pencil.
 - **Cantrips** no longer show Prepare or the upcast arrow: cantrips are never prepared and use no slot.
+- **Only SRD names are built in.** Trifold no longer recognises a few classes, feats and creatures from outside the SRD by name. A feature that adds hit points or a saving throw is read from its text; where a sheet lists one with no text, set max HP by hand or let the GM approve the finding. A few imported creatures that had their own icon now get their creature type's icon; your own art is not affected.
 
 ### Fixed
 
 - **Character saves.** A character's last change is written before the app closes or a backup is taken. A save that fails says so on the sheet you have open, not only on the characters list, and is tried again when you leave the sheet. If a new character cannot be saved when the builder or Import from PDF finishes, the builder stays open with the reason instead of leaving an empty character behind.
+- **Importing a campaign file from someone else is safer.** An entry in the file could be written outside the campaign's own folder, over other files in the Library. Trifold now skips any entry whose id isn't a plain name. Files Trifold exported itself are unaffected.
+- **The player table no longer hangs on a malformed address.** A phone or browser that asks the table for an address it can't read gets an error back.
+- **Player packs and table downloads stop at their size limit** as they are read, instead of after the whole file is in memory.
 - **Phones get the map while the console is covered or minimized.** The console kept phones up to date only while it was being drawn on screen; it now keeps sending when another window is in front. A map image that fails to draw is tried again instead of waiting for the next change, and the failure goes to the log. The console also reads the map picture in a way the browser's image cache can't block, which sometimes kept phones from ever getting the map.
 
 ## [0.5.0-beta.4] - 2026-11-24

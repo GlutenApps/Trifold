@@ -220,7 +220,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
         characters: s.characters.map((c) => {
           if (c.id !== id) return c;
           const next = { ...c, ...patch };
-          // A worked-out max HP (ADR 0085 §3) follows Constitution, levels and Tough as they change.
+          // A worked-out max HP (ADR 0085 §3) follows Constitution, levels and features as they change.
           return next.sheet?.hpLog ? { ...next, sheet: withWorkedOutMaxHp(next.sheet) } : next;
         }),
       }));

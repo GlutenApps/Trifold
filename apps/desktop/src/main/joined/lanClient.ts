@@ -164,6 +164,32 @@ export function peekTable(
   });
 }
 
+/**
+ * Whether a message has the parts this app reads for its type. What a table sends is network
+ * input: anything on the network can answer at a table's address, so a message that is not
+ * shaped like its type is dropped here, before the service or the console reads into it.
+ */
+function wellFormed(msg: ServerMessage): boolean {
+  const m = msg as unknown as Record<string, unknown>;
+  switch (msg.type) {
+    case 'campaign':
+      return typeof m['campaignId'] === 'string';
+    case 'token':
+      return (
+        typeof m['campaignId'] === 'string' &&
+        typeof m['token'] === 'string' &&
+        m['token'].length > 0 &&
+        m['token'].length <= 512
+      );
+    case 'state':
+      return Array.isArray(m['mine']) && Array.isArray(m['picker']);
+    case 'shared':
+      return typeof m['hash'] === 'string';
+    default:
+      return true;
+  }
+}
+
 export interface LanClientOptions {
   endpoint: TableEndpoint;
   /** The campaign this connection is for; a table up with another one is not joined. */
@@ -248,6 +274,7 @@ export class LanClient {
         return;
       }
       if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;
+      if (!wellFormed(msg)) return;
       if (msg.type === 'campaign') {
         if (msg.campaignId !== this.opts.campaignId) {
           // The GM's table is up with another campaign: say nothing to it, and look again later.
