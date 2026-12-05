@@ -309,6 +309,30 @@ describe('tabs', () => {
     expect(screen.getByTestId('edit-level-2')).toBeInTheDocument();
   });
 
+  it('lists spells as the sheet does: prepared first and tinted, the rest dimmed', () => {
+    setup(
+      make({
+        slots: [2],
+        spells: [
+          { id: 'a', name: 'Alarm', level: 1, prepared: false },
+          { id: 's', name: 'Shield', level: 1, prepared: true },
+        ],
+      }),
+    );
+    const one = within(screen.getByTestId('edit-level-1'));
+    const rows = one.getAllByText(/^(Alarm|Shield)$/);
+    expect(rows.map((r) => r.textContent)).toEqual(['Shield', 'Alarm']);
+    expect(rows[0]!.closest('.sh-row')).toHaveClass('marked-row');
+    expect(rows[1]!.closest('.sh-row')).toHaveClass('muted-row');
+    expect(rows[1]!.closest('.sh-row')).not.toHaveClass('marked-row');
+    // The Prepare button says the rest; no pill.
+    expect(one.queryByText('not prepared')).toBeNull();
+    expect(one.getByRole('button', { name: 'Prepare Alarm' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
   it('adds a feature with uses that come back on a short rest', async () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Add a feature' }));

@@ -715,7 +715,8 @@ export function SheetView({
   const [problem, setProblem] = useState<string | null>(null);
   const [event, setEvent] = useState<(SheetEvent & { at: number }) | null>(null);
   const [group, setGroup] = useState<Group>('actions');
-  const [prepOnly, setPrepOnly] = useState(false);
+  // Prepared spells only, at first: what a player looks for in play.
+  const [prepOnly, setPrepOnly] = useState(true);
   // Damage while concentrating, away from a table (ADR 0090): the save's DC until it is rolled.
   const [concDc, setConcDc] = useState<number | null>(null);
   const [recent, setRecent] = useState(false);

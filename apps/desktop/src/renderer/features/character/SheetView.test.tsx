@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -190,8 +190,12 @@ describe('what can be pressed (ADR 0080)', () => {
 });
 
 describe('spells', () => {
+  /** Every spell the character knows: the list starts on Prepared. */
+  const showKnown = () => fireEvent.click(screen.getByRole('button', { name: 'Known' }));
+
   it('groups spells by level, each with its own slots, prepared first', () => {
     render(<AtTheTable />);
+    showKnown();
     const one = within(screen.getByTestId('spell-level-1'));
     expect(one.getByText('3 of 4 slots')).toBeInTheDocument();
     expect(one.getAllByText(/^(Bless|Shield of Faith)$/).map((e) => e.textContent)).toEqual([
@@ -214,6 +218,7 @@ describe('spells', () => {
     const seen = vi.fn();
     const user = userEvent.setup();
     render(<AtTheTable seen={seen} />);
+    showKnown();
     expect(
       screen.getByRole('button', { name: 'Cast Shield of Faith with a level 1 slot' }),
     ).toBeDisabled();
@@ -233,6 +238,7 @@ describe('spells', () => {
     const seen = vi.fn();
     const user = userEvent.setup();
     render(<AtTheTable seen={seen} />);
+    showKnown();
     await user.click(screen.getByRole('button', { name: 'Cast Bless with a level 1 slot' }));
     const readout = screen.getByTestId('sheet-last-roll');
     expect(within(readout).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
@@ -258,12 +264,11 @@ describe('spells', () => {
     expect(within(readout).queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
-  it('hides unprepared spells on request and says how many', async () => {
+  it('shows only prepared spells at first, says how many more, and shows them all on request', async () => {
     const user = userEvent.setup();
     render(<AtTheTable />);
     const show = within(screen.getByRole('group', { name: 'Show spells' }));
-    expect(show.getByRole('button', { name: 'Known' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(show.getByRole('button', { name: 'Prepared' }));
+    // Prepared first: what a player looks for in play.
     expect(show.getByRole('button', { name: 'Prepared' })).toHaveAttribute('aria-pressed', 'true');
     expect(show.getByRole('button', { name: 'Known' })).toHaveAttribute('aria-pressed', 'false');
     const one = within(screen.getByTestId('spell-level-1'));
@@ -271,6 +276,10 @@ describe('spells', () => {
     expect(one.getByText('1 more not prepared')).toBeInTheDocument();
     // Every row left is prepared, so none needs marking.
     expect(one.getByText('Bless').closest('.sh-row')).not.toHaveClass('marked-row');
+    await user.click(show.getByRole('button', { name: 'Known' }));
+    expect(show.getByRole('button', { name: 'Known' })).toHaveAttribute('aria-pressed', 'true');
+    expect(one.getByText('Shield of Faith')).toBeInTheDocument();
+    expect(one.queryByText('1 more not prepared')).toBeNull();
   });
 });
 
@@ -583,6 +592,7 @@ describe('changing spells and equipment in their tabs (ADR 0082)', () => {
     const seen = vi.fn();
     const user = userEvent.setup();
     render(<AtTheTable seen={seen} />);
+    await user.click(screen.getByRole('button', { name: 'Known' }));
     // No class prepares cantrips, so a cantrip has no Prepare.
     expect(screen.queryByRole('button', { name: 'Prepare Sacred Flame' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Prepare Shield of Faith' }));

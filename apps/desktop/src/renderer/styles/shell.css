@@ -5661,31 +5661,24 @@ button.sh-vital.rolls[aria-expanded='true'] {
   min-height: var(--control-h);
 }
 
-.ed-lvls {
-  display: grid;
-  gap: 18px 28px;
-}
-
-@container grp (min-width: 560px) {
-  .ed-lvls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-}
-
+/* The editor's spell levels take the sheet's layout (.sh-lvls, .sh-lvl-col) and its level
+   heading: the section-heading rule under it, full text colour, a step above the spell names. */
 .ed-lvl-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
   min-height: var(--control-h);
-  margin-bottom: 2px;
+  margin: 0 0 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
 }
 
 .ed-lvl-head h3 {
   margin: 0 auto 0 0;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
+  color: var(--text);
 }
 
 .ed-lvl-head .lbl {
