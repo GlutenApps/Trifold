@@ -1,9 +1,9 @@
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { useCallback, useEffect, useState } from 'react';
-import type { BackupCopyStatus, BackupFileInfo, BackupInfo } from '@trifold/api';
+import type { BackupCopyStatus, BackupFileInfo, BackupInfo, LibraryInfo } from '@trifold/api';
 import { useAppStore } from '../../stores/appStore';
-import { useCampaignStore } from '../../stores/campaignStore';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { reloadForLibrary } from '../../stores/libraryChange';
 import { flushPendingSaves } from '../../stores/pendingSaves';
 import { Icon } from '../shell/icons';
 import { SettingRow, SettingsSection } from './SettingsLayout';
@@ -117,7 +117,6 @@ export function BackupsSection() {
   const library = useAppStore((s) => s.library);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const refreshLibrary = useAppStore((s) => s.load);
-  const reloadCampaign = useCampaignStore((s) => s.load);
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [copy, setCopy] = useState<BackupCopyStatus | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -168,23 +167,42 @@ export function BackupsSection() {
       await refresh();
     });
 
-  const afterRestore = async (label: string, ok: boolean, error: string | null) => {
-    setMessage(
-      ok
-        ? `Restored ${label}. A copy of the previous state was saved first.`
-        : `Restored, but the Library could not be reopened: ${error ?? 'unknown'}`,
-    );
+  /**
+   * Main reopens the Library after a restore, and after one that stopped part-way: layouts,
+   * campaigns and the rest are read again (the shell first, so the layouts the backup brought
+   * back are not written over).
+   */
+  const reloadLibrary = async () => {
     await refreshLibrary();
-    await reloadCampaign();
+    const library = useAppStore.getState().library;
+    if (library) await reloadForLibrary(library);
     await refresh();
+  };
+
+  const restoreWith = async (label: string, restoring: () => Promise<LibraryInfo>) => {
+    await flushPendingSaves();
+    let info: LibraryInfo;
+    try {
+      info = await restoring();
+    } catch (err) {
+      // Main opens the Library again only when the restore had begun changing it; a restore
+      // it refused outright leaves the open campaign, and anything running in it, alone.
+      const reopened = !(await window.trifold.campaigns.current().catch(() => null));
+      if (reopened) await reloadLibrary();
+      throw err;
+    }
+    await reloadLibrary();
+    setMessage(
+      info.ok
+        ? `Restored ${label}. A copy of the previous state was saved first.`
+        : `Restored, but the Library could not be reopened: ${info.error ?? 'unknown'}`,
+    );
   };
 
   const restore = (name: string) =>
     run(name, async () => {
       setConfirm(null);
-      await flushPendingSaves();
-      const info = await window.trifold.backups.restore(name);
-      await afterRestore(name, info.ok, info.error);
+      await restoreWith(name, () => window.trifold.backups.restore(name));
     });
 
   const pickFile = () =>
@@ -195,9 +213,7 @@ export function BackupsSection() {
   const restoreFile = (file: BackupFileInfo) =>
     run('file', async () => {
       setPicked(null);
-      await flushPendingSaves();
-      const info = await window.trifold.backups.restoreFile(file.path);
-      await afterRestore(file.name, info.ok, info.error);
+      await restoreWith(file.name, () => window.trifold.backups.restoreFile(file.path));
     });
 
   const chooseCopyFolder = () =>

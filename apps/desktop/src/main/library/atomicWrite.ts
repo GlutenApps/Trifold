@@ -41,7 +41,8 @@ async function withPathLock<T>(path: string, task: () => Promise<T>): Promise<T>
   }
 }
 
-async function renameWithRetry(from: string, to: string): Promise<void> {
+/** A rename that waits out a file briefly held by a sync client or antivirus (see below). */
+export async function renameWithRetry(from: string, to: string): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       await rename(from, to);

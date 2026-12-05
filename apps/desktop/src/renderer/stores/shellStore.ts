@@ -13,7 +13,7 @@ import {
   type WorkspacePreset,
   type WorkspaceSettings,
 } from '@trifold/schema';
-import { scheduleSave } from './pendingSaves';
+import { cancelSave, scheduleSave } from './pendingSaves';
 import { useAppStore } from './appStore';
 import {
   applyPreset,
@@ -115,6 +115,11 @@ interface ShellState {
   fit(): Fit;
 
   hydrate(libraryPath: string, settings: WorkspaceSettings | undefined): void;
+  /**
+   * Starts over for a Library that was switched to or restored from a backup: no console
+   * loaded, nothing waiting to save, and the layouts read again. Null when none could be opened.
+   */
+  rehydrate(libraryPath: string | null, settings: WorkspaceSettings | undefined): void;
   enterConsole(slug: string): void;
   /** Loads the player console of a joined campaign. No GM campaign is open beside it. */
   enterPlayerConsole(joinedId: string): void;
@@ -176,10 +181,13 @@ interface ShellState {
   currentPresetIndex(): number;
 }
 
+/** The slot the workspace's save waits in. */
+export const SHELL_SLOT = 'shell';
+
 /** Chrome edits are frequent while dragging; the Library sees one write per settle. */
 function persist(get: () => ShellState): void {
   scheduleSave(
-    'shell',
+    SHELL_SLOT,
     () => {
       const { presets, playerPresets, webTabs } = get();
       const { consoles, playerConsoles } = withLoaded(get());
@@ -337,6 +345,29 @@ export const useShellStore = create<ShellState>((set, get) => {
         webTabs: settings?.webTabs ?? [],
       });
       if (!seeded) persist(get);
+    },
+
+    rehydrate(libraryPath, settings) {
+      // What was waiting to save was the last Library's workspace.
+      cancelSave(SHELL_SLOT);
+      set({
+        hydratedFor: null,
+        space: 'library',
+        campaignSlug: null,
+        role: 'gm',
+        joinedId: null,
+        layout: defaultLayout(),
+        focusedGroup: 0,
+        presets: [],
+        playerPresets: [],
+        consoles: {},
+        playerConsoles: {},
+        webTabs: [],
+        flyout: null,
+        pop: null,
+        closePrompt: false,
+      });
+      if (libraryPath) get().hydrate(libraryPath, settings);
     },
 
     enterConsole(slug) {
