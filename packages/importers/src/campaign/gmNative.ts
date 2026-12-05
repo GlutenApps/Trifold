@@ -1,3 +1,4 @@
+import { ABILITIES } from '@trifold/schema';
 import type { XmlNode } from '../xml/tree';
 
 /**
@@ -32,7 +33,6 @@ const GM_SKILLS = [
 ] as const;
 
 const GM_ABILITIES = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'] as const;
-const ABILITY_TAGS = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 
 /** `<size>` 0–5 = T S M L H G (observed: 1 on a halfling, 3 on a brown bear; absent = Medium). */
 const GM_SIZES = ['T', 'S', 'M', 'L', 'H', 'G'] as const;
@@ -79,7 +79,7 @@ function abilityLeaves(node: XmlNode): XmlNode[] {
   const csv = text(node, 'abilities');
   if (!csv) return [];
   const values = csv.split(',').map((v) => v.trim());
-  return ABILITY_TAGS.flatMap((tag, i) => (values[i] ? [leaf(tag, values[i]!)] : []));
+  return ABILITIES.flatMap((tag, i) => (values[i] ? [leaf(tag, values[i]!)] : []));
 }
 
 function savesText(node: XmlNode): string {
@@ -172,7 +172,7 @@ export function gmToCompendiumMonster(node: XmlNode): XmlNode {
     if (PASS_THROUGH.has(n)) push(c);
   }
   for (const l of abilityLeaves(node)) push(l);
-  for (const tag of ABILITY_TAGS) {
+  for (const tag of ABILITIES) {
     // Compendium-shaped ability leaves (str, dex…) on the same node are used only when there
     // is no csv; the csv wins.
     const direct = text(node, tag);

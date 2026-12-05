@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Ability, IsoDateTime, RecordKind } from './common';
+import { Ability, IsoDateTime, RecordKind, SafeId } from './common';
 
 /**
  * A player's character (docs/PLAYER-MODE.md, Part 3; ADR 0068): `Library/characters/<id>.json`.
@@ -472,7 +472,7 @@ export type CharacterBuild = z.infer<typeof CharacterBuild>;
 
 export const Character = z.object({
   schemaVersion: z.literal(CHARACTER_SCHEMA_VERSION),
-  id: z.string().regex(/^[0-9A-Za-z_-]{1,64}$/),
+  id: SafeId,
   name: z.string().min(1).max(80),
   kind: z.enum(['external', 'trifold']),
   edition: CharacterEdition.default('2024'),
@@ -504,7 +504,7 @@ export const Character = z.object({
    */
   builtFor: z
     .object({
-      campaignId: z.string().regex(/^[0-9A-Za-z_-]{1,64}$/),
+      campaignId: SafeId,
       name: z.string().max(200),
     })
     .optional(),

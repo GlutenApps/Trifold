@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { errorMessage, type NoteTemplate } from '@trifold/schema';
+import {
+  NOTE_TEMPLATE_SCHEMA_VERSION,
+  errorMessage,
+  nowIso,
+  type NoteTemplate,
+} from '@trifold/schema';
 
 /** Note templates are Library-wide (ADR 0010); loaded once the notes panel first needs them. */
 interface NoteTemplateState {
@@ -13,8 +18,15 @@ interface NoteTemplateState {
 }
 
 export function blankTemplate(name = 'New template', body = ''): NoteTemplate {
-  const now = new Date().toISOString();
-  return { schemaVersion: 1, id: '', name, body, createdAt: now, updatedAt: now };
+  const now = nowIso();
+  return {
+    schemaVersion: NOTE_TEMPLATE_SCHEMA_VERSION,
+    id: '',
+    name,
+    body,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 export const useNoteTemplateStore = create<NoteTemplateState>((set, get) => ({

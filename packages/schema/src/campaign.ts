@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Ability, Edition, IsoDateTime } from './common';
-import { PlayerSheet } from './character';
+import { PlayerSheet, SheetUrl } from './character';
 import { RecordRef } from './record';
 
 /** Campaign folder objects (DESIGN.md §5.2, DATA-FORMATS.md §5.4). One JSON file per object. */
@@ -21,6 +21,18 @@ export const PlayerOverlays = z.object({
   pcHealthBars: z.boolean().default(false),
   roundCounter: z.boolean().default(true),
 });
+export type PlayerOverlays = z.infer<typeof PlayerOverlays>;
+
+/** How tokens are drawn; a PC can override the campaign's choice. */
+export const TokenStyle = z.enum(['engraved', 'flat', 'twoTone', 'plain']);
+export type TokenStyle = z.infer<typeof TokenStyle>;
+
+/** What a title card or a blank grid is drawn on. */
+export const Backdrop = z.enum(['parchment', 'stone', 'dark']);
+export type Backdrop = z.infer<typeof Backdrop>;
+
+/** Hit points kept outside a fight (an NPC's, a summon's): none below zero. */
+const HpBlock = z.object({ current: int.min(0), max: int.min(0), temp: int.min(0).default(0) });
 
 /**
  * What Player Character Content offers (ADR 0086): the SRD and what the GM shares, plus the
@@ -76,7 +88,7 @@ export type FindingApproval = z.infer<typeof FindingApproval>;
 
 export const CampaignSettings = z.object({
   playerOverlays: PlayerOverlays.prefault({}),
-  tokenStyle: z.enum(['engraved', 'flat', 'twoTone', 'plain']).default('engraved'),
+  tokenStyle: TokenStyle.default('engraved'),
   /** How creature HP appears on the player window. */
   hpDisplayMode: z.enum(['hidden', 'bloodied', 'exact']).default('bloodied'),
   /**
@@ -195,11 +207,7 @@ export const PCCard = z.object({
    * The player's character sheet, as a web address (ADR 0070; PLAYER-MODE.md, Way 1): it opens
    * as a web tab. Was `dndBeyondUrl`, which nothing read.
    */
-  sheetUrl: z
-    .string()
-    .max(2000)
-    .regex(/^https?:\/\/\S+$/i)
-    .optional(),
+  sheetUrl: SheetUrl.optional(),
   /**
    * The player's character sheet as their Trifold last shared it (ADR 0078), to read here. The
    * player owns it and it changes nothing on the card: its table numbers still reach the card
@@ -219,7 +227,7 @@ export const PCCard = z.object({
    */
   approvals: z.array(FindingApproval).max(200).optional(),
   notes: z.string().default(''),
-  tokenStyleOverride: z.enum(['engraved', 'flat', 'twoTone', 'plain']).optional(),
+  tokenStyleOverride: TokenStyle.optional(),
   /** Offered to players at the table to claim (ADR 0043); absent means on, false means not. */
   playerControllable: z.boolean().optional(),
   createdAt: IsoDateTime,
@@ -466,7 +474,7 @@ export const NPC = z.object({
   notes: z.string().default(''),
   isAlive: z.boolean().default(true),
   /** HP at the end of the last fight this NPC was in; absent until then (ADR 0012). */
-  hp: z.object({ current: int.min(0), max: int.min(0), temp: int.min(0).default(0) }).optional(),
+  hp: HpBlock.optional(),
   /** Conditions the NPC carries between fights, like a PC's (ADR 0049). */
   conditions: z.array(ConditionInstance).optional(),
   /**
@@ -544,7 +552,7 @@ export const Token = z.object({
       /** The device that summoned it, by name. */
       spawnedBy: z.string().default(''),
       type: z.string().default(''),
-      hp: z.object({ current: int.min(0), max: int.min(0), temp: int.min(0).default(0) }),
+      hp: HpBlock,
       ac: int.default(10),
       /** Conditions outside a fight (ADR 0049); in one, its combatant has them. */
       conditions: z.array(ConditionInstance).optional(),
@@ -581,10 +589,10 @@ export type PlayerCamera = z.infer<typeof PlayerCamera>;
  * whole; the shapes are applied in order, each revealing or hiding what it covers. `all` covers
  * the whole map (Reveal all, Hide all); a polygon's points are flat `[x0, y0, x1, y1, …]`.
  */
+const fogStep = { id: z.string().min(1), mode: z.enum(['reveal', 'hide']) };
 export const FogShape = z.discriminatedUnion('kind', [
   z.object({
-    id: z.string().min(1),
-    mode: z.enum(['reveal', 'hide']),
+    ...fogStep,
     kind: z.literal('rect'),
     x: z.number(),
     y: z.number(),
@@ -592,12 +600,11 @@ export const FogShape = z.discriminatedUnion('kind', [
     h: z.number().nonnegative(),
   }),
   z.object({
-    id: z.string().min(1),
-    mode: z.enum(['reveal', 'hide']),
+    ...fogStep,
     kind: z.literal('poly'),
     points: z.array(z.number()).min(6),
   }),
-  z.object({ id: z.string().min(1), mode: z.enum(['reveal', 'hide']), kind: z.literal('all') }),
+  z.object({ ...fogStep, kind: z.literal('all') }),
 ]);
 export type FogShape = z.infer<typeof FogShape>;
 
@@ -624,7 +631,7 @@ export const Scene = z.object({
   /** Map scenes: saved art variants to switch between. Absent = just `image`. */
   backgrounds: z.array(SceneBackground).optional(),
   activeBackgroundId: z.string().optional(),
-  backdrop: z.enum(['parchment', 'stone', 'dark']).optional(),
+  backdrop: Backdrop.optional(),
   grid: GridSpec.optional(),
   /** Blank-grid scenes: size in cells. */
   blank: z

@@ -1,3 +1,4 @@
+import type { Token } from '@trifold/schema';
 import type { Rng } from '../dice';
 import { rollD20, type RollMode } from './rolls';
 
@@ -155,4 +156,18 @@ export function groupNames(groups: ReadonlyArray<{ base: string; quantity: numbe
       return `${g.base} ${n}`;
     });
   });
+}
+
+/** Footprint in cells from a creature size code (T/S/M = 1, L = 2, H = 3, G = 4). */
+export function footprintForSize(size: string | null | undefined): Token['footprint'] {
+  switch ((size ?? '').trim().toUpperCase()) {
+    case 'L':
+      return 2;
+    case 'H':
+      return 3;
+    case 'G':
+      return 4;
+    default:
+      return 1;
+  }
 }

@@ -1,6 +1,13 @@
 import { ulid } from 'ulid';
-import { deriveSheet, blankSheet, normalizeProficiencyText, scoreModifier } from '@trifold/rules';
+import {
+  SKILL_ABILITY,
+  deriveSheet,
+  blankSheet,
+  normalizeProficiencyText,
+  scoreModifier,
+} from '@trifold/rules';
 import { fromSheet2024, isSheet2024 } from './sheet2024';
+import { ABILITIES } from '@trifold/schema';
 import type {
   Ability,
   CharacterEdition,
@@ -61,8 +68,6 @@ export type PdfSheetResult =
   | { ok: true; imported: ImportedSheet; warnings: string[] }
   | { ok: false; problem: PdfSheetProblem; warnings: string[] };
 
-const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-
 const SAVE_FIELD: Record<Ability, string> = {
   str: 'st strength',
   dex: 'st dexterity',
@@ -92,15 +97,6 @@ const SKILL_FIELD: Record<Skill, string[]> = {
   sleightOfHand: ['sleightofhand', 'sleight of hand'],
   stealth: ['stealth'],
   survival: ['survival'],
-};
-
-const ABILITY_WORD: Record<string, Ability> = {
-  str: 'str',
-  dex: 'dex',
-  con: 'con',
-  int: 'int',
-  wis: 'wis',
-  cha: 'cha',
 };
 
 /** A field name as matched: lower case, runs of spaces made one, trimmed. */
@@ -394,7 +390,7 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
     if (n !== null) read[`skill.${s}`] = n;
     // A check box cannot say expertise; the number can.
     if (mark === 'proficient' && n !== null) {
-      const ability = SKILL_ABILITY_OF[s];
+      const ability = SKILL_ABILITY[s];
       if (n - scoreModifier(sheet.abilities[ability]) === proficiency * 2) mark = 'expertise';
     }
     if (mark === 'proficient' || mark === 'expertise') sheet.skills[s] = mark;
@@ -412,7 +408,8 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
     'spellcastingability',
     'spellcasting ability',
   );
-  const cast = ABILITY_WORD[castWord.slice(0, 3).toLowerCase()];
+  const castKey = castWord.slice(0, 3).toLowerCase();
+  const cast = ABILITIES.find((a) => a === castKey);
   sheet.spellcastingAbility = cast ?? null;
   const dc = firstNumber(text('spellsavedc0', 'spellsavedc 2', 'spellsavedc', 'spell save dc'));
   if (dc !== null) read.spellSaveDc = dc;
@@ -533,28 +530,6 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
     };
   }
 }
-
-/** Which ability a skill uses, for telling expertise from a check box's plain proficiency. */
-const SKILL_ABILITY_OF: Record<Skill, Ability> = {
-  acrobatics: 'dex',
-  animalHandling: 'wis',
-  arcana: 'int',
-  athletics: 'str',
-  deception: 'cha',
-  history: 'int',
-  insight: 'wis',
-  intimidation: 'cha',
-  investigation: 'int',
-  medicine: 'wis',
-  nature: 'int',
-  perception: 'wis',
-  performance: 'cha',
-  persuasion: 'cha',
-  religion: 'int',
-  sleightOfHand: 'dex',
-  stealth: 'dex',
-  survival: 'wis',
-};
 
 /** "=== 1st LEVEL ===" → 1, "=== CANTRIPS ===" → 0. */
 function headerLevel(text: string): number | null {

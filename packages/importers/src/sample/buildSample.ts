@@ -1,18 +1,27 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { glyphForCreature, maskedNameFor, numberedNames, type IconTableSet } from '@trifold/rules';
+import {
+  footprintForSize,
+  glyphForCreature,
+  maskedNameFor,
+  numberedNames,
+  type IconTableSet,
+} from '@trifold/rules';
 import {
   Adventure,
+  Backdrop,
   CAMPAIGN_SCHEMA_VERSION,
   PC_SCHEMA_VERSION,
   Campaign,
   CampaignSettings,
+  CombatRole,
   Encounter,
   GridSpec,
   Note,
   NPC,
   PCCard,
   Scene,
+  SceneKind,
   type CombatantTemplate,
   type CompendiumRecord,
   type EntityRef,
@@ -41,7 +50,7 @@ const SourceCombatant = z
     record: z.string().optional(),
     label: z.string().optional(),
     quantity: z.number().int().min(1).default(1),
-    role: z.enum(['ally', 'enemy', 'neutral']).default('enemy'),
+    role: CombatRole.default('enemy'),
     hidden: z.boolean().default(false),
     /** Map cells (top-left, grid units) for this combatant's tokens on the encounter's scene. */
     cells: z.array(Cell).optional(),
@@ -84,11 +93,11 @@ export const SampleSource = z.object({
     z.object({
       id: z.string(),
       parent: z.string().optional(),
-      kind: z.enum(['folder', 'title', 'image', 'map', 'blankGrid']),
+      kind: SceneKind,
       title: z.string(),
       subtitle: z.string().default(''),
       showTitleOverride: z.boolean().nullable().default(null),
-      backdrop: z.enum(['parchment', 'stone', 'dark']).optional(),
+      backdrop: Backdrop.optional(),
       /** Source-relative image path (`images/inn.jpg`); JPEG only, the long edge ≤ 4096 px. */
       image: z.string().optional(),
       /** Map variants (night, flood) instead of `image`; the first is shown. Same size each. */
@@ -205,19 +214,6 @@ export function jpegSize(data: Uint8Array): { width: number; height: number } | 
   return null;
 }
 
-function footprintFor(size: string | null | undefined): Token['footprint'] {
-  switch ((size ?? '').trim().toUpperCase()) {
-    case 'L':
-      return 2;
-    case 'H':
-      return 3;
-    case 'G':
-      return 4;
-    default:
-      return 1;
-  }
-}
-
 const stamp = {
   schemaVersion: CAMPAIGN_SCHEMA_VERSION,
   createdAt: SAMPLE_TIME,
@@ -309,7 +305,7 @@ export function buildSampleCampaign(input: SampleInput): SampleBuild {
         maskedLabel: maskedNameFor(type),
         x,
         y,
-        footprint: footprintFor(data?.size),
+        footprint: footprintForSize(data?.size),
         role: c.role,
         hidden: c.hidden,
         nameMasked: true,

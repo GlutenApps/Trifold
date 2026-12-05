@@ -10,25 +10,40 @@ import type { Attack, Feature } from '@trifold/schema';
 import type { NormalizeContext } from './context';
 import { children, text, textBlocks, type XmlNode } from '../xml/tree';
 
-/** `<trait>`, `<action>`, `<reaction>`, `<legendary>` → Feature (DATA-FORMATS.md §2.3–2.5). */
-export function buildFeature(node: XmlNode, ctx: NormalizeContext): Feature {
-  const rawName = text(node, 'name') ?? '';
-  const parsed = parseFeatureName(rawName);
-  const body = textBlocks(node);
-
+/**
+ * What a feature's name and text say on their own, whatever the source: uses, recharge, cost and
+ * the variant tag from the name, saves from the text. Attacks and rolls are the caller's.
+ */
+export function featureBase(
+  name: string,
+  body: string,
+): { feature: Feature; parsed: ReturnType<typeof parseFeatureName> } {
+  const parsed = parseFeatureName(name);
   const feature: Feature = {
-    name: rawName,
+    name,
     displayName: parsed.displayName,
     text: body,
     tags: [],
     attacks: [],
     rolls: [],
-    saves: [],
+    saves: findSavesInText(body).map((s) => ({
+      ability: s.ability,
+      dc: s.dc,
+      halfOnSuccess: s.halfOnSuccess,
+    })),
   };
   if (parsed.uses) feature.uses = parsed.uses;
   if (parsed.recharge) feature.recharge = parsed.recharge;
   if (parsed.cost !== undefined) feature.cost = parsed.cost;
   if (parsed.isVariant) feature.tags.push('variant');
+  return { feature, parsed };
+}
+
+/** `<trait>`, `<action>`, `<reaction>`, `<legendary>` → Feature (DATA-FORMATS.md §2.3–2.5). */
+export function buildFeature(node: XmlNode, ctx: NormalizeContext): Feature {
+  const rawName = text(node, 'name') ?? '';
+  const body = textBlocks(node);
+  const { feature, parsed } = featureBase(rawName, body);
   if (parsed.isBonusAction) feature.tags.push('bonus-action');
 
   const code = text(node, 'recharge');
@@ -43,11 +58,6 @@ export function buildFeature(node: XmlNode, ctx: NormalizeContext): Feature {
   }
 
   const textAttacks = findAttacksInText(body);
-  feature.saves = findSavesInText(body).map((s) => ({
-    ability: s.ability,
-    dc: s.dc,
-    halfOnSuccess: s.halfOnSuccess,
-  }));
 
   const triples = children(node, 'attack');
   let attackIndex = 0;

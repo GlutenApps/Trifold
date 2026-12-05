@@ -1,16 +1,20 @@
 import type { AreaOutline, ContentClause } from '@trifold/rules';
 import type {
   Adventure,
+  AppConfig,
+  Backdrop,
   Campaign,
   CharacterContent,
   CampaignCounter,
   CampaignExportOptions,
   CampaignTimer,
+  CombatRole,
   CombatState,
   CompendiumRecord,
   Encounter,
   EncounterResult,
   FogShape,
+  IconCredits,
   IconTables,
   LibrarySettings,
   Note,
@@ -20,6 +24,7 @@ import type {
   NPC,
   PCCard,
   PinnedRoll,
+  PlayerOverlays,
   PlayerSheet,
   Session,
   Playlist,
@@ -29,6 +34,7 @@ import type {
   SceneImage,
   Source,
   TextSize,
+  TokenStyle,
   Track,
 } from '@trifold/schema';
 import type {
@@ -151,11 +157,8 @@ export interface LibraryInfo {
   needsRole?: boolean;
 }
 
-export interface PresenterOverlays {
-  sceneTitle: boolean;
-  initiativeStrip: boolean;
-  pcHealthBars: boolean;
-  roundCounter: boolean;
+/** The campaign's four overlay switches, and what the DM put on the TV besides. */
+export interface PresenterOverlays extends PlayerOverlays {
   /** The counters the DM put on the TV (ADR 0019). */
   counters: boolean;
   /** The timer the DM put on the TV (ADR 0021). */
@@ -167,7 +170,7 @@ export interface TitleCardScene {
   id: string;
   title: string;
   subtitle?: string;
-  backdrop?: 'parchment' | 'stone' | 'dark';
+  backdrop?: Backdrop;
 }
 
 export interface ImageScene {
@@ -207,7 +210,7 @@ export interface LiveToken {
   y: number;
   footprint: 1 | 2 | 3 | 4;
   label: string;
-  role: 'ally' | 'enemy' | 'neutral';
+  role: CombatRole;
   artUrl?: string;
   /** `trifold-media://icons/<name>.svg`, masked into the disc; custom art wins over it. */
   glyphUrl?: string;
@@ -215,7 +218,7 @@ export interface LiveToken {
   dead: boolean;
 }
 
-export type TokenStyle = 'engraved' | 'flat' | 'twoTone' | 'plain';
+export type { TokenStyle };
 
 export interface MapScene {
   kind: 'map' | 'blankGrid';
@@ -226,7 +229,7 @@ export interface MapScene {
   /** Map size in map pixels. */
   width: number;
   height: number;
-  backdrop: 'parchment' | 'stone' | 'dark';
+  backdrop: Backdrop;
   grid: LiveGrid;
   tokens: LiveToken[];
   tokenStyle: TokenStyle;
@@ -251,7 +254,7 @@ export interface BreakScreen {
 export interface CombatSummaryEntry {
   id: string;
   name: string;
-  role: 'ally' | 'enemy' | 'neutral';
+  role: CombatRole;
   isPc: boolean;
   dead: boolean;
   /** The map token this combatant is linked to, if any. */
@@ -431,7 +434,7 @@ export interface UpdateStatus {
   checking: boolean;
   lastCheckAt: string | null;
   /** A release newer than the running build, from the last answer; null when there is none. */
-  available: { version: string; name: string; url: string; publishedAt: string | null } | null;
+  available: AppConfig['updates']['available'];
   /** `available` was dismissed in the top bar; Settings still shows it. */
   dismissed: boolean;
   /** The last check's failure, cleared by the next answer. */
@@ -506,10 +509,7 @@ export function iconUrl(name: string): string {
 }
 
 /** What the About page shows for the icon set (DESIGN.md §6.8). */
-export interface IconCreditsInfo {
-  license: { name: string; url: string };
-  source: string;
-  authors: Array<{ name: string; icons: number }>;
+export interface IconCreditsInfo extends IconCredits {
   icons: number;
 }
 
@@ -778,7 +778,7 @@ export interface CompendiumQuery {
    * whose record heads a collapsed row when it exists; defaults to 2024.
    */
   collapse?: boolean;
-  preferEdition?: '2024' | '2014';
+  preferEdition?: CharacterEdition;
   /**
    * The campaign whose Player Character Content limits the search (ADR 0086): the builder, Level
    * up and the rules check pass a character's campaign, the GM's own or a joined one, and null
@@ -860,7 +860,7 @@ export interface CampaignSummary {
   pcCount: number;
   encounterCount: number;
   /** Its rules (ADR 0086: the builder's for a character built for it). */
-  preferredEdition?: '2024' | '2014';
+  preferredEdition?: CharacterEdition;
   /** Its picture on the Library card: a campaign-relative path, for `mediaUrl`. */
   cover?: string;
 }
@@ -1703,7 +1703,7 @@ export interface TrifoldApi {
      */
     suggest(
       text: string,
-      opts?: { limit?: number; preferEdition?: '2024' | '2014' },
+      opts?: { limit?: number; preferEdition?: CharacterEdition },
     ): Promise<CompendiumSuggestion[]>;
     /**
      * Records of every enabled kind whose text holds `text` as a phrase and whose name does
@@ -1711,7 +1711,7 @@ export interface TrifoldApi {
      */
     searchText(
       text: string,
-      opts?: { limit?: number; preferEdition?: '2024' | '2014' },
+      opts?: { limit?: number; preferEdition?: CharacterEdition },
     ): Promise<CompendiumTextHit[]>;
   };
 }
@@ -1926,7 +1926,7 @@ export interface JoinedSummary {
    * The campaign's rules and Player Character Content (ADR 0086), as its table or player pack
    * last said; absent from tables older than the setting.
    */
-  preferredEdition?: '2024' | '2014';
+  preferredEdition?: CharacterEdition;
   allowLegacy?: boolean;
   characterContent?: CharacterContent;
 }

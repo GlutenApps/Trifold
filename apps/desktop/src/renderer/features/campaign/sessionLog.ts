@@ -1,4 +1,9 @@
-import type { EncounterResult, Session, SessionEvent } from '@trifold/schema';
+import {
+  CAMPAIGN_SCHEMA_VERSION,
+  type EncounterResult,
+  type Session,
+  type SessionEvent,
+} from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 
@@ -24,7 +29,7 @@ export function openSession(sessions: readonly Session[], now: string): Session 
 /** A session not yet written (main gives it an id). */
 export function blankSession(now: string): Session {
   return {
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: '',
     title: '',
     recap: '',

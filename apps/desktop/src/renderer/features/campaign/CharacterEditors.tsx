@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CompendiumRow } from '@trifold/api';
+import { ABILITIES, CAMPAIGN_SCHEMA_VERSION, PC_SCHEMA_VERSION } from '@trifold/schema';
 import type { MonsterRecord, NPC, PCCard, RecordRef } from '@trifold/schema';
 import { MonsterFields } from '../compendium/MonsterEditor';
 import { InlineConfirm } from '../shell/InlineConfirm';
@@ -24,7 +25,6 @@ import { PlayerAccess } from '../players/PlayerAccess';
  * open and blank, the quick way to enter a party.
  */
 
-const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 const NO_PCS: PCCard[] = [];
 
 /** An Optional section: folded or open, its title saying it can be skipped. */
@@ -99,7 +99,7 @@ type PcDraft = Omit<PCCard, 'maxHp' | 'ac'> & { maxHp?: number; ac?: number };
 /** A blank card for the form: no id (main assigns one), nothing invented for HP or AC. */
 export function blankPc(): PCCard {
   return {
-    schemaVersion: 2,
+    schemaVersion: PC_SCHEMA_VERSION,
     id: '',
     name: '',
     playerName: '',
@@ -361,7 +361,7 @@ export function PcEditor({
 
 export function blankNpc(): NPC {
   return {
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: '',
     name: '',
     role: '',

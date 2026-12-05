@@ -3,48 +3,10 @@
  * wording), and simulates a fight against a reference party of four.
  */
 import { readFileSync } from 'node:fs';
+import { CR_ORDER } from '../../packages/rules/src/tables';
 
-export const CR = [
-  '0',
-  '1/8',
-  '1/4',
-  '1/2',
-  '1',
-  '2',
-  '3',
-  '4',
-  '5',
-  '6',
-  '7',
-  '8',
-  '9',
-  '10',
-  '11',
-  '12',
-  '13',
-  '14',
-  '15',
-  '16',
-  '17',
-  '18',
-  '19',
-  '20',
-  '21',
-  '22',
-  '23',
-  '24',
-  '25',
-  '26',
-  '27',
-  '28',
-  '29',
-  '30',
-];
-export const XP = [
-  10, 25, 50, 100, 200, 450, 700, 1100, 1800, 2300, 2900, 3900, 5000, 5900, 7200, 8400, 10000,
-  11500, 13000, 15000, 18000, 20000, 22000, 25000, 33000, 41000, 50000, 62000, 75000, 90000, 105000,
-  120000, 135000, 155000,
-];
+/** The app's own CR list, as plain strings for lookups. */
+export const CR: readonly string[] = CR_ORDER;
 export const crNum = (c: string) => (c.includes('/') ? 1 / Number(c.split('/')[1]) : Number(c));
 export const crIdx = (c: string) => CR.indexOf(c);
 

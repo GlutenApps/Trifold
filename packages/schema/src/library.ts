@@ -79,10 +79,9 @@ export function normalizeWebUrl(input: string): string | null {
 export type WebTabKey = `${typeof WEB_TAB_PREFIX}${string}`;
 /** A stage tab: a major, or a web tab by key. */
 export type TabKey = MajorKind | WebTabKey;
-export const TabKey = z.union([
-  MajorKind,
-  z.string().regex(/^web:.+/),
-]) as unknown as z.ZodType<TabKey>;
+/** A web tab's key as a stage tab; both consoles' stages take it. */
+const WebTabKeyText = z.string().regex(/^web:.+/);
+export const TabKey = z.union([MajorKind, WebTabKeyText]) as unknown as z.ZodType<TabKey>;
 
 export function isWebTabKey(key: string): key is WebTabKey {
   return key.startsWith(WEB_TAB_PREFIX);
@@ -94,36 +93,50 @@ export function webTabId(key: WebTabKey): string {
   return key.slice(WEB_TAB_PREFIX.length);
 }
 
-export const StageGroup = z.object({
-  tabs: z.array(TabKey).default([]),
-  active: TabKey.nullable().default(null),
-});
-export type StageGroup = z.infer<typeof StageGroup>;
-
-export const StageState = z.object({
-  groups: z.array(StageGroup).min(1).max(2),
-  /** Width share of the first group when there are two. */
-  split: z.number().min(0.2).max(0.8).default(0.5),
-  /** Index of the group filling the stage, or null. */
-  maximized: z.number().int().min(0).max(1).nullable().default(null),
-});
-export type StageState = z.infer<typeof StageState>;
-
 export const DockMode = z.enum(['wide', 'narrow', 'icons', 'hidden']);
 export type DockMode = z.infer<typeof DockMode>;
 
-export const DockSection = z.object({
-  tool: MinorKind,
-  open: z.boolean().default(false),
-});
+/**
+ * The stage and dock schemas of one console, from its tab keys and its dock tools. The GM's and
+ * the player's consoles have the same shape and differ only in the kinds they may name.
+ */
+function shellSchemas<Tab extends z.ZodType, Tool extends z.ZodType>(tab: Tab, tool: Tool) {
+  const StageGroup = z.object({
+    tabs: z.array(tab).default([]),
+    active: tab.nullable().default(null),
+  });
+  const StageState = z.object({
+    groups: z.array(StageGroup).min(1).max(2),
+    /** Width share of the first group when there are two. */
+    split: z.number().min(0.2).max(0.8).default(0.5),
+    /** Index of the group filling the stage, or null. */
+    maximized: z.number().int().min(0).max(1).nullable().default(null),
+  });
+  const DockSection = z.object({
+    tool,
+    open: z.boolean().default(false),
+  });
+  const DockState = z.object({
+    state: DockMode.default('wide'),
+    width: z.number().min(200).max(800).default(400),
+    /** The strip's order; every tool appears once. */
+    sections: z.array(DockSection).default([]),
+  });
+  return { StageGroup, StageState, DockSection, DockState };
+}
+
+const gmShell = shellSchemas(TabKey, MinorKind);
+
+export const StageGroup = gmShell.StageGroup;
+export type StageGroup = z.infer<typeof StageGroup>;
+
+export const StageState = gmShell.StageState;
+export type StageState = z.infer<typeof StageState>;
+
+export const DockSection = gmShell.DockSection;
 export type DockSection = z.infer<typeof DockSection>;
 
-export const DockState = z.object({
-  state: DockMode.default('wide'),
-  width: z.number().min(200).max(800).default(400),
-  /** The strip's order; every minor appears once. */
-  sections: z.array(DockSection).default([]),
-});
+export const DockState = gmShell.DockState;
 export type DockState = z.infer<typeof DockState>;
 
 /**
@@ -176,33 +189,21 @@ export type PlayerMinorKind = z.infer<typeof PlayerMinorKind>;
 export type PlayerTabKey = PlayerMajorKind | WebTabKey;
 export const PlayerTabKey = z.union([
   PlayerMajorKind,
-  z.string().regex(/^web:.+/),
+  WebTabKeyText,
 ]) as unknown as z.ZodType<PlayerTabKey>;
 
-export const PlayerStageGroup = z.object({
-  tabs: z.array(PlayerTabKey).default([]),
-  active: PlayerTabKey.nullable().default(null),
-});
+const playerShell = shellSchemas(PlayerTabKey, PlayerMinorKind);
+
+export const PlayerStageGroup = playerShell.StageGroup;
 export type PlayerStageGroup = z.infer<typeof PlayerStageGroup>;
 
-export const PlayerStageState = z.object({
-  groups: z.array(PlayerStageGroup).min(1).max(2),
-  split: z.number().min(0.2).max(0.8).default(0.5),
-  maximized: z.number().int().min(0).max(1).nullable().default(null),
-});
+export const PlayerStageState = playerShell.StageState;
 export type PlayerStageState = z.infer<typeof PlayerStageState>;
 
-export const PlayerDockSection = z.object({
-  tool: PlayerMinorKind,
-  open: z.boolean().default(false),
-});
+export const PlayerDockSection = playerShell.DockSection;
 export type PlayerDockSection = z.infer<typeof PlayerDockSection>;
 
-export const PlayerDockState = z.object({
-  state: DockMode.default('wide'),
-  width: z.number().min(200).max(800).default(400),
-  sections: z.array(PlayerDockSection).default([]),
-});
+export const PlayerDockState = playerShell.DockState;
 export type PlayerDockState = z.infer<typeof PlayerDockState>;
 
 export const PlayerShellLayout = z.object({

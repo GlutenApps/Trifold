@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ulid } from 'ulid';
 import type { CompendiumRow } from '@trifold/api';
 import {
+  CAMPAIGN_SCHEMA_VERSION,
   clampQuantity,
   MAX_QUANTITY,
   type CombatantTemplate,
@@ -41,7 +42,7 @@ const NO_PCS: PCCard[] = [];
 function newEncounter(name: string): Encounter {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: '',
     name,
     combatants: [],
@@ -300,7 +301,7 @@ function Builder({
   const trackAsNpc = async (t: CombatantTemplate) => {
     const max = t.hpOverride ?? t.cache?.hp;
     const npc = await saveNpc({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: '',
       name: t.label || t.ref.name,
       ...(t.ref.kind === 'record' ? { recordRef: t.ref.ref } : {}),

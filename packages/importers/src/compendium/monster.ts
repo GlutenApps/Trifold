@@ -13,6 +13,7 @@ import {
   parseYesNo,
   xpForCr,
 } from '@trifold/rules';
+import { ABILITIES } from '@trifold/schema';
 import type { Feature, MonsterData, MonsterRecord, Size } from '@trifold/schema';
 import { makeHeader, requireName, splitSource, type NormalizeContext } from './context';
 import { buildFeature } from './feature';
@@ -76,8 +77,6 @@ const SIZE_WORDS: Record<string, Size> = {
   g: 'G',
   gargantuan: 'G',
 };
-
-const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 
 /**
  * Returns null, with a warning, for a nameless record. Applies the §2.2 field formats and the

@@ -19,6 +19,7 @@ import {
 } from '@trifold/rules';
 import { nextNumberedName, numberedNames } from '@trifold/rules';
 import {
+  CAMPAIGN_SCHEMA_VERSION,
   nowIso,
   type Combatant,
   type CombatantTemplate,
@@ -1034,7 +1035,7 @@ export function MapEditor({
     const templates: CombatantTemplate[] = await Promise.all(creatures.map(templateFromToken));
     const encounter: Encounter = withParty(
       {
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: ulid(),
         name: scene.title,
         sceneId: scene.id,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
-import type { Note, NoteTemplate } from '@trifold/schema';
+import { CAMPAIGN_SCHEMA_VERSION, type Note, type NoteTemplate } from '@trifold/schema';
 import { ancestorsOf, descendantsOf, flattenTree, nextOrder, searchNotes } from '@trifold/rules';
 import { landOn, navKey, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -35,7 +35,7 @@ function blankNote(
 ): Note {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: '',
     kind,
     title: template ? template.name : kind === 'folder' ? 'New folder' : 'Untitled note',

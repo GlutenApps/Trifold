@@ -3,6 +3,7 @@ import { ulid } from 'ulid';
 import { blankSheet, sheetFromNumbers, withWorkedOutMaxHp } from '@trifold/rules';
 import type { PdfSheetPreview } from '@trifold/api';
 import {
+  CHARACTER_SCHEMA_VERSION,
   errorMessage,
   nowIso,
   type Character,
@@ -31,7 +32,7 @@ function draftCharacter(
 ): Character {
   const at = nowIso();
   return {
-    schemaVersion: 1,
+    schemaVersion: CHARACTER_SCHEMA_VERSION,
     id: ulid(),
     name: name.trim() || 'Unnamed character',
     kind,
