@@ -973,7 +973,7 @@ export function SheetEditor({
                   />,
                 )}
                 {panel('notes', <EdNotes ed={ed} />)}
-                {panel('forms', <EdForms character={character} />)}
+                {panel('forms', <EdForms ed={ed} />)}
               </div>
             </div>
           </>

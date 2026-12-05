@@ -608,11 +608,16 @@ export class TableHub {
             : null,
       );
     }
-    if (!this.mdns) return;
+    const responder = this.mdns;
+    if (!responder) return;
     try {
-      this.localName = await this.mdns.start();
+      const name = await responder.start();
+      // Stopped, or started again, while the name was being probed: it is not this table's.
+      if (this.mdns !== responder) return;
+      this.localName = name;
       this.opts.logger.info(`table server: answering as ${this.localName}`);
     } catch (err) {
+      if (this.mdns !== responder) return;
       this.localName = null;
       this.opts.logger.warn(`table server: no local name (${errorMessage(err)})`);
     }
@@ -678,8 +683,13 @@ export class TableHub {
       if (target !== 'all' && target.kind === 'pc' && holder) {
         await this.releaseCompanions(target.id, holder);
       }
-      if (holder) this.locks.releaseDevice(holder);
-      if (target === 'all') this.locks.clear();
+      if (holder) this.endDragsOf(holder);
+      if (target === 'all') {
+        for (const deviceId of new Set(this.locks.active(Date.now()).values())) {
+          this.endDragsOf(deviceId);
+        }
+        this.locks.clear();
+      }
       const what = target === 'all' ? 'every claim' : `${target.kind} ${target.id}`;
       this.opts.logger.info(`table server: DM released ${what}`);
       this.scheduleBroadcast();
@@ -864,9 +874,7 @@ export class TableHub {
       if (client.deviceId) this.players?.touch(client.deviceId);
       // A drag dies with its page (when no other page of that device is open).
       if (client.deviceId && !this.clientsOf(client.deviceId).length) {
-        for (const tokenId of this.locks.releaseDevice(client.deviceId)) {
-          this.opts.onToken({ kind: 'previewEnd', tokenId });
-        }
+        this.endDragsOf(client.deviceId);
       }
       this.emit();
     });
@@ -1301,7 +1309,7 @@ export class TableHub {
         this.send(client, { type: 'token', token, campaignId: this.campaignId });
       }
       if (from && from !== device.deviceId) {
-        this.locks.releaseDevice(from);
+        this.endDragsOf(from);
         for (const c of this.clients) {
           if (c.deviceId === from) {
             this.send(c, { type: 'error', message: `${name} was picked up on another device.` });
@@ -1610,11 +1618,22 @@ export class TableHub {
   }
 
   /** A companion's chip Release: that creature alone. */
+  /**
+   * Ends every drag a device holds and tells the console, so no move ghost or ruler stays on the
+   * map after the lock is gone: whenever a device loses a creature or its last page.
+   */
+  private endDragsOf(deviceId: string): void {
+    for (const tokenId of this.locks.releaseDevice(deviceId)) {
+      this.lastPreview.delete(tokenId);
+      this.opts.onToken({ kind: 'previewEnd', tokenId });
+    }
+  }
+
   private async releaseOne(client: Client, kind: CreatureKind, id: string): Promise<void> {
     const held = this.players?.claimOf(kind, id);
     if (!held || held.deviceId !== client.deviceId) return;
     await this.players!.release({ kind, id });
-    this.locks.releaseDevice(client.deviceId!);
+    this.endDragsOf(client.deviceId!);
     this.scheduleBroadcast(0);
     this.emit();
   }
@@ -1750,9 +1769,7 @@ export class TableHub {
     const deviceId = client.deviceId;
     if (!deviceId || !this.players) return;
     const released = await this.players.releaseDevice(deviceId);
-    for (const tokenId of this.locks.releaseDevice(deviceId)) {
-      this.opts.onToken({ kind: 'previewEnd', tokenId });
-    }
+    this.endDragsOf(deviceId);
     if (!released.length) return this.sendState(client);
     this.grace.set(deviceId, {
       keys: new Set(released.map((c) => `${c.creatureKind}:${c.creatureId}`)),

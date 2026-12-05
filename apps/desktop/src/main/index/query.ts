@@ -450,11 +450,11 @@ export function toRow(raw: RawRow): CompendiumRow {
  * source limited to some campaigns (ADR 0036, `sources.campaigns`) shows only in those, and in
  * every one while no campaign is open. Binds three parameters: `campaignParams` below.
  */
-const CAMPAIGN_FILTER =
+export const CAMPAIGN_FILTER =
   "(s.kind NOT IN ('campaign', 'shared') OR r.source_id = ?) AND (s.campaigns IS NULL OR ? = '' OR EXISTS (SELECT 1 FROM json_each(s.campaigns) WHERE value = ?))";
 
 /** The open campaign's creature source and id, in `CAMPAIGN_FILTER`'s order. */
-function campaignParams(
+export function campaignParams(
   campaignSourceId: string | null | undefined,
   campaignId: string | null | undefined,
 ): string[] {

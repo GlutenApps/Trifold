@@ -12,6 +12,8 @@ import {
   bookFilter,
   buildSearch,
   campaignBooksFilter,
+  campaignParams,
+  CAMPAIGN_FILTER,
   buildSuggest,
   PRIORITY,
   buildTextSearch,
@@ -469,14 +471,25 @@ export class IndexDb {
     includeDisabled = false,
     campaignId: string | null = null,
     campaignBookKeys: readonly string[] | null = null,
+    /**
+     * The joined campaign that is open, as its shared source's id: what a GM shared is found
+     * only for that campaign, as it is listed (`CAMPAIGN_FILTER`).
+     */
+    sharedSourceId: string | null = null,
   ): CompendiumRecord[] {
     const used = campaignBooksFilter(campaignBookKeys);
     const limit =
       (campaignId
         ? ' AND (s.campaigns IS NULL OR EXISTS (SELECT 1 FROM json_each(s.campaigns) WHERE value = ?))'
         : '') + (used ? ` AND ${used.sql}` : '');
-    const sql = `SELECT r.json FROM records r JOIN sources s ON s.id = r.source_id WHERE r.kind = ? AND r.key = ? AND s.kind != 'campaign'${includeDisabled ? '' : ' AND s.enabled = 1 AND r.book_off = 0'}${limit} ORDER BY ${PRIORITY}, r.edition DESC, r.id`;
-    const params = [kind, key, ...(campaignId ? [campaignId] : []), ...(used?.params ?? [])];
+    const sql = `SELECT r.json FROM records r JOIN sources s ON s.id = r.source_id WHERE r.kind = ? AND r.key = ? AND s.kind != 'campaign' AND (s.kind != 'shared' OR r.source_id = ?)${includeDisabled ? '' : ' AND s.enabled = 1 AND r.book_off = 0'}${limit} ORDER BY ${PRIORITY}, r.edition DESC, r.id`;
+    const params = [
+      kind,
+      key,
+      sharedSourceId ?? '',
+      ...(campaignId ? [campaignId] : []),
+      ...(used?.params ?? []),
+    ];
     const rows = this.db.prepare(sql).all(...params) as Array<{ json: string }>;
     const out: CompendiumRecord[] = [];
     for (const row of rows) {
@@ -486,14 +499,19 @@ export class IndexDb {
     return out;
   }
 
-  facets(kind: RecordKind): CompendiumFacets {
+  /** The values the filters offer, from what the open campaign's searches can list. */
+  facets(
+    kind: RecordKind,
+    campaignSourceId: string | null = null,
+    campaignId: string | null = null,
+  ): CompendiumFacets {
     const distinct = (column: string): string[] =>
       (
         this.db
           .prepare(
-            `SELECT DISTINCT r.${column} AS v FROM records r JOIN sources s ON s.id = r.source_id WHERE r.kind = ? AND s.enabled = 1 AND r.${column} IS NOT NULL ORDER BY v`,
+            `SELECT DISTINCT r.${column} AS v FROM records r JOIN sources s ON s.id = r.source_id WHERE r.kind = ? AND s.enabled = 1 AND r.book_off = 0 AND r.${column} IS NOT NULL AND ${CAMPAIGN_FILTER} ORDER BY v`,
           )
-          .all(kind) as Array<{ v: string }>
+          .all(kind, ...campaignParams(campaignSourceId, campaignId)) as Array<{ v: string }>
       ).map((r) => r.v);
     const environments = new Set<string>();
     for (const list of distinct('environment')) {

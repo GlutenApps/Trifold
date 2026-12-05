@@ -72,6 +72,9 @@ export function contentKeys(contentFor: string): Promise<RecordKeys | null> {
 /** `contentKeys` for a campaign, or null with none, while reading, or when they failed. */
 export function useContentKeys(contentFor: string | null): RecordKeys | null {
   const sources = useSourcesStore((s) => s.sources);
+  // Read again when what cleared the cache above changes, not only when the sheet remounts.
+  const settings = useCampaignStore((s) => s.current?.campaign.settings);
+  const joined = useJoinedStore((s) => s.joined);
   const [state, setState] = useState<{ key: string; keys: RecordKeys | null } | null>(null);
   useEffect(() => {
     if (contentFor === null) return;
@@ -80,7 +83,7 @@ export function useContentKeys(contentFor: string | null): RecordKeys | null {
     return () => {
       live = false;
     };
-  }, [contentFor, sources]);
+  }, [contentFor, sources, settings, joined]);
   return contentFor !== null && state?.key === contentFor ? state.keys : null;
 }
 

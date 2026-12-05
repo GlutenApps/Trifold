@@ -51,4 +51,35 @@ describe('record diff', () => {
     const removed = goblin.data.actions.slice(1).map((f) => `Actions: ${f.displayName}`);
     for (const field of removed) expect(lines.find((l) => l.field === field)?.to).toBe('(removed)');
   });
+
+  it('lists a species trait that changed, was added or was removed', () => {
+    const species = records.find((r) => r.kind === 'species')!;
+    if (species.kind !== 'species') throw new Error('no species in the fixture');
+    const [first, ...rest] = species.data.traits;
+    const copy = {
+      ...species,
+      data: {
+        ...species.data,
+        traits: [
+          { ...first!, text: 'Reworded.' },
+          ...rest.slice(1),
+          { name: 'Keen nose', text: 'Smells trouble.', rolls: [], modifiers: [] },
+        ],
+      },
+    };
+    const lines = diffRecords(species, copy);
+    expect(lines).toContainEqual({
+      field: `Traits: ${first!.name}`,
+      from: first!.text,
+      to: 'Reworded.',
+    });
+    expect(lines).toContainEqual({
+      field: 'Traits: Keen nose',
+      from: '(new)',
+      to: 'Smells trouble.',
+    });
+    if (rest[0])
+      expect(lines.find((l) => l.field === `Traits: ${rest[0]!.name}`)?.to).toBe('(removed)');
+    expect(lines.some((l) => l.field === 'traits')).toBe(false);
+  });
 });
