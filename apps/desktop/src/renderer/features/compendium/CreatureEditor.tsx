@@ -19,6 +19,7 @@ import {
 } from './creatureSave';
 import { EditorHeadContext } from './editorParts';
 import { HomebrewEditor } from './RecordEditor';
+import { errorMessage } from '@trifold/schema';
 
 /**
  * One editor for a record wherever Edit was pressed (ADR 0035): the compendium's record page,
@@ -122,7 +123,7 @@ export function CreatureEditor({
       await applyScope(chosenScope, origin, from, saved);
       onSaved(saved);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
       setSaving(false);
     }
   };

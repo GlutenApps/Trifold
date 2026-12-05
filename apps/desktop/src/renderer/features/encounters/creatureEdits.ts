@@ -14,6 +14,7 @@ import {
   templateTokenIds,
   type RecordTarget,
 } from './templates';
+import { errorMessage } from '@trifold/schema';
 
 /**
  * Editing a creature where it is (ADR 0035 §1): Edit on a builder row or a fighter in the
@@ -204,7 +205,7 @@ async function copyOfRow(
       },
     };
   } catch (err) {
-    useCreatureEditStore.setState({ error: err instanceof Error ? err.message : String(err) });
+    useCreatureEditStore.setState({ error: errorMessage(err) });
     return null;
   }
 }

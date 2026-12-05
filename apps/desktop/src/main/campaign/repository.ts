@@ -20,6 +20,7 @@ import {
   Session,
   Scene,
   type EncounterResult,
+  errorMessage,
 } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
 import type { Logger } from '../log';
@@ -128,9 +129,7 @@ export class CampaignRepository {
       try {
         out.push(await this.store.readJson(`${relative}/${file}`, schema, kind));
       } catch (err) {
-        this.logger.warn(
-          `${relative}/${file} skipped: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        this.logger.warn(`${relative}/${file} skipped: ${errorMessage(err)}`);
       }
     }
     return out;
@@ -164,9 +163,7 @@ export class CampaignRepository {
           ...(campaign.cover ? { cover: campaign.cover } : {}),
         });
       } catch (err) {
-        this.logger.warn(
-          `campaign folder ${slug} skipped: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        this.logger.warn(`campaign folder ${slug} skipped: ${errorMessage(err)}`);
       }
     }
     return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

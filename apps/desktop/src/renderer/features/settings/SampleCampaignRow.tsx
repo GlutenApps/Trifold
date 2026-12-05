@@ -5,6 +5,7 @@ import { useCampaignStore } from '../../stores/campaignStore';
 import { flushPendingSaves } from '../../stores/pendingSaves';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { SettingRow } from './SettingsLayout';
+import { errorMessage } from '@trifold/schema';
 
 /**
  * Settings › Library › Sample campaign (ADR 0016). Every Library is given the sample once; this row is
@@ -24,7 +25,7 @@ export function SampleCampaignRow() {
       setStatus(await window.trifold.campaigns.sample());
     } catch (err) {
       setStatus(null);
-      setMessage({ text: err instanceof Error ? err.message : String(err), warn: true });
+      setMessage({ text: errorMessage(err), warn: true });
     }
   }, []);
 
@@ -49,7 +50,7 @@ export function SampleCampaignRow() {
       await reloadCampaign();
       await refresh();
     } catch (err) {
-      setMessage({ text: err instanceof Error ? err.message : String(err), warn: true });
+      setMessage({ text: errorMessage(err), warn: true });
     } finally {
       setBusy(false);
     }

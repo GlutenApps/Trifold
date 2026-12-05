@@ -259,7 +259,7 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
           : null,
       });
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      set({ error: errorMessage(err) });
     }
   },
 
@@ -300,7 +300,7 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
       await get().search();
       await get().select(added.id);
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      set({ error: errorMessage(err) });
     }
   },
 
@@ -310,7 +310,7 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
       set({ selected: null, editing: null, editions: [] });
       await get().search();
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      set({ error: errorMessage(err) });
     }
   },
 

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { PhoneAudioDevice, PhoneAudioStatus } from '@trifold/api';
+import { errorMessage } from '@trifold/schema';
 
 /**
  * The phone audio receiver (ADR 0007) as the renderer sees it. Main owns the connection and the
@@ -56,7 +57,7 @@ const OFF: PhoneAudioStatus = {
 let listening = false;
 
 export const usePhoneAudioStore = create<PhoneAudioState>((set, get) => {
-  const fail = (err: unknown) => set({ error: err instanceof Error ? err.message : String(err) });
+  const fail = (err: unknown) => set({ error: errorMessage(err) });
   return {
     status: OFF,
     paired: [],

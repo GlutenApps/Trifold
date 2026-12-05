@@ -10,6 +10,7 @@ import type { AppConfig } from '@trifold/schema';
 import type { AppConfigStore } from './appConfig';
 import type { Logger } from './log';
 import type { SelfInstaller } from './updateInstaller';
+import { errorMessage } from '@trifold/schema';
 
 /**
  * The update check (ADR 0034, DESIGN.md §10 Beta 2) and in-app updates (ADR 0045). The one
@@ -84,7 +85,7 @@ export function checkErrorMessage(err: unknown): string {
   if (err instanceof Error && err.name === 'TimeoutError') {
     return 'The release list did not answer in time';
   }
-  const message = err instanceof Error ? err.message : String(err);
+  const message = errorMessage(err);
   if (OFFLINE.test(message)) return 'This computer is offline';
   return message;
 }

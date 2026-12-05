@@ -126,7 +126,7 @@ export function newPlaylist(name: string): Playlist {
 }
 
 export const useMusicStore = create<MusicState>((set, get) => {
-  const fail = (err: unknown) => set({ error: err instanceof Error ? err.message : String(err) });
+  const fail = (err: unknown) => set({ error: errorMessage(err) });
   /** Whether the playing playlist loops: a scene's override, else its saved setting. */
   const playlistLoops = (playlistId: string | null): boolean | undefined => {
     const override = get().playlistLoop;

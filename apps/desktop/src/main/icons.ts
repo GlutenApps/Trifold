@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IconCreditsInfo } from '@trifold/api';
 import { IconCredits, IconTables } from '@trifold/schema';
-import type { Logger } from './log';
+import { errorMessage, type Logger } from './log';
 
 /**
  * Main-process access to the bundled game-icons set (DESIGN.md §6.8): the mapping tables, which
@@ -41,7 +41,7 @@ export class IconResources {
       try {
         this.tablesCache = IconTables.parse(JSON.parse(readFileSync(file, 'utf8')));
       } catch (err) {
-        this.logger.warn(`icon mapping tables unavailable: ${String(err)}`);
+        this.logger.warn(`icon mapping tables unavailable: ${errorMessage(err)}`);
         this.tablesCache = IconTables.parse({});
       }
     }
@@ -104,7 +104,7 @@ export class IconResources {
       await mkdir(dir, { recursive: true });
       await appendFile(join(dir, 'icon-misses.txt'), `${key}\n`, 'utf8');
     } catch (err) {
-      this.logger.warn(`could not record icon miss: ${String(err)}`);
+      this.logger.warn(`could not record icon miss: ${errorMessage(err)}`);
     }
   }
 }

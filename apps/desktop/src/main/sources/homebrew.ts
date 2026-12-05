@@ -6,7 +6,7 @@ import { featureFromText } from '@trifold/importers';
 import { normalizeKey } from '@trifold/rules';
 import { CompendiumRecord, type Feature, type Source } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
-import type { Logger } from '../log';
+import { errorMessage, type Logger } from '../log';
 
 /**
  * The DM's own records (DESIGN.md §6.2, DATA-FORMATS.md §5.3): plain JSON files under
@@ -128,7 +128,7 @@ export class HomebrewRepository {
           ),
         );
       } catch (err) {
-        this.logger.warn(`skipping ${this.folder.dir}/${f.name}: ${String(err)}`);
+        this.logger.warn(`skipping ${this.folder.dir}/${f.name}: ${errorMessage(err)}`);
       }
     }
     return out;

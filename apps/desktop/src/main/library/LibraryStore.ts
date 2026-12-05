@@ -7,6 +7,7 @@ import {
   LibrarySettings,
   migrate,
   type FileKind,
+  errorMessage,
 } from '@trifold/schema';
 import { writeFileAtomic, writeJsonAtomic } from './atomicWrite';
 
@@ -135,14 +136,14 @@ export class LibraryStore {
       return await this.readJson(relative, schema, kind);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
-      const why = err instanceof Error ? err.message : String(err);
+      const why = errorMessage(err);
       const aside = `${relative}.unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}`;
       try {
         await rename(this.resolvePath(relative), this.resolvePath(aside));
         this.lastWriteAt = Date.now();
         warn(`${relative} could not be read and was kept as ${aside}: ${why}`);
       } catch (moveErr) {
-        const whyNot = moveErr instanceof Error ? moveErr.message : String(moveErr);
+        const whyNot = errorMessage(moveErr);
         warn(`${relative} could not be read (${why}) or set aside (${whyNot})`);
       }
       return null;

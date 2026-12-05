@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { nowIso, type Character, type MonsterRecord, type NPC, type PCCard } from '@trifold/schema';
+import {
+  nowIso,
+  type Character,
+  type MonsterRecord,
+  type NPC,
+  type PCCard,
+  errorMessage,
+} from '@trifold/schema';
 import { landOn, navKey, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { CampaignErrorBanner } from './CampaignErrorBanner';
@@ -565,7 +572,7 @@ function NpcsTab() {
               if (another) setView({ kind: 'edit', item: blankNpc(), key: view.key + 1 });
               else toList(saved.id);
             } catch (err) {
-              setSaveError(err instanceof Error ? err.message : String(err));
+              setSaveError(errorMessage(err));
             } finally {
               setSaving(false);
             }
