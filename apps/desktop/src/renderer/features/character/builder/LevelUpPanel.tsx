@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   ABILITY_NAMES,
-  castingAbility2014,
+  castingAbilityOf,
   characterLevel,
   currentLog,
   constitutionHitPoints,
@@ -274,7 +274,7 @@ function LevelUpBody({
     featureTotal(sheet.classes);
 
   // New spells this level: the class table's counts now, less what the sheet already has.
-  const casting = legacy ? castingAbility2014(option.name) : null;
+  const casting = legacy ? castingAbilityOf(option, '2014') : null;
   const legacyCounts = legacy
     ? spellCounts2014(option, level, casting ? sheet.abilities[casting] : 10)
     : null;

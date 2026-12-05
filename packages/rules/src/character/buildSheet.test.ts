@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet } from '@trifold/schema';
 import type { BackgroundOption, ClassOption, SpeciesOption } from './build2024';
-import { buildSheet2024, skillKey, spellcastingAbilityOf } from './buildSheet';
+import { buildSheet2024, castingAbilityOf, skillKey, spellcastingAbilityOf } from './buildSheet';
 import { deriveSheet } from './derive';
 import { srdUses } from './srdUses';
 
@@ -185,5 +185,19 @@ describe('the guided builder writes a sheet (docs/BUILDER.md)', () => {
       spellcastingAbilityOf({ casterType: 'HALF', primaryAbility: 'Dexterity and Wisdom' }),
     ).toBe('wis');
     expect(spellcastingAbilityOf({ casterType: 'NONE', primaryAbility: 'Strength' })).toBeNull();
+  });
+
+  it('believes a record that names its casting ability, when the class casts', () => {
+    const book = { name: 'Lamplighter', primaryAbility: '', castingAbility: 'wis' as const };
+    // No Primary Ability line and not an SRD 5.1 name: only the record says.
+    expect(castingAbilityOf({ ...book, casterType: 'FULL' }, '2024')).toBe('wis');
+    expect(castingAbilityOf({ ...book, casterType: 'HALF' }, '2014')).toBe('wis');
+    // A class that casts nothing itself may carry one for a casting subclass: not its own.
+    expect(castingAbilityOf({ ...book, casterType: 'NONE' }, '2024')).toBeNull();
+    expect(castingAbilityOf({ ...book, casterType: 'NONE' }, '2014')).toBeNull();
+    // Without the field, each edition reads as before.
+    const plain = { casterType: 'FULL' as const, primaryAbility: 'Intelligence' };
+    expect(castingAbilityOf({ ...plain, name: 'Wizard' }, '2024')).toBe('int');
+    expect(castingAbilityOf({ ...plain, name: 'Cleric', primaryAbility: '' }, '2014')).toBe('wis');
   });
 });

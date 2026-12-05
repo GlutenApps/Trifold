@@ -1,6 +1,5 @@
 import type { Ability, CharacterBuild, ItemRecord, Sheet, SheetRef, Skill } from '@trifold/schema';
 import {
-  castingAbility2014,
   equipmentChoices2014,
   equipmentItems2014,
   spellSlots2014,
@@ -14,7 +13,7 @@ import {
   type BackgroundOption,
   type ClassOption,
 } from './build2024';
-import { skillKey } from './buildSheet';
+import { castingAbilityOf, skillKey } from './buildSheet';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 import { blankSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
@@ -91,7 +90,7 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
     c.background.tool && `Tool (${c.background.name}): ${c.background.tool}`,
     c.languages.trim() && `Languages: ${c.languages.trim()}`,
   ].filter(Boolean);
-  const casting = castingAbility2014(c.cls.name);
+  const casting = castingAbilityOf(c.cls, '2014');
   const feature = (name: string, from: string, text: string) => ({
     id: id('feature'),
     name,

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   ABILITY_NAMES,
   buildSheet2014,
-  castingAbility2014,
+  castingAbilityOf,
   deriveSheet,
   equipmentChoices2014,
   pointBuySpent,
@@ -173,7 +173,7 @@ function Steps({
     cls?.option.skills.from === 'any'
       ? ALL_SKILLS
       : (cls?.option.skills.from ?? []).map(skillKey).filter((k): k is Skill => !!k);
-  const casting = cls ? castingAbility2014(cls.option.name) : null;
+  const casting = cls ? castingAbilityOf(cls.option, '2014') : null;
   const counts = cls
     ? spellCounts2014(cls.option, 1, casting && scores ? scores[casting] : 10)
     : { cantrips: 0, spells: 0, prepares: false, spellbook: 0 };

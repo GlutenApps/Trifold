@@ -101,6 +101,12 @@ export interface ClassOption {
   equipmentLines?: string[];
   primaryAbility: string;
   casterType: CasterType;
+  /**
+   * The ability its record says it casts with (a book's `<spellAbility>`). A class that casts
+   * nothing itself may still carry one for a casting subclass: read it through
+   * `castingAbilityOf`, which asks whether the class casts.
+   */
+  castingAbility?: Ability;
   /** The level the class's subclass is chosen at, read from its "<Class> Subclass" feature. */
   subclassLevel: number | null;
   /** Levels that grant an ability score improvement or a feat. */
@@ -138,6 +144,10 @@ export function readClass(record: ClassRecord): ClassOption | null {
   const saves = parts.map((p) => ABILITY_BY_NAME[p.toLowerCase()]).filter((a): a is Ability => !!a);
   const skillsFrom = parts.filter((p) => !ABILITY_BY_NAME[p.toLowerCase()]);
   const caster = (d.extra['casterType']?.[0] ?? 'NONE').toUpperCase();
+  // "Wisdom" or "wis", as books write it.
+  const said = (d.spellAbility ?? '').trim().toLowerCase();
+  const castingAbility =
+    ABILITY_BY_NAME[said] ?? Object.values(ABILITY_BY_NAME).find((a) => a === said);
   const column = (name: string, level: number) => d.extra[`table:${name}`]?.[level - 1] ?? '';
   const edition = record.edition === '2014' ? '2014' : '2024';
   const uses = srdUses(record.key, edition, column);
@@ -170,6 +180,7 @@ export function readClass(record: ClassRecord): ClassOption | null {
     equipmentLines: d.extra['equipmentChoices'] ?? [],
     primaryAbility: d.extra['primaryAbility']?.[0] ?? '',
     casterType: (['FULL', 'HALF', 'PACT'].includes(caster) ? caster : 'NONE') as CasterType,
+    ...(castingAbility ? { castingAbility } : {}),
     subclassLevel,
     asiLevels: d.levels.filter((l) => l.scoreImprovement).map((l) => l.level),
     column,

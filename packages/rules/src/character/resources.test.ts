@@ -55,6 +55,28 @@ describe('hit dice', () => {
     ]);
   });
 
+  it('takes a class’s die from its definition when one is given: a book’s class by any name', () => {
+    const s = sheet({
+      classes: [
+        { name: 'Lamplighter (HB)', subclass: '', level: 3 },
+        { name: 'Mystery class', subclass: '', level: 2 },
+      ],
+      hitDiceUsed: { '12': 1 },
+    });
+    // No definitions: both fall back to d8.
+    expect(hitDice(s)).toEqual([{ die: '8', total: 5, left: 5 }]);
+    const dieOf = (row: { name: string }) => (row.name.startsWith('Lamplighter') ? 12 : undefined);
+    expect(hitDice(s, dieOf)).toEqual([
+      { die: '12', total: 3, left: 2 },
+      { die: '8', total: 2, left: 2 },
+    ]);
+    expect(spendHitDie(s, '12', (sides) => sides, dieOf)?.rolled).toBe(12);
+    expect(spendHitDie(s, '12', () => 5)).toBeNull();
+    expect(longRest(s, '2024', dieOf).restored).toContain('hit dice');
+    // A name with a tag still finds its SRD die.
+    expect(hitDieOf('Fighter [2024]')).toBe('10');
+  });
+
   it('spends one: the roll plus Constitution, at least 1, and marks it', () => {
     const out = spendHitDie(sheet(), '8', () => 5)!;
     expect(out.healed).toBe(7);
