@@ -93,6 +93,9 @@ export const useTableStore = create<TableState>((set) => {
 export const tableOn = (status: TableStatus | null, campaignId: string | undefined): boolean =>
   status?.state === 'on' && !!campaignId && status.campaignId === campaignId;
 
+/** The longest pause between tries at a map image that keeps failing to draw. */
+const MAP_RETRY_MAX_MS = 5000;
+
 /**
  * While the server runs for the open campaign: pushes a table snapshot whenever the live scene,
  * the fight, the party, the NPCs or creature art change (once per frame at most), draws the
@@ -167,13 +170,17 @@ export function installTableSync(): () => void {
           })
           .catch((err: unknown) => {
             // Phones keep the backdrop meanwhile. The key is left unset so the next push draws
-            // it again, and a push is asked for after a pause, so a draw that failed once (a
-            // picture slow to load) does not wait for some other change to come along.
+            // it again, and a push is asked for after a pause, so a draw that failed (a picture
+            // slow to load, a file a sync program holds) does not wait for some other change to
+            // come along. It keeps asking, less often, for as long as the scene is shown: giving
+            // up after a few tries left phones without the map until the GM changed something.
             if (lastImageKey === key) lastImageKey = '';
             imageFailures += 1;
             const attempt = imageFailures;
-            if (attempt <= 3) window.setTimeout(schedule, 1000 * attempt);
-            // The log is told after the retry is set, and its failure never stops one.
+            window.setTimeout(schedule, Math.min(MAP_RETRY_MAX_MS, 1000 * attempt));
+            // The log is told after the retry is set, and its failure never stops one. It hears
+            // of the first few failures and then of one in ten, not of every try.
+            if (attempt > 3 && attempt % 10 !== 0) return;
             void Promise.resolve()
               .then(() =>
                 window.trifold.app.reportError(
