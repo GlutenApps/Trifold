@@ -143,6 +143,49 @@ describe('MusicRepository', () => {
     expect(offline.tracks.every((t) => !t.available)).toBe(true);
   });
 
+  it('removing a folder leaves a sibling whose name starts the same, and prunes playlists', async () => {
+    const sibling = `${musicDir}2`;
+    await mkdir(sibling, { recursive: true });
+    await writeFile(join(sibling, 'march.wav'), wav(1));
+    const repo = new MusicRepository(store, logger);
+    await repo.addFolder(musicDir);
+    const both = await repo.addFolder(sibling);
+    const march = both.tracks.find((t) => t.title === 'march')!;
+    const tavern = both.tracks.find((t) => t.title === 'Tavern Night')!;
+    const playlist = await repo.savePlaylist({
+      schemaVersion: 1,
+      id: '',
+      name: 'Mixed',
+      trackIds: [tavern.id, march.id],
+      shuffle: false,
+      loop: true,
+      createdAt: '2026-09-28T00:00:00.000Z',
+      updatedAt: '2026-09-28T00:00:00.000Z',
+    });
+    const after = await repo.removeFolder(musicDir);
+    expect(after.folders).toEqual([sibling]);
+    expect(after.tracks.map((t) => t.id)).toEqual([march.id]);
+    const kept = (await repo.listPlaylists()).find((p) => p.id === playlist.id)!;
+    expect(kept.trackIds).toEqual([march.id]);
+  });
+
+  it('lists a file once when a folder and one inside it are both added', async () => {
+    const repo = new MusicRepository(store, logger);
+    const inner = join(musicDir, 'nested');
+    await repo.addFolder(musicDir);
+    const first = await repo.addFolder(inner);
+    expect(first.tracks).toHaveLength(2);
+    // A file that arrives later is under both folders: still one track.
+    await writeFile(join(inner, 'later.wav'), wav(1));
+    const second = await repo.rescanForTest();
+    expect(second.tracks.filter((t) => t.title === 'later')).toHaveLength(1);
+    // Taking the outer folder away keeps what the inner one still holds, ids and all.
+    const battle = second.tracks.find((t) => t.title === 'battle')!;
+    const after = await repo.removeFolder(musicDir);
+    expect(after.tracks.map((t) => t.title).sort()).toEqual(['battle', 'later']);
+    expect(after.tracks.find((t) => t.title === 'battle')!.id).toBe(battle.id);
+  });
+
   it('forgets a folder with its tracks, and stores playlists as files', async () => {
     const repo = new MusicRepository(store, logger);
     await repo.addFolder(musicDir);

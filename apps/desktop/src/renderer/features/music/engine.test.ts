@@ -50,6 +50,12 @@ class FakeContext {
   resume(): Promise<void> {
     return Promise.resolve();
   }
+  /** Output devices asked for, in order; one named `gone` is refused. */
+  sinks: string[] = [];
+  setSinkId(id: string): Promise<void> {
+    this.sinks.push(id);
+    return id === 'gone' ? Promise.reject(new Error('device not found')) : Promise.resolve();
+  }
 }
 
 class FakeAudio {
@@ -66,9 +72,12 @@ class FakeAudio {
     FakeAudio.all.push(this);
   }
   load(): void {}
+  /** Set by a test to hold `play()` open until it settles it, as a slow file does. */
+  static hold: Array<{ resolve(): void; reject(err: Error): void }> | null = null;
   play(): Promise<void> {
     this.paused = false;
-    return Promise.resolve();
+    if (!FakeAudio.hold) return Promise.resolve();
+    return new Promise((resolve, reject) => FakeAudio.hold!.push({ resolve, reject }));
   }
   pause(): void {
     this.paused = true;
@@ -102,6 +111,7 @@ describe('AudioEngine', () => {
     vi.stubGlobal('AudioContext', FakeContext);
     vi.stubGlobal('Audio', FakeAudio);
     FakeAudio.all = [];
+    FakeAudio.hold = null;
     FakeContext.last = null;
   });
 
@@ -148,5 +158,85 @@ describe('AudioEngine', () => {
     expect(master.calls.at(-1)).toBe('curve→0.00 over 0.05s');
     engine.setMuted(false);
     expect(master.calls.at(-1)).toBe('curve→0.80 over 0.3s');
+  });
+
+  it('leaves a track that was skipped while it was starting to fade out', async () => {
+    const engine = new AudioEngine();
+    FakeAudio.hold = [];
+    const first = engine.play('t1', 'trifold-media://a.mp3', 0, 2);
+    const second = engine.play('t2', 'trifold-media://b.mp3', 0, 2);
+    // The second play released the first; the first's own start lands after that.
+    FakeAudio.hold[0]!.resolve();
+    FakeAudio.hold[1]!.resolve();
+    await Promise.all([first, second]);
+    // It never came up, so it is silent still: nothing ramps it back in.
+    expect(voiceGain(0).gain.value).toBe(0);
+    expect(voiceGain(0).gain.calls.some((c) => c.startsWith('curve→1'))).toBe(false);
+    expect(voiceGain(1).gain.calls.at(-1)).toBe('curve→1.00 over 2s');
+    expect(engine.position().trackId).toBe('t2');
+  });
+
+  it('forgets a track that failed to start, and says nothing of one already skipped', async () => {
+    const engine = new AudioEngine();
+    FakeAudio.hold = [];
+    const only = engine.play('t1', 'trifold-media://a.mp3', 0, 1);
+    FakeAudio.hold[0]!.reject(new Error('no such file'));
+    await expect(only).rejects.toThrow('no such file');
+    expect(engine.position().trackId).toBeNull();
+
+    const skipped = engine.play('t2', 'trifold-media://b.mp3', 0, 1);
+    const next = engine.play('t3', 'trifold-media://c.mp3', 0, 1);
+    FakeAudio.hold[1]!.reject(new Error('no such file'));
+    FakeAudio.hold[2]!.resolve();
+    await expect(skipped).resolves.toBeUndefined();
+    await next;
+    expect(engine.position().trackId).toBe('t3');
+  });
+
+  it('plays on when Play is pressed again inside a pause’s fade', async () => {
+    const engine = new AudioEngine();
+    await engine.play('t1', 'trifold-media://a.mp3', 0, 1);
+    const el = FakeAudio.all[0]!;
+    engine.pause(1);
+    vi.advanceTimersByTime(400);
+    await engine.resume(0, 1);
+    vi.advanceTimersByTime(2000);
+    expect(el.paused).toBe(false);
+    expect(voiceGain(0).gain.calls.at(-1)).toBe('curve→1.00 over 1s');
+    // A pause left alone still pauses once its fade is done.
+    engine.pause(1);
+    vi.advanceTimersByTime(1000);
+    expect(el.paused).toBe(true);
+  });
+
+  it('does not bring the level back up under a pause that is fading out', async () => {
+    const engine = new AudioEngine();
+    await engine.play('t1', 'trifold-media://a.mp3', 0, 1);
+    engine.pause(1);
+    engine.setTrackGain('t1', -6);
+    expect(voiceGain(0).gain.calls.at(-1)).toBe('curve→0.00 over 1s');
+  });
+
+  it('uses the saved output device from the first sound, without starting audio for it', async () => {
+    const engine = new AudioEngine();
+    engine.setSink('speakers');
+    expect(FakeContext.last).toBeNull();
+    await engine.play('t1', 'trifold-media://a.mp3', 0, 1);
+    expect(FakeContext.last!.sinks).toEqual(['speakers']);
+    // The same device again asks for nothing; another, or the system's, is set at once.
+    engine.setSink('speakers');
+    engine.setSink(null);
+    expect(FakeContext.last!.sinks).toEqual(['speakers', '']);
+  });
+
+  it('plays through the device it had when the chosen one is gone, and says so', async () => {
+    const engine = new AudioEngine();
+    const told = vi.fn();
+    engine.onSinkError = told;
+    engine.setSink('gone');
+    await expect(engine.play('t1', 'trifold-media://a.mp3', 0, 1)).resolves.toBeUndefined();
+    await Promise.resolve();
+    expect(told).toHaveBeenCalledWith(expect.objectContaining({ message: 'device not found' }));
+    expect(engine.position()).toMatchObject({ trackId: 't1', paused: false });
   });
 });

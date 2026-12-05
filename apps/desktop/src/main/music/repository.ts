@@ -72,8 +72,16 @@ export class MusicRepository {
   async removeFolder(path: string): Promise<MusicLibraryView> {
     const lib = await this.load();
     lib.folders = lib.folders.filter((f) => f !== path);
-    const prefix = path.replace(/[\\/]+$/, '').toLowerCase();
-    lib.tracks = lib.tracks.filter((t) => !t.path.toLowerCase().startsWith(prefix));
+    // Only what was inside this folder goes, and not what another listed folder still holds
+    // (a folder listed beside its own parent): a sibling that merely starts with the same name
+    // keeps its tracks, with their gain, trims and edited tags.
+    const before = lib.tracks.length;
+    lib.tracks = lib.tracks.filter(
+      (t) => !insideAny(t.path, [path]) || insideAny(t.path, lib.folders),
+    );
+    if (lib.tracks.length < before) {
+      await this.prunePlaylists(new Set(lib.tracks.map((t) => t.id)));
+    }
     await this.save();
     return this.view();
   }
@@ -94,12 +102,20 @@ export class MusicRepository {
    */
   private async scanNow(onProgress?: (p: MusicScanProgress) => void): Promise<MusicLibraryView> {
     const lib = await this.load();
-    const files: string[] = [];
+    const walked: string[] = [];
     const reachable: string[] = [];
     for (const folder of lib.folders) {
-      if (await walk(folder, files, this.logger)) reachable.push(folder);
-      onProgress?.({ phase: 'listing', read: 0, found: files.length, added: 0 });
+      if (await walk(folder, walked, this.logger)) reachable.push(folder);
+      onProgress?.({ phase: 'listing', read: 0, found: walked.length, added: 0 });
     }
+    // A folder listed beside one that holds it is walked twice; each file is one track.
+    const seen = new Set<string>();
+    const files = walked.filter((f) => {
+      const key = f.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const onDisk = new Set(files.map((f) => f.toLowerCase()));
     const known = new Set(lib.tracks.map((t) => t.path.toLowerCase()));
 
