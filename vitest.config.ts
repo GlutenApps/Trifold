@@ -24,6 +24,9 @@ export default defineConfig({
         test: {
           name: 'renderer',
           environment: 'jsdom',
+          // A component test's first render loads and transforms most of the app; on a loaded
+          // machine that alone can pass the 5 s default.
+          testTimeout: 15_000,
           include: [
             'apps/desktop/src/renderer/**/*.test.{ts,tsx}',
             'apps/desktop/src/web/**/*.test.{ts,tsx}',
