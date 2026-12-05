@@ -17,6 +17,8 @@ export default defineConfig({
             'apps/desktop/src/preload/**/*.test.ts',
             'apps/desktop/*.test.ts',
           ],
+          // These open a real SQLite file and run under Electron's Node (vitest.sqlite.config.ts).
+          exclude: ['**/node_modules/**', '**/*.sqlite.test.ts'],
         },
       },
       {
