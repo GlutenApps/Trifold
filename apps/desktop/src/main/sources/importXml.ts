@@ -228,6 +228,7 @@ export async function importXmlSource(
   }
 
   progress('writing');
+  const counts = skipped > 0 ? countsOf(records) : stats.counts;
   const source: Source = {
     schemaVersion: 1,
     id: sourceId,
@@ -244,7 +245,7 @@ export async function importXmlSource(
     license: existing?.license ?? { nonSrd: true, attribution: null },
     importedAt: nowIso(),
     importerVersion: IMPORTER_VERSION,
-    recordCounts: skipped > 0 ? countsOf(records) : stats.counts,
+    recordCounts: counts,
     warnings: stats.warnings,
   };
   await ctx.sources.writeRecords(sourceId, records);
@@ -267,7 +268,7 @@ export async function importXmlSource(
     sourceId,
     name,
     status: existing ? 'updated' : 'imported',
-    counts: stats.counts,
+    counts,
     warnings: stats.warnings,
     durationMs,
     ...(diff ? { diff } : {}),

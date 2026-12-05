@@ -561,6 +561,10 @@ export function EncountersPage() {
   // Autosave the builder draft.
   useEffect(() => {
     if (!draft || !draft.id) return;
+    // Opened and not changed: the draft is still the encounter the campaign holds, so there is
+    // nothing to write. Every edit makes a new object.
+    const held = useCampaignStore.getState().current?.encounters.find((e) => e.id === draft.id);
+    if (held === draft) return;
     // Each encounter has its own slot, so switching encounters, Back or closing the panel lets
     // the last edit land rather than dropping it (ADR 0015).
     scheduleSave(encounterSlot(draft.id), () => saveBuilderDraft(draft), 400);

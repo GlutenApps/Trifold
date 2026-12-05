@@ -151,6 +151,20 @@ describe('the official 2014 field set', () => {
     expect(s.skills).toEqual({ athletics: 'proficient', perception: 'expertise' });
   });
 
+  it('uses the level’s proficiency bonus when the sheet does not give one', () => {
+    // Fighter 9 has +4: Athletics at +7 (Strength +3) is plain proficiency, not expertise.
+    const fields = fighter()
+      .filter((f) => f.name !== 'ProfBonus')
+      .map((f) =>
+        f.name === 'ClassLevel'
+          ? { ...f, value: 'Fighter 9' }
+          : f.name === 'Athletics'
+            ? { ...f, value: '+7' }
+            : f,
+      );
+    expect(ok(fields).imported.sheet.skills).toMatchObject({ athletics: 'proficient' });
+  });
+
   it('keeps the page numbers the sheet would not work out as overrides, and no others', () => {
     const s = ok(fighter()).imported.sheet;
     // Chain mail and a shield are not modelled: AC is the page's. Everything else agrees.

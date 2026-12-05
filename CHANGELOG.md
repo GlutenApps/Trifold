@@ -30,6 +30,11 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Level up adds a feature a class gives again at a later level.** Where a class repeats a name with new text (the Fighter's Indomitable and Extra Attack, the Barbarian's Brutal Critical), the sheet kept the first level's text and got nothing later. The later one now gets its own row, marked with its level. A feature the sheet already lists is still not added twice.
 - **Backup names are in UTC throughout, and a backup is never written over another.** A manual backup's name had the UTC date with the local time, so an evening backup could carry tomorrow's date with tonight's time, and a clock change could repeat a name. Settings › Backups says the names are UTC and why; hover a name for your local time.
 - **A campaign import cut short leaves no half campaign.** If Trifold closed while a campaign file or the sample campaign was being added, the campaign appeared with its notes and scenes but none of its pictures, and its maps never reached players' devices. The campaign now appears only once everything is written; adding it again gives the whole thing.
+- **A player asking twice for the same summon makes one request**, a device can have five summons waiting for your answer, and picking a character no longer drops a summon the same device asked for.
+- **A PDF sheet with no proficiency bonus written on it is read with its level's bonus**, so plain proficiency at higher levels is no longer marked as expertise.
+- **Re-parse reports the right record counts** when books from that file were deleted.
+- **The phone's concentration prompt names the character the summon belongs to**, not the first one the device holds.
+- **Opening an encounter in the builder no longer saves it unchanged.**
 - **Exhaustion stays at 6 in the tracker.** Adding it again at level 6 used to drop the level.
 - **The Shared sources tab counts books and collections**, not only whole files and homebrew.
 - **A roll pinned in one campaign can be pinned in another** without restarting Trifold.
