@@ -19,6 +19,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Phones get the map even when its picture is slow to load.** The console tried a map picture that failed to load three more times and then stopped, leaving phones on the plain backdrop until something on the table changed. It now keeps trying, every few seconds, while the scene is shown.
 - **SRD attribution.** Settings › About now shows each System Reference Document's attribution statement word for word as the document gives it. The statements had been put together from the snapshot's metadata, which named the 2024 document 5.2 and the 2014 one as under two licences at once.
 - **A campaign's own settings are no longer undone by a save beside them.** Renaming a campaign, sharing a book or changing its cover while a fight or a note was saving could be written back over. Changes to a campaign's file, and to the Library's settings, now run one at a time, each from the last.
 - **A file Trifold cannot read is kept, not written over.** A damaged players file, music library or joined campaign was treated as empty and then replaced. It is now renamed beside the new one (`.unreadable-` and the time) and the log says so.
