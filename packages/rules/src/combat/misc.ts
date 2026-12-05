@@ -1,4 +1,4 @@
-import type { Token } from '@trifold/schema';
+import type { EntityRef, Token } from '@trifold/schema';
 import type { Rng } from '../dice';
 import { rollD20, type RollMode } from './rolls';
 
@@ -67,6 +67,19 @@ export function applyDeathSave(saves: DeathSaves, natural: number): DeathSaveOut
     dead,
     natural,
   };
+}
+
+/** The combatant that is this PC or NPC, by identity, when it is in the fight. */
+export function combatantFor<C extends { ref: EntityRef }>(
+  combatants: readonly C[],
+  kind: 'pc' | 'npc',
+  id: string,
+): C | undefined {
+  return combatants.find((c) =>
+    kind === 'pc'
+      ? c.ref.kind === 'pc' && c.ref.pcId === id
+      : c.ref.kind === 'npc' && c.ref.npcId === id,
+  );
 }
 
 /** Player-facing name for a creature: its type, capitalized (DESIGN.md §6.4). */

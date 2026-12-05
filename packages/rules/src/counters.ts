@@ -1,3 +1,5 @@
+import { sortByOrder as sortCounters } from './listOrder';
+
 /**
  * The DM's counters (ADR 0019): a whole number with an optional floor and ceiling, a step and an
  * optional alternate step. Every change goes through `setCounterValue`, which clamps to the
@@ -244,34 +246,9 @@ export function canShowOnTv(counters: readonly CounterLike[], id: string): boole
 
 // ---------- order ----------
 
-/** Counters in list order (ties by name, then id, so the list never shuffles). */
-export function sortCounters<T extends Pick<CounterLike, 'order' | 'name' | 'id'>>(
-  counters: readonly T[],
-): T[] {
-  return [...counters].sort(
-    (a, b) => a.order - b.order || a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-  );
-}
-
-/**
- * Puts counter `id` at `index` (in the list without it) and renumbers the list from 0. Returns
- * the counters whose `order` changed; empty when nothing moved or the id is unknown.
- */
-export function moveCounter<T extends Pick<CounterLike, 'order' | 'name' | 'id'>>(
-  counters: readonly T[],
-  id: string,
-  index: number,
-): T[] {
-  const list = sortCounters(counters);
-  const from = list.findIndex((c) => c.id === id);
-  if (from < 0) return [];
-  const [moved] = list.splice(from, 1);
-  const at = Math.max(0, Math.min(list.length, Math.trunc(index)));
-  list.splice(at, 0, moved!);
-  return list.flatMap((c, i) => (c.order === i ? [] : [{ ...c, order: i }]));
-}
-
-/** The `order` for a new counter: after every other one. */
-export function nextCounterOrder(counters: readonly Pick<CounterLike, 'order'>[]): number {
-  return Math.max(-1, ...counters.map((c) => c.order)) + 1;
-}
+// The same ordering timers use (`listOrder`), under the names counters have always had.
+export {
+  sortByOrder as sortCounters,
+  moveOrdered as moveCounter,
+  nextListOrder as nextCounterOrder,
+} from './listOrder';

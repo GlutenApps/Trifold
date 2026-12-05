@@ -1,5 +1,5 @@
 import type { TableIntentEvent } from '@trifold/api';
-import { withCondition, withoutCondition } from '@trifold/rules';
+import { combatantFor, withCondition, withoutCondition } from '@trifold/rules';
 import type { Combatant, ConditionInstance } from '@trifold/schema';
 import { ulid } from 'ulid';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -20,13 +20,9 @@ export function applyTableIntent(event: TableIntentEvent): void {
   const { creatureKind: kind, creatureId: id, intent } = event;
   const combat = useCombatStore.getState();
   // A summon's id is its token's: its combatant is the one tied to that token.
-  const fighter: Combatant | undefined = combat.state?.combatants.find((c) =>
-    kind === 'summon'
-      ? c.tokenId === id
-      : kind === 'pc'
-        ? c.ref.kind === 'pc' && c.ref.pcId === id
-        : c.ref.kind === 'npc' && c.ref.npcId === id,
-  );
+  const fighters = combat.state?.combatants ?? [];
+  const fighter: Combatant | undefined =
+    kind === 'summon' ? fighters.find((c) => c.tokenId === id) : combatantFor(fighters, kind, id);
   if (kind === 'summon' && !fighter) return applyToSummonToken(id, intent);
   const campaign = useCampaignStore.getState();
   const pc = kind === 'pc' ? campaign.current?.pcs.find((p) => p.id === id) : undefined;
@@ -77,14 +73,8 @@ export function applyTableIntent(event: TableIntentEvent): void {
     const current = pc.currentHp ?? pc.maxHp;
     switch (intent.kind) {
       case 'hp': {
-        // Damage takes temp HP first, as the tracker does in a fight.
-        const temp = pc.tempHp ?? 0;
-        const absorbed = intent.delta < 0 ? Math.min(temp, -intent.delta) : 0;
-        void campaign.savePc({
-          ...pc,
-          currentHp: Math.min(pc.maxHp, Math.max(0, current + intent.delta + absorbed)),
-          tempHp: temp - absorbed,
-        });
+        const hp = hpAfter({ current, max: pc.maxHp, temp: pc.tempHp ?? 0 }, intent.delta);
+        void campaign.savePc({ ...pc, currentHp: hp.current, tempHp: hp.temp });
         return;
       }
       case 'setTemp':
@@ -123,21 +113,29 @@ export function applyTableIntent(event: TableIntentEvent): void {
   if (npc?.hp) {
     const hp = npc.hp;
     if (intent.kind === 'hp') {
-      const absorbed = intent.delta < 0 ? Math.min(hp.temp, -intent.delta) : 0;
-      void campaign.saveNpc({
-        ...npc,
-        hp: {
-          ...hp,
-          current: Math.min(hp.max, Math.max(0, hp.current + intent.delta + absorbed)),
-          temp: hp.temp - absorbed,
-        },
-      });
+      void campaign.saveNpc({ ...npc, hp: hpAfter(hp, intent.delta) });
     } else if (intent.kind === 'setTemp') {
       void campaign.saveNpc({ ...npc, hp: { ...hp, temp: intent.value } });
     } else if (intent.kind === 'temp') {
       void campaign.saveNpc({ ...npc, hp: { ...hp, temp: Math.max(0, hp.temp + intent.delta) } });
     }
   }
+}
+
+/**
+ * HP outside a fight after a player's change: damage takes temp HP first, as the tracker does in
+ * a fight, and current HP stays between 0 and the maximum.
+ */
+function hpAfter<T extends { current: number; max: number; temp: number }>(
+  hp: T,
+  delta: number,
+): T {
+  const absorbed = delta < 0 ? Math.min(hp.temp, -delta) : 0;
+  return {
+    ...hp,
+    current: Math.min(hp.max, Math.max(0, hp.current + delta + absorbed)),
+    temp: hp.temp - absorbed,
+  };
 }
 
 /** A summon outside a fight keeps its HP and AC on its token. */
@@ -155,18 +153,9 @@ function applyToSummonToken(tokenId: string, intent: TableIntentEvent['intent'])
   const hp = summon.hp;
   let next = summon;
   switch (intent.kind) {
-    case 'hp': {
-      const absorbed = intent.delta < 0 ? Math.min(hp.temp, -intent.delta) : 0;
-      next = {
-        ...summon,
-        hp: {
-          ...hp,
-          current: Math.min(hp.max, Math.max(0, hp.current + intent.delta + absorbed)),
-          temp: hp.temp - absorbed,
-        },
-      };
+    case 'hp':
+      next = { ...summon, hp: hpAfter(hp, intent.delta) };
       break;
-    }
     case 'temp':
       next = { ...summon, hp: { ...hp, temp: Math.max(0, hp.temp + intent.delta) } };
       break;

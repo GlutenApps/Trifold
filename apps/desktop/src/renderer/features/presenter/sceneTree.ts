@@ -14,6 +14,19 @@ export interface TreeRow {
 
 const isFolder = (scene: Scene) => scene.kind === 'folder';
 
+/** The icon a scene has in the scene lists, by its kind. */
+export function sceneKindIcon(scene: Scene) {
+  return scene.kind === 'folder'
+    ? 'folder'
+    : scene.kind === 'image'
+      ? 'image'
+      : scene.kind === 'map'
+        ? 'map'
+        : scene.kind === 'blankGrid'
+          ? 'grid'
+          : 'card';
+}
+
 /** Depth-first rows for rendering. Orphans (missing parent) are shown at the root. */
 export function flattenTree(scenes: readonly Scene[]): TreeRow[] {
   return tree.flattenTree(scenes, isFolder).map(({ item, depth }) => ({ scene: item, depth }));

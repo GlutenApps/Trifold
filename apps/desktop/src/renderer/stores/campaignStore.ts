@@ -188,6 +188,12 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
   /** Lets a card's or scene's writes that are still out finish, so a delete is the last word. */
   const settled = (kind: 'pc' | 'npc' | 'scene', id: string) => lanes.get(laneKey(kind, id))?.tail;
 
+  /** The open campaign's bundle, if campaign `id` is still the one open after a wait. */
+  const stillOpen = (id: string) => {
+    const current = get().current;
+    return current?.campaign.id === id ? current : null;
+  };
+
   const refreshList = async () => set({ campaigns: await window.trifold.campaigns.list() });
 
   return {
@@ -241,8 +247,8 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
 
     async refreshCharacters() {
       const fresh = await guard(() => window.trifold.campaigns.current());
-      const current = get().current;
-      if (!fresh || !current || fresh.campaign.id !== current.campaign.id) return;
+      const current = fresh && stillOpen(fresh.campaign.id);
+      if (!fresh || !current) return;
       set({ current: { ...current, pcs: fresh.pcs, npcs: fresh.npcs } });
     },
 
@@ -324,8 +330,8 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
       const byId = new Map(changed.map((n) => [n.id, n]));
       set({ current: { ...current, notes: current.notes.map((n) => byId.get(n.id) ?? n) } });
       const notes = await guard(() => window.trifold.notes.move(noteId, parentId, index));
-      const latest = get().current;
-      if (latest?.campaign.id !== current.campaign.id) return;
+      const latest = stillOpen(current.campaign.id);
+      if (!latest) return;
       set({ current: { ...latest, notes: notes ?? current.notes } });
     },
 

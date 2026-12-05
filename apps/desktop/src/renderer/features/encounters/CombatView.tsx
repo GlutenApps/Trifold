@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ulid } from 'ulid';
 import { ABILITIES } from '@trifold/schema';
 import type { Combatant, ConditionDuration, Scene, Token } from '@trifold/schema';
 import {
@@ -23,6 +22,7 @@ import { StatBlock } from '../compendium/StatBlock';
 import { logTestRoll } from '../compendium/compendiumRolls';
 import { signed } from '../compendium/formatting';
 import { DEFAULT_GRID, footprintForSize, mapSize, pixelToGrid } from '../presenter/mapMath';
+import { newToken } from '../presenter/tokenBuild';
 import { sceneInPlay, tokenCandidates } from '../presenter/tokenLinks';
 import { Icon } from '../shell/icons';
 import { useCompendiumStore } from '../../stores/compendiumStore';
@@ -254,21 +254,19 @@ function CombatantDrawer({
       c.ref.kind === 'pc'
         ? null
         : glyphFor({ name: c.name, ...(type ? { type } : {}) }, 'creature');
-    const token: Token = {
-      id: ulid(),
+    const token = newToken({
       kind: c.ref.kind === 'pc' ? 'pc' : 'creature',
       ref: c.ref,
       label: c.name,
       maskedLabel: c.maskedName,
-      x: Math.round(cell.x),
-      y: Math.round(cell.y),
+      at: { x: Math.round(cell.x), y: Math.round(cell.y) },
       footprint: footprintForSize(record?.kind === 'monster' ? record.data.size : undefined),
       role: c.role,
       hidden: c.hidden,
       nameMasked: c.ref.kind !== 'pc' && !c.revealed,
       dead: c.dead,
-      ...(glyph ? { glyph } : {}),
-    };
+      glyph,
+    });
     useSceneStore.getState().patchScene(map.id, (s) => ({ ...s, tokens: [...s.tokens, token] }));
     store.linkToken(c.id, token.id);
   };

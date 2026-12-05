@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatClock,
+  formatCountdown,
   formatDurationLabel,
   idleRun,
   parseDuration,
   pauseRun,
   remainingMs,
+  secondsLeft,
   settleRun,
   startRun,
+  timerMainAction,
   tvTimer,
 } from './timers';
 
@@ -95,5 +98,30 @@ describe('the TV', () => {
     });
     expect(tvTimer([t('a', 2, true), t('b', 0), t('c', 1, true)])?.id).toBe('c');
     expect(tvTimer([t('a', 0)])).toBeNull();
+  });
+});
+
+describe('the main button', () => {
+  it('pauses a running timer and starts any other', () => {
+    expect(timerMainAction('running')).toEqual({ label: 'Pause', pauses: true });
+    expect(timerMainAction('paused')).toEqual({ label: 'Resume', pauses: false });
+    expect(timerMainAction('done')).toEqual({ label: 'Start again', pauses: false });
+    expect(timerMainAction('idle')).toEqual({ label: 'Start', pauses: false });
+  });
+});
+
+describe('the break countdown', () => {
+  it('counts whole seconds to the end, never below zero', () => {
+    expect(secondsLeft(10_000, 4_400)).toBe(6);
+    expect(secondsLeft(10_000, 4_600)).toBe(5);
+    expect(secondsLeft(10_000, 9_800)).toBe(0);
+    expect(secondsLeft(10_000, 20_000)).toBe(0);
+  });
+
+  it('reads as minutes and seconds', () => {
+    expect(formatCountdown(545)).toBe('9:05');
+    expect(formatCountdown(59)).toBe('0:59');
+    expect(formatCountdown(0)).toBe('0:00');
+    expect(formatCountdown(3_700)).toBe('61:40');
   });
 });

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { SummonOption } from '@trifold/api';
+import { initials } from './Portrait';
 
 /**
  * Add a companion (player UI handoff; ADR 0043): the DM's summon list, searchable by name
@@ -46,14 +47,6 @@ function remember(key: string, options: SummonOptions): void {
     // Private browsing: the defaults come back next time.
   }
 }
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0] ?? '')
-    .join('')
-    .toUpperCase();
 
 export function AddCompanion({
   options,

@@ -1,5 +1,6 @@
 import { playerLabels } from '@trifold/rules';
 import type { Token } from '@trifold/schema';
+import { DEFAULT_MASK } from './tokenBuild';
 
 /**
  * What players read under each token on the TV and the phones: the label, or its mask with the
@@ -12,7 +13,7 @@ export function tokenPlayerLabels(tokens: readonly Token[]): Map<string, string>
     tokens.map((t) => ({
       id: t.id,
       name: t.label,
-      shown: t.kind === 'creature' && t.nameMasked ? (t.maskedLabel ?? 'Creature') : t.label,
+      shown: t.kind === 'creature' && t.nameMasked ? (t.maskedLabel ?? DEFAULT_MASK) : t.label,
     })),
   );
 }

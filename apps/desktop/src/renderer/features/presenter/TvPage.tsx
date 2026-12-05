@@ -13,7 +13,7 @@ import { createScene } from './createScene';
 import { MapEditor } from './MapEditor';
 import { MapPop } from './MapPop';
 import { PlayerDevicesPop } from '../players/PlayerDevices';
-import { flattenTree, showableAt } from './sceneTree';
+import { flattenTree, sceneKindIcon, showableAt } from './sceneTree';
 
 /**
  * The TV tab, the stage major under the `map` key (ADR 0008): the one screen where the DM sees
@@ -156,7 +156,7 @@ function ScenePicker({
           >
             {shown ? (
               <>
-                <Icon name={kindIcon(shown)} />
+                <Icon name={sceneKindIcon(shown)} />
                 <strong data-testid="tv-title">{shown.title}</strong>
               </>
             ) : (
@@ -193,7 +193,7 @@ function ScenePicker({
                   }
                 }}
               >
-                <Icon name={kindIcon(scene)} size={14} />
+                <Icon name={sceneKindIcon(scene)} size={14} />
                 <span className="scene-pick-name">{scene.title}</span>
                 {scene.id === liveId && onAir && !blackout && (
                   <span className="badge live">live</span>
@@ -474,16 +474,4 @@ function EmptyState({ onOpenScenes }: { onOpenScenes(): void }) {
       </div>
     </section>
   );
-}
-
-function kindIcon(scene: Scene) {
-  return scene.kind === 'folder'
-    ? 'folder'
-    : scene.kind === 'image'
-      ? 'image'
-      : scene.kind === 'map'
-        ? 'map'
-        : scene.kind === 'blankGrid'
-          ? 'grid'
-          : 'card';
 }

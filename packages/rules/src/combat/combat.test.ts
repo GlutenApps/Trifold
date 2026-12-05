@@ -4,6 +4,7 @@ import {
   applyDamage,
   applyDeathSave,
   applyHealing,
+  combatantFor,
   compareInitiative,
   concentrationDc,
   damageMultiplier,
@@ -265,5 +266,20 @@ describe('upNextIndex', () => {
     expect(upNextIndex(order(-1, ['ok', 'ok']))).toBe(-1);
     expect(upNextIndex(order(0, ['ok', 'dead']))).toBe(-1);
     expect(upNextIndex(order(0, []))).toBe(-1);
+  });
+});
+
+describe('combatantFor', () => {
+  const list = [
+    { id: 'a', ref: { kind: 'pc' as const, pcId: 'x', name: 'Mira' } },
+    { id: 'b', ref: { kind: 'npc' as const, npcId: 'x', name: 'Reeve' } },
+    { id: 'c', ref: { kind: 'custom' as const, name: 'Door' } },
+  ];
+
+  it('finds a PC or an NPC by its own id, never the other kind', () => {
+    expect(combatantFor(list, 'pc', 'x')?.id).toBe('a');
+    expect(combatantFor(list, 'npc', 'x')?.id).toBe('b');
+    expect(combatantFor(list, 'npc', 'nope')).toBeUndefined();
+    expect(combatantFor([], 'pc', 'x')).toBeUndefined();
   });
 });

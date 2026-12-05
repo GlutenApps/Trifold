@@ -1,4 +1,4 @@
-import { useTableStore } from '../../stores/tableStore';
+import { holderOf, useTableStore } from '../../stores/tableStore';
 import { Check } from '../compendium/editorParts';
 import { GiveTo } from './GiveTo';
 
@@ -22,9 +22,7 @@ export function PlayerAccess({
 }) {
   const status = useTableStore((s) => s.status);
   const release = useTableStore((s) => s.release);
-  const holder = id
-    ? status?.devices.find((d) => d.claims.some((c) => c.kind === kind && c.id === id))
-    : undefined;
+  const holder = id ? holderOf(status, kind, id) : undefined;
   return (
     <div className="span-all player-access">
       <div className="row">

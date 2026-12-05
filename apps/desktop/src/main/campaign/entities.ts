@@ -4,7 +4,9 @@ import {
   clampCounterValue,
   liftChildren,
   moveCounter,
+  moveOrdered,
   nextCounterOrder,
+  nextListOrder,
   placeItem,
   QUICK_NOTES_TITLE,
   quickNotesFolder,
@@ -218,7 +220,7 @@ export class CampaignEntities {
 
   /** Saves a timer definition; a new one (no id) goes last. */
   async saveTimer(input: CampaignTimer): Promise<CampaignTimer> {
-    const order = input.id ? input.order : nextCounterOrder(await this.repo.timers());
+    const order = input.id ? input.order : nextListOrder(await this.repo.timers());
     const timer = CampaignTimer.parse({
       ...input,
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
@@ -236,7 +238,7 @@ export class CampaignEntities {
   /** Puts a timer at `index` and renumbers the list; resolves to the list in order. */
   async moveTimer(id: string, index: number): Promise<CampaignTimer[]> {
     const timers = await this.repo.timers();
-    const changed = moveCounter(timers, id, index).map((t) => ({ ...t, updatedAt: nowIso() }));
+    const changed = moveOrdered(timers, id, index).map((t) => ({ ...t, updatedAt: nowIso() }));
     if (!changed.length) return timers;
     await this.repo.writeEntities('timers', changed);
     return this.repo.timers();

@@ -1,4 +1,4 @@
-import { sortCounters } from './counters';
+import { sortByOrder } from './listOrder';
 
 /**
  * Real-world countdowns (ADR 0021). A run is kept as timestamps, never as ticks: a running timer
@@ -109,6 +109,38 @@ export function formatDurationLabel(sec: number): string {
   return parts.join(' ') || '0s';
 }
 
+// ---------- the main button ----------
+
+/**
+ * A timer's one main button for its run: what it says, and whether pressing it pauses the timer
+ * (it starts it otherwise).
+ */
+export function timerMainAction(status: TimerStatus): {
+  label: 'Pause' | 'Resume' | 'Start again' | 'Start';
+  pauses: boolean;
+} {
+  return status === 'running'
+    ? { label: 'Pause', pauses: true }
+    : status === 'paused'
+      ? { label: 'Resume', pauses: false }
+      : status === 'done'
+        ? { label: 'Start again', pauses: false }
+        : { label: 'Start', pauses: false };
+}
+
+// ---------- the break countdown ----------
+
+/** Whole seconds left until `endsAt` (an epoch ms), never below zero. */
+export function secondsLeft(endsAt: number, now: number): number {
+  return Math.max(0, Math.round((endsAt - now) / 1000));
+}
+
+/** "9:05" for 545 seconds. */
+export function formatCountdown(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  return `${m}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 // ---------- the TV ----------
 
 export interface TimerLike {
@@ -120,5 +152,5 @@ export interface TimerLike {
 
 /** The timer the TV shows: the first marked for it, in list order, or null. */
 export function tvTimer<T extends TimerLike>(timers: readonly T[]): T | null {
-  return sortCounters(timers.filter((t) => t.showOnTv))[0] ?? null;
+  return sortByOrder(timers.filter((t) => t.showOnTv))[0] ?? null;
 }

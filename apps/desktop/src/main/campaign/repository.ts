@@ -2,7 +2,7 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { ulid } from 'ulid';
 import type { ZodType } from 'zod';
 import type { CampaignBundle, CampaignSummary } from '@trifold/api';
-import { carriedOut, normalizeKey, sortCounters } from '@trifold/rules';
+import { carriedOut, normalizeKey, sortByOrder, sortCounters } from '@trifold/rules';
 import {
   Adventure,
   CAMPAIGN_SCHEMA_VERSION,
@@ -279,7 +279,7 @@ export class CampaignRepository {
     const counters = sortCounters(
       await this.readAll(this.dir(slug, 'counters'), CampaignCounter, 'counter'),
     );
-    const timers = sortCounters(
+    const timers = sortByOrder(
       await this.readAll(this.dir(slug, 'timers'), CampaignTimer, 'timer'),
     );
     const pinnedRolls = await this.readPinnedRolls(slug);
@@ -317,7 +317,7 @@ export class CampaignRepository {
   /** The open campaign's timers in list order (ADR 0021). */
   async timers(): Promise<CampaignTimer[]> {
     const slug = this.requireSlug();
-    return sortCounters(await this.readAll(this.dir(slug, 'timers'), CampaignTimer, 'timer'));
+    return sortByOrder(await this.readAll(this.dir(slug, 'timers'), CampaignTimer, 'timer'));
   }
 
   /** A campaign's pinned rolls, in the order they were pinned. */
