@@ -1,8 +1,17 @@
-import type { Combatant, Encounter, Scene } from '@trifold/schema';
+import type {
+  Combatant,
+  CombatantTemplate,
+  CombatState,
+  Encounter,
+  EntityRef,
+  Scene,
+  Token,
+} from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { flushPendingSaves } from '../../stores/pendingSaves';
-import { builderDraftFor } from './builderDraft';
+import { plural } from '../../format';
+import { editEncounterRows } from './builderDraft';
 import {
   refersTo,
   replaceInCombatants,
@@ -44,38 +53,63 @@ export function planReplace(
   to: RecordTarget,
   live?: { encounterId: string; combatants: readonly Combatant[] } | null,
 ): ReplacePlan {
+  return planUses(
+    bundle,
+    (ref) => refersTo(ref, from),
+    {
+      rows: (templates) => replaceInTemplates(templates, from, to),
+      fight: (state) => ({ ...state, combatants: replaceInCombatants(state.combatants, from, to) }),
+      tokens: (tokens) => replaceInTokens(tokens, from, to),
+    },
+    live,
+  );
+}
+
+/** What a plan does to each thing that uses the record: an encounter's rows, its fight, a map's tokens. */
+export interface UseEdits {
+  rows(templates: CombatantTemplate[]): CombatantTemplate[];
+  fight(state: CombatState): CombatState;
+  tokens(tokens: Token[]): Token[];
+}
+
+/**
+ * Counts what `test` matches in the encounters, fights and maps, and edits the ones that use it.
+ * Replace references and deleting an NPC both plan through this.
+ */
+export function planUses(
+  bundle: { encounters: readonly Encounter[]; scenes: readonly Scene[] },
+  test: (ref: EntityRef) => boolean,
+  edit: UseEdits,
+  live?: { encounterId: string; combatants: readonly Combatant[] } | null,
+): ReplacePlan {
   const encounters: Encounter[] = [];
   let rows = 0;
   let rowEncounters = 0;
   let fights = 0;
   for (const e of bundle.encounters) {
-    const used = e.combatants.filter((t) => refersTo(t.ref, from)).length;
+    const used = e.combatants.filter((t) => test(t.ref)).length;
     const fighters = live?.encounterId === e.id ? live.combatants : (e.state?.combatants ?? []);
-    const inFight = fighters.some((c) => refersTo(c.ref, from));
+    const inFight = fighters.some((c) => test(c.ref));
     if (!used && !inFight) continue;
     rows += used;
     if (used) rowEncounters += 1;
     if (inFight) fights += 1;
     encounters.push({
       ...e,
-      combatants: replaceInTemplates(e.combatants, from, to),
-      ...(e.state
-        ? { state: { ...e.state, combatants: replaceInCombatants(e.state.combatants, from, to) } }
-        : {}),
+      combatants: edit.rows(e.combatants),
+      ...(e.state ? { state: edit.fight(e.state) } : {}),
     });
   }
   const scenes: Scene[] = [];
   let tokens = 0;
   for (const s of bundle.scenes) {
-    const used = s.tokens.filter((t) => t.kind !== 'marker' && refersTo(t.ref, from)).length;
+    const used = s.tokens.filter((t) => t.kind !== 'marker' && test(t.ref)).length;
     if (!used) continue;
     tokens += used;
-    scenes.push({ ...s, tokens: replaceInTokens(s.tokens, from, to) });
+    scenes.push({ ...s, tokens: edit.tokens(s.tokens) });
   }
   return { encounters, rowEncounters, rows, fights, scenes, tokens };
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "3 encounters (5 rows), 1 fight and 4 tokens", or '' when nothing uses the record. */
 export function describePlan(plan: ReplacePlan): string {
@@ -122,16 +156,11 @@ export async function replaceInCampaign(
   const combat = useCombatStore.getState();
   const campaign = useCampaignStore.getState();
   for (const encounter of plan.encounters) {
-    if (combat.encounterId === encounter.id && combat.state) {
-      combat.replaceRecord(from, to);
-      continue;
-    }
-    const builder = builderDraftFor(encounter.id);
-    if (builder) {
-      builder.editTemplates((templates) => replaceInTemplates(templates, from, to));
-      continue;
-    }
-    await campaign.saveEncounter(encounter);
+    await editEncounterRows(encounter.id, combat, {
+      fight: () => combat.replaceRecord(from, to),
+      rows: (templates) => replaceInTemplates(templates, from, to),
+      saved: () => campaign.saveEncounter(encounter),
+    });
   }
   for (const scene of plan.scenes) await useCampaignStore.getState().saveScene(scene);
   return plan;
@@ -154,15 +183,14 @@ export async function replaceInEncounter(
     encounter.combatants.filter((t) => refersTo(t.ref, from)).flatMap(templateTokenIds),
   );
   const combat = useCombatStore.getState();
-  const builder = builderDraftFor(encounterId);
-  if (combat.encounterId === encounterId && combat.state) {
-    combat.replaceRecord(from, to);
-  } else if (builder) {
-    builder.editTemplates((templates) => replaceInTemplates(templates, from, to));
-  } else {
-    const plan = planReplace({ encounters: [encounter], scenes: [] }, from, to);
-    for (const e of plan.encounters) await campaign.saveEncounter(e);
-  }
+  await editEncounterRows(encounterId, combat, {
+    fight: () => combat.replaceRecord(from, to),
+    rows: (templates) => replaceInTemplates(templates, from, to),
+    saved: async () => {
+      const plan = planReplace({ encounters: [encounter], scenes: [] }, from, to);
+      for (const e of plan.encounters) await campaign.saveEncounter(e);
+    },
+  });
   if (tokenIds.size === 0) return;
   for (const scene of useCampaignStore.getState().current?.scenes ?? []) {
     if (!scene.tokens.some((t) => tokenIds.has(t.id) && refersTo(t.ref, from))) continue;

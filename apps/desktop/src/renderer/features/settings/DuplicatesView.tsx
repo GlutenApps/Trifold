@@ -4,6 +4,7 @@ import { duplicateGroupKey } from '@trifold/rules';
 import { errorMessage, type RecordKind } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
 import { useCompendiumStore } from '../../stores/compendiumStore';
+import { editionLabel } from '../../format';
 
 /**
  * Duplicates (ADR 0063): every record that is in more than one place, the copy shown for it and
@@ -39,7 +40,7 @@ export function copyLabel(copy: DuplicateCopy): string {
   const where = copy.homebrew ? 'Homebrew' : copy.srd ? 'SRD' : copy.book || copy.sourceName;
   const extra =
     !copy.srd && copy.book && copy.book !== copy.sourceName ? ` (${copy.sourceName})` : '';
-  const edition = copy.edition === '2014' ? 'legacy' : copy.edition;
+  const edition = editionLabel(copy.edition);
   return `${where}${extra} · ${edition}${copy.starred ? ' · starred' : ''}`;
 }
 

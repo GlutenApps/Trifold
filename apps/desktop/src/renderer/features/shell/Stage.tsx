@@ -30,9 +30,11 @@ import { useSceneStore } from '../../stores/sceneStore';
 import { Icon, type IconName } from './icons';
 import { MAJOR_ICON, MajorBody } from './majors';
 import { PanelBoundary } from './PanelBoundary';
+import { startResizeDrag } from './resizeDrag';
+import { useOutsideMouseDown } from './useDismiss';
 import { WebTabIconPicker, WebTabPage } from './WebTabPage';
 import { hk } from '../../platform';
-import { useTableStore } from '../../stores/tableStore';
+import { usePlayersWaiting } from '../../stores/tableStore';
 
 /**
  * The stage (ADR 0004): one or two tab groups of majors and web tabs, each with its own tab
@@ -94,18 +96,7 @@ export function Stage() {
   const dragDivider = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
-    e.preventDefault();
-    const target = e.currentTarget;
-    target.setPointerCapture(e.pointerId);
-    document.body.classList.add('resizing');
-    const move = (ev: PointerEvent) => setSplit((ev.clientX - rect.left) / Math.max(1, rect.width));
-    const up = () => {
-      target.removeEventListener('pointermove', move);
-      target.removeEventListener('pointerup', up);
-      document.body.classList.remove('resizing');
-    };
-    target.addEventListener('pointermove', move);
-    target.addEventListener('pointerup', up);
+    startResizeDrag(e, (ev) => setSplit((ev.clientX - rect.left) / Math.max(1, rect.width)));
   };
 
   /** Where a dragged tab would land: a strip position, or the split zone of a lone group. */
@@ -299,9 +290,7 @@ function TabStrip({
   const playerOpen = useAppStore((s) => s.playerOpen);
   // Players waiting for the DM's approval (ADR 0043; PLAYER-CONNECTOR.md, "What the DM controls"):
   // a dot, never a toast.
-  const playersWaiting = useTableStore(
-    (s) => (s.status?.approvals.length ?? 0) + (s.status?.sheetOffers?.length ?? 0),
-  );
+  const playersWaiting = usePlayersWaiting();
   const stripRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [menu, setMenu] = useState<'add' | 'addweb' | 'more' | null>(null);
@@ -322,14 +311,7 @@ function TabStrip({
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (!menu) return;
-    const onDown = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenu(null);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [menu]);
+  useOutsideMouseDown(menuRef, !!menu, () => setMenu(null));
 
   const isLive = (kind: StageKey) =>
     (kind === 'encounters' && combatLive) ||

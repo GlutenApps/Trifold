@@ -6,7 +6,7 @@ import { isOwnRecord } from '../compendium/homebrew';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { flushPendingSaves } from '../../stores/pendingSaves';
-import { builderDraftFor } from './builderDraft';
+import { builderDraftFor, editEncounterRows } from './builderDraft';
 import { replaceInCampaign, replaceInEncounter } from './replaceReferences';
 import {
   retargetCombatants,
@@ -84,24 +84,29 @@ export async function applySavedRecord(
   if (!encounter || !row) return;
 
   const combat = useCombatStore.getState();
-  if (combat.encounterId === encounterId && combat.state) {
-    combat.retargetToRecord(templateId, target);
-  } else if (builder) {
-    builder.editTemplates((templates) => retargetToRecord(templates, templateId, target));
-  } else {
-    await campaign.saveEncounter({
-      ...encounter,
-      combatants: retargetToRecord(encounter.combatants, templateId, target),
-      ...(encounter.state
-        ? {
-            state: {
-              ...encounter.state,
-              combatants: retargetCombatants(encounter.state.combatants, templateId, target),
-            },
-          }
-        : {}),
-    });
-  }
+  await editEncounterRows(
+    encounterId,
+    combat,
+    {
+      fight: () => combat.retargetToRecord(templateId, target),
+      rows: (templates) => retargetToRecord(templates, templateId, target),
+      saved: () =>
+        campaign.saveEncounter({
+          ...encounter,
+          combatants: retargetToRecord(encounter.combatants, templateId, target),
+          ...(encounter.state
+            ? {
+                state: {
+                  ...encounter.state,
+                  combatants: retargetCombatants(encounter.state.combatants, templateId, target),
+                },
+              }
+            : {}),
+        }),
+    },
+    // The builder as it was before the flush.
+    builder,
+  );
   await retargetTokens(new Set(templateTokenIds(row)), target);
 }
 

@@ -12,6 +12,23 @@ export const SIZE_NAMES: Record<string, string> = {
   G: 'Gargantuan',
 };
 
+/** Spell schools by their one or two letter code. */
+export const SCHOOL_NAMES: Record<string, string> = {
+  A: 'Abjuration',
+  C: 'Conjuration',
+  D: 'Divination',
+  EN: 'Enchantment',
+  EV: 'Evocation',
+  I: 'Illusion',
+  N: 'Necromancy',
+  T: 'Transmutation',
+};
+
+/** "Cantrip" for level 0, else "Level 3". */
+export function spellLevelLabel(level: number): string {
+  return level === 0 ? 'Cantrip' : `Level ${level}`;
+}
+
 export function signed(n: number): string {
   return n >= 0 ? `+${n}` : `${n}`;
 }

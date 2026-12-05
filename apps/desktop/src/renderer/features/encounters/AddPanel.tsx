@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CompendiumRow } from '@trifold/api';
 import { clampQuantity, MAX_QUANTITY, type NPC, type PCCard } from '@trifold/schema';
 import { Icon } from '../shell/icons';
+import { editionLabel } from '../../format';
 
 /**
  * The one way to add fighters, in the builder and in a running fight: the creature search first,
@@ -98,7 +99,7 @@ export function AddPanel({
               <span className="list-meta">
                 {r.cr !== null && <span>CR {r.cr}</span>}
                 {r.type && <span>{r.type}</span>}
-                <span className="badge">{r.edition === '2014' ? 'legacy' : r.edition}</span>
+                <span className="badge">{editionLabel(r.edition)}</span>
                 <span className="badge source">{r.sourceName}</span>
               </span>
             </button>

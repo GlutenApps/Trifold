@@ -261,6 +261,81 @@ export function moved<T>(list: readonly T[], i: number, step: -1 | 1): T[] {
  * place of the editor's own, and, once Save was pressed, the Save step in place of the buttons.
  * The record editors themselves never know.
  */
+/**
+ * The rows of a list of named entries with text (a creature's traits and actions, a species'
+ * traits, class features) and the button that adds one. `field` starts the two inputs'
+ * accessible names; `noun` names an entry with no name yet and the add button.
+ */
+export function NamedTextRows<T extends { name: string; text: string }>({
+  items,
+  blank,
+  onChange,
+  field,
+  noun,
+  namePlaceholder = 'Name',
+  textPlaceholder,
+  rename,
+  extra,
+}: {
+  items: T[];
+  blank(): T;
+  onChange(items: T[]): void;
+  field: string;
+  noun: string;
+  namePlaceholder?: string;
+  textPlaceholder?: string;
+  /** What a typed name writes, when it is more than the name itself. */
+  rename?(name: string): Partial<T>;
+  /** Controls beside the name, e.g. a class feature's Optional box. */
+  extra?(item: T, update: (patch: Partial<T>) => void): ReactNode;
+}) {
+  const update = (i: number, patch: Partial<T>) =>
+    onChange(items.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+  const nameOf = (t: T, i: number) => t.name.trim() || `${noun} ${i + 1}`;
+  return (
+    <>
+      {items.map((t, i) => (
+        <div key={i} className="feature-edit">
+          <div className="row">
+            <input
+              type="text"
+              className="grow"
+              aria-label={`${field} name`}
+              placeholder={namePlaceholder}
+              value={t.name}
+              onChange={(e) =>
+                update(
+                  i,
+                  rename ? rename(e.target.value) : ({ name: e.target.value } as Partial<T>),
+                )
+              }
+            />
+            {extra?.(t, (patch) => update(i, patch))}
+            <RowActions
+              name={nameOf(t, i)}
+              index={i}
+              count={items.length}
+              onMove={(step) => onChange(moved(items, i, step))}
+              onRemove={() => onChange(items.filter((_, j) => j !== i))}
+            />
+          </div>
+          <textarea
+            aria-label={`${field} text`}
+            rows={3}
+            placeholder={textPlaceholder}
+            value={t.text}
+            onChange={(e) => update(i, { text: e.target.value } as Partial<T>)}
+          />
+        </div>
+      ))}
+      <button type="button" className="btn" onClick={() => onChange([...items, blank()])}>
+        <Icon name="plus" />
+        Add {noun.toLowerCase()}
+      </button>
+    </>
+  );
+}
+
 export const EditorHeadContext = createContext<{ title?: string; step?: ReactNode }>({});
 
 /** The pinned header of every editor: its title, Cancel and Save, or the Save step. */

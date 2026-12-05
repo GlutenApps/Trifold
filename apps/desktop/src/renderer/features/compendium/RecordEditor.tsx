@@ -20,6 +20,7 @@ import {
   EditorHead,
   ListField,
   moved,
+  NamedTextRows,
   NumberField,
   RowActions,
   Section,
@@ -27,7 +28,7 @@ import {
   TextBlock,
   TextField,
 } from './editorParts';
-import { ITEM_TYPE_NAMES } from './formatting';
+import { ITEM_TYPE_NAMES, SCHOOL_NAMES, spellLevelLabel } from './formatting';
 import { KIND_NAMES } from './homebrew';
 import { MonsterEditor } from './MonsterEditor';
 
@@ -51,21 +52,11 @@ interface EditorProps<R extends CompendiumRecord> {
 /** An empty field means "not set" for the schema's optional strings. */
 const opt = (v: string): string | undefined => (v.trim() ? v : undefined);
 
-const SCHOOLS: Array<readonly [string, string]> = [
-  ['', '—'],
-  ['A', 'Abjuration'],
-  ['C', 'Conjuration'],
-  ['D', 'Divination'],
-  ['EN', 'Enchantment'],
-  ['EV', 'Evocation'],
-  ['I', 'Illusion'],
-  ['N', 'Necromancy'],
-  ['T', 'Transmutation'],
-];
+const SCHOOLS: Array<readonly [string, string]> = [['', '—'], ...Object.entries(SCHOOL_NAMES)];
 const RARITIES = ['Common', 'Uncommon', 'Rare', 'Very rare', 'Legendary', 'Artifact'];
 const LEVELS: Array<readonly [string, string]> = Array.from({ length: 10 }, (_, i) => [
   String(i),
-  i === 0 ? 'Cantrip' : `Level ${i}`,
+  spellLevelLabel(i),
 ]);
 
 /** A known option list with the record's own value kept when it is not one of them. */
@@ -127,43 +118,16 @@ function NamedTextList<T extends { name: string; text: string }>({
   /** Controls beside the name, e.g. a class feature's Optional box. */
   extra?(item: T, update: (patch: Partial<T>) => void): ReactNode;
 }) {
-  const update = (i: number, patch: Partial<T>) =>
-    onChange(items.map((t, j) => (j === i ? { ...t, ...patch } : t)));
-  const nameOf = (t: T, i: number) => t.name.trim() || `${singular} ${i + 1}`;
   return (
     <div className="named-list" aria-label={label} role="group">
-      {items.map((t, i) => (
-        <div key={i} className="feature-edit">
-          <div className="row">
-            <input
-              type="text"
-              className="grow"
-              aria-label={`${singular} name`}
-              placeholder="Name"
-              value={t.name}
-              onChange={(e) => update(i, { name: e.target.value } as Partial<T>)}
-            />
-            {extra?.(t, (patch) => update(i, patch))}
-            <RowActions
-              name={nameOf(t, i)}
-              index={i}
-              count={items.length}
-              onMove={(step) => onChange(moved(items, i, step))}
-              onRemove={() => onChange(items.filter((_, j) => j !== i))}
-            />
-          </div>
-          <textarea
-            aria-label={`${singular} text`}
-            rows={3}
-            value={t.text}
-            onChange={(e) => update(i, { text: e.target.value } as Partial<T>)}
-          />
-        </div>
-      ))}
-      <button type="button" className="btn" onClick={() => onChange([...items, blank()])}>
-        <Icon name="plus" />
-        Add {singular.toLowerCase()}
-      </button>
+      <NamedTextRows
+        items={items}
+        blank={blank}
+        onChange={onChange}
+        field={singular}
+        noun={singular}
+        extra={extra}
+      />
     </div>
   );
 }

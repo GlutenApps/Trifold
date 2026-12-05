@@ -3,6 +3,7 @@ import type { CompendiumRow } from '@trifold/api';
 import { ABILITIES, CAMPAIGN_SCHEMA_VERSION, PC_SCHEMA_VERSION } from '@trifold/schema';
 import type { MonsterRecord, NPC, PCCard, RecordRef } from '@trifold/schema';
 import { MonsterFields } from '../compendium/MonsterEditor';
+import { recordRefOfRow } from '../encounters/templates';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import {
   Check,
@@ -482,12 +483,7 @@ function StatBlockPicker({
                 title="Use this stat block"
                 onClick={() => {
                   setQuery('');
-                  onChange({
-                    recordId: row.id,
-                    sourceId: row.sourceId,
-                    key: row.key,
-                    edition: row.edition as RecordRef['edition'],
-                  });
+                  onChange(recordRefOfRow(row));
                 }}
               >
                 <Icon name="plus" />
@@ -735,6 +731,58 @@ export function useOtherCampaignRows(
 }
 
 /**
+ * The other campaigns' PCs or NPCs that match the search (by name or campaign name), each with
+ * a copy button; says so while loading, when there are none (`none` names them) and when none match.
+ */
+export function OtherCampaignList({
+  rows,
+  query,
+  none,
+  onCopy,
+}: {
+  rows: CopyRow[] | null;
+  query: string;
+  none: string;
+  onCopy(campaignId: string, id: string): void;
+}) {
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (rows ?? []).filter(
+      (r) => !q || r.name.toLowerCase().includes(q) || r.campaignName.toLowerCase().includes(q),
+    );
+  }, [rows, query]);
+  return rows === null ? (
+    <p className="muted">Loading…</p>
+  ) : rows.length === 0 ? (
+    <p className="muted">No other campaign has {none} yet.</p>
+  ) : shown.length === 0 ? (
+    <p className="muted">Nothing matches.</p>
+  ) : (
+    <ul className="picker-list">
+      {shown.map((r) => (
+        <li key={`${r.campaignId}/${r.id}`} data-testid="copy-row">
+          <span>
+            <strong>{r.name}</strong>{' '}
+            <span className="muted small">
+              {[r.detail, r.campaignName].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="chrome-btn xs"
+            aria-label={`Copy ${r.name} from ${r.campaignName}`}
+            title="Copy into this campaign"
+            onClick={() => onCopy(r.campaignId, r.id)}
+          >
+            <Icon name="plus" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * Lists the PCs or NPCs of every other campaign in the Library, to copy one into this campaign.
  * The copy is made in main (a new id, its portrait copied) and is independent afterwards.
  */
@@ -753,13 +801,6 @@ export function CopyFromCampaign({
   const [query, setQuery] = useState('');
   const what = kind === 'pc' ? 'PC' : 'NPC';
   const back = kind === 'pc' ? 'Back to party' : 'Back to NPCs';
-
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (rows ?? []).filter(
-      (r) => !q || r.name.toLowerCase().includes(q) || r.campaignName.toLowerCase().includes(q),
-    );
-  }, [rows, query]);
 
   return (
     <div className="copy-from-campaign" aria-label={`Copy a ${what} from another campaign`}>
@@ -786,35 +827,12 @@ export function CopyFromCampaign({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      {rows === null ? (
-        <p className="muted">Loading…</p>
-      ) : rows.length === 0 ? (
-        <p className="muted">No other campaign has {kind === 'pc' ? 'PC cards' : 'NPCs'} yet.</p>
-      ) : shown.length === 0 ? (
-        <p className="muted">Nothing matches.</p>
-      ) : (
-        <ul className="picker-list">
-          {shown.map((r) => (
-            <li key={`${r.campaignId}/${r.id}`} data-testid="copy-row">
-              <span>
-                <strong>{r.name}</strong>{' '}
-                <span className="muted small">
-                  {[r.detail, r.campaignName].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-              <button
-                type="button"
-                className="chrome-btn xs"
-                aria-label={`Copy ${r.name} from ${r.campaignName}`}
-                title="Copy into this campaign"
-                onClick={() => onCopy(r.campaignId, r.id)}
-              >
-                <Icon name="plus" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <OtherCampaignList
+        rows={rows}
+        query={query}
+        none={kind === 'pc' ? 'PC cards' : 'NPCs'}
+        onCopy={onCopy}
+      />
     </div>
   );
 }

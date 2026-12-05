@@ -4,6 +4,7 @@ import { landOn } from '../../navigate';
 import { useShellStore } from '../../stores/shellStore';
 import { useUpdateStore } from '../../stores/updateStore';
 import { Icon } from '../shell/icons';
+import { formatWhen } from '../../format';
 import { SettingRow, SettingsSection } from './SettingsLayout';
 
 /**
@@ -27,9 +28,6 @@ export function useUpdateEvents(): void {
     return window.trifold.on('updateStatus', (status) => useUpdateStore.getState().receive(status));
   }, []);
 }
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** What the check sends and what happens next, for Settings and the one-time question. */
 function whatItDoes(mode: UpdateStatus['mode']): string {
@@ -55,7 +53,8 @@ function statusText(status: UpdateStatus): string {
     }
   }
   if (available) return `Trifold ${available.version} is out.`;
-  if (status.lastCheckAt) return `It is the newest version (checked ${when(status.lastCheckAt)}).`;
+  if (status.lastCheckAt)
+    return `It is the newest version (checked ${formatWhen(status.lastCheckAt)}).`;
   return 'Not checked yet.';
 }
 

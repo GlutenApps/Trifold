@@ -6,8 +6,10 @@ import { presetsFor, useShellStore } from '../../stores/shellStore';
 import { closeCampaign, openJoined, switchCampaign } from './campaignFlow';
 import { GlobalSearch } from './GlobalSearch';
 import { Icon } from './icons';
+import { useOutsideMouseDown } from './useDismiss';
 import { BrandMark, BrandWordmark } from './Brand';
 import { hk } from '../../platform';
+import { campaignLabel } from '../../format';
 import { UpdateTopBarButton } from '../settings/Updates';
 
 /** The mark's height in the bar, the same with or without the name beside it. */
@@ -48,27 +50,21 @@ export function TopBar() {
   // The current layout is read through currentPresetIndex; subscribing re-renders on a change.
   void layout;
 
+  useOutsideMouseDown(menuRef, menuOpen, () => setMenuOpen(false));
   useEffect(() => {
     if (!menuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMenuOpen(false);
     };
-    document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
   const presets = presetsFor(role, gmPresets, playerPresets);
   const preset = currentIndex >= 0 ? presets[currentIndex] : null;
   const playing = space === 'console' && !!joined;
   const inConsole = space === 'console' && (!!current || playing);
-  const joinedName = joined ? joined.campaignName || 'Unnamed campaign' : '';
+  const joinedName = joined ? campaignLabel(joined.campaignName) : '';
   const campaignName = joined ? joinedName : (current?.campaign.name ?? '');
   // Headings only when the Library has both kinds; otherwise the list speaks for itself.
   const grouped = campaigns.length > 0 && joinedList.length > 0;
@@ -162,7 +158,7 @@ export function TopBar() {
                     )}
                     {playingList.shown.map((j) => {
                       const isCurrent = playing && j.campaignId === joined?.campaignId;
-                      const name = j.campaignName || 'Unnamed campaign';
+                      const name = campaignLabel(j.campaignName);
                       return (
                         <button
                           key={j.campaignId}

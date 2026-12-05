@@ -25,7 +25,7 @@ import { DifficultyBar } from './DifficultyBar';
 import { retargetScaled, scaleRows } from './quickScale';
 import { CreatureEditor } from '../compendium/CreatureEditor';
 import { editRow, retargetTokens, useCreatureEditStore } from './creatureEdits';
-import { retargetToNpc, templateTokenIds } from './templates';
+import { recordRefOfRow, retargetToNpc, searchRowCache, templateTokenIds } from './templates';
 import { npcRowCache } from '../campaign/npcStatBlock';
 import { isHorde, withParty } from './build';
 import { crToNumber, HORDE_NOTE_FROM_CR, hordeCr, hordeXp } from '@trifold/rules';
@@ -318,30 +318,12 @@ function Builder({
 
   const addCreature = async (row: CompendiumRow) => {
     const record = await window.trifold.compendium.get(row.id);
-    const cache =
-      record?.kind === 'monster'
-        ? {
-            xp: record.data.xp,
-            cr: record.data.cr,
-            type: record.data.type,
-            hp: record.data.hp?.average ?? 0,
-            ac: record.data.ac?.value ?? 10,
-          }
-        : { xp: 0, cr: row.cr ?? '', type: row.type ?? '', hp: 0, ac: 10 };
+    const cache = searchRowCache(row, record);
     onEdit((templates) => [
       ...templates,
       {
         id: ulid(),
-        ref: {
-          kind: 'record',
-          ref: {
-            recordId: row.id,
-            sourceId: row.sourceId,
-            key: row.key,
-            edition: row.edition as 'unknown',
-          },
-          name: row.displayName,
-        },
+        ref: { kind: 'record', ref: recordRefOfRow(row), name: row.displayName },
         quantity: 1,
         role: 'enemy',
         hidden: false,

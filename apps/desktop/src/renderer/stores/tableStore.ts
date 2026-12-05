@@ -56,6 +56,13 @@ interface TableState {
   receive(status: TableStatus): void;
 }
 
+/** How many players wait for the DM: joins to approve and sheets offered (ADR 0043). */
+export function usePlayersWaiting(): number {
+  return useTableStore(
+    (s) => (s.status?.approvals.length ?? 0) + (s.status?.sheetOffers?.length ?? 0),
+  );
+}
+
 export const useTableStore = create<TableState>((set) => {
   const run = async (task: () => Promise<TableStatus>) => {
     try {

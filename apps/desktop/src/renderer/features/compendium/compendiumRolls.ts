@@ -8,6 +8,7 @@ import {
 import type { Attack, Feature, MonsterRecord } from '@trifold/schema';
 import { facesText, useRollLogStore, type RollLogEntry } from '../../stores/rollLogStore';
 import type { D20Test, StatBlockActions } from './StatBlock';
+import { signed } from './formatting';
 
 /**
  * Rolls made from a stat block read outside a fight (DESIGN.md §6.1): they land in the shared
@@ -31,7 +32,7 @@ export function logTestRoll(
   where?: Where,
 ): RollLogEntry {
   const r = rollD20(test.modifier, mode);
-  const modifier = r.modifier ? ` ${r.modifier >= 0 ? '+' : ''}${r.modifier}` : '';
+  const modifier = r.modifier ? ` ${signed(r.modifier)}` : '';
   const modeNote = mode !== 'normal' ? ` (${mode})` : '';
   return log(
     {
@@ -61,7 +62,7 @@ export function logAttackRoll(
   const hit = result.toHit;
   const parts: string[] = [];
   if (attack.toHit !== undefined) {
-    const modifier = hit.modifier ? ` ${hit.modifier >= 0 ? '+' : ''}${hit.modifier}` : '';
+    const modifier = hit.modifier ? ` ${signed(hit.modifier)}` : '';
     const outcome = result.crit ? ' CRIT' : result.fumble ? ' natural 1' : '';
     parts.push(`to hit ${hit.total} (d20 ${hit.faces.join('/')}${modifier})${outcome}`);
   }

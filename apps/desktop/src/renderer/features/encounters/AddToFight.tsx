@@ -1,16 +1,19 @@
 import { ulid } from 'ulid';
 import type { CompendiumRow } from '@trifold/api';
-import type { CombatantTemplate, NPC } from '@trifold/schema';
+import type { Combatant, CombatantTemplate, NPC, PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { Icon } from '../shell/icons';
 import { AddPanel } from './AddPanel';
+import { recordRefOfRow, searchRowCache } from './templates';
 
 /**
  * The tracker's add panel (DESIGN.md §6.4): the same AddPanel the builder uses, wired to the
  * combat store's `addToFight` so a newcomer joins the running fight and its encounter.
  */
 const NO_NPCS: NPC[] = [];
+const NO_PCS: PCCard[] = [];
+const NO_COMBATANTS: Combatant[] = [];
 
 /**
  * Adds fighters to the running fight without leaving it: the party members and named NPCs
@@ -18,9 +21,9 @@ const NO_NPCS: NPC[] = [];
  * joins in initiative order and is kept on the encounter.
  */
 export function AddToFight({ onClose }: { onClose(): void }) {
-  const pcs = useCampaignStore((s) => s.current?.pcs ?? []);
+  const pcs = useCampaignStore((s) => s.current?.pcs ?? NO_PCS);
   const npcs = useCampaignStore((s) => s.current?.npcs ?? NO_NPCS);
-  const combatants = useCombatStore((s) => s.state?.combatants ?? []);
+  const combatants = useCombatStore((s) => s.state?.combatants ?? NO_COMBATANTS);
   const addToFight = useCombatStore((s) => s.addToFight);
 
   const fightingPcs = new Set(combatants.flatMap((c) => (c.ref.kind === 'pc' ? [c.ref.pcId] : [])));
@@ -32,28 +35,10 @@ export function AddToFight({ onClose }: { onClose(): void }) {
 
   const addCreature = async (row: CompendiumRow, quantity: number) => {
     const record = await window.trifold.compendium.get(row.id).catch(() => null);
-    const cache =
-      record?.kind === 'monster'
-        ? {
-            xp: record.data.xp,
-            cr: record.data.cr,
-            type: record.data.type,
-            hp: record.data.hp?.average ?? 0,
-            ac: record.data.ac?.value ?? 10,
-          }
-        : { xp: 0, cr: row.cr ?? '', type: row.type ?? '', hp: 0, ac: 10 };
+    const cache = searchRowCache(row, record);
     const template: CombatantTemplate = {
       id: ulid(),
-      ref: {
-        kind: 'record',
-        ref: {
-          recordId: row.id,
-          sourceId: row.sourceId,
-          key: row.key,
-          edition: row.edition as 'unknown',
-        },
-        name: row.displayName,
-      },
+      ref: { kind: 'record', ref: recordRefOfRow(row), name: row.displayName },
       quantity,
       role: 'enemy',
       hidden: false,

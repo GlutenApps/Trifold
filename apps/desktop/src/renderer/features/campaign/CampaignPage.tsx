@@ -14,6 +14,7 @@ import { editedOnto } from './editedOnto';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useShellStore } from '../../stores/shellStore';
 import { StatBlock } from '../compendium/StatBlock';
+import { signed } from '../compendium/formatting';
 import { SheetView } from '../character/SheetView';
 import { mediaUrl } from '@trifold/api';
 import { ArtThumb } from '../shell/ArtThumb';
@@ -305,8 +306,7 @@ function PartyTab() {
               <span className="muted">
                 {pc.playerName ? `${pc.playerName} · ` : ''}
                 {pc.classText ? `${pc.classText} ${pc.level} · ` : ''}
-                AC {pc.ac} · Init {pc.initiativeBonus >= 0 ? '+' : ''}
-                {pc.initiativeBonus} · PP {pc.passives.perception}
+                AC {pc.ac} · Init {signed(pc.initiativeBonus)} · PP {pc.passives.perception}
               </span>
               {pc.playerSheet && (
                 <ToApprove pc={pc} onOpen={() => setView({ kind: 'sheet', id: pc.id })} />

@@ -7,7 +7,8 @@ import { BookFilter } from './BookFilter';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
-import { itemTypeName, shortSourceName } from './formatting';
+import { itemTypeName, shortSourceName, SIZE_NAMES, spellLevelLabel } from './formatting';
+import { editionLabel } from '../../format';
 import { CreatureEditor } from './CreatureEditor';
 import { KIND_NAMES } from './homebrew';
 import { RecordDetail } from './RecordDetail';
@@ -34,19 +35,6 @@ const KINDS: Array<{ id: RecordKind; label: string }> = [
   { id: 'species', label: 'Species' },
   { id: 'background', label: 'Backgrounds' },
 ];
-
-function editionLabel(edition: string): string {
-  return edition === '2014' ? 'legacy' : edition;
-}
-
-const SIZE_LABEL: Record<string, string> = {
-  T: 'Tiny',
-  S: 'Small',
-  M: 'Medium',
-  L: 'Large',
-  H: 'Huge',
-  G: 'Gargantuan',
-};
 
 export function CompendiumPage() {
   const kind = useCompendiumStore((s) => s.kind);
@@ -232,7 +220,7 @@ export function CompendiumPage() {
               <option value="">Any size</option>
               {facets.sizes.map((s) => (
                 <option key={s} value={s}>
-                  {SIZE_LABEL[s] ?? s}
+                  {SIZE_NAMES[s] ?? s}
                 </option>
               ))}
             </select>
@@ -271,7 +259,7 @@ export function CompendiumPage() {
             <option value="">Any level</option>
             {Array.from({ length: 10 }, (_, i) => (
               <option key={i} value={i}>
-                {i === 0 ? 'Cantrip' : `Level ${i}`}
+                {spellLevelLabel(i)}
               </option>
             ))}
           </select>
@@ -304,7 +292,7 @@ export function CompendiumPage() {
                   <span className="cell type" title={r.type ?? undefined}>
                     {r.type ?? ''}
                   </span>
-                  <span className="cell size">{r.size ? (SIZE_LABEL[r.size] ?? r.size) : ''}</span>
+                  <span className="cell size">{r.size ? (SIZE_NAMES[r.size] ?? r.size) : ''}</span>
                   <span className="cell npc">
                     {r.isNpc && (
                       <span className="badge" title="A named character in its book">
@@ -316,7 +304,7 @@ export function CompendiumPage() {
               )}
               {kind === 'spell' && (
                 <span className="cell level">
-                  {r.level === null ? '' : r.level === 0 ? 'Cantrip' : `Level ${r.level}`}
+                  {r.level === null ? '' : spellLevelLabel(r.level)}
                 </span>
               )}
               {kind === 'item' && (

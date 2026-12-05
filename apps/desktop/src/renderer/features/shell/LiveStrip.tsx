@@ -4,11 +4,11 @@ import { useCounters } from '../../stores/countersStore';
 import { useTimers } from '../../stores/timersStore';
 import { useCombatStore } from '../../stores/combatStore';
 import type { PhoneAudioStatus } from '@trifold/api';
-import { useMusicStore } from '../../stores/musicStore';
+import { useMusicStore, useNowPlayingTitle } from '../../stores/musicStore';
 import { usePhoneAudioStore } from '../../stores/phoneAudioStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { useShellStore } from '../../stores/shellStore';
-import { useTableStore } from '../../stores/tableStore';
+import { usePlayersWaiting } from '../../stores/tableStore';
 import { DicePool } from '../dice/DicePool';
 import { Icon } from './icons';
 import { CounterTraySection, TimerTraySection, useTraySync } from './TrayItems';
@@ -122,9 +122,7 @@ function TvSection() {
   const undo = usePresenterStore((s) => s.undo);
   const playerOpen = useAppStore((s) => s.playerOpen);
   const openMajor = useShellStore((s) => s.openMajor);
-  const playersWaiting = useTableStore(
-    (s) => (s.status?.approvals.length ?? 0) + (s.status?.sheetOffers?.length ?? 0),
-  );
+  const playersWaiting = usePlayersWaiting();
   return (
     <div className="strip-sec" data-strip="tv">
       <Icon name="tv" size={15} />
@@ -327,10 +325,7 @@ function MusicSection() {
 }
 
 function PlayerSection() {
-  const nowPlayingId = useMusicStore((s) => s.order[s.index] ?? null);
-  const title = useMusicStore(
-    (s) => s.library?.tracks.find((t) => t.id === nowPlayingId)?.title ?? null,
-  );
+  const title = useNowPlayingTitle();
   const playlist = useMusicStore(
     (s) => s.playlists.find((p) => p.id === s.playlistId)?.name ?? null,
   );

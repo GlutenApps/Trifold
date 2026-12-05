@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
+import { useMenuAnchor } from './useDismiss';
 
 /**
  * A row of sub-tabs that never scrolls (ADR 0042): the tabs that fit show in their order, the
@@ -58,7 +59,6 @@ export function SubTabs<T extends string>({
 }) {
   const barRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [widths, setWidths] = useState<number[]>([]);
   const [moreWidth, setMoreWidth] = useState(0);
@@ -93,15 +93,7 @@ export function SubTabs<T extends string>({
     return () => ro.disconnect();
   }, [labels]);
 
-  useEffect(() => {
-    if (!open) return;
-    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
-    const close = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
+  const menu = useMenuAnchor<HTMLDivElement>(open, () => setOpen(false));
 
   const shownIds =
     width > 0 && widths.length === tabs.length
@@ -127,16 +119,7 @@ export function SubTabs<T extends string>({
         ))}
       </div>
       {folded.length > 0 && (
-        <div
-          className="menu-anchor subtab-more"
-          ref={menuRef}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && open) {
-              e.stopPropagation();
-              setOpen(false);
-            }
-          }}
-        >
+        <div className="menu-anchor subtab-more" ref={menu.ref} onKeyDown={menu.onKeyDown}>
           <button
             type="button"
             className={`subtab${open ? ' open' : ''}`}

@@ -1,8 +1,12 @@
-import type { Combatant, CombatantTemplate } from '@trifold/schema';
+import type { CompendiumRow } from '@trifold/api';
+import type { Combatant, CombatantTemplate, MonsterRecord } from '@trifold/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  monsterRowCache,
+  recordRefOfRow,
   retargetCombatants,
   retargetToNpc,
+  searchRowCache,
   retargetToRecord,
   templateTokenIds,
   withTokenLink,
@@ -133,5 +137,59 @@ describe('retargetToRecord and retargetCombatants', () => {
     });
     expect(switched!.conditions).toHaveLength(1);
     expect(kept).toBe(stranger);
+  });
+});
+
+describe('row caches and references', () => {
+  const row = {
+    id: 'r1',
+    sourceId: 'srd-2024',
+    key: 'goblin',
+    edition: '2024',
+    displayName: 'Goblin',
+    cr: '1/4',
+    type: 'fey',
+  } as CompendiumRow;
+  const monster = (data: object) => ({ kind: 'monster', data }) as unknown as MonsterRecord;
+
+  it('caches a stat block’s numbers, with 0 HP and AC 10 when it gives none', () => {
+    expect(
+      monsterRowCache(
+        monster({ xp: 50, cr: '1/4', type: 'fey', hp: { average: 10 }, ac: { value: 15 } }),
+      ),
+    ).toEqual({ xp: 50, cr: '1/4', type: 'fey', hp: 10, ac: 15 });
+    expect(monsterRowCache(monster({ xp: 0, cr: '0', type: '' }))).toEqual({
+      xp: 0,
+      cr: '0',
+      type: '',
+      hp: 0,
+      ac: 10,
+    });
+  });
+
+  it('falls back to what the search row knows when the record is gone', () => {
+    expect(searchRowCache(row, null)).toEqual({ xp: 0, cr: '1/4', type: 'fey', hp: 0, ac: 10 });
+    expect(searchRowCache({ ...row, cr: null, type: null }, undefined)).toEqual({
+      xp: 0,
+      cr: '',
+      type: '',
+      hp: 0,
+      ac: 10,
+    });
+    expect(
+      searchRowCache(
+        row,
+        monster({ xp: 50, cr: '1/4', type: 'fey', hp: { average: 10 }, ac: { value: 15 } }),
+      ).xp,
+    ).toBe(50);
+  });
+
+  it('turns a search row into a record reference', () => {
+    expect(recordRefOfRow(row)).toEqual({
+      recordId: 'r1',
+      sourceId: 'srd-2024',
+      key: 'goblin',
+      edition: '2024',
+    });
   });
 });
