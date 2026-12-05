@@ -1,0 +1,138 @@
+import { z } from 'zod';
+import { CONDITION_NAMES, TABLE_ROLL_MAX_LENGTH } from '@trifold/rules';
+import type { ClientMessage, TableIntent } from '@trifold/api';
+import { CompendiumRecord, PlayerSheet, SheetUrl, TableNumbers } from '@trifold/schema';
+
+/**
+ * What a browser may send the table server (ADR 0043), and how much of it: every message is
+ * parsed with `ClientMessageSchema` before the hub reads a field of it.
+ */
+
+/** Client messages, checked before anything reads them (docs/PLAYER-CONNECTOR.md). */
+const Int = z.number().int().min(-100_000).max(100_000);
+const IntentSchema: z.ZodType<TableIntent> = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('hp'), delta: Int }),
+  z.object({ kind: z.literal('temp'), delta: Int }),
+  z.object({ kind: z.literal('setTemp'), value: Int }),
+  z.object({ kind: z.literal('maxHp'), value: Int }),
+  z.object({ kind: z.literal('ac'), value: Int }),
+  z.object({
+    kind: z.literal('addCondition'),
+    name: z.string().min(1).max(40),
+    level: Int.optional(),
+  }),
+  z.object({ kind: z.literal('removeCondition'), id: z.string().min(1).max(64) }),
+  z.object({ kind: z.literal('initiative'), value: Int }),
+]);
+const CreatureKindSchema = z.enum(['pc', 'npc']);
+export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('hello'), token: z.string().min(1).max(64).optional() }),
+  z.object({
+    type: z.literal('claim'),
+    creatureKind: CreatureKindSchema,
+    creatureId: z.string().min(1).max(64),
+    label: z.string().max(40).optional(),
+    pin: z.string().max(8).optional(),
+  }),
+  z.object({
+    type: z.literal('intent'),
+    creatureKind: z.enum(['pc', 'npc', 'summon']),
+    creatureId: z.string().min(1).max(64),
+    intent: IntentSchema,
+  }),
+  z.object({ type: z.literal('switch') }),
+  z.object({ type: z.literal('undo') }),
+  z.object({ type: z.literal('cancel') }),
+  z.object({ type: z.literal('grab'), tokenId: z.string().min(1).max(64) }),
+  z.object({
+    type: z.literal('preview'),
+    tokenId: z.string().min(1).max(64),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    from: z.object({ x: z.number().finite(), y: z.number().finite() }).optional(),
+  }),
+  z.object({ type: z.literal('hold'), tokenId: z.string().min(1).max(64) }),
+  z.object({
+    type: z.literal('drop'),
+    tokenId: z.string().min(1).max(64),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    from: z.object({ x: z.number().finite(), y: z.number().finite() }),
+  }),
+  z.object({ type: z.literal('letGo'), tokenId: z.string().min(1).max(64) }),
+  z.object({
+    type: z.literal('releaseOne'),
+    creatureKind: CreatureKindSchema,
+    creatureId: z.string().min(1).max(64),
+  }),
+  z.object({
+    type: z.literal('summon'),
+    ownerKind: CreatureKindSchema,
+    ownerId: z.string().min(1).max(64),
+    optionKey: z.string().min(1).max(64),
+    count: z.number().int().min(1).max(8),
+    initiative: z.enum(['shared', 'own']),
+    rounds: z.number().int().min(1).max(100).optional(),
+    concentration: z.boolean(),
+    persistent: z.boolean(),
+  }),
+  z.object({ type: z.literal('dismiss'), tokenId: z.string().min(1).max(64) }),
+  z.object({ type: z.literal('keepSummon'), tokenId: z.string().min(1).max(64) }),
+  z.object({
+    type: z.literal('roll'),
+    expression: z.string().min(1).max(TABLE_ROLL_MAX_LENGTH),
+    for: z.string().trim().min(1).max(40).optional(),
+    initiative: z
+      .object({
+        creatureKind: z.enum(['pc', 'npc', 'summon']),
+        creatureId: z.string().min(1).max(64),
+      })
+      .optional(),
+  }),
+  // Checked like an intent (ADR 0071): every number in the range the PC card takes.
+  z.object({
+    type: z.literal('sheetOffer'),
+    creatureId: z.string().min(1).max(64).optional(),
+    label: z.string().max(40).optional(),
+    offer: z.object({
+      name: z.string().trim().min(1).max(80),
+      numbers: TableNumbers,
+      sheetUrl: SheetUrl.optional(),
+      // HP and conditions changed away from a table (ADR 0090), held to what an intent may set.
+      status: z
+        .object({
+          currentHp: z.number().int().min(0).max(999),
+          tempHp: z.number().int().min(0).max(999),
+          conditions: z
+            .array(
+              z
+                .object({
+                  name: z
+                    .string()
+                    .refine((n) => (CONDITION_NAMES as readonly string[]).includes(n)),
+                  level: z.number().int().min(1).max(6).optional(),
+                })
+                .refine((c) => c.level === undefined || c.name === 'Exhaustion'),
+            )
+            .max(20),
+        })
+        .optional(),
+    }),
+  }),
+  // A sheet to read on the PC card (ADR 0078): allowed past MESSAGE_BYTES, like a homebrew offer.
+  z.object({
+    type: z.literal('sheetShare'),
+    creatureId: z.string().min(1).max(64),
+    character: PlayerSheet.nullable(),
+  }),
+  // Send to your GM (ADR 0086): a player's homebrew record, checked as any record is.
+  z.object({ type: z.literal('homebrewOffer'), record: CompendiumRecord }),
+]);
+
+/** Messages that may be larger than MESSAGE_BYTES, up to the socket's payload limit. */
+export const LARGE_MESSAGES: ReadonlySet<unknown> = new Set(['sheetShare', 'homebrewOffer']);
+
+/** The most a message may hold (PLAYER-CONNECTOR.md), but for a shared sheet. */
+export const MESSAGE_BYTES = 16 * 1024;
+/** More than this many messages in a second from one browser are dropped (previews included). */
+export const MESSAGES_PER_SECOND = 30;

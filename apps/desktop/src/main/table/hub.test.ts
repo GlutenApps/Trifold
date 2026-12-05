@@ -1,11 +1,20 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import type { TableIntentEvent, TableStatus, TableTokenEvent } from '@trifold/api';
+import type {
+  SheetOffer,
+  TableIntentEvent,
+  TableSheetEvent,
+  TableSheetShareEvent,
+  TableStatus,
+  TableTokenEvent,
+} from '@trifold/api';
+import { parseCompendiumXml } from '@trifold/importers';
 import {
   tableUrl,
   type ClientMessage,
@@ -209,8 +218,8 @@ class Phone {
 function http(
   port: number,
   path: string,
-  options: { method?: string; host?: string } = {},
-): Promise<{ status: number; body: Buffer }> {
+  options: { method?: string; host?: string; bearer?: string } = {},
+): Promise<{ status: number; body: Buffer; headers: Record<string, unknown> }> {
   return new Promise((done, fail) => {
     const req = request(
       {
@@ -218,12 +227,17 @@ function http(
         port,
         path,
         method: options.method ?? 'GET',
-        headers: { Host: options.host ?? `${HOST}:${port}` },
+        headers: {
+          Host: options.host ?? `${HOST}:${port}`,
+          ...(options.bearer ? { Authorization: `Bearer ${options.bearer}` } : {}),
+        },
       },
       (res) => {
         const chunks: Buffer[] = [];
         res.on('data', (c: Buffer) => chunks.push(c));
-        res.on('end', () => done({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) }));
+        res.on('end', () =>
+          done({ status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers }),
+        );
       },
     );
     req.once('error', fail);
@@ -238,6 +252,8 @@ let phones: Phone[];
 let intents: TableIntentEvent[];
 let tokens: TableTokenEvent[];
 let summons: TableSummonEvent[];
+let sheets: TableSheetEvent[];
+let shares: TableSheetShareEvent[];
 let status: TableStatus;
 
 const phone = async (origin?: string): Promise<Phone> => {
@@ -247,6 +263,8 @@ const phone = async (origin?: string): Promise<Phone> => {
   return p;
 };
 const held = (): string[] => status.devices.flatMap((d) => d.claims.map((c) => c.id));
+const sheetAsks = () => status.sheetOffers ?? [];
+const homebrewAsks = () => status.homebrewOffers ?? [];
 const previewEnds = (): string[] =>
   tokens.flatMap((t) => (t.kind === 'previewEnd' ? [t.tokenId] : []));
 
@@ -258,6 +276,10 @@ beforeEach(async () => {
   intents = [];
   tokens = [];
   summons = [];
+  sheets = [];
+  shares = [];
+  await mkdir(join(root, 'web'));
+  await writeFile(join(root, 'web', 'index.html'), '<!doctype html><title>Table</title>');
   hub = new TableHub({
     config: {
       get: () => ({ tableServerPort: null }),
@@ -277,6 +299,8 @@ beforeEach(async () => {
     onIntent: (e) => intents.push(e),
     onToken: (e) => tokens.push(e),
     onSummon: (e) => summons.push(e),
+    onSheet: (e) => sheets.push(e),
+    onSheetShare: (e) => shares.push(e),
     addresses: () => [LAN!],
     mdns: null,
     ports: [port],
@@ -625,8 +649,222 @@ describe.skipIf(!LAN)('what the server answers over HTTP', () => {
     expect((await http(port, '/map/s1/other.jpg')).status).toBe(404);
   });
 
+  it('gives the shared records only to a device that proves its token', async () => {
+    expect((await http(port, '/shared')).status).toBe(403);
+    expect((await http(port, '/shared', { bearer: 'not-a-token' })).status).toBe(403);
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    const shared = await http(port, '/shared', { bearer: sam.deviceToken! });
+    expect(shared.status).toBe(200);
+    expect(JSON.parse(shared.body.toString('utf8'))).toEqual({ hash: '', records: [] });
+    expect(shared.headers['cache-control']).toBe('no-store');
+  });
+
+  it('serves the player page with its content policy, and nothing outside its folder', async () => {
+    const page = await http(port, '/');
+    expect(page.status).toBe(200);
+    expect(page.body.toString('utf8')).toContain('<title>Table</title>');
+    expect(page.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(page.headers['cache-control']).toBe('no-store');
+    expect(page.headers['x-content-type-options']).toBe('nosniff');
+    expect(String(page.headers['content-security-policy'])).toContain(
+      `connect-src 'self' ws://${HOST}:${port}`,
+    );
+    expect((await http(port, '/index.html', { method: 'HEAD' })).body).toHaveLength(0);
+    expect((await http(port, '/missing.js')).status).toBe(404);
+    // The Library is beside the page's folder; no address reaches it.
+    expect((await http(port, '/..%2Flibrary.json')).status).toBe(404);
+    expect((await http(port, '/%2e%2e/library.json')).status).toBe(404);
+  });
+
+  it('serves a portrait or a token picture only for what is on the table', async () => {
+    expect((await http(port, '/c/pc/nobody/portrait')).status).toBe(404);
+    expect((await http(port, '/c/pc/brannoc/portrait')).status).toBe(404);
+    expect((await http(port, '/t/t-brannoc/art')).status).toBe(404);
+    expect((await http(port, '/screen/s1/image')).status).toBe(404);
+  });
+
   it('refuses a socket from a page on another origin', async () => {
     await expect(Phone.open(port, 'http://example.com')).rejects.toThrow(/403/);
+  });
+});
+
+describe.skipIf(!LAN)('a player’s sheet', () => {
+  const offer = (ac: number): SheetOffer => ({
+    name: 'Brannoc Hale',
+    numbers: {
+      classText: 'Fighter 3',
+      level: 3,
+      maxHp: 28,
+      ac,
+      initiativeBonus: 2,
+      speed: 30,
+      passives: { perception: 13, insight: 11, investigation: 10 },
+      saves: { str: 5 },
+    },
+  });
+
+  it('offers new numbers to the DM, who accepts or dismisses; the same offer is answered as before', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    alex.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17) });
+    expect((await alex.take('error')).message).toBe('That character isn’t yours on this device.');
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17) });
+    const ask = await until(() => {
+      expect(sheetAsks()).toHaveLength(1);
+      return sheetAsks()[0]!;
+    });
+    expect(ask).toMatchObject({ label: 'Sam', pcId: 'brannoc', creatureName: 'Brannoc Hale' });
+    // A newer offer for the same card replaces the one waiting.
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(18) });
+    const newer = await until(() => {
+      expect(sheetAsks()[0]?.offer.numbers.ac).toBe(18);
+      return sheetAsks()[0]!;
+    });
+    expect(sheetAsks()).toHaveLength(1);
+    await hub.answerSheet(newer.requestId, true);
+    expect((await sam.take('sheetAnswer')).accepted).toBe(true);
+    expect(sheets).toEqual([{ deviceLabel: 'Sam', pcId: 'brannoc', offer: offer(18) }]);
+    expect(sheetAsks()).toEqual([]);
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(18) });
+    expect((await sam.take('sheetAnswer')).accepted).toBe(true);
+    expect(sheets).toHaveLength(1);
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(19) });
+    const third = await until(() => {
+      expect(sheetAsks()).toHaveLength(1);
+      return sheetAsks()[0]!;
+    });
+    await hub.answerSheet(third.requestId, false);
+    expect((await sam.take('sheetAnswer')).accepted).toBe(false);
+    expect(sheets).toHaveLength(1);
+  });
+
+  it('is written at once when the campaign accepts sheet updates automatically', async () => {
+    await hub.setSheetAutoAccept(true);
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17) });
+    expect((await sam.take('sheetAnswer')).accepted).toBe(true);
+    expect(sheets).toHaveLength(1);
+    expect(sheetAsks()).toEqual([]);
+    expect(status.sheets).toEqual({ autoAccept: true });
+  });
+
+  it('refuses numbers out of the card’s range before anything reads them', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(99) });
+    expect((await sam.take('error')).message).toBe('bad message');
+    expect(sheetAsks()).toEqual([]);
+  });
+
+  it('asks the DM for a new character, always, and hands the new card to the asker', async () => {
+    await hub.setSheetAutoAccept(true);
+    const sam = await phone();
+    sam.send({ type: 'hello' });
+    sam.send({ type: 'sheetOffer', offer: offer(17), label: 'Sam' });
+    expect((await sam.take('waiting')).creatureName).toBe('Brannoc Hale');
+    const ask = await until(() => {
+      expect(sheetAsks()).toHaveLength(1);
+      return sheetAsks()[0]!;
+    });
+    expect(ask).toMatchObject({ label: 'Sam', pcId: null, creatureName: 'Brannoc Hale' });
+    await hub.answerSheet(ask.requestId, true);
+    expect(sheets).toEqual([
+      { deviceLabel: 'Sam', pcId: null, offer: offer(17), requestId: ask.requestId },
+    ]);
+    // The console made the card: here it is the PC already on the table.
+    await hub.grantNewPc(ask.requestId, 'wren');
+    await sam.take('token');
+    expect((await sam.take('sheetAnswer')).accepted).toBe(true);
+    await sam.take('state', (s) => s.mine.some((c) => c.id === 'wren'));
+    // The same numbers for the new card are already on it.
+    sam.send({ type: 'sheetOffer', creatureId: 'wren', offer: offer(17) });
+    expect((await sam.take('sheetAnswer')).accepted).toBe(true);
+    expect(sheets).toHaveLength(1);
+  });
+
+  it('tells the asker when the DM does not add the new character, and drops the ask with its page', async () => {
+    const sam = await phone();
+    sam.send({ type: 'hello' });
+    sam.send({ type: 'sheetOffer', offer: offer(17) });
+    const ask = await until(() => {
+      expect(sheetAsks()).toHaveLength(1);
+      return sheetAsks()[0]!;
+    });
+    await hub.answerSheet(ask.requestId, false);
+    expect((await sam.take('error')).message).toBe(
+      'The DM didn’t add Brannoc Hale as a new character.',
+    );
+    sam.send({ type: 'sheetOffer', offer: offer(17) });
+    await until(() => expect(sheetAsks()).toHaveLength(1));
+    await sam.close();
+    await until(() => expect(sheetAsks()).toEqual([]));
+    // A device that holds a character cannot ask for another.
+    const alex = await phone();
+    await alex.join('wren', 'Alex');
+    alex.send({ type: 'sheetOffer', offer: offer(17) });
+    expect((await alex.take('error')).message).toBe('You already have a character at this table.');
+  });
+
+  it('is kept on the card to read when shared, once for the same sheet, only from its holder', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    alex.send({ type: 'sheetShare', creatureId: 'brannoc', character: null });
+    expect((await alex.take('error')).message).toBe('That character isn’t yours on this device.');
+    sam.send({ type: 'sheetShare', creatureId: 'brannoc', character: null });
+    await until(() =>
+      expect(shares).toEqual([{ deviceLabel: 'Sam', pcId: 'brannoc', character: null }]),
+    );
+  });
+});
+
+describe.skipIf(!LAN)('homebrew sent to the GM', () => {
+  const fixture = readFileSync(
+    join(__dirname, '..', '..', '..', '..', '..', 'fixtures', 'compendium-sample.xml'),
+    'utf8',
+  );
+  const records = parseCompendiumXml(fixture, {
+    sourceId: 'homebrew',
+    defaultEdition: '2014',
+  }).records;
+  const spell = records.find((r) => r.kind === 'spell')!;
+  const monster = records.find((r) => r.kind === 'monster')!;
+
+  it('waits for the DM from a device at the table, replacing the same record sent again', async () => {
+    const sam = await phone();
+    sam.send({ type: 'hello' });
+    sam.send({ type: 'homebrewOffer', record: spell });
+    expect((await sam.take('error')).message).toBe('Join the table to send your GM homebrew.');
+    await sam.join('brannoc', 'Sam');
+    sam.send({ type: 'homebrewOffer', record: spell });
+    const ask = await until(() => {
+      expect(homebrewAsks()).toHaveLength(1);
+      return homebrewAsks()[0]!;
+    });
+    expect(ask.label).toBe('Sam');
+    expect(ask.record.id).toBe(spell.id);
+    await hub.answerHomebrew(ask.requestId, true);
+    expect(homebrewAsks()).toEqual([]);
+  });
+
+  it('takes no creature and no record of another source', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send({ type: 'homebrewOffer', record: monster });
+    expect((await sam.take('error')).message).toBe(
+      'Only homebrew records that aren’t creatures can be sent.',
+    );
+    await new Promise((r) => setTimeout(r, 1100));
+    sam.send({ type: 'homebrewOffer', record: { ...spell, sourceId: 'file-a' } });
+    expect((await sam.take('error')).message).toBe(
+      'Only homebrew records that aren’t creatures can be sent.',
+    );
+    expect(homebrewAsks()).toEqual([]);
   });
 });
 

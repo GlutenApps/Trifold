@@ -1,0 +1,21 @@
+import type { WebSocket } from 'ws';
+
+/** One open page of the player client, as the table server keeps it. */
+export interface Client {
+  socket: WebSocket;
+  deviceId: string | null;
+  alive: boolean;
+  /** The last state sent, so an unchanged view is not sent again. */
+  last: string;
+  /** Messages in the current second, for the rate limit. */
+  window: { start: number; count: number };
+  /** When this browser last shared a sheet (ADR 0078), for SHEET_SHARE_MS. */
+  sheetSharedAt: number;
+  /** When this browser last sent homebrew (ADR 0086), for HOMEBREW_OFFER_MS. */
+  homebrewSentAt?: number;
+}
+
+/** Whether a page's socket can still be written to. */
+export function isOpen(client: Client): boolean {
+  return client.socket.readyState === client.socket.OPEN;
+}
