@@ -182,7 +182,14 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // A filled sheet opens to read; Edit turns it into its editing state (ADR 0084).
     await expect(page.getByTestId('sheet-view')).toContainText('Fighter 1 · Human · Soldier');
     await expect(page.getByTestId('sheet-view')).toContainText('Fighting Style: Defense');
-    await page.getByRole('button', { name: 'Edit Tamsin' }).click();
+    // The sheet has only just appeared and is still settling (the rules check's warning arrives
+    // beside Edit a moment later and moves it), so a click can land as the button moves and do
+    // nothing. Press until the sheet is in its editing state.
+    await expect(async () => {
+      const edit = page.getByRole('button', { name: 'Edit Tamsin' });
+      if (await edit.isVisible()) await edit.click({ timeout: 2_000 });
+      await expect(page.getByTestId('sheet-editor')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     // Level up: Fighter 2, fixed hit points (d10: 6, plus Con +2), beside the classes.
     await page.getByRole('button', { name: /^Who they are/ }).click();
     await expect(page.getByRole('textbox', { name: 'Class 1', exact: true })).toHaveValue(
@@ -518,7 +525,10 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await dice.getByRole('textbox', { name: 'Dice expression' }).fill('2d6+1');
     await dice.getByRole('button', { name: 'Roll typed' }).click();
     const mine = dice.getByTestId('latest-roll');
-    await expect(mine).toContainText('Brannoc Hale', { timeout: 10_000 });
+    // A table roll comes back from the GM's computer: until it does, the latest roll is still
+    // the Stealth check made from the sheet earlier, which is Brannoc's and a table roll too.
+    await expect(mine).toContainText('2d6+1', { timeout: 10_000 });
+    await expect(mine).toContainText('Brannoc Hale');
     await expect(mine).toContainText('table');
     // The total tumbles before it settles: read it once it has.
     const settled = '[data-testid="roll-reveal"][data-settled="true"]';
@@ -769,7 +779,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     }).toPass({ timeout: 10_000 });
   } catch (err) {
     // A failure on CI keeps what both Trifolds' main processes logged.
-    await keepLogs({ gmLibrary, gmData, playerLibrary, playerData });
+    await keepLogs({ gmLibrary, gmData, playerLibrary, playerData }, { gm, player });
     throw err;
   } finally {
     await player?.close();

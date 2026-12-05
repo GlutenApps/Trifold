@@ -237,6 +237,26 @@ describe('CampaignPackager', () => {
     });
   });
 
+  it('leaves no campaign behind when an import is cut short', async () => {
+    const file = join(out, 'cut.trifold-campaign');
+    await a.packager.exportTo(campaignId, options(), file);
+    // The import stops at the first picture, as when Trifold is closed part-way.
+    const resolve = b.store.resolvePath.bind(b.store);
+    const cut = vi.spyOn(b.store, 'resolvePath').mockImplementation((path: string) => {
+      if (/images\/.+/.test(path)) throw new Error('stopped');
+      return resolve(path);
+    });
+    await expect(b.packager.importFrom(file, 'new')).rejects.toThrow('stopped');
+    cut.mockRestore();
+    // Its records are on disk, but with no campaign.json the folder is not a campaign.
+    expect((await b.packager.inspect(file)).existing).toBeNull();
+    // Importing again gives the whole campaign, pictures and all.
+    const result = await b.packager.importFrom(file, 'new');
+    const dir = join(b.root, 'campaigns', result.campaign.slug);
+    expect(await readFile(join(dir, 'images', 'bridge.png'), 'utf8')).toBe('png-bridge');
+    expect((await b.campaigns.bundleOf(result.campaign.slug)).pcs).toHaveLength(1);
+  });
+
   it('moves a campaign in progress to another Library as it is', async () => {
     const file = join(out, 'keep.trifold-campaign');
     await a.packager.exportTo(campaignId, options(), file);
