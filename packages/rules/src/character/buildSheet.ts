@@ -7,6 +7,7 @@ import {
   type ClassOption,
   type SpeciesOption,
 } from './build2024';
+import { castingAbility2014 } from './build2014';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 import { blankSheet, scoreModifier, SKILL_NAMES, withWorkedOutMaxHp } from './derive';
@@ -48,6 +49,19 @@ export function spellcastingAbilityOf(
     .map((s) => ABILITY_BY_NAME[s.trim().toLowerCase()])
     .filter((a): a is Ability => !!a);
   return named.at(-1) ?? null;
+}
+
+/**
+ * The ability a class casts with, for either edition. A record that names one is believed when
+ * the class casts (a book's class by any name); otherwise the edition's own reading stands:
+ * the primary ability for 2024, the SRD 5.1 class's by name for 2014.
+ */
+export function castingAbilityOf(
+  option: Pick<ClassOption, 'name' | 'casterType' | 'primaryAbility' | 'castingAbility'>,
+  edition: '2024' | '2014',
+): Ability | null {
+  if (option.casterType !== 'NONE' && option.castingAbility) return option.castingAbility;
+  return edition === '2014' ? castingAbility2014(option.name) : spellcastingAbilityOf(option);
 }
 
 export interface BuildChoices {
@@ -120,7 +134,7 @@ export function buildSheet2024(c: BuildChoices): { sheet: Sheet; build: Characte
     // Max HP worked out from here on (ADR 0085 §3): the first level's die at its maximum.
     hpLog: { rolls: [c.cls.hitDie] },
     speed: c.species.speed,
-    spellcastingAbility: spellcastingAbilityOf(c.cls),
+    spellcastingAbility: castingAbilityOf(c.cls, '2024'),
     equipment: gear.equipment,
     slots: spellSlots(c.cls, 1),
     // Pact Magic slots come back on a short rest (ADR 0074).

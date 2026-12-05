@@ -19,6 +19,8 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Hit dice follow the class's own definition.** A class from an imported book or your homebrew got d8 hit dice whatever its record said; the sheet's hit dice, Spend and the long rest now use the class's die. Dice already marked spent under d8 stay under d8.
+- **A new character from a book's casting class gets its spellcasting ability.** The builders read the ability the class's record names, so the sheet shows a spell save DC and spell attack without setting the ability by hand.
 - **Level up keeps spell slots it does not work out.** When the class has no slot table of its own, slots typed by hand or read from a PDF (a subclass that casts, for example) were emptied. They now stay; a casting subclass from an imported book gets its own table; and a character with a class no book defines keeps the slots on the sheet.
 - **Level up asks for a new hit point roll when you change the class**, instead of applying one class's roll to another's die.
 - **Opening another Library shows that Library.** The campaigns, characters, music and layouts on screen stayed the last Library's until Trifold was restarted, and changes made there were lost behind error messages. Trifold now writes what was waiting, closes the open campaign and reads everything again.

@@ -1,4 +1,5 @@
 import type { CharacterEdition, Sheet } from '@trifold/schema';
+import { normalizeKey } from '../normalizeKey';
 import { scoreModifier } from './derive';
 
 /**
@@ -27,7 +28,19 @@ const HIT_DIE: Readonly<Record<string, HitDie>> = {
 
 /** A class's hit die by its name; d8 for one Trifold does not know. */
 export function hitDieOf(className: string): HitDie {
-  return HIT_DIE[className.trim().toLowerCase()] ?? '8';
+  return HIT_DIE[normalizeKey(className)] ?? '8';
+}
+
+/**
+ * A class row's hit die from its definition, for a caller that has the definitions in hand
+ * (ADR 0085): a book's class has the die its record gives, whatever its name. Undefined for a
+ * row no definition matches; its name decides then.
+ */
+export type HitDieLookup = (row: Sheet['classes'][number]) => number | undefined;
+
+/** A definition's die as one the sheet counts: the nearest of d6, d8, d10 and d12. */
+function countedDie(sides: number): HitDie {
+  return sides <= 6 ? '6' : sides <= 8 ? '8' : sides <= 10 ? '10' : '12';
 }
 
 export interface HitDicePool {
@@ -37,11 +50,15 @@ export interface HitDicePool {
 }
 
 /** Hit dice by die size, largest first: one per class level, less those spent. */
-export function hitDice(sheet: Pick<Sheet, 'classes' | 'hitDiceUsed'>): HitDicePool[] {
+export function hitDice(
+  sheet: Pick<Sheet, 'classes' | 'hitDiceUsed'>,
+  dieOf?: HitDieLookup,
+): HitDicePool[] {
   const totals = new Map<HitDie, number>();
   for (const c of sheet.classes) {
     if (!c.name.trim()) continue;
-    const die = hitDieOf(c.name);
+    const defined = dieOf?.(c);
+    const die = defined ? countedDie(defined) : hitDieOf(c.name);
     totals.set(die, (totals.get(die) ?? 0) + c.level);
   }
   return [...totals.entries()]
@@ -61,8 +78,9 @@ export function spendHitDie(
   sheet: Sheet,
   die: HitDie,
   roll: (sides: number) => number,
+  dieOf?: HitDieLookup,
 ): { sheet: Sheet; healed: number; rolled: number } | null {
-  const pool = hitDice(sheet).find((p) => p.die === die);
+  const pool = hitDice(sheet, dieOf).find((p) => p.die === die);
   if (!pool || pool.left <= 0) return null;
   const rolled = roll(Number(die));
   const healed = Math.max(1, rolled + scoreModifier(sheet.abilities.con));
@@ -201,7 +219,11 @@ export function shortRest(sheet: Sheet): RestResult {
  * slot. Hit dice: all of them under the 2024 rules,
  * up to half the character's total (at least one) under the 2014 rules, largest dice first.
  */
-export function longRest(sheet: Sheet, edition: CharacterEdition): RestResult {
+export function longRest(
+  sheet: Sheet,
+  edition: CharacterEdition,
+  dieOf?: HitDieLookup,
+): RestResult {
   const restored: string[] = [];
   const features = sheet.features.map((f) => {
     if (!f.uses || f.uses.used === 0) return f;
@@ -211,7 +233,7 @@ export function longRest(sheet: Sheet, edition: CharacterEdition): RestResult {
   const equipment = refillItems(sheet, true, restored);
   if (spentSlots(sheet)) restored.push('spell slots');
 
-  const pools = hitDice(sheet);
+  const pools = hitDice(sheet, dieOf);
   const spent = pools.reduce((n, p) => n + (p.total - p.left), 0);
   let hitDiceUsed: Sheet['hitDiceUsed'] = {};
   if (edition === '2014') {

@@ -6,6 +6,7 @@ import {
   shortRest,
   spendHitDie,
   type HitDie,
+  type HitDieLookup,
   type RestResult,
 } from '@trifold/rules';
 import type { CharacterEdition, Sheet } from '@trifold/schema';
@@ -97,6 +98,7 @@ export function ResourcesSection({
   onHeal,
   slots = true,
   onSaid,
+  dieOf,
 }: {
   sheet: Sheet;
   edition: CharacterEdition;
@@ -107,6 +109,8 @@ export function ResourcesSection({
   slots?: boolean;
   /** Where to say what a rest or a hit die did; without it, a line under the buttons says it. */
   onSaid?(event: SheetEvent): void;
+  /** Each class's hit die from its definition; without it, the class's name decides. */
+  dieOf?: HitDieLookup;
 }) {
   const [said, setSaid] = useState<SheetEvent | null>(null);
   const [confirmLong, setConfirmLong] = useState(false);
@@ -114,11 +118,11 @@ export function ResourcesSection({
     ? sheet.slots.map((n, i) => ({ level: i + 1, max: n })).filter((s) => s.max > 0)
     : [];
   const limited = sheet.features.filter((f) => f.uses);
-  const pools = hitDice(sheet);
+  const pools = hitDice(sheet, dieOf);
   const say = (event: SheetEvent) => (onSaid ? onSaid(event) : setSaid(event));
 
   const rest = (kind: 'short' | 'long') => {
-    const out: RestResult = kind === 'short' ? shortRest(sheet) : longRest(sheet, edition);
+    const out: RestResult = kind === 'short' ? shortRest(sheet) : longRest(sheet, edition, dieOf);
     onChange(out.sheet);
     say({
       label: kind === 'short' ? 'Short rest' : 'Long rest',
@@ -128,7 +132,7 @@ export function ResourcesSection({
   };
 
   const spend = (die: HitDie) => {
-    const out = spendHitDie(sheet, die, rollDie);
+    const out = spendHitDie(sheet, die, rollDie, dieOf);
     if (!out) return;
     onChange(out.sheet);
     onHeal?.(out.healed);

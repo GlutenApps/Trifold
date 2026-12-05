@@ -186,6 +186,16 @@ const human = {
 } as unknown as SpeciesRecord;
 
 describe('the builder’s readings of SRD records (docs/BUILDER.md)', () => {
+  it('reads the casting ability a record names, by full name or three letters', () => {
+    const named = (spellAbility: string | undefined) =>
+      readClass({ ...wizard, data: { ...wizard.data, spellAbility } } as ClassRecord)!
+        .castingAbility;
+    expect(named('Wisdom')).toBe('wis');
+    expect(named(' cha ')).toBe('cha');
+    expect(named('Luck')).toBeUndefined();
+    expect(named(undefined)).toBeUndefined();
+  });
+
   it('reads a class: saves, skill choice, equipment, caster type, subclass and ASI levels', () => {
     const c = readClass(wizard)!;
     expect(c).toMatchObject({

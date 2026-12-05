@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -16,6 +17,7 @@ import {
   deriveSheet,
   castSpell,
   endConcentration,
+  findClass,
   setSlotsUsed,
   slotChoices,
   SKILL_ABILITY,
@@ -26,6 +28,7 @@ import {
   type Finding,
   type FindingAnswer,
   type FindingTarget,
+  type HitDieLookup,
   type RollMode,
 } from '@trifold/rules';
 import { ulid } from 'ulid';
@@ -42,7 +45,7 @@ import { toggleItem, useAttunementNeeded } from './itemFacts';
 import { AddPanel, ItemEditor, UpcastMenu, type Added } from './SheetEdit';
 import { spellFacts, useSpellFacts } from './spellFacts';
 import { useClassCheck } from './classCheck';
-import { useContentFor } from './classDefinitions';
+import { useClassDefinitions, useContentFor } from './classDefinitions';
 
 /**
  * A character's sheet to read and use at the table (docs/PLAYER-MODE.md, "My characters and
@@ -556,6 +559,12 @@ export function SheetView({
   const forCampaign = contentFor === undefined ? ownCampaign : contentFor;
   const inCampaign = forCampaign !== null;
   const findings = useClassCheck(character, forCampaign, sharedBy);
+  // Hit dice follow each class's own definition (a book's class has the die its record gives).
+  const definitions = useClassDefinitions(character.edition, forCampaign);
+  const dieOf = useMemo<HitDieLookup | undefined>(
+    () => (definitions ? (row) => findClass(row, definitions)?.hitDie : undefined),
+    [definitions],
+  );
   const review = reviewFindings(findings, { kept: sheet?.kept, approvals, inCampaign });
   const outside = [...review.pending, ...review.declined];
   const keptFindings = review.kept;
@@ -981,6 +990,7 @@ export function SheetView({
           {...(resources.onHeal ? { onHeal: resources.onHeal } : {})}
           slots={false}
           onSaid={say}
+          {...(dieOf ? { dieOf } : {})}
         />
       )}
       {nothingElse && (

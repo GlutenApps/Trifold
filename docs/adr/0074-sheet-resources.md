@@ -27,7 +27,7 @@ The Trifold sheet holds totals (spell slots by level, features) but nothing a se
   - A rest on the sheet changes only the sheet. The GM's Long rest on the Party tab still restores HP at the table.
 - **Hit dice heal through the table** (Ian's choice). Spend rolls the die, adds Constitution (at least 1) and marks it spent. On the Sheets tab while at the table, the healing is sent as an `hp` intent, the same change the HP editor sends. Away from a table it shows the total to add.
 - **Death saves stay with the table** (Ian's choice): the GM's tracker records them, as it does HP, and the sheet keeps no second copy.
-- A class's hit die comes from its name (the SRD classes; d8 for one Trifold does not know).
+- A class's hit die comes from its definition (ADR 0085 gave every class one, a book's included), counted as the nearest of d6, d8, d10 and d12. Where no definition matches, or they are not loaded yet, its name decides (the SRD classes; d8 for one Trifold does not know). Until 2026-12 the name alone decided, so a book's class with another die got d8.
 - Import from PDF reads "(2 / short rest)" in a feature's name as its uses and takes the note out of the name.
 
 ## Consequences
