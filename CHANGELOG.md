@@ -4,6 +4,10 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.5.0-beta.5] - 2026-12-05
+
+Upcasting and concentration on the sheet, editing a character on the sheet itself, and the fixes from a full review of the code: saves that could be lost, switching Library and restoring backups, Level up, music, and many smaller bugs.
+
 ### Added
 
 - **Upcasting** (ADR 0083): the arrow beside a spell's Cast casts it with a higher slot. Cast itself uses the next level up when the spell's own slots are spent.
