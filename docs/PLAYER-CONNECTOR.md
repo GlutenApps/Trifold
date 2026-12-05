@@ -12,7 +12,7 @@ is a request the console applies, and the DM can see, change, release or take ba
 
 | Part                         | Where                                                                                  |
 | ---------------------------- | -------------------------------------------------------------------------------------- |
-| Server, devices and claims   | `apps/desktop/src/main/table/` (`hub.ts`, `listen.ts`, `mdns.ts`, `players.ts`)        |
+| Server, devices and claims   | `apps/desktop/src/main/table/` (`hub.ts` with `protocol.ts`, `http.ts`, `drags.ts` and `sheets.ts`; `listen.ts`, `mdns.ts`, `players.ts`)        |
 | Pure rules                   | `packages/rules/src/table/` (views, claims, intents, movement, summons, ports)          |
 | Wire types                   | `packages/rules/src/table/types.ts`, re-exported from `@trifold/api`                   |
 | The player page              | `apps/desktop/src/web/`, built by `vite.web.config.ts` into `out/web/`                 |
@@ -37,7 +37,7 @@ is a request the console applies, and the DM can see, change, release or take ba
   [Server-side filtering](#server-side-filtering)).
 - **Tokens are never stored or logged.** Only a SHA-256 hash of each device token is kept, and it
   is compared in constant time.
-- **Every message is checked.** Client messages are parsed with Zod schemas in `hub.ts`; each
+- **Every message is checked.** Client messages are parsed with the Zod schemas in `protocol.ts`; each
   intent is checked for ownership, field, range, locks and settings before it reaches the console.
   Messages are capped at 16 KiB and 30 a second per browser; a shared sheet (`sheetShare`, ADR 0078) or a homebrew record (`homebrewOffer`, ADR 0086) may be up to 256 KiB, each at most one a second.
 - **Releasing, reclaiming or disconnecting never changes creature data.**

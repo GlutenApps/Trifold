@@ -25,7 +25,7 @@ apps/desktop/            Electron main + preload + renderer (hash routes #/conso
                          XML import, homebrew), campaign/ (repository, entities, GM-export import, images, packages),
                          music/, phoneAudio/ (receiver + helper.ps1), characters.ts, pdfFields.ts (pdf.js: a PDF's widget fields), backups.ts, backupCopy.ts, windows.ts, menu.ts,
                          media.ts (trifold-media:// scheme), webTabs.ts, systemPages.ts, log.ts,
-                         table/ (player connector server: hub, LAN listeners, mDNS, players.json, ADR 0043),
+                         table/ (player connector server, ADR 0043: hub (lifecycle, sockets, claims, summons) with protocol (message schemas), http, drags and sheets; LAN listeners, mDNS, players.json),
                          joined/ (player mode, ADR 0058: joined-campaign files, table discovery, the connection to a GM's table)
   src/web/               player connector browser client (React): the phone page's own App, Playing, layout and page.css,
                          built to out/web by vite.web.config.ts

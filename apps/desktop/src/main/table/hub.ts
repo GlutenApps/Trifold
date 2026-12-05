@@ -1,39 +1,26 @@
-import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { extname, resolve, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { ulid } from 'ulid';
-import { z } from 'zod';
 import {
   hostAllowed,
   isPrivateAddress,
   portsToTry,
   tableUrl,
   viewFor,
-  visibleTokenIds,
   afterWrongPin,
   companionsOf,
   creatureKey,
-  DragLocks,
-  dropProblem,
-  movementLocked,
-  snapToCell,
-  PREVIEWS_PER_SECOND,
   controller,
   summonProblem,
   rollForTable,
   SHEET_SHARE_BYTES,
   TABLE_PROTOCOL,
-  TABLE_ROLL_MAX_LENGTH,
   type TableRoll,
   type AnyCreatureKind,
   type SummonRequest,
   type TableSummonEvent,
-  type TableToken,
   decideClaim,
-  CONDITION_NAMES,
   intentProblem,
   pinLocked,
   UNDO_MS,
@@ -42,7 +29,6 @@ import {
 } from '@trifold/rules';
 import { NOTHING_SHARED, type SharedContent } from './sharedContent';
 import type {
-  ClientMessage,
   CreatureKind,
   ReclaimMode,
   ServerMessage,
@@ -51,225 +37,38 @@ import type {
   TableSheetEvent,
   TableSheetShareEvent,
   TableTokenEvent,
-  SheetOffer,
   TableReleaseTarget,
   TableSnapshot,
   TableStatus,
 } from '@trifold/api';
-import {
-  CompendiumRecord,
-  PlayerSheet,
-  SheetUrl,
-  TableNumbers,
-  type PlayerDevice,
-} from '@trifold/schema';
+import type { PlayerDevice } from '@trifold/schema';
 import type { AppConfigStore } from '../appConfig';
 import type { IconResources } from '../icons';
 import type { LibrarySession } from '../library/session';
 import { errorMessage, type Logger } from '../log';
-import { resolveMediaIcon, resolveMediaPath } from '../media';
 import { lanAddresses, listenOnFirstFreePort, type BoundListener, type LanAddress } from './listen';
 import { MdnsResponder } from './mdns';
 import { pinMatches, PlayersStore } from './players';
+import {
+  ClientMessageSchema,
+  LARGE_MESSAGES,
+  MESSAGE_BYTES,
+  MESSAGES_PER_SECOND,
+} from './protocol';
 import { requestPath } from './requestPath';
+import type { Client } from './client';
+import { TokenDrags } from './drags';
+import { serveTable, type TableHttpHost } from './http';
+import { SheetDesk } from './sheets';
 
-/** Client messages, checked before anything reads them (CLAUDE.md: validate every intent). */
-const Int = z.number().int().min(-100_000).max(100_000);
-const IntentSchema: z.ZodType<TableIntent> = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('hp'), delta: Int }),
-  z.object({ kind: z.literal('temp'), delta: Int }),
-  z.object({ kind: z.literal('setTemp'), value: Int }),
-  z.object({ kind: z.literal('maxHp'), value: Int }),
-  z.object({ kind: z.literal('ac'), value: Int }),
-  z.object({
-    kind: z.literal('addCondition'),
-    name: z.string().min(1).max(40),
-    level: Int.optional(),
-  }),
-  z.object({ kind: z.literal('removeCondition'), id: z.string().min(1).max(64) }),
-  z.object({ kind: z.literal('initiative'), value: Int }),
-]);
-const CreatureKindSchema = z.enum(['pc', 'npc']);
-const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('hello'), token: z.string().min(1).max(64).optional() }),
-  z.object({
-    type: z.literal('claim'),
-    creatureKind: CreatureKindSchema,
-    creatureId: z.string().min(1).max(64),
-    label: z.string().max(40).optional(),
-    pin: z.string().max(8).optional(),
-  }),
-  z.object({
-    type: z.literal('intent'),
-    creatureKind: z.enum(['pc', 'npc', 'summon']),
-    creatureId: z.string().min(1).max(64),
-    intent: IntentSchema,
-  }),
-  z.object({ type: z.literal('switch') }),
-  z.object({ type: z.literal('undo') }),
-  z.object({ type: z.literal('cancel') }),
-  z.object({ type: z.literal('grab'), tokenId: z.string().min(1).max(64) }),
-  z.object({
-    type: z.literal('preview'),
-    tokenId: z.string().min(1).max(64),
-    x: z.number().finite(),
-    y: z.number().finite(),
-    from: z.object({ x: z.number().finite(), y: z.number().finite() }).optional(),
-  }),
-  z.object({ type: z.literal('hold'), tokenId: z.string().min(1).max(64) }),
-  z.object({
-    type: z.literal('drop'),
-    tokenId: z.string().min(1).max(64),
-    x: z.number().finite(),
-    y: z.number().finite(),
-    from: z.object({ x: z.number().finite(), y: z.number().finite() }),
-  }),
-  z.object({ type: z.literal('letGo'), tokenId: z.string().min(1).max(64) }),
-  z.object({
-    type: z.literal('releaseOne'),
-    creatureKind: CreatureKindSchema,
-    creatureId: z.string().min(1).max(64),
-  }),
-  z.object({
-    type: z.literal('summon'),
-    ownerKind: CreatureKindSchema,
-    ownerId: z.string().min(1).max(64),
-    optionKey: z.string().min(1).max(64),
-    count: z.number().int().min(1).max(8),
-    initiative: z.enum(['shared', 'own']),
-    rounds: z.number().int().min(1).max(100).optional(),
-    concentration: z.boolean(),
-    persistent: z.boolean(),
-  }),
-  z.object({ type: z.literal('dismiss'), tokenId: z.string().min(1).max(64) }),
-  z.object({ type: z.literal('keepSummon'), tokenId: z.string().min(1).max(64) }),
-  z.object({
-    type: z.literal('roll'),
-    expression: z.string().min(1).max(TABLE_ROLL_MAX_LENGTH),
-    for: z.string().trim().min(1).max(40).optional(),
-    initiative: z
-      .object({
-        creatureKind: z.enum(['pc', 'npc', 'summon']),
-        creatureId: z.string().min(1).max(64),
-      })
-      .optional(),
-  }),
-  // Checked like an intent (ADR 0071): every number in the range the PC card takes.
-  z.object({
-    type: z.literal('sheetOffer'),
-    creatureId: z.string().min(1).max(64).optional(),
-    label: z.string().max(40).optional(),
-    offer: z.object({
-      name: z.string().trim().min(1).max(80),
-      numbers: TableNumbers,
-      sheetUrl: SheetUrl.optional(),
-      // HP and conditions changed away from a table (ADR 0090), held to what an intent may set.
-      status: z
-        .object({
-          currentHp: z.number().int().min(0).max(999),
-          tempHp: z.number().int().min(0).max(999),
-          conditions: z
-            .array(
-              z
-                .object({
-                  name: z
-                    .string()
-                    .refine((n) => (CONDITION_NAMES as readonly string[]).includes(n)),
-                  level: z.number().int().min(1).max(6).optional(),
-                })
-                .refine((c) => c.level === undefined || c.name === 'Exhaustion'),
-            )
-            .max(20),
-        })
-        .optional(),
-    }),
-  }),
-  // A sheet to read on the PC card (ADR 0078): allowed past MESSAGE_BYTES, like a homebrew offer.
-  z.object({
-    type: z.literal('sheetShare'),
-    creatureId: z.string().min(1).max(64),
-    character: PlayerSheet.nullable(),
-  }),
-  // Send to your GM (ADR 0086): a player's homebrew record, checked as any record is.
-  z.object({ type: z.literal('homebrewOffer'), record: CompendiumRecord }),
-]);
-
-/** The most homebrew offers held for the DM at once; the oldest go first. */
 /** The most summons one device may have waiting for the DM's answer. */
 const SUMMON_ASKS_PER_DEVICE = 5;
-const HOMEBREW_OFFERS_MAX = 20;
-/** A device sends homebrew at most this often; one sent sooner is dropped. */
-const HOMEBREW_OFFER_MS = 1000;
-/** Messages that may be larger than MESSAGE_BYTES, up to the socket's payload limit. */
-const LARGE_MESSAGES: ReadonlySet<unknown> = new Set(['sheetShare', 'homebrewOffer']);
-
-/** The most a message may hold (PLAYER-CONNECTOR.md), but for a shared sheet. */
-const MESSAGE_BYTES = 16 * 1024;
-/** A device shares its sheet at most this often; one sent sooner is dropped. */
-const SHEET_SHARE_MS = 1000;
-
-/** More than this many messages in a second from one browser are dropped (previews included). */
-const MESSAGES_PER_SECOND = 30;
 /** How often lapsed drag locks are swept. */
 const LOCK_SWEEP_MS = 500;
 
-const CONTENT_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.ico': 'image/x-icon',
-  '.json': 'application/json',
-};
-
-const IMAGE_EXTS = new Set(['.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const INTERFACE_POLL_MS = 10_000;
 const HEARTBEAT_MS = 15_000;
 const BROADCAST_DELAY_MS = 30;
-
-interface Client {
-  socket: WebSocket;
-  deviceId: string | null;
-  alive: boolean;
-  /** The last state sent, so an unchanged view is not sent again. */
-  last: string;
-  /** Messages in the current second, for the rate limit. */
-  window: { start: number; count: number };
-  /** When this browser last shared a sheet (ADR 0078), for SHEET_SHARE_MS. */
-  sheetSharedAt: number;
-  /** When this browser last sent homebrew (ADR 0086), for HOMEBREW_OFFER_MS. */
-  homebrewSentAt?: number;
-}
-
-/** A player's homebrew sent with Send to your GM (ADR 0086), held in memory for the DM. */
-interface HomebrewOffer {
-  requestId: string;
-  deviceId: string;
-  label: string;
-  record: CompendiumRecord;
-}
-
-/** A sheet update waiting for the DM (ADR 0071), held in memory only. */
-interface SheetOfferRequest {
-  requestId: string;
-  /** Null for a device that holds nothing yet asking for a new PC (ADR 0072). */
-  deviceId: string | null;
-  /** Null for a new PC. */
-  pcId: string | null;
-  offer: SheetOffer;
-  /** The offer as text: the same offer again is answered as before. */
-  key: string;
-  /** A new PC's asker, and the name its device will carry. */
-  client?: Client;
-  label?: string;
-}
 
 /** A device waiting for the DM in Approval mode (held in memory only). */
 interface ApprovalRequest {
@@ -345,22 +144,55 @@ export class TableHub {
   private timers: NodeJS.Timeout[] = [];
   private broadcastTimer: NodeJS.Timeout | null = null;
   private approvals: ApprovalRequest[] = [];
-  private sheetOffers: SheetOfferRequest[] = [];
-  private homebrewOffers: HomebrewOffer[] = [];
-  /** New PCs accepted, waiting for the console to make their cards (ADR 0072). */
-  private newPcs = new Map<string, SheetOfferRequest>();
-  /** The DM's last answer for each PC this session, so a resent offer is answered at once. */
-  private sheetAnswers = new Map<string, { key: string; accepted: boolean }>();
-  /** The last sheet shared for each PC this session (ADR 0078), so a repeat is not written. */
-  private sheetShares = new Map<string, string>();
   private pinTries = new Map<string, PinTries>();
+  /** Players moving their tokens (drags.ts). */
+  private readonly drags: TokenDrags;
+  /** Sheets and homebrew players send the DM (sheets.ts). */
+  private readonly desk: SheetDesk;
+  /** What the HTTP side reads of the table (http.ts). */
+  private readonly http: TableHttpHost;
   /** Switch character's undo: what each device released, until when. */
   private grace = new Map<string, { keys: Set<string>; until: number }>();
-  private locks = new DragLocks();
-  private lastPreview = new Map<string, number>();
 
   constructor(private readonly opts: TableHubOptions) {
     this.mdns = opts.mdns;
+    this.drags = new TokenDrags({
+      snapshot: () => this.snapshot,
+      players: () => this.players,
+      send: (client, msg) => this.send(client, msg),
+      clientsOf: (deviceId) => this.clientsOf(deviceId),
+      labelOf: (client) => this.labelOf(client),
+      onToken: (event) => this.opts.onToken(event),
+      scheduleBroadcast: () => this.scheduleBroadcast(),
+      logger: opts.logger,
+    });
+    this.desk = new SheetDesk({
+      players: () => this.players,
+      snapshot: () => this.snapshot,
+      clients: () => this.clients,
+      send: (client, msg) => this.send(client, msg),
+      reject: (client, message) => this.reject(client, message),
+      deviceLabel: (client) => this.device(client)?.label ?? '',
+      nameOf: (kind, id) => this.nameOf(kind, id),
+      grant: (client, kind, id, label) => this.grant(client, kind, id, label),
+      emit: () => this.emit(),
+      onSheet: (event) => this.opts.onSheet?.(event),
+      onSheetShare: (event) => this.opts.onSheetShare?.(event),
+      logger: opts.logger,
+    });
+    this.http = {
+      allowed: (req) => this.allowed(req),
+      snapshot: () => this.snapshot,
+      mapImage: () => this.mapImage,
+      shared: () => this.shared,
+      knownToken: (token) => !!this.players?.deviceForToken(token),
+      claims: () => this.claimList(),
+      viewers: () => [...this.clients].map((c) => c.deviceId),
+      icons: opts.icons,
+      session: opts.session,
+      webDir: opts.webDir,
+      logger: opts.logger,
+    };
   }
 
   status(): TableStatus {
@@ -369,7 +201,7 @@ export class TableHub {
     const names = new Map(
       (this.snapshot?.creatures ?? []).map((c) => [`${c.kind}:${c.id}`, c.name] as const),
     );
-    const online = new Set([...this.clients].map((c) => c.deviceId).filter(Boolean));
+    const online = this.online();
     const claims = this.players?.claims ?? [];
     const devices = (this.players?.devices ?? [])
       .map((d) => ({
@@ -419,22 +251,8 @@ export class TableHub {
           : {}),
       })),
       summoning: this.players?.summoning ?? { mode: 'on', cap: 8 },
-      sheetOffers: this.sheetOffers.map((o) => ({
-        requestId: o.requestId,
-        label:
-          o.label ||
-          this.players?.devices.find((d) => d.deviceId === o.deviceId)?.label ||
-          'A player',
-        pcId: o.pcId,
-        creatureName: o.pcId ? this.nameOf('pc', o.pcId) : o.offer.name,
-        offer: o.offer,
-      })),
       sheets: this.players?.sheets ?? { autoAccept: false },
-      homebrewOffers: this.homebrewOffers.map((o) => ({
-        requestId: o.requestId,
-        label: o.label,
-        record: o.record,
-      })),
+      ...this.desk.status(),
     };
   }
 
@@ -499,32 +317,6 @@ export class TableHub {
     return this.sharedRead;
   }
 
-  /**
-   * `/shared`: the shared records, for a device the table knows. The device proves it with its
-   * token, the same secret that holds its claim, so a browser that merely reached the page gets
-   * nothing.
-   */
-  private serveShared(req: IncomingMessage, res: ServerResponse, headers: object): void {
-    const auth = req.headers.authorization ?? '';
-    const token = /^Bearer ([A-Za-z0-9_-]{1,64})$/.exec(auth)?.[1];
-    const device = token ? this.players?.deviceForToken(token) : null;
-    if (!device) {
-      res.writeHead(403, { 'Content-Type': 'text/plain' }).end('Forbidden');
-      return;
-    }
-    const body = Buffer.from(
-      JSON.stringify({ hash: this.shared.hash, records: this.shared.records }),
-      'utf8',
-    );
-    res.writeHead(200, {
-      ...headers,
-      'Content-Type': 'application/json; charset=utf-8',
-      'Content-Length': body.length,
-      'Cache-Control': 'no-store',
-    });
-    res.end(req.method === 'HEAD' ? undefined : body);
-  }
-
   async start(campaignId: string): Promise<TableStatus> {
     if (this.state !== 'off') {
       if (this.campaignId === campaignId) return this.status();
@@ -578,7 +370,7 @@ export class TableHub {
       );
       this.timers.push(setInterval(() => void this.refreshInterfaces(), INTERFACE_POLL_MS));
       this.timers.push(setInterval(() => this.heartbeat(), HEARTBEAT_MS));
-      this.timers.push(setInterval(() => this.sweepLocks(), LOCK_SWEEP_MS));
+      this.timers.push(setInterval(() => this.drags.sweep(), LOCK_SWEEP_MS));
       this.emit();
       void this.startMdns();
     } catch (err) {
@@ -652,15 +444,10 @@ export class TableHub {
     const wasOn = this.state !== 'off';
     this.players = null;
     this.approvals = [];
-    this.sheetOffers = [];
-    this.homebrewOffers = [];
-    this.sheetAnswers.clear();
-    this.sheetShares.clear();
-    this.newPcs.clear();
+    this.desk.clear();
     this.pinTries.clear();
     this.grace.clear();
-    this.locks.clear();
-    this.lastPreview.clear();
+    this.drags.clear();
     this.snapshot = null;
     this.shared = NOTHING_SHARED;
     this.sharedKey = null;
@@ -683,13 +470,8 @@ export class TableHub {
       if (target !== 'all' && target.kind === 'pc' && holder) {
         await this.releaseCompanions(target.id, holder);
       }
-      if (holder) this.endDragsOf(holder);
-      if (target === 'all') {
-        for (const deviceId of new Set(this.locks.active(Date.now()).values())) {
-          this.endDragsOf(deviceId);
-        }
-        this.locks.clear();
-      }
+      if (holder) this.drags.endOf(holder);
+      if (target === 'all') this.drags.endAll();
       const what = target === 'all' ? 'every claim' : `${target.kind} ${target.id}`;
       this.opts.logger.info(`table server: DM released ${what}`);
       this.scheduleBroadcast();
@@ -761,7 +543,7 @@ export class TableHub {
 
   private bind(host: string, port: number): Promise<BoundListener> {
     return new Promise((resolveBind, reject) => {
-      const server = createServer((req, res) => void this.handle(req, res));
+      const server = createServer((req, res) => void serveTable(this.http, req, res));
       server.on('upgrade', (req, socket, head) => this.upgrade(req, socket, head));
       server.once('error', reject);
       server.listen({ host, port, exclusive: true }, () => {
@@ -870,11 +652,11 @@ export class TableHub {
       this.clients.delete(client);
       this.approvals = this.approvals.filter((a) => a.client !== client);
       // A new PC asked for by this browser has nobody to go to now (ADR 0072).
-      this.sheetOffers = this.sheetOffers.filter((o) => o.client !== client);
+      this.desk.forget(client);
       if (client.deviceId) this.players?.touch(client.deviceId);
       // A drag dies with its page (when no other page of that device is open).
       if (client.deviceId && !this.clientsOf(client.deviceId).length) {
-        this.endDragsOf(client.deviceId);
+        this.drags.endOf(client.deviceId);
       }
       this.emit();
     });
@@ -950,19 +732,19 @@ export class TableHub {
       case 'cancel':
         // The claim being waited for; a summon this device asked for stays with the DM.
         this.approvals = this.approvals.filter((r) => r.client !== client || !!r.summon);
-        this.sheetOffers = this.sheetOffers.filter((o) => o.client !== client);
+        this.desk.forget(client);
         this.emit();
         return;
       case 'grab':
-        return this.grab(client, msg.tokenId);
+        return this.drags.grab(client, msg.tokenId);
       case 'preview':
-        return this.preview(client, msg.tokenId, msg.x, msg.y, msg.from);
+        return this.drags.preview(client, msg.tokenId, msg.x, msg.y, msg.from);
       case 'hold':
-        return this.hold(client, msg.tokenId);
+        return this.drags.hold(client, msg.tokenId);
       case 'drop':
-        return this.drop(client, msg.tokenId, { x: msg.x, y: msg.y }, msg.from);
+        return this.drags.drop(client, msg.tokenId, { x: msg.x, y: msg.y }, msg.from);
       case 'letGo':
-        return this.letGo(client, msg.tokenId);
+        return this.drags.letGo(client, msg.tokenId);
       case 'releaseOne':
         return this.releaseOne(client, msg.creatureKind, msg.creatureId);
       case 'summon': {
@@ -976,169 +758,34 @@ export class TableHub {
         return this.roll(client, msg.expression, msg.for, msg.initiative);
       case 'sheetOffer':
         return msg.creatureId
-          ? this.sheetOffer(client, msg.creatureId, msg.offer)
-          : this.newPcOffer(client, msg.offer, msg.label ?? '');
+          ? this.desk.sheetOffer(client, msg.creatureId, msg.offer)
+          : this.desk.newPcOffer(client, msg.offer, msg.label ?? '');
       case 'sheetShare':
-        return this.sheetShare(client, msg.creatureId, msg.character);
+        return this.desk.sheetShare(client, msg.creatureId, msg.character);
       case 'homebrewOffer':
-        return this.homebrewOffer(client, msg.record);
+        return this.desk.homebrewOffer(client, msg.record);
     }
   }
 
-  // ---------- Send to your GM (ADR 0086) ----------
-
-  /**
-   * A player's homebrew record, for the DM to read on Shared sources and accept or decline. Only
-   * from a known device, never a creature, at most once a second; sending the same record again
-   * replaces the copy waiting. Nothing is written until the DM accepts it, in the console.
-   */
-  private homebrewOffer(client: Client, record: CompendiumRecord): void {
-    if (!client.deviceId) return this.reject(client, 'Join the table to send your GM homebrew.');
-    if (record.kind === 'monster' || record.sourceId !== 'homebrew') {
-      return this.reject(client, 'Only homebrew records that aren’t creatures can be sent.');
-    }
-    const now = Date.now();
-    if (now - (client.homebrewSentAt ?? 0) < HOMEBREW_OFFER_MS) return;
-    client.homebrewSentAt = now;
-    const deviceId = client.deviceId;
-    this.homebrewOffers = [
-      ...this.homebrewOffers.filter((o) => !(o.deviceId === deviceId && o.record.id === record.id)),
-      {
-        requestId: ulid(),
-        deviceId,
-        label: this.device(client)?.label || 'A player',
-        record,
-      },
-    ].slice(-HOMEBREW_OFFERS_MAX);
-    this.opts.logger.info(`table server: homebrew ${record.kind} sent to the GM`);
-    this.emit();
-  }
+  // ---------- what players send the DM (sheets.ts) ----------
 
   /** The DM answered a homebrew offer; the console saved an accepted one already. */
   async answerHomebrew(requestId: string, accept: boolean): Promise<TableStatus> {
-    const offer = this.homebrewOffers.find((o) => o.requestId === requestId);
-    this.homebrewOffers = this.homebrewOffers.filter((o) => o.requestId !== requestId);
-    if (offer) {
-      this.opts.logger.info(
-        `table server: homebrew ${offer.record.kind} ${accept ? 'accepted' : 'declined'}`,
-      );
-    }
+    this.desk.answerHomebrew(requestId, accept);
     this.emit();
     return this.status();
   }
 
-  /**
-   * A player's sheet for the PC card their device holds (ADR 0078): kept on the card to read,
-   * changing nothing on it, so it never waits for the DM. Only from the device holding that PC,
-   * at most once a second, and only when it differs from the last one shared for that PC.
-   */
-  private sheetShare(client: Client, pcId: string, character: PlayerSheet | null): void {
-    const players = this.players!;
-    if (!this.snapshot?.creatures.some((c) => c.kind === 'pc' && c.id === pcId)) return;
-    const held = players.claimOf('pc', pcId);
-    if (!client.deviceId || !held || held.deviceId !== client.deviceId) {
-      return this.reject(client, 'That character isn’t yours on this device.');
-    }
-    const now = Date.now();
-    if (now - client.sheetSharedAt < SHEET_SHARE_MS) return;
-    client.sheetSharedAt = now;
-    const key = JSON.stringify(character);
-    if (this.sheetShares.get(pcId) === key) return;
-    this.sheetShares.set(pcId, key);
-    this.opts.onSheetShare?.({
-      deviceLabel: this.device(client)?.label || 'A player',
-      pcId,
-      character,
-    });
-    this.opts.logger.info(
-      `table server: sheet ${character ? 'shared' : 'unshared'} for pc ${pcId}`,
-    );
-  }
-
-  // ---------- sheet updates (ADR 0071) ----------
-
-  /**
-   * A player's linked character offers new numbers for the PC card it holds: checked like an
-   * intent (the device holds that PC; the numbers were checked on arrival), then held for the DM,
-   * or written at once when the campaign accepts sheet updates automatically.
-   */
-  private sheetOffer(client: Client, pcId: string, offer: SheetOffer): void {
-    const players = this.players!;
-    if (!this.snapshot?.creatures.some((c) => c.kind === 'pc' && c.id === pcId)) {
-      return this.reject(client, 'That character isn’t on the table right now.');
-    }
-    const held = players.claimOf('pc', pcId);
-    if (!client.deviceId || !held || held.deviceId !== client.deviceId) {
-      return this.reject(client, 'That character isn’t yours on this device.');
-    }
-    const key = JSON.stringify(offer);
-    const before = this.sheetAnswers.get(pcId);
-    if (before?.key === key) {
-      return this.send(client, { type: 'sheetAnswer', accepted: before.accepted });
-    }
-    const request: SheetOfferRequest = {
-      requestId: ulid(),
-      deviceId: client.deviceId,
-      pcId,
-      offer,
-      key,
-    };
-    if (players.sheets.autoAccept) {
-      this.settleSheet(request, true);
-    } else {
-      this.sheetOffers = [...this.sheetOffers.filter((o) => o.pcId !== pcId), request];
-      this.opts.logger.info(`table server: sheet update offered for pc ${pcId}`);
-    }
-    this.emit();
-  }
-
-  /**
-   * New PC from player sheet (ADR 0072): a device holding nothing asks the DM to add its
-   * player's character. It always waits for the DM, whatever Accept sheet updates
-   * automatically says: a new card is the DM's to make.
-   */
-  private newPcOffer(client: Client, offer: SheetOffer, label: string): void {
-    const holds = (this.players?.claims ?? []).some(
-      (c) => !!client.deviceId && c.deviceId === client.deviceId,
-    );
-    if (holds) return this.reject(client, 'You already have a character at this table.');
-    this.sheetOffers = [
-      ...this.sheetOffers.filter((o) => o.client !== client),
-      {
-        requestId: ulid(),
-        deviceId: client.deviceId,
-        pcId: null,
-        offer,
-        key: JSON.stringify(offer),
-        client,
-        label: label.trim() || this.device(client)?.label || '',
-      },
-    ];
-    this.send(client, { type: 'waiting', creatureName: offer.name });
-    this.opts.logger.info('table server: a player asked for a new PC from their sheet');
-    this.emit();
-  }
-
   /** The console made the card a player asked for: it goes to that device as a claim. */
   async grantNewPc(requestId: string, pcId: string): Promise<TableStatus> {
-    const request = this.newPcs.get(requestId);
-    this.newPcs.delete(requestId);
-    const client = request?.client;
-    if (request && client && client.socket.readyState === client.socket.OPEN) {
-      await this.grant(client, 'pc', pcId, request.label ?? '');
-      // The device will offer the same numbers for its new PC: they are already on the card.
-      this.sheetAnswers.set(pcId, { key: request.key, accepted: true });
-      this.send(client, { type: 'sheetAnswer', accepted: true });
-    }
+    await this.desk.grantNewPc(requestId, pcId);
     this.emit();
     return this.status();
   }
 
   /** Accept or Dismiss a sheet update. */
   async answerSheet(requestId: string, accept: boolean): Promise<TableStatus> {
-    const request = this.sheetOffers.find((o) => o.requestId === requestId);
-    this.sheetOffers = this.sheetOffers.filter((o) => o.requestId !== requestId);
-    if (request) this.settleSheet(request, accept);
+    this.desk.answerSheet(requestId, accept);
     this.emit();
     return this.status();
   }
@@ -1154,49 +801,15 @@ export class TableHub {
     return this.status();
   }
 
-  /** Writes an accepted update through the console, and tells the device either way. */
-  private settleSheet(request: SheetOfferRequest, accepted: boolean): void {
-    if (!request.pcId) {
-      // A new PC: the console makes the card, then hands it back (grantNewPc).
-      const client = request.client;
-      if (accepted) {
-        this.newPcs.set(request.requestId, request);
-        this.opts.onSheet?.({
-          deviceLabel: request.label || 'A player',
-          pcId: null,
-          offer: request.offer,
-          requestId: request.requestId,
-        });
-      } else if (client && client.socket.readyState === client.socket.OPEN) {
-        this.send(client, {
-          type: 'error',
-          message: `The DM didn’t add ${request.offer.name} as a new character.`,
-        });
-      }
-      this.opts.logger.info(`table server: new PC ${accepted ? 'accepted' : 'dismissed'}`);
-      return;
-    }
-    this.sheetAnswers.set(request.pcId, { key: request.key, accepted });
-    if (accepted) {
-      this.opts.onSheet?.({
-        deviceLabel:
-          this.players?.devices.find((d) => d.deviceId === request.deviceId)?.label || 'A player',
-        pcId: request.pcId,
-        offer: request.offer,
-      });
-    }
-    this.opts.logger.info(
-      `table server: sheet update for pc ${request.pcId} ${accepted ? 'accepted' : 'dismissed'}`,
-    );
-    for (const c of this.clients) {
-      if (c.deviceId === request.deviceId) this.send(c, { type: 'sheetAnswer', accepted });
-    }
-  }
-
   private device(client: Client): PlayerDevice | null {
     return client.deviceId
       ? (this.players?.devices.find((d) => d.deviceId === client.deviceId) ?? null)
       : null;
+  }
+
+  /** The name a page's device carries, or "A player". */
+  private labelOf(client: Client): string {
+    return this.device(client)?.label || 'A player';
   }
 
   private online(): Set<string> {
@@ -1309,7 +922,7 @@ export class TableHub {
         this.send(client, { type: 'token', token, campaignId: this.campaignId });
       }
       if (from && from !== device.deviceId) {
-        this.endDragsOf(from);
+        this.drags.endOf(from);
         for (const c of this.clients) {
           if (c.deviceId === from) {
             this.send(c, { type: 'error', message: `${name} was picked up on another device.` });
@@ -1341,7 +954,7 @@ export class TableHub {
     const problem = intentProblem(intent, creature);
     if (problem) return this.reject(client, problem);
     this.opts.onIntent({
-      deviceLabel: this.device(client)?.label || 'A player',
+      deviceLabel: this.labelOf(client),
       creatureKind: kind,
       creatureId: id,
       intent,
@@ -1403,159 +1016,13 @@ export class TableHub {
   // ---------- movement ----------
 
   /** Token id → who is dragging it, for the phones' "moving" mark. */
-  private draggingNow(): Map<string, { deviceId: string; label: string }> {
-    const out = new Map<string, { deviceId: string; label: string }>();
-    for (const [tokenId, deviceId] of this.locks.active(Date.now())) {
-      const label = this.players?.devices.find((d) => d.deviceId === deviceId)?.label;
-      out.set(tokenId, { deviceId, label: label || 'Another player' });
-    }
-    return out;
-  }
-
   private clientsOf(deviceId: string): Client[] {
     return [...this.clients].filter((c) => c.deviceId === deviceId);
   }
 
-  /** Ends a drag without moving the token, telling its phone why and the console to forget it. */
-  private endDrag(tokenId: string, deviceId: string, reason: string): void {
-    for (const c of this.clientsOf(deviceId)) this.send(c, { type: 'dragEnded', tokenId, reason });
-    this.lastPreview.delete(tokenId);
-    this.opts.onToken({ kind: 'previewEnd', tokenId });
-    this.scheduleBroadcast();
-  }
-
-  /** The token a device may drag, or why not. */
-  private movable(client: Client, tokenId: string): { token: TableToken } | { problem: string } {
-    const scene = this.snapshot?.scene;
-    const token = scene?.tokens.find((t) => t.id === tokenId);
-    const ref = token?.creature;
-    const creature = ref
-      ? this.snapshot?.creatures.find((c) => c.kind === ref.kind && c.id === ref.id)
-      : undefined;
-    if (!scene || !token || !creature) return { problem: 'That token isn’t on the map.' };
-    const owner = controller(creature);
-    const held = this.players?.claimOf(owner.kind, owner.id);
-    if (!held || held.deviceId !== client.deviceId) return { problem: 'That token isn’t yours.' };
-    if (token.hidden) return { problem: 'That token is hidden.' };
-    if (movementLocked(this.players!.movement, owner.kind, owner.id)) {
-      return { problem: 'Movement locked by the DM.' };
-    }
-    return { token };
-  }
-
-  private grab(client: Client, tokenId: string): void {
-    const ok = this.movable(client, tokenId);
-    if ('problem' in ok) {
-      return this.send(client, { type: 'dragEnded', tokenId, reason: ok.problem });
-    }
-    if (!this.locks.grant(tokenId, client.deviceId!, Date.now())) {
-      return this.send(client, {
-        type: 'dragEnded',
-        tokenId,
-        reason: 'Someone else is moving it.',
-      });
-    }
-    this.send(client, { type: 'grabbed', tokenId });
-    this.scheduleBroadcast();
-  }
-
-  private preview(
-    client: Client,
-    tokenId: string,
-    x: number,
-    y: number,
-    from?: { x: number; y: number },
-  ): void {
-    const now = Date.now();
-    if (!client.deviceId || !this.locks.refresh(tokenId, client.deviceId, now)) return;
-    const last = this.lastPreview.get(tokenId) ?? 0;
-    if (now - last < 1000 / PREVIEWS_PER_SECOND) return;
-    this.lastPreview.set(tokenId, now);
-    this.opts.onToken({
-      kind: 'preview',
-      tokenId,
-      x,
-      y,
-      deviceLabel: this.device(client)?.label || 'A player',
-      ...(from ? { from } : {}),
-    });
-  }
-
-  private drop(
-    client: Client,
-    tokenId: string,
-    to: { x: number; y: number },
-    from: { x: number; y: number },
-  ): void {
-    const deviceId = client.deviceId;
-    if (!deviceId) return;
-    // A lock that lapsed while the phone slept or reconnected is taken back here, so a planned
-    // move still lands; only another device's drag refuses it.
-    if (!this.locks.grant(tokenId, deviceId, Date.now())) {
-      return this.send(client, {
-        type: 'dragEnded',
-        tokenId,
-        reason: 'Someone else is moving it.',
-      });
-    }
-    this.locks.release(tokenId);
-    const ok = this.movable(client, tokenId);
-    const scene = this.snapshot?.scene;
-    const target = snapToCell(to);
-    const problem =
-      'problem' in ok ? ok.problem : scene ? dropProblem(scene, ok.token, target, from) : 'No map.';
-    if (problem) {
-      this.opts.logger.info(`table server: refused a drop of ${tokenId} (${problem})`);
-      return this.endDrag(tokenId, deviceId, problem);
-    }
-    this.lastPreview.delete(tokenId);
-    this.opts.onToken({
-      kind: 'move',
-      tokenId,
-      x: target.x,
-      y: target.y,
-      deviceLabel: this.device(client)?.label || 'A player',
-    });
-    this.scheduleBroadcast();
-  }
-
-  /**
-   * The phone's heartbeat while a move waits for Done. A lock that lapsed (the phone slept, or
-   * its page reconnected) is granted again when the token is still free and still theirs.
-   */
-  private hold(client: Client, tokenId: string): void {
-    const deviceId = client.deviceId;
-    if (!deviceId) return;
-    const now = Date.now();
-    if (this.locks.refresh(tokenId, deviceId, now)) return;
-    if (this.locks.holder(tokenId, now)) return;
-    if ('problem' in this.movable(client, tokenId)) return;
-    if (this.locks.grant(tokenId, deviceId, now)) this.scheduleBroadcast();
-  }
-
-  private letGo(client: Client, tokenId: string): void {
-    if (!client.deviceId || this.locks.holder(tokenId, Date.now()) !== client.deviceId) return;
-    this.locks.release(tokenId);
-    this.lastPreview.delete(tokenId);
-    this.opts.onToken({ kind: 'previewEnd', tokenId });
-    this.scheduleBroadcast();
-  }
-
-  private sweepLocks(): void {
-    // The phone is not told: its plan stays, and its next hold or Done takes the lock back.
-    for (const { tokenId } of this.locks.sweep(Date.now())) {
-      this.lastPreview.delete(tokenId);
-      this.opts.onToken({ kind: 'previewEnd', tokenId });
-      this.scheduleBroadcast();
-    }
-  }
-
   /** The DM grabbed a token: a player's drag on it ends at once (DM priority). */
   dmGrab(tokenId: string): void {
-    const holder = this.locks.release(tokenId);
-    if (!holder) return;
-    const token = this.snapshot?.scene?.tokens.find((t) => t.id === tokenId);
-    this.endDrag(tokenId, holder, `The DM moved ${token?.label ?? 'it'}.`);
+    this.drags.dmGrab(tokenId);
   }
 
   async setMovementLock(
@@ -1567,20 +1034,8 @@ export class TableHub {
         target === 'all' ? 'all' : creatureKey(target.kind, target.id),
         locked,
       );
-      if (locked) {
-        // Drags already going on stop with the lock.
-        for (const [tokenId, deviceId] of this.locks.active(Date.now())) {
-          const ref = this.snapshot?.scene?.tokens.find((t) => t.id === tokenId)?.creature;
-          const found = ref
-            ? this.snapshot?.creatures.find((x) => x.kind === ref.kind && x.id === ref.id)
-            : undefined;
-          const c = found ? controller(found) : null;
-          if (c && movementLocked(this.players.movement, c.kind, c.id)) {
-            this.locks.release(tokenId);
-            this.endDrag(tokenId, deviceId, 'Movement locked by the DM.');
-          }
-        }
-      }
+      // Drags already going on stop with the lock.
+      if (locked) this.drags.endLocked();
       this.opts.logger.info(
         `table server: movement ${locked ? 'locked' : 'unlocked'} for ${target === 'all' ? 'everyone' : `${target.kind} ${target.id}`}`,
       );
@@ -1618,22 +1073,11 @@ export class TableHub {
   }
 
   /** A companion's chip Release: that creature alone. */
-  /**
-   * Ends every drag a device holds and tells the console, so no move ghost or ruler stays on the
-   * map after the lock is gone: whenever a device loses a creature or its last page.
-   */
-  private endDragsOf(deviceId: string): void {
-    for (const tokenId of this.locks.releaseDevice(deviceId)) {
-      this.lastPreview.delete(tokenId);
-      this.opts.onToken({ kind: 'previewEnd', tokenId });
-    }
-  }
-
   private async releaseOne(client: Client, kind: CreatureKind, id: string): Promise<void> {
     const held = this.players?.claimOf(kind, id);
     if (!held || held.deviceId !== client.deviceId) return;
     await this.players!.release({ kind, id });
-    this.endDragsOf(client.deviceId!);
+    this.drags.endOf(client.deviceId!);
     this.scheduleBroadcast(0);
     this.emit();
   }
@@ -1707,7 +1151,7 @@ export class TableHub {
         ? null
         : `Put ${this.nameOf(request.ownerKind, request.ownerId)} on the map first.`);
     if (problem) return this.reject(client, problem);
-    const label = this.device(client)?.label || 'A player';
+    const label = this.labelOf(client);
     if (players.summoning.mode === 'approval' && !approved) {
       // Asking again for the same creature for the same character corrects the first ask (it
       // carries its own count) and does not stack; a device's asks are capped like its offers.
@@ -1759,7 +1203,7 @@ export class TableHub {
     }
     this.opts.onSummon(
       action === 'dismiss'
-        ? { kind: 'dismiss', tokenId, deviceLabel: this.device(client)?.label || 'A player' }
+        ? { kind: 'dismiss', tokenId, deviceLabel: this.labelOf(client) }
         : { kind: 'keep', tokenId },
     );
   }
@@ -1769,7 +1213,7 @@ export class TableHub {
     const deviceId = client.deviceId;
     if (!deviceId || !this.players) return;
     const released = await this.players.releaseDevice(deviceId);
-    this.endDragsOf(deviceId);
+    this.drags.endOf(deviceId);
     if (!released.length) return this.sendState(client);
     this.grace.set(deviceId, {
       keys: new Set(released.map((c) => `${c.creatureKind}:${c.creatureId}`)),
@@ -1831,7 +1275,7 @@ export class TableHub {
       reclaimMode: this.players?.reclaimMode ?? 'open',
       online: this.online(),
       movement: this.players?.movement ?? { all: false, creatures: [] },
-      dragging: this.draggingNow(),
+      dragging: this.drags.active(),
       summoning: this.players?.summoning ?? { mode: 'on', cap: 8 },
     });
     const text = JSON.stringify({ type: 'state', ...view } satisfies ServerMessage);
@@ -1846,170 +1290,5 @@ export class TableHub {
       this.broadcastTimer = null;
       for (const c of this.clients) this.sendState(c);
     }, delay);
-  }
-
-  // ---------- HTTP ----------
-
-  private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!this.allowed(req)) {
-      res.writeHead(403, { 'Content-Type': 'text/plain' }).end('Forbidden');
-      return;
-    }
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      res.writeHead(405, { Allow: 'GET, HEAD' }).end();
-      return;
-    }
-    const path = requestPath(req.url);
-    if (path === null) {
-      res.writeHead(400, { 'Content-Type': 'text/plain' }).end('Bad request');
-      return;
-    }
-    const common = {
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'no-referrer',
-      'Cross-Origin-Resource-Policy': 'same-origin',
-    };
-    try {
-      const map = /^\/map\/([^/]+)\/([^/]+)\.jpg$/.exec(path);
-      if (map) {
-        const img = this.mapImage;
-        if (!img || img.sceneId !== map[1] || img.imageKey !== map[2]) return this.notFound(res);
-        res.writeHead(200, {
-          ...common,
-          'Content-Type': 'image/jpeg',
-          'Content-Length': img.jpeg.length,
-          'Cache-Control': 'private, max-age=86400, immutable',
-        });
-        res.end(req.method === 'HEAD' ? undefined : img.jpeg);
-        return;
-      }
-      if (path === '/shared') return this.serveShared(req, res, common);
-      const tokenArt = /^\/t\/([^/]+)\/(art|glyph)$/.exec(path);
-      if (tokenArt)
-        return await this.serveTokenArt(res, tokenArt[1]!, tokenArt[2] as 'art' | 'glyph', common);
-      // An image scene's picture, while it is on the TV (all screen types on phones).
-      const screenImage = /^\/screen\/([^/]+)\/image$/.exec(path);
-      if (screenImage) {
-        const screen = this.snapshot?.screen;
-        const src =
-          screen?.kind === 'image' && screen.id === screenImage[1] ? screen.src : undefined;
-        return await this.serveMedia(res, src, common);
-      }
-      const portrait = /^\/c\/(pc|npc|summon)\/([^/]+)\/portrait$/.exec(path);
-      if (portrait) {
-        const c = this.snapshot?.creatures.find(
-          (x) => x.kind === portrait[1] && x.id === portrait[2],
-        );
-        return await this.serveMedia(res, c?.portraitSrc, common);
-      }
-      return await this.serveStatic(res, path, req, common);
-    } catch (err) {
-      this.opts.logger.warn(`table server: ${path}: ${errorMessage(err)}`);
-      if (!res.headersSent) res.writeHead(500).end();
-    }
-  }
-
-  private notFound(res: ServerResponse): void {
-    res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
-  }
-
-  /** Token pictures, only for tokens some connected device can see. */
-  private async serveTokenArt(
-    res: ServerResponse,
-    tokenId: string,
-    which: 'art' | 'glyph',
-    headers: Record<string, string>,
-  ): Promise<void> {
-    const snapshot = this.snapshot;
-    if (!snapshot) return this.notFound(res);
-    const claims = this.claimList();
-    const seen = [...this.clients].some((c) =>
-      visibleTokenIds(snapshot, claims, c.deviceId).has(tokenId),
-    );
-    const token = seen ? snapshot.scene?.tokens.find((t) => t.id === tokenId) : undefined;
-    return this.serveMedia(res, which === 'art' ? token?.artSrc : token?.glyphSrc, headers);
-  }
-
-  private async serveMedia(
-    res: ServerResponse,
-    src: string | undefined,
-    headers: Record<string, string>,
-  ): Promise<void> {
-    const svgHeaders = {
-      'Cache-Control': 'private, max-age=86400',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
-    };
-    const glyph = src ? resolveMediaIcon(src, this.opts.icons) : null;
-    if (glyph !== null) {
-      const body = Buffer.from(glyph, 'utf8');
-      res.writeHead(200, {
-        ...headers,
-        'Content-Type': CONTENT_TYPES['.svg']!,
-        'Content-Length': body.length,
-        ...svgHeaders,
-      });
-      res.end(body);
-      return;
-    }
-    const file = src ? resolveMediaPath(src, this.opts.session) : null;
-    const ext = file ? extname(file).toLowerCase() : '';
-    if (!file || !IMAGE_EXTS.has(ext)) return this.notFound(res);
-    const info = await stat(file).catch(() => null);
-    if (!info?.isFile()) return this.notFound(res);
-    res.writeHead(200, {
-      ...headers,
-      'Content-Type': CONTENT_TYPES[ext]!,
-      'Content-Length': info.size,
-      ...(ext === '.svg' ? svgHeaders : { 'Cache-Control': svgHeaders['Cache-Control'] }),
-    });
-    // A file that goes away or cannot be read mid-answer ends the answer; it is not thrown.
-    createReadStream(file)
-      .on('error', () => res.destroy())
-      .pipe(res);
-  }
-
-  private async serveStatic(
-    res: ServerResponse,
-    path: string,
-    req: IncomingMessage,
-    headers: Record<string, string>,
-  ): Promise<void> {
-    const root = resolve(this.opts.webDir);
-    const relative = path === '/' ? 'index.html' : path.replace(/^\/+/, '');
-    const file = resolve(root, relative);
-    if (!file.startsWith(root + sep)) return this.notFound(res);
-    const info = await stat(file).catch(() => null);
-    const ext = extname(file).toLowerCase();
-    if (!info?.isFile() || !CONTENT_TYPES[ext]) return this.notFound(res);
-    const html = ext === '.html';
-    const host = req.headers.host ?? '';
-    res.writeHead(200, {
-      ...headers,
-      'Content-Type': CONTENT_TYPES[ext]!,
-      'Content-Length': info.size,
-      'Cache-Control': html ? 'no-store' : 'private, max-age=31536000, immutable',
-      ...(html
-        ? {
-            'Content-Security-Policy': [
-              "default-src 'self'",
-              "img-src 'self' data: blob:",
-              "style-src 'self' 'unsafe-inline'",
-              `connect-src 'self' ws://${host}`,
-              "font-src 'self'",
-              "object-src 'none'",
-              "base-uri 'none'",
-              "frame-ancestors 'none'",
-            ].join('; '),
-          }
-        : {}),
-    });
-    if (req.method === 'HEAD') {
-      res.end();
-      return;
-    }
-    // A file that goes away or cannot be read mid-answer ends the answer; it is not thrown.
-    createReadStream(file)
-      .on('error', () => res.destroy())
-      .pipe(res);
   }
 }
