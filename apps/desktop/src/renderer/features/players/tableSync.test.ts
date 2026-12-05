@@ -121,4 +121,26 @@ describe('feeding the table', () => {
       new Uint8Array([9]),
     );
   });
+
+  it('keeps trying while the picture keeps failing, and tells the log only now and then', async () => {
+    const draw = vi.mocked(fogMapJpeg);
+    for (let i = 0; i < 6; i += 1) draw.mockRejectedValueOnce(new Error('Failed to fetch'));
+    draw.mockResolvedValue(new Uint8Array([7]));
+    off = installTableSync();
+    useTableStore.getState().receive(on);
+    vi.advanceTimersByTime(150);
+    await flush();
+    // Six failures: pauses of 1, 2, 3, 4, 5 and 5 seconds. It used to stop after the third.
+    for (let i = 0; i < 6; i += 1) {
+      expect(window.trifold.table.setMapImage).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(5200);
+      await flush();
+    }
+    expect(window.trifold.table.setMapImage).toHaveBeenCalledWith(
+      's1',
+      expect.any(String),
+      new Uint8Array([7]),
+    );
+    expect(window.trifold.app.reportError).toHaveBeenCalledTimes(3);
+  });
 });
