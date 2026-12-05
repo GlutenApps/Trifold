@@ -1,3 +1,14 @@
+// The source files are imported one by one: `src/index.ts` re-exports this module.
+import { APP_CONFIG_SCHEMA_VERSION } from '../src/appConfig';
+import { CAMPAIGN_SCHEMA_VERSION, PC_SCHEMA_VERSION } from '../src/campaign';
+import { CHARACTER_SCHEMA_VERSION } from '../src/character';
+import { JOINED_SCHEMA_VERSION } from '../src/joined';
+import { LIBRARY_SCHEMA_VERSION } from '../src/library';
+import { MUSIC_SCHEMA_VERSION } from '../src/music';
+import { NOTE_TEMPLATE_SCHEMA_VERSION } from '../src/noteTemplate';
+import { RECORD_SCHEMA_VERSION } from '../src/record';
+import { SOURCE_SCHEMA_VERSION } from '../src/source';
+
 /**
  * Forward-only migrations for every stored file kind (CLAUDE.md ground rule 6).
  * A migration takes a document at `from` and returns it at `to`. `migrate()` applies them in order
@@ -38,32 +49,33 @@ export type MigrationRegistry = Record<FileKind, Migration[]>;
 export type VersionTable = Record<FileKind, number>;
 
 /**
- * The version each file kind is written at. Bumping one means a migration from the old version
- * in `MIGRATIONS` and the matching `schemaVersion` literal in the Zod schema; several tests
- * hard-code these numbers, and the migration test's fixture table keeps its own.
+ * The version each file kind is written at: the constant its Zod schema's `schemaVersion` literal
+ * uses, so the two cannot drift. Bumping one means a migration from the old version in
+ * `MIGRATIONS` for every kind that shares the constant; several tests hard-code these numbers,
+ * and the migration test's fixture table keeps its own.
  */
 export const CURRENT_SCHEMA_VERSION: VersionTable = {
-  appConfig: 1,
-  library: 5,
-  source: 1,
-  record: 1,
-  campaign: 1,
-  pc: 2,
-  encounter: 1,
-  adventure: 1,
-  note: 1,
-  npc: 1,
-  scene: 1,
-  musicLibrary: 1,
-  playlist: 1,
-  noteTemplate: 1,
-  counter: 1,
-  timer: 1,
-  pinnedRoll: 1,
-  session: 1,
-  players: 1,
-  joined: 1,
-  character: 1,
+  appConfig: APP_CONFIG_SCHEMA_VERSION,
+  library: LIBRARY_SCHEMA_VERSION,
+  source: SOURCE_SCHEMA_VERSION,
+  record: RECORD_SCHEMA_VERSION,
+  campaign: CAMPAIGN_SCHEMA_VERSION,
+  pc: PC_SCHEMA_VERSION,
+  encounter: CAMPAIGN_SCHEMA_VERSION,
+  adventure: CAMPAIGN_SCHEMA_VERSION,
+  note: CAMPAIGN_SCHEMA_VERSION,
+  npc: CAMPAIGN_SCHEMA_VERSION,
+  scene: CAMPAIGN_SCHEMA_VERSION,
+  musicLibrary: MUSIC_SCHEMA_VERSION,
+  playlist: MUSIC_SCHEMA_VERSION,
+  noteTemplate: NOTE_TEMPLATE_SCHEMA_VERSION,
+  counter: CAMPAIGN_SCHEMA_VERSION,
+  timer: CAMPAIGN_SCHEMA_VERSION,
+  pinnedRoll: CAMPAIGN_SCHEMA_VERSION,
+  session: CAMPAIGN_SCHEMA_VERSION,
+  players: CAMPAIGN_SCHEMA_VERSION,
+  joined: JOINED_SCHEMA_VERSION,
+  character: CHARACTER_SCHEMA_VERSION,
 };
 
 /** Registered migrations, oldest first. Add an entry whenever a schema version is bumped. */
@@ -77,16 +89,16 @@ export const MIGRATIONS: MigrationRegistry = {
       migrate: (doc) => ({ ...doc, workspace: { presets: [], seeded: false, consoles: {} } }),
     },
     {
-      from: 3,
-      to: 4,
-      // ADR 0008: the TV controls tool folded into the TV tab; saved layouts drop its dock section.
-      migrate: (doc) => ({ ...doc, workspace: dropDockTool(doc['workspace'], 'tv') }),
-    },
-    {
       from: 2,
       to: 3,
       // ADR 0005: the Combat tab folded into Encounters; layouts and starters are reset.
       migrate: (doc) => ({ ...doc, workspace: { presets: [], seeded: false, consoles: {} } }),
+    },
+    {
+      from: 3,
+      to: 4,
+      // ADR 0008: the TV controls tool folded into the TV tab; saved layouts drop its dock section.
+      migrate: (doc) => ({ ...doc, workspace: dropDockTool(doc['workspace'], 'tv') }),
     },
     {
       from: 4,

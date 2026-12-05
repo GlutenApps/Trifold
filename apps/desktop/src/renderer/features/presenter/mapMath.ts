@@ -26,19 +26,8 @@ export const DEFAULT_GRID: GridSpec = {
 
 export const DEFAULT_BLANK = { cols: 30, rows: 20 };
 
-/** Footprint in cells from a creature size code (T/S/M = 1, L = 2, H = 3, G = 4). */
-export function footprintForSize(size: string | null | undefined): Token['footprint'] {
-  switch ((size ?? '').trim().toUpperCase()) {
-    case 'L':
-      return 2;
-    case 'H':
-      return 3;
-    case 'G':
-      return 4;
-    default:
-      return 1;
-  }
-}
+/** Footprint in cells from a creature size code; the rule lives with the token helpers. */
+export { footprintForSize } from '@trifold/rules';
 
 /** Map size in map pixels for any map-like scene. */
 export function mapSize(scene: Scene): { width: number; height: number } {

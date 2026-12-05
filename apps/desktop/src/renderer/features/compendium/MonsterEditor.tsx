@@ -9,6 +9,7 @@ import {
   xpForCr,
   CR_ORDER,
 } from '@trifold/rules';
+import { ABILITIES } from '@trifold/schema';
 import type { Feature, MonsterRecord } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { CrScalePanel } from './CrScalePanel';
@@ -28,7 +29,6 @@ import {
 type Data = MonsterRecord['data'];
 type FeatureList = 'traits' | 'actions' | 'bonusActions' | 'reactions' | 'lair';
 
-const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 const ABILITY_LABEL: Record<(typeof ABILITIES)[number], string> = {
   str: 'STR',
   dex: 'DEX',

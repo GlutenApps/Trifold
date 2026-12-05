@@ -1,4 +1,4 @@
-import { nowIso, type Scene } from '@trifold/schema';
+import { CAMPAIGN_SCHEMA_VERSION, nowIso, type Scene } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useSceneStore } from '../../stores/sceneStore';
 import { DEFAULT_BLANK, DEFAULT_GRID } from './mapMath';
@@ -27,7 +27,7 @@ export async function createScene(kind: Scene['kind'], title: string): Promise<S
   const parentId = selected?.kind === 'folder' ? selected.id : (selected?.parentId ?? null);
   const now = nowIso();
   const base: Scene = {
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: '',
     kind,
     title: title.trim() || DEFAULT_TITLES[kind],

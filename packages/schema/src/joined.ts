@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CharacterContent } from './campaign';
-import { IsoDateTime } from './common';
+import { CharacterEdition } from './character';
+import { IsoDateTime, SafeId } from './common';
 
 /**
  * A joined campaign (docs/PLAYER-MODE.md): a campaign this Library plays in, run by a GM's
@@ -13,7 +14,7 @@ export const JOINED_SCHEMA_VERSION = 1;
  * The GM's campaign id, which also names the folder. It arrives from the network, so it is held
  * to characters that are safe in a path before anything is made of it.
  */
-export const JoinedCampaignId = z.string().regex(/^[0-9A-Za-z_-]{1,64}$/);
+export const JoinedCampaignId = SafeId;
 
 /**
  * A table's address as the player connects to it: a host and a port, `192.168.1.23:8130` or
@@ -55,7 +56,7 @@ export const JoinedCampaign = z.object({
    * last said: what the builder reads for a character built for this campaign. Absent until a
    * table or pack that knows the setting says; the default applies until then.
    */
-  preferredEdition: z.enum(['2024', '2014']).optional(),
+  preferredEdition: CharacterEdition.optional(),
   allowLegacy: z.boolean().optional(),
   characterContent: CharacterContent.optional(),
 });

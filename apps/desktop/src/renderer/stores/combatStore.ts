@@ -43,7 +43,7 @@ import type {
   SaveCall,
   Token,
 } from '@trifold/schema';
-import { nowIso, errorMessage } from '@trifold/schema';
+import { CAMPAIGN_SCHEMA_VERSION, nowIso, errorMessage } from '@trifold/schema';
 import {
   buildCombatants,
   combatantFromMonster,
@@ -999,7 +999,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       const c = find(id);
       if (!c || c.isLair || c.ref.kind === 'pc' || c.ref.kind === 'npc') return null;
       const npc = await useCampaignStore.getState().saveNpc({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: '',
         name: c.name,
         ...(c.ref.kind === 'record' ? { recordRef: c.ref.ref } : {}),

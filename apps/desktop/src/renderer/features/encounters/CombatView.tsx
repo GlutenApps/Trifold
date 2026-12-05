@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ulid } from 'ulid';
+import { ABILITIES } from '@trifold/schema';
 import type { Combatant, ConditionDuration, Scene, Token } from '@trifold/schema';
 import {
   CONDITION_NAMES,
@@ -579,7 +580,7 @@ function CombatantDrawer({
                     value={saveAbility}
                     onChange={(e) => setSaveAbility(e.target.value)}
                   >
-                    {['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => (
+                    {ABILITIES.map((a) => (
                       <option key={a} value={a}>
                         {a.toUpperCase()}
                       </option>

@@ -7,7 +7,8 @@ import {
   type Finding,
   type SheetOfferStatus,
 } from '@trifold/rules';
-import type { Ability, Character, ConditionInstance, PCCard } from '@trifold/schema';
+import { ABILITIES } from '@trifold/schema';
+import type { Character, ConditionInstance, PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { blankPc } from '../campaign/CharacterEditors';
@@ -19,7 +20,6 @@ import { classDefinitions } from '../character/classDefinitions';
  * The console is the only writer of PC files; main hands it accepted offers as events.
  */
 
-const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const signed = (n: number | undefined) => (n === undefined ? '—' : n >= 0 ? `+${n}` : String(n));
 
 /**

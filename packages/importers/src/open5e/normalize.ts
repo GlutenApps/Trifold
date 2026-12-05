@@ -1,13 +1,14 @@
 import {
+  ABILITY_NAMES,
+  SKILL_NAMES,
   findAttacksInText,
-  findSavesInText,
   normalizeCr,
   normalizeKey,
   parseDamageList,
-  parseFeatureName,
   xpForCr,
 } from '@trifold/rules';
 import type {
+  Ability,
   Attack,
   ClassLevel,
   CompendiumRecord,
@@ -19,7 +20,7 @@ import type {
 } from '@trifold/schema';
 import { RECORD_SCHEMA_VERSION } from '@trifold/schema';
 import { equipmentOptions } from '@trifold/rules';
-import { attackFromText } from '../compendium/feature';
+import { attackFromText, featureBase } from '../compendium/feature';
 import { spellRolls } from './spellRolls';
 import type {
   O5eAction,
@@ -82,7 +83,7 @@ function titleCase(snake: string): string {
     .join(' ');
 }
 
-const ABILITY_KEY: Record<string, 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'> = {
+const ABILITY_KEY: Record<string, Ability> = {
   strength: 'str',
   dexterity: 'dex',
   constitution: 'con',
@@ -175,24 +176,7 @@ function attackFrom(
 }
 
 function featureFrom(name: string, body: string, action?: O5eAction): Feature {
-  const parsed = parseFeatureName(name);
-  const feature: Feature = {
-    name,
-    displayName: parsed.displayName,
-    text: body,
-    tags: [],
-    attacks: [],
-    rolls: [],
-    saves: findSavesInText(body).map((s) => ({
-      ability: s.ability,
-      dc: s.dc,
-      halfOnSuccess: s.halfOnSuccess,
-    })),
-  };
-  if (parsed.uses) feature.uses = parsed.uses;
-  if (parsed.recharge) feature.recharge = parsed.recharge;
-  if (parsed.cost !== undefined) feature.cost = parsed.cost;
-  if (parsed.isVariant) feature.tags.push('variant');
+  const { feature, parsed } = featureBase(name, body);
   if (action) {
     usageFrom(action, feature);
     if ((action.legendary_action_cost ?? 1) > 1)
@@ -607,22 +591,14 @@ export function tableRows(markdown: string): Array<[string, string]> {
   return out;
 }
 
-const ABILITY_NAMES = [
-  'Strength',
-  'Dexterity',
-  'Constitution',
-  'Intelligence',
-  'Wisdom',
-  'Charisma',
-];
-
 /**
  * A class's saving throws from its core traits row, "Strength and Constitution", in the order
  * written; null when the row names no ability, so the caller falls back.
  */
 export function savesFromCoreTraits(row: string): string[] | null {
   const lower = row.toLowerCase();
-  const found = ABILITY_NAMES.map((a) => ({ a, at: lower.indexOf(a.toLowerCase()) }))
+  const found = Object.values(ABILITY_NAMES)
+    .map((a) => ({ a, at: lower.indexOf(a.toLowerCase()) }))
     .filter((x) => x.at >= 0)
     .sort((x, y) => x.at - y.at)
     .map((x) => x.a);
@@ -696,26 +672,7 @@ export function equipmentLines(markdown: string): string[] {
 }
 
 /** The skills a core traits table can name, as the SRD writes them. */
-const SKILL_NAMES_2024 = [
-  'Acrobatics',
-  'Animal Handling',
-  'Arcana',
-  'Athletics',
-  'Deception',
-  'History',
-  'Insight',
-  'Intimidation',
-  'Investigation',
-  'Medicine',
-  'Nature',
-  'Perception',
-  'Performance',
-  'Persuasion',
-  'Religion',
-  'Sleight of Hand',
-  'Stealth',
-  'Survival',
-];
+const SKILL_NAMES_2024: readonly string[] = Object.values(SKILL_NAMES);
 
 /**
  * Class levels where the SRD 5.1 gives an Ability Score Improvement and Open5e's data has none:

@@ -1,6 +1,7 @@
+import { ABILITIES } from '@trifold/schema';
+
 /** Field formats from DATA-FORMATS.md §2.2: ac, hp, speed, save, skill, type, lists, slots. */
 
-const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 export type AbilityKey = (typeof ABILITIES)[number];
 
 export function parseAc(text: string | undefined): { value: number; note?: string } | null {

@@ -21,6 +21,11 @@ export type RecordKind = z.infer<typeof RecordKind>;
 
 export const Ability = z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']);
 export type Ability = z.infer<typeof Ability>;
+/** The six abilities in their usual order. */
+export const ABILITIES: readonly Ability[] = Ability.options;
+
+/** An id that is safe as a file or folder name: letters, digits, `_` and `-`, at most 64. */
+export const SafeId = z.string().regex(/^[0-9A-Za-z_-]{1,64}$/);
 
 /** The text of a thrown value, for banners and logs: an Error's message, else String(err). */
 export function errorMessage(err: unknown): string {

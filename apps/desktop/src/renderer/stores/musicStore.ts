@@ -7,6 +7,7 @@ import {
   type TrackView,
 } from '@trifold/api';
 import {
+  MUSIC_SCHEMA_VERSION,
   errorMessage,
   nowIso,
   type MusicSettings,
@@ -114,7 +115,7 @@ const engine = new AudioEngine();
 
 export function newPlaylist(name: string): Playlist {
   return {
-    schemaVersion: 1,
+    schemaVersion: MUSIC_SCHEMA_VERSION,
     id: '',
     name,
     trackIds: [],
