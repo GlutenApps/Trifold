@@ -175,6 +175,22 @@ describe('the official 2014 field set', () => {
     expect(n.passivePerception.value).toBe(17);
   });
 
+  it('writes proficiencies under headings as one line per group (DATA-FORMATS.md §5.8)', () => {
+    const fields = fighter().map((f) =>
+      f.name === 'ProficienciesLang'
+        ? {
+            ...f,
+            value:
+              '=== ARMOR === \nLight Armor, Shields \n\n=== WEAPONS === \n' +
+              'Crossbow, Hand, Simple Weapons \n\n=== LANGUAGES === \nCommon, Dwarvish',
+          }
+        : f,
+    );
+    expect(ok(fields).imported.sheet.otherProficiencies).toBe(
+      'Armor: Light Armor, Shields\nWeapons: Hand Crossbow, Simple Weapons\nLanguages: Common, Dwarvish',
+    );
+  });
+
   it('reads attacks, equipment, coins, proficiencies, features and notes', () => {
     const { imported } = ok(fighter());
     const s = imported.sheet;

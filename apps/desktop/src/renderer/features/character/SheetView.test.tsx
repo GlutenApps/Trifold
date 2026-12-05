@@ -288,6 +288,107 @@ describe('the turn bar', () => {
   });
 });
 
+/** The Library's sheet (ADR 0090): private rolls, and HP and conditions on the sheet. */
+function InTheLibrary({
+  seen,
+  start = cleric,
+  heldAt = null,
+}: {
+  seen?(s: Sheet): void;
+  start?: Character;
+  heldAt?: string | null;
+}) {
+  const [character, setCharacter] = useState(start);
+  return (
+    <SheetView
+      character={character}
+      onEdit={() => undefined}
+      rolls={{ actor: 'Maren', private: true }}
+      away={{ heldAt }}
+      resources={{
+        onChange: (sheet) => {
+          setCharacter((c) => ({ ...c, sheet }));
+          seen?.(sheet);
+        },
+      }}
+    />
+  );
+}
+
+describe('playing from the Library (ADR 0090)', () => {
+  const damage = async (user: ReturnType<typeof userEvent.setup>, amount: string) => {
+    const chip = screen.getByRole('button', { name: "Change Maren's HP" });
+    if (chip.getAttribute('aria-expanded') !== 'true') await user.click(chip);
+    await user.type(screen.getByRole('spinbutton', { name: 'Amount for Maren' }), amount);
+    await user.click(screen.getByRole('button', { name: 'Damage' }));
+  };
+
+  it('takes damage on the sheet, says it with Undo, and starts death saves at 0', async () => {
+    const seen = vi.fn();
+    const user = userEvent.setup();
+    render(<InTheLibrary seen={seen} />);
+    expect(screen.getByRole('button', { name: "Change Maren's HP" })).toHaveTextContent('HP 43/43');
+    await damage(user, '10');
+    expect(seen.mock.lastCall![0].status).toEqual({ currentHp: 33, changedAway: true });
+    expect(screen.getByTestId('sheet-last-roll')).toHaveTextContent('Damage');
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(seen.mock.lastCall![0].status).toBeUndefined();
+    await damage(user, '50');
+    const saves = screen.getByRole('group', { name: 'Death saves' });
+    await user.click(within(saves).getByRole('button', { name: 'Success 3' }));
+    expect(within(saves).getByRole('status')).toHaveTextContent('Stable');
+    await user.click(within(saves).getByRole('button', { name: 'Success 3' }));
+    await user.click(within(saves).getByRole('button', { name: 'Roll death save' }));
+    // Whatever it rolled, it is in the readout and changed the saves or brought Maren back.
+    expect(screen.getByTestId('sheet-last-roll')).toHaveTextContent('Death save');
+    const after = seen.mock.lastCall![0].status;
+    expect(
+      (after.deathSaves?.successes ?? 0) + (after.deathSaves?.failures ?? 0) > 2 ||
+        after.currentHp === 1,
+    ).toBe(true);
+  });
+
+  it('gives the concentration save’s DC after damage, until it is rolled', async () => {
+    const user = userEvent.setup();
+    render(
+      <InTheLibrary
+        start={{ ...cleric, sheet: { ...cleric.sheet!, concentrating: { name: 'Bless' } } }}
+      />,
+    );
+    await damage(user, '30');
+    const held = screen.getByTestId('concentration');
+    expect(held).toHaveTextContent('DC 15');
+    await user.click(within(held).getByRole('button', { name: 'Roll Concentration save' }));
+    expect(held).not.toHaveTextContent('DC 15');
+  });
+
+  it('rolls privately and lists the character’s recent rolls', async () => {
+    const user = userEvent.setup();
+    render(<InTheLibrary />);
+    await user.click(screen.getByRole('button', { name: 'Roll Medicine check' }));
+    await user.click(screen.getByRole('button', { name: 'Roll Initiative' }));
+    await user.click(screen.getByRole('button', { name: 'Recent rolls' }));
+    const list = screen.getByRole('list', { name: 'Recent rolls' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([expect.stringContaining('Initiative'), expect.stringContaining('Medicine check')]);
+  });
+
+  it('shows HP and conditions read only while a connected table holds the character', () => {
+    render(
+      <InTheLibrary
+        heldAt="Greyford"
+        start={{ ...cleric, sheet: { ...cleric.sheet!, status: { currentHp: 20 } } }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: "Change Maren's HP" })).toBeNull();
+    expect(screen.getByTestId('sheet-hp')).toHaveTextContent('HP 20/43');
+    expect(screen.getByTestId('sheet-status')).toHaveTextContent('At the table in Greyford');
+  });
+});
+
 describe('equipment (docs/CHARACTER-SHEET.md, items 1 to 5, 20, 21)', () => {
   const record = (name: string, data: Record<string, unknown>) =>
     ({

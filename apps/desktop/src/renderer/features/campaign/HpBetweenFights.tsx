@@ -20,12 +20,14 @@ export function HpChip({
   hp,
   open,
   onToggle,
+  title = 'Damage, heal or set HP between fights',
 }: {
   name: string;
   /** Null when nothing is carried: the creature is at its full stat-block HP. */
   hp: HitPoints | null;
   open: boolean;
   onToggle(): void;
+  title?: string;
 }) {
   const hurt = hp !== null && hp.current < hp.max;
   return (
@@ -34,7 +36,7 @@ export function HpChip({
       className={`btn small hp-chip${hurt ? ' hurt' : ''}${open ? ' on' : ''}`}
       aria-label={`Change ${name}'s HP`}
       aria-expanded={open}
-      title="Damage, heal or set HP between fights"
+      title={title}
       onClick={onToggle}
     >
       {hpText(hp)}

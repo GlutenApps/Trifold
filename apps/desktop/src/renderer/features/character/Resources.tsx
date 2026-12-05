@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import {
+  changeSheetHp,
   hitDice,
   longRest,
+  restStatus,
   setSlotsUsed,
+  sheetHp,
   shortRest,
   spendHitDie,
   type HitDie,
@@ -14,8 +17,9 @@ import type { CharacterEdition, Sheet } from '@trifold/schema';
 /**
  * Resources on a Trifold sheet (ADR 0074; their look, ADR 0080): limited-use features, hit dice,
  * Heroic Inspiration and spell slots as rows of pips, and the Short rest and Long rest buttons.
- * HP and death saves stay the table's: spending a hit die sends its healing there when the
- * sheet is at the table (`onHeal`), and only says the total when it is not.
+ * At a table HP and death saves stay the table's: spending a hit die sends its healing there
+ * (`onHeal`). On the Library sheet away from a table (`hpAway`, ADR 0090) it heals the sheet's
+ * own HP, and a long rest restores it; otherwise it only says the total.
  */
 
 const rollDie = (sides: number) => 1 + Math.floor(Math.random() * sides);
@@ -108,6 +112,7 @@ export function ResourcesSection({
   edition,
   onChange: save,
   onHeal,
+  hpAway,
   slots = true,
   onSaid,
   dieOf,
@@ -117,6 +122,11 @@ export function ResourcesSection({
   onChange(next: Sheet): void;
   /** At the table: sends a hit die's healing as an HP change. */
   onHeal?(amount: number): void;
+  /**
+   * Away from a table (ADR 0090), the sheet's max HP: a hit die heals the sheet's own HP and a
+   * long rest restores it, with temporary HP, death saves and a level of exhaustion.
+   */
+  hpAway?: number;
   /** Show spell slots here; the sheet view shows them on each spell level instead. */
   slots?: boolean;
   /** Where to say what a rest or a hit die did; without it, a line under the buttons says it. */
@@ -141,10 +151,17 @@ export function ResourcesSection({
 
   const rest = (kind: 'short' | 'long') => {
     const out: RestResult = kind === 'short' ? shortRest(sheet) : longRest(sheet, edition, dieOf);
-    onChange(out.sheet);
+    let next = out.sheet;
+    const restored = [...out.restored];
+    if (kind === 'long' && hpAway !== undefined) {
+      const hurt = sheetHp(sheet, hpAway).current < hpAway || !!sheet.status?.tempHp;
+      next = restStatus(next);
+      if (hurt) restored.unshift('HP');
+    }
+    onChange(next);
     say({
       label: kind === 'short' ? 'Short rest' : 'Long rest',
-      detail: out.restored.length ? `${out.restored.join(', ')} back` : 'nothing was spent',
+      detail: restored.length ? `${restored.join(', ')} back` : 'nothing was spent',
       undo: sheet,
     });
   };
@@ -152,13 +169,21 @@ export function ResourcesSection({
   const spend = (die: HitDie) => {
     const out = spendHitDie(sheet, die, rollDie, dieOf);
     if (!out) return;
-    onChange(out.sheet);
+    const healed =
+      hpAway !== undefined && !onHeal
+        ? changeSheetHp(out.sheet, hpAway, 'heal', out.healed, edition)
+        : null;
+    onChange(healed ? healed.sheet : out.sheet);
     onHeal?.(out.healed);
     say({
       label: 'Hit die',
       total: out.healed,
       detail: `rolled ${out.rolled} on a d${die}, ${out.healed} HP${
-        onHeal ? ', sent to the table' : '; add it to your hit points'
+        onHeal
+          ? ', sent to the table'
+          : healed
+            ? `, now ${healed.hp.current}/${healed.hp.max}`
+            : '; add it to your hit points'
       }`,
     });
   };

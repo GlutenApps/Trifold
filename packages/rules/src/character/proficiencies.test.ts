@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatProficiencies, parseProficiencies } from './proficiencies';
+import { formatProficiencies, normalizeProficiencyText, parseProficiencies } from './proficiencies';
 
 describe('other proficiencies and languages', () => {
   it('reads groups from sentences, whichever way the sheet wrote them', () => {
@@ -35,5 +35,37 @@ describe('other proficiencies and languages', () => {
       'Armor: light. Languages: Common, Dwarvish. Gaming set: dice.',
     );
     expect(formatProficiencies(parseProficiencies(''))).toBe('');
+  });
+});
+
+describe('the heading layout some exported PDF sheets use (DATA-FORMATS.md §5.8)', () => {
+  const exported =
+    '=== ARMOR === \nLight Armor, Medium Armor, Shields \n\n=== WEAPONS === \n' +
+    'Blowgun, Crossbow, Hand, Crossbow, Heavy, Longbow, Simple Weapons \n\n=== TOOLS === \n' +
+    "Horn, Smith's Tools, Thieves' Tools \n\n=== LANGUAGES === \nCommon, Elvish, Gnomish";
+
+  it('becomes one line per group, with weapon names turned back round', () => {
+    expect(normalizeProficiencyText(exported)).toBe(
+      [
+        'Armor: Light Armor, Medium Armor, Shields',
+        'Weapons: Blowgun, Hand Crossbow, Heavy Crossbow, Longbow, Simple Weapons',
+        "Tools: Horn, Smith's Tools, Thieves' Tools",
+        'Languages: Common, Elvish, Gnomish',
+      ].join('\n'),
+    );
+  });
+
+  it('is read into groups, and leaves text with no heading alone', () => {
+    expect(parseProficiencies(exported).Weapons).toEqual([
+      'Blowgun',
+      'Hand Crossbow',
+      'Heavy Crossbow',
+      'Longbow',
+      'Simple Weapons',
+    ]);
+    const plain = 'Armor: Light\nWeapons: Crossbow, Hand';
+    expect(normalizeProficiencyText(plain)).toBe(plain);
+    const once = normalizeProficiencyText(exported);
+    expect(normalizeProficiencyText(once)).toBe(once);
   });
 });

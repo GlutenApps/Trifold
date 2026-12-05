@@ -80,6 +80,40 @@ describe('sheet updates on the GM’s side (ADR 0071)', () => {
   });
 });
 
+describe('a status played away from the table (ADR 0090)', () => {
+  const away: SheetOffer = {
+    ...levelUp,
+    status: {
+      currentHp: 9,
+      tempHp: 3,
+      conditions: [{ name: 'Prone' }, { name: 'Exhaustion', level: 2 }],
+    },
+  };
+
+  it('lists HP and conditions with the numbers', () => {
+    expect(sheetChanges(brannoc, away)).toEqual(
+      expect.arrayContaining(['HP 24/24 → 9/24 +3', 'Conditions Prone → Exhaustion 2, Prone']),
+    );
+    expect(sheetChanges(withSheetOffer(brannoc, away), away)).toEqual([]);
+  });
+
+  it('writes them to the card, keeping a condition it already has, and full HP as none', () => {
+    const next = withSheetOffer(brannoc, away);
+    expect(next).toMatchObject({ currentHp: 9, tempHp: 3 });
+    expect(next.conditions).toEqual([
+      brannoc.conditions![0],
+      { id: expect.any(String), name: 'Exhaustion', level: 2, appliedRound: 0 },
+    ]);
+    const healed = withSheetOffer(brannoc, {
+      ...levelUp,
+      status: { currentHp: 40, tempHp: 0, conditions: [] },
+    });
+    expect(healed).not.toHaveProperty('currentHp');
+    expect(healed).not.toHaveProperty('tempHp');
+    expect(healed).not.toHaveProperty('conditions');
+  });
+});
+
 describe('New PC from player sheet (ADR 0072)', () => {
   it('makes a card from the offer and hands it to the player who asked', async () => {
     const savePc = vi.fn(async (pc: PCCard) => ({ ...pc, id: 'new-pc' }));

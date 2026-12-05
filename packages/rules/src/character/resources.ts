@@ -5,7 +5,8 @@ import { characterLevel, scoreModifier } from './derive';
 /**
  * Resources on a Trifold sheet (ADR 0074): spell slots spent, limited-use features, hit dice and
  * Heroic Inspiration, with short and long rests. Pure: the sheet screens call these and save the
- * sheet. HP and death saves stay the table's; a hit die's healing is sent to it as an HP change.
+ * sheet. At a table HP and death saves stay the table's, and a hit die's healing is sent to it
+ * as an HP change; away from one the sheet keeps them (`play.ts`, ADR 0090).
  */
 
 export type HitDie = '6' | '8' | '10' | '12';

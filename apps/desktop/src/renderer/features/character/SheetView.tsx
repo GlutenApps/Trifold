@@ -11,6 +11,7 @@ import {
   ABILITY_NAMES,
   armourWorn,
   normalizeKey,
+  normalizeProficiencyText,
   attackBonus,
   attunedCount,
   classLine,
@@ -27,7 +28,10 @@ import {
   slotsAt,
   tableNumbers,
   reviewFindings,
+  rollSheetDeathSave,
   type Finding,
+  type HpResult,
+  type SheetHpChange,
   type FindingAnswer,
   type FindingTarget,
   type HitDieLookup,
@@ -48,6 +52,8 @@ import { Icon } from '../shell/icons';
 import { SubTabs, type SubTab } from '../shell/SubTabs';
 import { SheetCampaign, SheetRow } from './LinkedRow';
 import { Pips, ResourcesSection, withoutUndo, type SheetEvent } from './Resources';
+import { AwayStatus, RecentRolls } from './AwayStatus';
+import { hpText } from '../campaign/HpBetweenFights';
 import { signed } from './fields';
 import { d20, damageDice, rollFromSheet, type SheetRollOptions } from './sheetRolls';
 import { toggleItem, useAttunementNeeded } from './itemFacts';
@@ -88,7 +94,10 @@ type Group = 'actions' | 'spells' | 'abilities' | 'features' | 'equipment' | 'no
 const PIN_FROM = 640;
 
 /** Rolling from the sheet (ADR 0075): who rolls, and at the table, whose initiative it is. */
-export type SheetRolls = Pick<SheetRollOptions, 'actor' | 'initiative' | 'onInitiative'>;
+export type SheetRolls = Pick<
+  SheetRollOptions,
+  'actor' | 'initiative' | 'onInitiative' | 'private'
+>;
 
 type Roll = ((label: string, expression: string) => void) | null;
 
@@ -529,7 +538,8 @@ function defenceLines(sheet: Sheet): { label: string; value: string }[] {
 
 /** "Armor: light, heavy. Languages: Common." as label and value pairs, one per sentence. */
 function proficiencyLines(text: string): { label: string | null; value: string }[] {
-  return text
+  // An exported sheet's "=== ARMOR ===" headings, imported before they were rewritten.
+  return normalizeProficiencyText(text)
     .split(/\.\s+|\.$|\n+/)
     .map((p) => p.trim())
     .filter(Boolean)
@@ -621,6 +631,7 @@ export function SheetView({
   character,
   onEdit,
   live,
+  away,
   tableHp,
   resources,
   rolls,
@@ -655,6 +666,12 @@ export function SheetView({
   rolls?: SheetRolls;
   /** The table's HP and conditions, shown in the turn bar while connected. */
   live?: ReactNode;
+  /**
+   * Playing from the Library (ADR 0090): HP, conditions and death saves kept on the sheet, in the
+   * turn bar where a table's would be, and Recent rolls. `heldAt` names the joined campaign
+   * holding the character at a connected table, where they are kept instead; null when away.
+   */
+  away?: { heldAt: string | null };
   /** The table's HP, to say when its maximum differs from the sheet's. */
   tableHp?: { max: number } | undefined;
 }) {
@@ -699,13 +716,16 @@ export function SheetView({
   const [event, setEvent] = useState<(SheetEvent & { at: number }) | null>(null);
   const [group, setGroup] = useState<Group>('actions');
   const [prepOnly, setPrepOnly] = useState(false);
+  // Damage while concentrating, away from a table (ADR 0090): the save's DC until it is rolled.
+  const [concDc, setConcDc] = useState<number | null>(null);
+  const [recent, setRecent] = useState(false);
   const [width, setWidth] = useState(0);
   const [barHeight, setBarHeight] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLSpanElement>(null);
   const switched = useRef(false);
-  const hasBar = !!live || !!rolls || !!(resources && sheet);
+  const hasBar = !!live || !!away || !!rolls || !!(resources && sheet);
 
   // The sheet's own width decides whether abilities are pinned or a tab, as the CSS does. It is
   // measured before the first paint, so a wide panel never shows the narrow layout's tabs first.
@@ -729,13 +749,20 @@ export function SheetView({
   }, [hasBar]);
 
   const roll = rolls
-    ? (label: string, expression: string, initiative = false) => {
+    ? (
+        label: string,
+        expression: string,
+        initiative = false,
+        extra?: Partial<SheetRollOptions>,
+      ) => {
         setProblem(
           rollFromSheet(label, expression, {
             actor: rolls.actor,
             mode,
             ...(initiative && rolls.initiative ? { initiative: rolls.initiative } : {}),
             ...(initiative && rolls.onInitiative ? { onInitiative: rolls.onInitiative } : {}),
+            ...(rolls.private ? { private: true } : {}),
+            ...extra,
           }),
         );
         // Advantage or disadvantage is for one roll, then back to normal.
@@ -767,6 +794,58 @@ export function SheetView({
   function latestSheet() {
     return latest.current;
   }
+  // Playing from the Library (ADR 0090): an HP change says what it did, with Undo, and damage
+  // while concentrating puts the save's DC beside Con save until it is rolled.
+  const awayHp = (result: HpResult, change: SheetHpChange, amount: number) => {
+    const before = latest.current;
+    if (!save || !before) return;
+    save(result.sheet);
+    setConcDc(result.concentrationDc ?? null);
+    const words = { damage: 'Damage', heal: 'Healing', temp: 'Temporary HP', set: 'HP set' };
+    say({
+      label: words[change],
+      total: amount,
+      detail: `${hpText(result.hp)}${
+        result.concentrationEnded
+          ? `; concentration on ${result.concentrationEnded} ended`
+          : result.concentrationDc !== undefined
+            ? `; Constitution save DC ${result.concentrationDc} to keep concentrating`
+            : ''
+      }`,
+      undo: before,
+    });
+  };
+  const deathSave =
+    roll && save
+      ? () =>
+          roll('Death save', '1d20', false, {
+            onRolled: (r) => {
+              const now = latest.current;
+              if (!now) return;
+              const natural = r.dice[0]?.kept[0] ?? r.total;
+              const out = rollSheetDeathSave(now, t.maxHp, natural);
+              save(out.sheet);
+              say({ label: 'Death save', total: natural, detail: out.said, undo: now });
+            },
+          })
+      : null;
+  const readout = (
+    <Readout
+      actor={rolls?.actor ?? character.name}
+      event={event}
+      onUndo={
+        resources && event?.undo
+          ? () => {
+              resources.onChange(event.undo!);
+              setEvent(null);
+            }
+          : null
+      }
+    />
+  );
+  // The DC is for the concentration there was; ending it or starting another drops it.
+  const concName = sheet?.concentrating?.name;
+  useEffect(() => setConcDc(null), [concName]);
   const needAttune = useAttunementNeeded(sheet?.equipment ?? []);
   const toggle = (id: string, field: 'equipped' | 'attuned') =>
     save && void toggleItem(() => latest.current, save, id, field);
@@ -1105,6 +1184,8 @@ export function SheetView({
           edition={character.edition}
           onChange={save}
           {...(resources.onHeal ? { onHeal: resources.onHeal } : {})}
+          // Away from a table, a hit die and a long rest change the sheet's own HP (ADR 0090).
+          {...(away && !away.heldAt ? { hpAway: t.maxHp } : {})}
           slots={false}
           onSaid={say}
           {...(dieOf ? { dieOf } : {})}
@@ -1684,8 +1765,20 @@ export function SheetView({
         )}
 
         {hasBar && (
-          <div ref={barRef} className={`turnbar${live ? '' : ' no-live'}`}>
-            {live}
+          <div ref={barRef} className={`turnbar${live || away ? '' : ' no-live'}`}>
+            {live ??
+              (away && sheet && save && (
+                <AwayStatus
+                  name={character.name}
+                  sheet={sheet}
+                  maxHp={t.maxHp}
+                  edition={character.edition}
+                  heldAt={away.heldAt}
+                  onChange={save}
+                  onHp={awayHp}
+                  onDeathSave={deathSave}
+                />
+              ))}
             {rolls && (
               <div className="tb-mode">
                 <span className="tb-label">Roll with</span>
@@ -1717,7 +1810,22 @@ export function SheetView({
                 {t.saves.con !== undefined && (
                   <span className="sh-kv">
                     <span className="k">Con save</span>
-                    <RollNum label="Concentration save" expression={d20(t.saves.con)} onRoll={roll}>
+                    {concDc !== null && (
+                      <span className="badge warn" title="To keep concentrating after the damage">
+                        DC {concDc}
+                      </span>
+                    )}
+                    <RollNum
+                      label="Concentration save"
+                      expression={d20(t.saves.con)}
+                      onRoll={
+                        roll &&
+                        ((label, expression) => {
+                          roll(label, expression);
+                          setConcDc(null);
+                        })
+                      }
+                    >
                       {signed(t.saves.con)}
                     </RollNum>
                   </span>
@@ -1744,18 +1852,24 @@ export function SheetView({
                 )}
               </div>
             )}
-            <Readout
-              actor={rolls?.actor ?? character.name}
-              event={event}
-              onUndo={
-                resources && event?.undo
-                  ? () => {
-                      resources.onChange(event.undo!);
-                      setEvent(null);
-                    }
-                  : null
-              }
-            />
+            {away ? (
+              <div className="tb-rolls">
+                {readout}
+                <button
+                  type="button"
+                  className="chrome-btn"
+                  aria-label="Recent rolls"
+                  aria-expanded={recent}
+                  title="Recent rolls: this character’s last rolls"
+                  onClick={() => setRecent((v) => !v)}
+                >
+                  <Icon name="list" />
+                </button>
+              </div>
+            ) : (
+              readout
+            )}
+            {away && recent && <RecentRolls actor={rolls?.actor ?? character.name} />}
             {problem && (
               <p className="small join-problem tb-problem" role="alert">
                 {problem}

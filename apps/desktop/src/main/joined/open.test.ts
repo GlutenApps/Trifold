@@ -255,6 +255,60 @@ describe('JoinedService: an open campaign', () => {
     expect(offers()).toHaveLength(2);
   });
 
+  it('offers HP and conditions changed away with the numbers, and keeps the answer by the numbers alone (ADR 0090)', async () => {
+    const numbers = TableNumbers.parse({ classText: 'Rogue 3', level: 3 });
+    let offer: SheetOffer = {
+      name: 'Bren',
+      numbers,
+      status: { currentHp: 9, tempHp: 0, conditions: [{ name: 'Poisoned' }] },
+    };
+    const { service, net, file } = await setup({ characterOffer: async () => offer });
+    await service.open('c1');
+    await service.linkCharacter('c1', 'K1');
+    const ws = net.all[0]!;
+    const offers = () => ws.sent.filter((m) => m.type === 'sheetOffer');
+    ws.receive(campaign);
+    ws.receive({
+      type: 'state',
+      campaignName: 'Greyford',
+      live: true,
+      mine: [
+        {
+          kind: 'pc' as const,
+          id: 'p1',
+          name: 'Brannoc',
+          hp: { current: 20, max: 24, temp: 0 },
+          ac: 16,
+          conditions: [],
+          inFight: false,
+          needsInitiative: false,
+          editable: { hp: true, maxHp: true, ac: true, conditions: true },
+          movementLocked: false,
+        },
+      ],
+      picker: [],
+      map: null,
+      reclaimMode: 'open',
+    });
+    await vi.waitFor(() => expect(offers()).toHaveLength(1));
+    expect(offers()[0]).toEqual({ type: 'sheetOffer', creatureId: 'p1', offer });
+    ws.receive({ type: 'sheetAnswer', accepted: true });
+    await vi.waitFor(async () =>
+      expect((await file()) as { sheetAnswered?: string }).toMatchObject({
+        sheetAnswered: JSON.stringify({ pcId: 'p1', offer: { name: 'Bren', numbers } }),
+      }),
+    );
+    // The sheet follows the table now: the same numbers without a status are not offered again.
+    offer = { name: 'Bren', numbers };
+    service.characterChanged('K1');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(offers()).toHaveLength(1);
+    // Changed away again, with the same numbers: offered.
+    offer = { name: 'Bren', numbers, status: { currentHp: 4, tempHp: 0, conditions: [] } };
+    service.characterChanged('K1');
+    await vi.waitFor(() => expect(offers()).toHaveLength(2));
+  });
+
   it('shares the linked sheet for the PC held, again only when it changes, and takes it back on Unlink (ADR 0078)', async () => {
     let sheet: PlayerSheet = {
       schemaVersion: 1,
