@@ -19,6 +19,10 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Music: skipping quickly no longer brings the skipped track back.** Pressing Next twice in a moment could fade the first track back in over the new one and then cut it off. A track that fails to start is also forgotten properly.
+- **Music: Play pressed again while a pause is fading keeps playing.** The pause used to land anyway, leaving the transport showing Playing in silence.
+- **Music: the saved output device is used from the first sound after a restart.** The picker showed it while audio went to the system's default until it was picked again. A device that is unplugged no longer stops the music: it says so and plays through the one it had.
+- **Music folders:** removing a folder no longer removes the tracks of another folder whose name starts the same (`Music` and `Music2`), and a folder added beside one that contains it no longer lists its files twice. Playlists drop tracks that a removed folder took with it.
 - **2014 Clerics and Warlocks get every ability score improvement.** Level up offered none at Cleric 12 and Warlock 16, because the bundled 2014 rules data lacked those two levels.
 - **Hit dice follow the class's own definition.** A class from an imported book or your homebrew got d8 hit dice whatever its record said; the sheet's hit dice, Spend and the long rest now use the class's die. Dice already marked spent under d8 stay under d8.
 - **A new character from a book's casting class gets its spellcasting ability.** The builders read the ability the class's record names, so the sheet shows a spell save DC and spell attack without setting the ability by hand.

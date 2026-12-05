@@ -44,7 +44,14 @@ export class AudioEngine {
   private volumes: Volumes = { master: 0.8, music: 0.8, ambience: 0.6, sfx: 0.8 };
   private muted = false;
   private preloaded = new Map<string, HTMLAudioElement>();
+  /** The timer that pauses the element once a pause's fade is done. */
+  private pausing: number | null = null;
+  /** The output device the DM chose (null is the system's), and the one in use. */
+  private wantedSink: string | null = null;
+  private appliedSink: string | null = null;
   onEnded: ((trackId: string) => void) | null = null;
+  /** The chosen output device could not be used; audio stays on the one it had. */
+  onSinkError: ((err: unknown) => void) | null = null;
 
   /** Created on first use so the context starts from a user gesture. */
   private ensure(): { ctx: AudioContext; master: GainNode; layers: Record<Layer, GainNode> } {
@@ -62,6 +69,7 @@ export class AudioEngine {
       this.ctx = ctx;
       this.master = master;
       this.layers = { music: make('music'), ambience: make('ambience'), sfx: make('sfx') };
+      this.applySink();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     return { ctx: this.ctx, master: this.master, layers: this.layers };
@@ -125,11 +133,32 @@ export class AudioEngine {
     this.ramp(this.master.gain, muted ? 0 : this.volumes.master, muted ? 0.05 : 0.3);
   }
 
-  async setSink(deviceId: string | null): Promise<void> {
-    const { ctx } = this.ensure();
+  /**
+   * The output device to play through. It is remembered here and used from the moment audio
+   * first starts, or at once when it already has: the saved device must not start the audio
+   * context at launch, before any user gesture.
+   */
+  setSink(deviceId: string | null): void {
+    this.wantedSink = deviceId;
+    this.applySink();
+  }
+
+  private applySink(): void {
+    const ctx = this.ctx;
+    const id = this.wantedSink;
+    if (!ctx || id === this.appliedSink) return;
+    const previous = this.appliedSink;
     const sinkable = ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> };
-    if (!sinkable.setSinkId) throw new Error('This build cannot choose an output device');
-    await sinkable.setSinkId(deviceId ?? '');
+    if (!sinkable.setSinkId) {
+      this.onSinkError?.(new Error('This build cannot choose an output device'));
+      return;
+    }
+    this.appliedSink = id;
+    // A device that is unplugged or gone must not stop the music: it stays where it was.
+    void sinkable.setSinkId(id ?? '').catch((err: unknown) => {
+      if (this.appliedSink === id) this.appliedSink = previous;
+      this.onSinkError?.(err);
+    });
   }
 
   /** Decodes the next track ahead of time so a crossfade starts on the keypress. */
@@ -180,13 +209,26 @@ export class AudioEngine {
     this.current = voice;
     const fade = previous ? fadeSec : Math.min(fadeSec, 1);
     if (previous) this.release(previous, fadeSec);
+    this.clearPausing();
     try {
       await el.play();
     } catch (err) {
-      this.current = previous && this.current === voice ? null : this.current;
+      // Skipped past while it was starting: the track that took its place released it, and a
+      // track nobody is waiting for failing is nobody's news.
+      if (this.current !== voice) return;
+      this.current = null;
+      source.disconnect();
+      gain.disconnect();
       throw err;
     }
+    // Skipped past while it was starting: it is fading out already and must not come back up.
+    if (this.current !== voice) return;
     this.ramp(gain.gain, dbToGain(gainDb), fade);
+  }
+
+  private clearPausing(): void {
+    if (this.pausing !== null) window.clearTimeout(this.pausing);
+    this.pausing = null;
   }
 
   private release(voice: Voice, fadeSec: number): void {
@@ -208,6 +250,7 @@ export class AudioEngine {
     const voice = this.current;
     if (!voice) return;
     this.current = null;
+    this.clearPausing();
     this.release(voice, fadeSec);
   }
 
@@ -216,7 +259,9 @@ export class AudioEngine {
     if (!voice || voice.el.paused) return;
     this.ramp(voice.gain.gain, 0, fadeSec);
     const el = voice.el;
-    window.setTimeout(() => {
+    this.clearPausing();
+    this.pausing = window.setTimeout(() => {
+      this.pausing = null;
       if (this.current === voice) el.pause();
     }, fadeSec * 1000);
   }
@@ -225,14 +270,18 @@ export class AudioEngine {
     const voice = this.current;
     if (!voice) return;
     this.ensure();
+    // A pause still fading out is called off: its timer would pause the track again after this.
+    this.clearPausing();
     await voice.el.play();
+    if (this.current !== voice) return;
     this.ramp(voice.gain.gain, dbToGain(gainDb), fadeSec);
   }
 
   /** Re-applies a track's gain after a loudness measurement lands mid-play. */
   setTrackGain(trackId: string, gainDb: number): void {
     const voice = this.current;
-    if (voice && voice.trackId === trackId && !voice.el.paused) {
+    // Not while a pause is fading out: the level would come back up under it.
+    if (voice && voice.trackId === trackId && !voice.el.paused && this.pausing === null) {
       this.ramp(voice.gain.gain, dbToGain(gainDb), 0.5);
     }
   }

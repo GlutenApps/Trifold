@@ -6,7 +6,13 @@ import {
   type AudioSource,
   type TrackView,
 } from '@trifold/api';
-import { nowIso, type MusicSettings, type Playlist, type Track } from '@trifold/schema';
+import {
+  errorMessage,
+  nowIso,
+  type MusicSettings,
+  type Playlist,
+  type Track,
+} from '@trifold/schema';
 import { AudioEngine } from '../features/music/engine';
 import { gainToTarget, integratedLoudness } from '../features/music/loudness';
 import {
@@ -176,6 +182,11 @@ export const useMusicStore = create<MusicState>((set, get) => {
     }
   };
 
+  engine.onSinkError = (err) =>
+    set({
+      error: `The chosen output device could not be used (${errorMessage(err)}). Music plays through the one before it.`,
+    });
+
   engine.onEnded = () => {
     const { order, index, playlistId } = get();
     const loop = playlistLoops(playlistId) ?? false;
@@ -245,18 +256,13 @@ export const useMusicStore = create<MusicState>((set, get) => {
         ambience: settings.ambienceVolume,
         sfx: settings.sfxVolume,
       });
+      // The saved device too: the picker showed it while audio went to the system's.
+      engine.setSink(settings.outputDeviceId);
     },
 
     async updateSettings(patch) {
       const settings = { ...get().settings, ...patch };
       get().applySettings(settings);
-      if (patch.outputDeviceId !== undefined) {
-        try {
-          await engine.setSink(patch.outputDeviceId);
-        } catch (err) {
-          fail(err);
-        }
-      }
       try {
         await window.trifold.library.updateSettings({ music: settings });
       } catch (err) {
@@ -422,7 +428,12 @@ export const useMusicStore = create<MusicState>((set, get) => {
         return;
       }
       set({ playing: true });
-      await engine.resume(track.gainDb ?? 0, fade);
+      try {
+        await engine.resume(track.gainDb ?? 0, fade);
+      } catch (err) {
+        set({ playing: false });
+        fail(err);
+      }
     },
 
     async next() {
