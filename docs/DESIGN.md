@@ -521,7 +521,7 @@ Built from the beta list: the opt-in update check and in-app updates on Windows,
 **1. Before the public beta** (mostly decisions)
 
 1. **Windows code signing**, so SmartScreen stops warning (`RELEASING.md`). Waits on the decision about the licence and the signing service.
-2. **A legal review** of sharing a GM's imported, non-SRD books with players (`PLAYER-MODE.md` Open questions).
+2. **A legal review** of sharing a GM's imported, non-SRD books with players (`PLAYER-MODE.md` Open questions), and of whether the app may recognise things from outside the SRD by bare name. The code audit took every such name out of the code, tests and docs (ADR 0085, Names); the review says whether any may come back, such as icon keywords for creatures a GM imports.
 3. **The CLA bot** (CLA Assistant) on the repository, set up by its owner before outside pull requests are taken (ADR 0056). S
 4. **A full code audit with Fable** (`claude-fable-5-2`), as done after earlier large pushes: duplicated and dead code, patterns that drifted apart, conventions in `CLAUDE.md` not followed, and gaps in tests, read across the whole repo. Its findings are fixed in themed PRs with no change in behaviour, and the checks stay green after each. Again after each large push. M–L
 5. **A beta release** with the Library UI pass, so testers' feedback can reorder groups 2 to 4.

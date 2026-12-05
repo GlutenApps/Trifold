@@ -126,13 +126,13 @@ describe('Level up (ADR 0085 §4)', () => {
   });
 
   it('names a class no book defines', async () => {
-    const user = setup(make({ classes: [{ name: 'Artificer', subclass: '', level: 2 }] }));
+    const user = setup(make({ classes: [{ name: 'Tinkerer', subclass: '', level: 2 }] }));
     await user.click(screen.getByRole('button', { name: /Who they are/ }));
     const button = screen.getByRole('button', { name: 'Level up' });
     await waitFor(() =>
       expect(button).toHaveAttribute(
         'title',
-        "Level up needs the Artificer class, which isn't in this character's books. Add the level by hand.",
+        "Level up needs the Tinkerer class, which isn't in this character's books. Add the level by hand.",
       ),
     );
     expect(button).toBeDisabled();

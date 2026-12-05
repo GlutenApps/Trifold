@@ -117,6 +117,24 @@ describe('QuickNotesTool', () => {
     off();
   });
 
+  it('says here when a quick note could not be saved, and keeps what was typed', async () => {
+    useCampaignStore.setState({ current: bundle([]), error: null });
+    window.trifold.notes.capture = vi.fn(async () => {
+      throw new Error('disk full');
+    });
+    render(
+      <div className="dock">
+        <QuickNotesTool />
+      </div>,
+    );
+    const title = screen.getByRole('textbox', { name: 'Quick note title' });
+    await userEvent.type(title, 'Guard took the bribe');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
+    expect(title).toHaveValue('Guard took the bribe');
+    useCampaignStore.setState({ error: null });
+  });
+
   it('Escape drops the draft and returns focus without saving', async () => {
     useCampaignStore.setState({ current: bundle([]) });
     const off = withHotkeys();

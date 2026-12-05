@@ -213,7 +213,7 @@ export function deriveSheet(sheet: Sheet): SheetNumbers {
   };
 }
 
-/** What a feature adds to max HP, by name: Tough, Dwarven Toughness, Draconic Resilience. */
+/** What a feature adds to max HP: Dwarven Toughness and Draconic Resilience by name, another by its text. */
 export interface FeatureHitPoints {
   name: string;
   hp: number;
@@ -221,7 +221,7 @@ export interface FeatureHitPoints {
 
 /**
  * Hit points features add, worked out exactly where the rule is known: twice the character level
- * for Tough (or a feature that says so), one a level for Dwarven Toughness, one a Sorcerer level
+ * for a feature whose text says so, one a level for Dwarven Toughness, one a Sorcerer level
  * for Draconic Resilience. Anything else that raises max HP is set by hand.
  */
 export function featureHitPoints(sheet: Pick<Sheet, 'classes' | 'features'>): FeatureHitPoints[] {
@@ -233,10 +233,7 @@ export function featureHitPoints(sheet: Pick<Sheet, 'classes' | 'features'>): Fe
   for (const f of sheet.features) {
     const name = f.name.trim();
     const text = `${f.text ?? ''}`;
-    if (
-      /^tough$/i.test(name) ||
-      /increases by (?:an amount equal to )?twice your (?:character )?level/i.test(text)
-    ) {
+    if (/increases by (?:an amount equal to )?twice your (?:character )?level/i.test(text)) {
       out.push({ name, hp: 2 * level });
     } else if (/^dwarven toughness$/i.test(name)) {
       out.push({ name, hp: level });

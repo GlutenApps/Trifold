@@ -104,6 +104,9 @@ interface CampaignState {
   setCover(campaignId: string, remove?: boolean): Promise<void>;
 }
 
+/** The error the last failed `load` put up, so the next good one can take it down. */
+let loadError: string | null = null;
+
 export const useCampaignStore = create<CampaignState>((set, get) => {
   const guard = async <T>(task: () => Promise<T>): Promise<T | null> => {
     try {
@@ -384,13 +387,20 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
 
     async load() {
       set({ loading: true });
-      await guard(async () => {
+      try {
         const [campaigns, current] = await Promise.all([
           window.trifold.campaigns.list(),
           window.trifold.campaigns.current(),
         ]);
-        set({ campaigns, current, error: null });
-      });
+        // A load that works takes back only what a load said: a failed save stays on screen
+        // until it is dismissed, however often a panel reloads.
+        const stale = loadError !== null && get().error === loadError;
+        loadError = null;
+        set({ campaigns, current, ...(stale ? { error: null } : {}) });
+      } catch (err) {
+        loadError = errorMessage(err);
+        set({ error: loadError });
+      }
       set({ loading: false });
     },
 

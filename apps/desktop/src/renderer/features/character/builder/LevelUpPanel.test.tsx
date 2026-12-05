@@ -376,13 +376,13 @@ describe('Level up for every character (ADR 0085 §4)', () => {
 
   it('says why when no book defines the class', async () => {
     const c = imported();
-    const artificer = {
+    const tinkerer = {
       ...c,
-      sheet: { ...c.sheet!, classes: [{ name: 'Artificer', subclass: '', level: 1 }] },
+      sheet: { ...c.sheet!, classes: [{ name: 'Tinkerer', subclass: '', level: 1 }] },
     };
-    render(<LevelUpPanel character={artificer} onApply={() => {}} onClose={() => {}} />);
+    render(<LevelUpPanel character={tinkerer} onApply={() => {}} onClose={() => {}} />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Level up needs the Artificer class, which isn't in this character's books.",
+      "Level up needs the Tinkerer class, which isn't in this character's books.",
     );
   });
 });

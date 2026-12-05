@@ -167,6 +167,6 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
       ? { picks: c.picks.map((p) => ({ level: 1, feature: p.feature, option: p.option.name })) }
       : {}),
   };
-  // An origin feat such as Tough counts from the start.
+  // An origin feat that adds hit points counts from the start.
   return { sheet: withWorkedOutMaxHp(sheet), build };
 }

@@ -172,12 +172,12 @@ describe('the rules check on the sheet (ADR 0085)', () => {
     const user = userEvent.setup();
     render(
       <SheetView
-        character={character({ classes: [{ name: 'Artificer', subclass: '', level: 3 }] })}
+        character={character({ classes: [{ name: 'Tinkerer', subclass: '', level: 3 }] })}
       />,
     );
     await user.click(await screen.findByRole('button', { name: 'Class rules not checked' }));
     expect(screen.getByTestId('class-check')).toHaveTextContent(
-      'Artificer Not among the classes Trifold checks against, so its class rules are not checked.',
+      'Tinkerer Not among the classes Trifold checks against, so its class rules are not checked.',
     );
     expect(screen.queryAllByTitle('Outside of class rules')).toHaveLength(0);
   });

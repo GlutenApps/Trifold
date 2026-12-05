@@ -10,15 +10,49 @@ import {
   type CharacterEdition,
   type Sheet,
 } from '@trifold/schema';
+import { cancelSave, characterSlot, flushSave, hasPendingSave, scheduleSave } from './pendingSaves';
 
 /**
  * The player's characters (ADR 0068) as the renderer holds them: the list from main, the one
  * open in an editor, and saves. A change shows at once and is written a moment later, so typing
- * in a sheet is not a file write per key; leaving the editor writes what is pending.
+ * in a sheet is not a file write per key; leaving the editor writes what is pending. The wait
+ * goes through `pendingSaves`, so closing the app or taking a backup writes it first (ADR 0015).
  */
 
 const SAVE_DELAY_MS = 400;
-const timers = new Map<string, number>();
+/** Characters whose last write failed: the next flush tries again, no timer does. */
+const unsaved = new Set<string>();
+
+/** A new character as it is before anything is filled in. */
+function draftCharacter(
+  kind: Character['kind'],
+  name: string,
+  builtFor: Character['builtFor'] | null,
+): Character {
+  const at = nowIso();
+  return {
+    schemaVersion: 1,
+    id: ulid(),
+    name: name.trim() || 'Unnamed character',
+    kind,
+    edition: '2024',
+    numbers: {
+      classText: '',
+      level: 1,
+      maxHp: 10,
+      ac: 10,
+      initiativeBonus: 0,
+      speed: 30,
+      passives: { perception: 10, insight: 10, investigation: 10 },
+      saves: {},
+    },
+    ...(kind === 'trifold' ? { sheet: blankSheet() } : {}),
+    ...(builtFor ? { builtFor } : {}),
+    notes: '',
+    createdAt: at,
+    updatedAt: at,
+  };
+}
 
 interface CharacterState {
   characters: Character[];
@@ -89,39 +123,47 @@ interface CharacterState {
 
 export const useCharacterStore = create<CharacterState>((set, get) => {
   const write = async (id: string) => {
-    timers.delete(id);
     const character = get().characters.find((c) => c.id === id);
     if (!character) return;
     try {
       const saved = await window.trifold.characters.save(character);
+      // A write that failed before has now landed: its banner no longer holds.
+      const recovered = unsaved.delete(id);
       // Keep what was typed since; take the file's updatedAt.
       set((s) => ({
         characters: s.characters.map((c) =>
           c.id === id ? { ...c, updatedAt: saved.updatedAt } : c,
         ),
+        ...(recovered ? { error: null } : {}),
       }));
     } catch (err) {
+      unsaved.add(id);
+      set({ error: `${character.name} was not saved: ${errorMessage(err)}` });
+    }
+  };
+
+  /** Saves a new character and adds it to the list, open. Null, with the error set, on failure. */
+  const add = async (draft: Character) => {
+    try {
+      const saved = await window.trifold.characters.save(draft);
+      set((s) => ({
+        characters: [...s.characters, saved].sort((a, b) => a.name.localeCompare(b.name)),
+        openId: saved.id,
+      }));
+      return saved;
+    } catch (err) {
       set({ error: errorMessage(err) });
+      return null;
     }
   };
 
   /** A new Trifold character made with what the builder or Import from PDF gives it. */
   const createWith = async (name: string, patch: Partial<Character>) => {
-    const made = await get().create('trifold', name, get().building?.builtFor ?? null);
-    if (!made) return null;
-    const next: Character = { ...made, ...patch };
-    set((s) => ({
-      characters: s.characters.map((c) => (c.id === made.id ? next : c)),
-      building: null,
-    }));
-    try {
-      const saved = await window.trifold.characters.save(next);
-      set((s) => ({ characters: s.characters.map((c) => (c.id === saved.id ? saved : c)) }));
-      return saved;
-    } catch (err) {
-      set({ error: errorMessage(err) });
-      return next;
-    }
+    // Written once, whole. A save that fails leaves the builder or the import open to try again.
+    const draft = draftCharacter('trifold', name, get().building?.builtFor ?? null);
+    const saved = await add({ ...draft, ...patch });
+    if (saved) set({ building: null });
+    return saved;
   };
 
   return {
@@ -169,41 +211,8 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
       set({ openId: id });
     },
 
-    async create(kind, name, builtFor = null) {
-      const at = nowIso();
-      const draft: Character = {
-        schemaVersion: 1,
-        id: ulid(),
-        name: name.trim() || 'Unnamed character',
-        kind,
-        edition: '2024',
-        numbers: {
-          classText: '',
-          level: 1,
-          maxHp: 10,
-          ac: 10,
-          initiativeBonus: 0,
-          speed: 30,
-          passives: { perception: 10, insight: 10, investigation: 10 },
-          saves: {},
-        },
-        ...(kind === 'trifold' ? { sheet: blankSheet() } : {}),
-        ...(builtFor ? { builtFor } : {}),
-        notes: '',
-        createdAt: at,
-        updatedAt: at,
-      };
-      try {
-        const saved = await window.trifold.characters.save(draft);
-        set((s) => ({
-          characters: [...s.characters, saved].sort((a, b) => a.name.localeCompare(b.name)),
-          openId: saved.id,
-        }));
-        return saved;
-      } catch (err) {
-        set({ error: errorMessage(err) });
-        return null;
-      }
+    create(kind, name, builtFor = null) {
+      return add(draftCharacter(kind, name, builtFor));
     },
 
     change(id, patch) {
@@ -211,23 +220,16 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
         characters: s.characters.map((c) => {
           if (c.id !== id) return c;
           const next = { ...c, ...patch };
-          // A worked-out max HP (ADR 0085 §3) follows Constitution, levels and Tough as they change.
+          // A worked-out max HP (ADR 0085 §3) follows Constitution, levels and features as they change.
           return next.sheet?.hpLog ? { ...next, sheet: withWorkedOutMaxHp(next.sheet) } : next;
         }),
       }));
-      const pending = timers.get(id);
-      if (pending) window.clearTimeout(pending);
-      timers.set(
-        id,
-        window.setTimeout(() => void write(id), SAVE_DELAY_MS),
-      );
+      scheduleSave(characterSlot(id), () => write(id), SAVE_DELAY_MS);
     },
 
     async flush(id) {
-      const pending = timers.get(id);
-      if (!pending) return;
-      window.clearTimeout(pending);
-      await write(id);
+      if (hasPendingSave(characterSlot(id))) await flushSave(characterSlot(id));
+      else if (unsaved.has(id)) await write(id);
     },
 
     makeTrifold(id) {
@@ -237,9 +239,8 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
     },
 
     async remove(id) {
-      const pending = timers.get(id);
-      if (pending) window.clearTimeout(pending);
-      timers.delete(id);
+      cancelSave(characterSlot(id));
+      unsaved.delete(id);
       try {
         await window.trifold.characters.remove(id);
         set((s) => ({

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CompendiumRow } from '@trifold/api';
-import type { NPC, PCCard } from '@trifold/schema';
+import { clampQuantity, MAX_QUANTITY, type NPC, type PCCard } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 
 /**
@@ -72,9 +72,9 @@ export function AddPanel({
               aria-label="How many"
               className="narrow"
               min={1}
-              max={50}
+              max={MAX_QUANTITY}
               value={quantity}
-              onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+              onChange={(e) => setQuantity(clampQuantity(e.target.value))}
             />
           </label>
         )}
@@ -89,7 +89,7 @@ export function AddPanel({
               aria-selected={false}
               className="list-row"
               onClick={() => {
-                void Promise.resolve(onAddCreature(r, Math.max(1, quantity))).then(() =>
+                void Promise.resolve(onAddCreature(r, clampQuantity(quantity))).then(() =>
                   setQuery(''),
                 );
               }}

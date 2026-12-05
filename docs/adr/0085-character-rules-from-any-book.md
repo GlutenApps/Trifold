@@ -19,7 +19,7 @@ A review of the character system (Ian, 2026-12-03) found:
   - saves the class does not grant;
   - slots wrong for the level;
   - missing features.
-- **A class with no record is treated like a known one.** The example was an Artificer: it gets the generic numbers and nothing else, exactly as a Fighter does.
+- **A class with no record is treated like a known one.** Take a made-up class, the Tinkerer: it gets the generic numbers and nothing else, exactly as a Fighter does.
 
 ## Decision
 
@@ -97,7 +97,7 @@ Decided with the DM, 2026-12-03, in place of an offer to set up Level up.
 
 Nothing else on the sheet changes. Findings from the rules check do not block Level up: a finding stays until it is fixed or approved.
 
-**A class with no definition.** Level up is shown greyed out, with the reason on hover: "Level up needs the Artificer class, which isn't in this character's books. Add the level by hand."
+**A class with no definition.** Level up is shown greyed out, with the reason on hover: "Level up needs the Tinkerer class, which isn't in this character's books. Add the level by hand."
 
 **The starting class.** The multiclass rules give a class's saves and full proficiencies only to the class a character started in, and a sheet with several classes does not say which that was. Level up asks once, the first time it needs to know: "Which class did this character start in?" The answer is kept in the log. A character with one class is never asked.
 
@@ -120,7 +120,7 @@ Nothing else on the sheet changes. Findings from the rules check do not block Le
 - features the level should have that are missing, and class features from a later level;
 - options from outside the character's content set (ADR 0086).
 
-**A class, species or background with no definition** gives one finding: "Artificer isn't in this character's books: class checks skipped." The generic numbers (proficiency by level, saves, skills, spell save DC) still work.
+**A class, species or background with no definition** gives one finding: "Tinkerer isn't in this character's books: class checks skipped." The generic numbers (proficiency by level, saves, skills, spell save DC) still work.
 
 **Where it runs:**
 - on the sheet: a quiet count beside Edit, with the list in a panel;
@@ -161,7 +161,7 @@ Nothing else on the sheet changes. Findings from the rules check do not block Le
 - **Level up's arithmetic fixes** (item 1) are on their own branch: a Constitution increase counts for every level, and a feat's own +1 is asked for and applied.
 - **Classes from imported books and homebrew** (item 3, its first half). The check reads every class the compendium shows for the character's edition. Where a key has several records, it takes the one the compendium lists (homebrew, then starred, then imported, then the SRD, and the DM's pick among duplicates). A record it cannot read falls back to the SRD's.
   - **The adapter** is `readImportedClass` in `packages/rules/src/character/importedClass.ts`, and `readClassDefinitions` picks it for any record written the XML way (a level in several blocks, a `Level N:` prefix, or an optional feature). Homebrew copied from an imported class reads the same way; homebrew copied from the SRD reads as the SRD does.
-  - **The subclass shape, verified** on a real file of 25 classes (it stays git-ignored in `fixtures/local/`): neither shape this ADR guessed. A subclass is declared by an optional feature `<Class> Subclass: <Name>`, and its features end in its name in brackets, which can nest (`Level 3: Curving Shot (Arcane Archer (Legacy))`). A feature with no bracket goes with its block's subclass. DATA-FORMATS.md §2.12 has the details.
+  - **The subclass shape, verified** on a real file of 25 classes (it stays git-ignored in `fixtures/local/`): neither shape this ADR guessed. A subclass is declared by an optional feature `<Class> Subclass: <Name>`, and its features end in its name in brackets, which can nest (`Level 3: Improved Critical (Champion (Legacy))`). A feature with no bracket goes with its block's subclass. DATA-FORMATS.md §2.12 has the details.
   - **The definition** is still `ClassOption` and `SubclassOption`, not a new `ClassDefinition` type. Each gains an optional slot table (`slots`), which wins over the caster type's, so a casting subclass such as an imported Eldritch Knight has its slots checked.
   - **The rest of item 3, built:** the builder and Level up read the same classes and subclasses as the check (`classDefinitions.ts` in the renderer), and name a class's or subclass's book when it is not the bundled SRD. An imported class's counters give its limited uses, set at Level up on the feature of the same name; its `Spells Prepared` or `Spells Known` counter gives its prepared spells; its choice options (`Level N: <Feature>: <Option>`) are picked at Level up and kept in `build.picks`; its core traits text gives its starting equipment and primary ability. A subclass's book is its declaration's `Source:` line.
   - **Content sets, built with ADR 0086** (item 3 done). The builder, Level up and the check read the content set of the campaign a character follows: its species, backgrounds, feats, spells and items as well as its classes, from the SRD, books and homebrew the campaign's Player Character Content gives. A book's background is read from its traits' names ("Ability Scores: …", "Feat: …"), a species' sizes from its Size trait or its size code, and a spell's class list by its plain class entries (`spellOnClassList`).
@@ -186,7 +186,8 @@ Nothing else on the sheet changes. Findings from the rules check do not block Le
 - **Max HP worked out, and the ASI count** (item 4c, 2026-12-04). Max HP is worked out like AC for a sheet with a hit point log, and set by hand on top as an override.
   - **Where the log lives:** on the sheet, not in `build`, as optional `sheet.hpLog`: `rolls`, each level's die (the fixed value or the roll, without Constitution), and `base`, the levels whose dice are not known with their hit points less Constitution and features. `overrides.maxHp` sets it by hand. No schema bump. It sits on the sheet because the number is the sheet's: AC's pieces are there too, and a log built from a sheet starts where the typed number was.
   - **Who writes it:** the builders (the 1st level's die) and Level up (each level's; on a sheet with none, it first keeps the sheet's typed max HP as `base`, so nothing jumps). A sheet with no log keeps max HP as typed, and Update from PDF's sheet has none.
-  - **The number** (`workedOutHitPoints`, `deriveSheet(...).maxHp` in `derive.ts`): `base` plus Constitution for its levels, plus each die with Constitution (at least 1 a level), plus Tough or a feature that says "twice your level", Dwarven Toughness and Draconic Resilience. `maxHp` keeps the result (`withWorkedOutMaxHp`), so the tracker, the table and older readers see it. A Constitution change, a level and Tough follow on their own. Levels on the sheet the log does not count (added by hand) are named in the editor and add nothing.
+  - **The number** (`workedOutHitPoints`, `deriveSheet(...).maxHp` in `derive.ts`): `base` plus Constitution for its levels, plus each die with Constitution (at least 1 a level), plus a feature whose text says "twice your level", Dwarven Toughness and Draconic Resilience. `maxHp` keeps the result (`withWorkedOutMaxHp`), so the tracker, the table and older readers see it. A Constitution change, a level and those features follow on their own. Levels on the sheet the log does not count (added by hand) are named in the editor and add nothing.
+  - **Names** (2026-12-04, code audit): a feature is matched by name only when the SRD has it (Dwarven Toughness, Draconic Resilience). Any other is read from its text, so no class, feat or subclass from outside the SRD is named in the code, the tests or the docs (ground rule 3). The check's hit point and saving throw allowances follow the same rule. A sheet that lists such a feature with no text has its max HP set by hand.
   - **The ASI count:** with the log, the check counts the improvements taken at the levels the log added against the class levels that give one (`asiLevels`), and an extra one is a finding outside the class rules ("2 ability score improvements or feats taken", "The levels in the build log give 1 (Fighter 4)"). Levels before the log starts are not counted either way.
 
 ## Order of work (one PR each)

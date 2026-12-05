@@ -67,6 +67,16 @@ function slugify(name: string): string {
  * read with `bundleOf`, which is what export uses. Entity lists come back sorted (PCs and NPCs
  * by name, encounters newest first, adventures and scenes by `order`, notes in tree order).
  */
+/**
+ * `<id>.json`, an entity's file name inside its folder. An id is a name, never a path: one with
+ * a separator, or `.` or `..`, would name a file somewhere else in the Library, so it is refused
+ * here whatever its origin (the console, a player at the table, an imported file).
+ */
+export function entityFile(id: string): string {
+  if (!id || id === '.' || id === '..' || /[/\\\0]/.test(id)) throw new Error('Bad id');
+  return `${id}.json`;
+}
+
 export class CampaignRepository {
   private currentSlug: string | null = null;
   private currentCampaignId: string | null = null;
@@ -416,11 +426,11 @@ export class CampaignRepository {
 
   /** Absolute path of one entity file; used by CampaignEntities for removal. */
   entityPath(folder: EntityFolder, id: string): string {
-    return this.store.resolvePath(this.dir(this.requireSlug(), folder, `${id}.json`));
+    return this.store.resolvePath(this.dir(this.requireSlug(), folder, entityFile(id)));
   }
 
   async writeEntity(folder: EntityFolder, id: string, value: unknown): Promise<void> {
-    await this.store.writeJson(this.dir(this.requireSlug(), folder, `${id}.json`), value);
+    await this.store.writeJson(this.dir(this.requireSlug(), folder, entityFile(id)), value);
     await this.touch();
   }
 
@@ -428,7 +438,7 @@ export class CampaignRepository {
   async writeEntities(folder: EntityFolder, values: readonly { id: string }[]): Promise<void> {
     const slug = this.requireSlug();
     for (const value of values) {
-      await this.store.writeJson(this.dir(slug, folder, `${value.id}.json`), value);
+      await this.store.writeJson(this.dir(slug, folder, entityFile(value.id)), value);
     }
     await this.touch();
   }
@@ -444,14 +454,14 @@ export class CampaignRepository {
       createdAt: input.createdAt || nowIso(),
       updatedAt: nowIso(),
     });
-    await this.store.writeJson(this.dir(slug, 'pcs', `${pc.id}.json`), pc);
+    await this.store.writeJson(this.dir(slug, 'pcs', entityFile(pc.id)), pc);
     await this.touch();
     return pc;
   }
 
   async removePc(pcId: string): Promise<void> {
     const slug = this.requireSlug();
-    await rm(this.store.resolvePath(this.dir(slug, 'pcs', `${pcId}.json`)), { force: true });
+    await rm(this.store.resolvePath(this.dir(slug, 'pcs', entityFile(pcId))), { force: true });
     await this.touch();
   }
 
@@ -463,7 +473,7 @@ export class CampaignRepository {
   async copyPcFrom(campaignId: string, pcId: string): Promise<PCCard> {
     const fromSlug = await this.slugFor(campaignId);
     const source = await this.store.readJson(
-      this.dir(fromSlug, 'pcs', `${pcId}.json`),
+      this.dir(fromSlug, 'pcs', entityFile(pcId)),
       PCCard,
       'pc',
     );
@@ -481,7 +491,7 @@ export class CampaignRepository {
     kind: 'npc' | 'pc',
   ): Promise<{ slug: string; value: T }> {
     const slug = await this.slugFor(campaignId);
-    const value = await this.store.readJson(this.dir(slug, folder, `${id}.json`), schema, kind);
+    const value = await this.store.readJson(this.dir(slug, folder, entityFile(id)), schema, kind);
     return { slug, value };
   }
 
@@ -498,9 +508,9 @@ export class CampaignRepository {
     const folder = kind === 'pc' ? 'pcs' : 'npcs';
     const schema: ZodType<PCCard | NPC> = kind === 'pc' ? PCCard : NPC;
     const slug = await this.slugFor(campaignId);
-    const value = await this.store.readJson(this.dir(slug, folder, `${id}.json`), schema, kind);
+    const value = await this.store.readJson(this.dir(slug, folder, entityFile(id)), schema, kind);
     const { portrait: _old, ...rest } = value as { portrait?: string } & Record<string, unknown>;
-    await this.store.writeJson(this.dir(slug, folder, `${id}.json`), {
+    await this.store.writeJson(this.dir(slug, folder, entityFile(id)), {
       ...rest,
       ...(portrait ? { portrait } : {}),
       updatedAt: nowIso(),
@@ -541,7 +551,7 @@ export class CampaignRepository {
       createdAt: input.createdAt || nowIso(),
       updatedAt: nowIso(),
     });
-    await this.store.writeJson(this.dir(slug, 'encounters', `${encounter.id}.json`), encounter);
+    await this.store.writeJson(this.dir(slug, 'encounters', entityFile(encounter.id)), encounter);
     await this.touch();
     return encounter;
   }
@@ -549,7 +559,7 @@ export class CampaignRepository {
   async getEncounter(encounterId: string): Promise<Encounter> {
     const slug = this.requireSlug();
     return this.store.readJson(
-      this.dir(slug, 'encounters', `${encounterId}.json`),
+      this.dir(slug, 'encounters', entityFile(encounterId)),
       Encounter,
       'encounter',
     );
@@ -557,7 +567,7 @@ export class CampaignRepository {
 
   async removeEncounter(encounterId: string): Promise<void> {
     const slug = this.requireSlug();
-    await rm(this.store.resolvePath(this.dir(slug, 'encounters', `${encounterId}.json`)), {
+    await rm(this.store.resolvePath(this.dir(slug, 'encounters', entityFile(encounterId))), {
       force: true,
     });
     await this.touch();
@@ -584,7 +594,7 @@ export class CampaignRepository {
     for (const c of combatants) {
       if (c.ref.kind === 'pc') {
         const pc = await this.readOptional(
-          this.dir(slug, 'pcs', `${c.ref.pcId}.json`),
+          this.dir(slug, 'pcs', entityFile(c.ref.pcId)),
           PCCard,
           'pc',
         );
@@ -598,7 +608,7 @@ export class CampaignRepository {
         }
       } else if (c.ref.kind === 'npc') {
         const npc = await this.readOptional(
-          this.dir(slug, 'npcs', `${c.ref.npcId}.json`),
+          this.dir(slug, 'npcs', entityFile(c.ref.npcId)),
           NPC,
           'npc',
         );
