@@ -29,7 +29,19 @@ export interface SheetEvent {
   /** A number to show where a roll's total goes (a hit die's healing). */
   total?: number;
   detail: string;
+  /**
+   * The whole sheet as it was before. It is only good while nothing else has changed the sheet:
+   * any other change drops it (`withoutUndo`), or Undo would take that change back as well.
+   */
   undo?: Sheet;
+}
+
+/** The event with nothing to undo, for when the sheet has changed since. */
+export function withoutUndo<E extends SheetEvent>(event: E): E {
+  if (!event.undo) return event;
+  const next = { ...event };
+  delete next.undo;
+  return next;
 }
 
 /**
@@ -94,7 +106,7 @@ function ResourceRow({ name, sub, pips }: { name: string; sub: string; pips: Rea
 export function ResourcesSection({
   sheet,
   edition,
-  onChange,
+  onChange: save,
   onHeal,
   slots = true,
   onSaid,
@@ -120,6 +132,12 @@ export function ResourcesSection({
   const limited = sheet.features.filter((f) => f.uses);
   const pools = hitDice(sheet, dieOf);
   const say = (event: SheetEvent) => (onSaid ? onSaid(event) : setSaid(event));
+  // Every change but Undo's own: what was said before can no longer be undone as a whole sheet.
+  // A rest or a hit die says its own event straight after, with its own undo.
+  const onChange = (next: Sheet) => {
+    setSaid((e) => e && withoutUndo(e));
+    save(next);
+  };
 
   const rest = (kind: 'short' | 'long') => {
     const out: RestResult = kind === 'short' ? shortRest(sheet) : longRest(sheet, edition, dieOf);
@@ -322,7 +340,7 @@ export function ResourcesSection({
               type="button"
               className="btn small"
               onClick={() => {
-                onChange(said.undo!);
+                save(said.undo!);
                 setSaid(null);
               }}
             >

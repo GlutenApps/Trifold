@@ -25,6 +25,7 @@ import type {
 } from '@trifold/schema';
 import { classDefinitions } from '../classDefinitions';
 import { useAsksAllowed } from '../contentKeys';
+import { searchAll } from '../../compendium/searchAll';
 
 /**
  * What the guided builder and Level up offer (docs/BUILDER.md): the classes, subclasses,
@@ -84,14 +85,8 @@ export async function recordsIn(
   edition: '2024' | '2014',
   contentFor: string | null,
 ): Promise<CompendiumRecord[]> {
-  const found = await window.trifold.compendium.search({
-    kind,
-    edition,
-    contentFor,
-    preferEdition: edition,
-    limit: 2000,
-  });
-  const records = await Promise.all(found.rows.map((r) => window.trifold.compendium.get(r.id)));
+  const found = await searchAll({ kind, edition, contentFor, preferEdition: edition });
+  const records = await Promise.all(found.map((r) => window.trifold.compendium.get(r.id)));
   return records.filter((r): r is CompendiumRecord => !!r && r.kind === kind);
 }
 

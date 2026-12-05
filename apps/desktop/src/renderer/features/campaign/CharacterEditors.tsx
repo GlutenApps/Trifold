@@ -145,7 +145,8 @@ export function PcEditor({
         pc.initiativeBonus ||
         pc.speed !== 30 ||
         pc.sheetUrl ||
-        pc.playerControllable,
+        // Players control a PC unless the DM turned it off: off is what Basics holds.
+        pc.playerControllable === false,
       ),
     senses:
       !isNew &&

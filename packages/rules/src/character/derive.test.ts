@@ -143,6 +143,10 @@ describe('table numbers', () => {
       { name: 'Fighter', subclass: 'Champion', level: 3 },
       { name: 'Rogue', subclass: '', level: 2 },
     ]);
+    // A subclass name with brackets of its own comes back whole.
+    expect(parseClassLine('Cleric (Hearth Domain (HB)) 3', 3)).toEqual([
+      { name: 'Cleric', subclass: 'Hearth Domain (HB)', level: 3 },
+    ]);
     // Levels that do not add up, or a line without them, stay one class.
     expect(parseClassLine('Fighter 3 / Rogue 2', 6)).toEqual([
       { name: 'Fighter 3 / Rogue 2', subclass: '', level: 6 },

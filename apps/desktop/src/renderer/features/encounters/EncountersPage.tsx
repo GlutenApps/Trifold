@@ -24,6 +24,7 @@ import { retargetScaled, scaleRows } from './quickScale';
 import { CreatureEditor } from '../compendium/CreatureEditor';
 import { editRow, retargetTokens, useCreatureEditStore } from './creatureEdits';
 import { retargetToNpc, templateTokenIds } from './templates';
+import { npcRowCache } from '../campaign/npcStatBlock';
 import { isHorde, withParty } from './build';
 import { crToNumber, HORDE_NOTE_FROM_CR, hordeCr, hordeXp } from '@trifold/rules';
 
@@ -276,16 +277,7 @@ function Builder({
     const record = npc.recordRef
       ? await window.trifold.compendium.get(npc.recordRef.recordId).catch(() => null)
       : null;
-    const cache =
-      record?.kind === 'monster'
-        ? {
-            xp: record.data.xp,
-            cr: record.data.cr,
-            type: record.data.type,
-            hp: npc.hp?.max ?? record.data.hp?.average ?? 0,
-            ac: record.data.ac?.value ?? 10,
-          }
-        : { xp: 0, cr: '', type: '', hp: npc.hp?.max ?? 0, ac: 10 };
+    const cache = npcRowCache(npc, record?.kind === 'monster' ? record : null);
     onEdit((templates) =>
       templates.some((t) => t.ref.kind === 'npc' && t.ref.npcId === npc.id)
         ? templates

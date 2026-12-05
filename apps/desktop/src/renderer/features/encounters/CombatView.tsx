@@ -600,16 +600,15 @@ function CombatantDrawer({
                 aria-label="Add condition"
                 title="Add the condition"
                 onClick={() => {
+                  // Exhaustion goes up a level each time it is added, and stays at 6.
                   const level =
                     condition === 'Exhaustion'
-                      ? (c.conditions.find((k) => k.name === 'Exhaustion')?.level ?? 0) + 1
+                      ? Math.min(
+                          6,
+                          (c.conditions.find((k) => k.name === 'Exhaustion')?.level ?? 0) + 1,
+                        )
                       : undefined;
-                  store.addCondition(
-                    c.id,
-                    condition,
-                    duration(),
-                    level && level <= 6 ? level : undefined,
-                  );
+                  store.addCondition(c.id, condition, duration(), level);
                 }}
               >
                 <Icon name="plus" />

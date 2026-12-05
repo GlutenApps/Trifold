@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ulid } from 'ulid';
 import type { BookSummary, SourceSummary, TableStatus } from '@trifold/api';
 import { campaignBooks } from '@trifold/rules';
+import { errorMessage } from '@trifold/schema';
 import type {
   CampaignSettings,
   CompendiumRecord,
@@ -377,10 +378,7 @@ export function SharedTab() {
         )}
         collections={collections.filter((c) => shared.collectionIds.includes(c.id))}
         nothingShared={
-          shared.sourceIds.length === 0 &&
-          shared.bookKeys.length === 0 &&
-          shared.homebrewIds.length === 0 &&
-          shared.collectionIds.length === 0 &&
+          sharedCount(campaign.settings) === 0 &&
           (campaign.settings.summonable ?? []).length === 0 &&
           !npcCompanions
         }
@@ -480,6 +478,17 @@ export function asOwnHomebrew(record: CompendiumRecord): CompendiumRecord {
   } as CompendiumRecord;
 }
 
+/** How many things a campaign shares with players: books, collections, files and homebrew. */
+export function sharedCount(settings: Partial<Pick<CampaignSettings, 'shared'>>): number {
+  const shared = sharedOf(settings);
+  return (
+    shared.bookKeys.length +
+    shared.collectionIds.length +
+    shared.sourceIds.length +
+    shared.homebrewIds.length
+  );
+}
+
 /**
  * Homebrew players sent with Send to your GM (ADR 0086), on Shared sources while the table is on:
  * each to read, then Accept, which makes it the GM's homebrew and shares it with this campaign, so
@@ -492,28 +501,47 @@ function SentByPlayers() {
   const status = useTableStore((s) => s.status);
   const [open, setOpen] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Offers being answered now: a second click on one waits for the first. */
+  const [answering, setAnswering] = useState<ReadonlySet<string>>(new Set());
+  const inFlight = useRef(new Set<string>());
+  /** Offers already saved as homebrew, by request: trying again saves no second copy. */
+  const kept = useRef(new Map<string, string>());
   if (!campaign || !tableOn(status, campaign.id)) return null;
   const offers = status?.homebrewOffers ?? [];
   if (!offers.length && !problem) return null;
   const answer = async (offer: HomebrewOffer, accept: boolean) => {
+    const id = offer.requestId;
+    if (inFlight.current.has(id)) return;
+    inFlight.current.add(id);
+    setAnswering(new Set(inFlight.current));
     setProblem(null);
     try {
       if (accept) {
-        const saved = await window.trifold.homebrew.save(asOwnHomebrew(offer.record));
+        let savedId = kept.current.get(id);
+        if (!savedId) {
+          savedId = (await window.trifold.homebrew.save(asOwnHomebrew(offer.record))).id;
+          kept.current.set(id, savedId);
+        }
         const now = useCampaignStore.getState().current?.campaign ?? campaign;
         const shared = sharedOf(now.settings);
-        await update({
-          settings: {
-            ...now.settings,
-            shared: { ...shared, homebrewIds: [...shared.homebrewIds, saved.id] },
-          },
-        });
+        if (!shared.homebrewIds.includes(savedId)) {
+          await update({
+            settings: {
+              ...now.settings,
+              shared: { ...shared, homebrewIds: [...shared.homebrewIds, savedId] },
+            },
+          });
+        }
       }
-      await window.trifold.table.answerHomebrew(offer.requestId, accept);
+      await window.trifold.table.answerHomebrew(id, accept);
+      kept.current.delete(id);
     } catch (err) {
       setProblem(
-        `Could not accept ${offer.record.displayName}: ${err instanceof Error ? err.message : String(err)}`,
+        `Could not ${accept ? 'accept' : 'decline'} ${offer.record.displayName}: ${errorMessage(err)}`,
       );
+    } finally {
+      inFlight.current.delete(id);
+      setAnswering(new Set(inFlight.current));
     }
   };
   return (
@@ -527,6 +555,9 @@ function SentByPlayers() {
       {problem && (
         <div className="banner error" role="alert">
           <span>{problem}</span>
+          <button type="button" className="btn small" onClick={() => setProblem(null)}>
+            Dismiss
+          </button>
         </div>
       )}
       <ul className="shared-list" aria-label="Homebrew sent by players">
@@ -555,6 +586,7 @@ function SentByPlayers() {
                   className="chrome-btn xs"
                   aria-label={`Accept ${name}`}
                   title="Accept: make it your homebrew, shared with this campaign"
+                  disabled={answering.has(o.requestId)}
                   onClick={() => void answer(o, true)}
                 >
                   <Icon name="check" />
@@ -564,6 +596,7 @@ function SentByPlayers() {
                   className="chrome-btn xs"
                   aria-label={`Decline ${name}`}
                   title="Decline"
+                  disabled={answering.has(o.requestId)}
                   onClick={() => void answer(o, false)}
                 >
                   <Icon name="close" />

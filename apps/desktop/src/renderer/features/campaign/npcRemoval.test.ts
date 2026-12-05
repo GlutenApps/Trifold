@@ -94,6 +94,18 @@ describe('planRemoval', () => {
     const state = { combatants: [fighter('g1', goblin), fighter('d1', byNpc)], turnIndex: 1 };
     expect(withoutFighters(state, usesOf('n1', null)).turnIndex).toBe(0);
   });
+
+  it('leaves a fight still at Set initiative not begun', () => {
+    const state = { combatants: [fighter('g1', goblin), fighter('d1', byNpc)], turnIndex: -1 };
+    const next = withoutFighters(state, usesOf('n1', null));
+    expect(next.combatants.map((c) => c.id)).toEqual(['g1']);
+    expect(next.turnIndex).toBe(-1);
+  });
+
+  it('leaves no turn when every fighter goes', () => {
+    const state = { combatants: [fighter('d1', byNpc)], turnIndex: 0 };
+    expect(withoutFighters(state, usesOf('n1', null))).toEqual({ combatants: [], turnIndex: -1 });
+  });
 });
 
 describe('deleteNpcQuestion', () => {

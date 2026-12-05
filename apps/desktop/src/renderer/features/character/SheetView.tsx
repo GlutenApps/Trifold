@@ -38,7 +38,7 @@ import { useShellStore } from '../../stores/shellStore';
 import { Icon } from '../shell/icons';
 import { SubTabs, type SubTab } from '../shell/SubTabs';
 import { SheetCampaign, SheetRow } from './LinkedRow';
-import { Pips, ResourcesSection, type SheetEvent } from './Resources';
+import { Pips, ResourcesSection, withoutUndo, type SheetEvent } from './Resources';
 import { signed } from './fields';
 import { d20, damageDice, rollFromSheet, type SheetRollOptions } from './sheetRolls';
 import { toggleItem, useAttunementNeeded } from './itemFacts';
@@ -634,7 +634,16 @@ export function SheetView({
         setMode('normal');
       }
     : null;
-  const save = sheet && resources ? resources.onChange : null;
+  // Every change to the sheet but Undo's own goes through here: the event on show can no longer
+  // be undone, since its undo is the whole sheet as it was and would take this change with it.
+  // A cast, an add or a rest says its own event straight after, with its own undo.
+  const save =
+    sheet && resources
+      ? (next: Sheet) => {
+          setEvent((e) => e && withoutUndo(e));
+          resources.onChange(next);
+        }
+      : null;
   const keep =
     save &&
     ((id: string, on: boolean) => {
@@ -982,11 +991,11 @@ export function SheetView({
           })}
         </Section>
       )}
-      {sheet && resources && (
+      {sheet && resources && save && (
         <ResourcesSection
           sheet={sheet}
           edition={character.edition}
-          onChange={resources.onChange}
+          onChange={save}
           {...(resources.onHeal ? { onHeal: resources.onHeal } : {})}
           slots={false}
           onSaid={say}
@@ -1288,7 +1297,7 @@ export function SheetView({
 
   const equipment =
     sheet &&
-    (sheet.equipment.length > 0 || coinsText(sheet)) &&
+    (editable || sheet.equipment.length > 0 || coinsText(sheet)) &&
     (() => {
       // Grouped by where each item is kept: on the character first, then each place by name.
       const places = [...new Set(sheet.equipment.map(placeOf))].sort((a, b) =>

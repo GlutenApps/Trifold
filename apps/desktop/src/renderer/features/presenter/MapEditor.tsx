@@ -246,7 +246,6 @@ export function MapEditor({
     start: { x: number; y: number };
   } | null>(null);
   const pan = useRef<{ startX: number; startY: number; camX: number; camY: number } | null>(null);
-  const debounce = useRef<number | null>(null);
 
   const grid = scene.grid ?? DEFAULT_GRID;
   const size = mapSize(scene);
@@ -357,17 +356,26 @@ export function MapEditor({
 
   // Creature search for placing tokens.
   useEffect(() => {
-    if (debounce.current) window.clearTimeout(debounce.current);
     if (!query.trim()) {
       setRows([]);
       return;
     }
-    debounce.current = window.setTimeout(() => {
+    // An answer for an earlier query, or one that arrives after the box is cleared, is dropped.
+    let stale = false;
+    const timer = window.setTimeout(() => {
       window.trifold.compendium
         .search({ kind: 'monster', text: query, limit: 8, collapse: false })
-        .then((r) => setRows(r.rows))
-        .catch(() => setRows([]));
+        .then((r) => {
+          if (!stale) setRows(r.rows);
+        })
+        .catch(() => {
+          if (!stale) setRows([]);
+        });
     }, 150);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
   }, [query]);
 
   const commit = (next: Scene) => onChange({ ...next, updatedAt: nowIso() });
@@ -465,7 +473,6 @@ export function MapEditor({
       hidden: false,
       nameMasked: true,
       dead: !p.npc.isAlive,
-      ...(p.npc.portrait ? { art: p.npc.portrait } : {}),
       ...(glyph ? { glyph } : {}),
     };
   };
