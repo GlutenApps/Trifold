@@ -39,4 +39,4 @@ The game numbers are the app's own (`deriveSheet`, `attackBonus`, `tableNumbers`
 - `.turnbar` joins the chrome bars that take the compact tier; `.sh-row` joins the rows whose quiet actions come up on hover (ADR 0020).
 - The readout replaces the line under the roll mode and the resources' status line on the sheet. The editor keeps its status line.
 - `LinkedRow` (a `<details>`) is replaced by `SheetRow`, a button with `aria-expanded`. `LinkedText` is unchanged.
-- Not done: upcasting a spell with a higher slot. The tab a narrow sheet had open becomes Actions when the sheet widens past 640 px with Abilities selected.
+- Upcasting a spell with a higher slot is built since (ADR 0083). The tab a narrow sheet had open becomes Actions when the sheet widens past 640 px with Abilities selected.

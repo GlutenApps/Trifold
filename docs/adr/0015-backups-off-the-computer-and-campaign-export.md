@@ -171,19 +171,11 @@ save slot that ending the fight writes first, so no note lands after the result.
 ### Not done
 
 - Uploading to a cloud service from inside Trifold (ground rule 1).
-- Encrypting backups; the Library holds no secrets. A password option could come later.
-- More than one copy location.
-- Relinking music after a restore.
-- Keeping the Library itself in a synced folder is not recommended in the UI. Moving
-  `index.sqlite` to the app's data folder so a synced Library syncs only its JSON is a
-  separate decision.
+- Encrypted backups, more than one copy location, relinking music after a restore, and moving `index.sqlite` out of a synced Library: `DESIGN.md` §10 item 38.
 
-### Open question
+### Open question (answered)
 
-Conditions last only as long as a fight. A PC who leaves a fight poisoned or with a level of
-exhaustion starts the next one clean, so no backup can hold that state between fights.
-Carrying conditions the way ADR 0012 carries HP (on PC cards and NPCs, cleared by Long rest
-and Restore, round-based durations dropped when the fight ends) would be its own change.
+Conditions lasting only as long as a fight: they are carried between fights since ADR 0049.
 
 ## Consequences
 

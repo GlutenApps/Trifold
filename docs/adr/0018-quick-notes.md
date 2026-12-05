@@ -42,5 +42,4 @@ note, which is long enough to lose the thread of the scene or the fight.
 - Everything that works on notes works on quick notes: the notes panel, global search,
   backups, campaign export and import.
 - Drag-and-drop stays in the notes panel; the dock moves notes with the folder menu.
-- Not done: an in-game timestamp, a capture template, tagging a quick note to an NPC or an
-  encounter while writing it.
+- Not done: `DESIGN.md` §10 item 31.

@@ -64,6 +64,4 @@ ended up on paper.
   `hotkeys.ts`), starting with the counter keys.
 - Opening, creating or closing a campaign now writes every waiting save first, so a counter's
   (or a note's) last change can never land in the next campaign.
-- Not done: a player-facing name different from the DM's, choosing where on the TV counters
-  sit, counters that tick with combat rounds, resetting on a rest, and reorder from the
-  keyboard.
+- Not done: `DESIGN.md` §10 item 32.

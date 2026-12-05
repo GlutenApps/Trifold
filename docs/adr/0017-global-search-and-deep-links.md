@@ -86,4 +86,4 @@ existing callers.
   **Show all** button in its header: the pop-up then lists only that group, every row (a
   compendium group asks the index again for up to 100), with a Back row above it; Escape steps
   back out before it clears. A compendium count that reached the index's limit reads `12+`.
-- Not done: tracks and playlists; a hotkey to open a result in the other group; conditions in the compendium (fetched from Open5e in a separate change).
+- Not done: `DESIGN.md` §10 item 30. Conditions in the compendium are built since (ADR 0041).

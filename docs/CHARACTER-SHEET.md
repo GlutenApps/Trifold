@@ -1,6 +1,6 @@
-# Character sheet: dev list
+# Character sheet: audit
 
-What a player's character sheet could do next, from an audit of other 5e character sheets (web, desktop and mobile) on 2026-11-24, measured against what Trifold's sheet does today (ADR 0068, 0069, 0073 to 0075, 0078, 0080). Nothing here is decided. Each item says what other sheets commonly do, what Trifold has now, and what it would take. Ian picks what moves into a plan.
+What a player's character sheet could do next, from an audit of other 5e character sheets (web, desktop and mobile) on 2026-11-24, measured against what Trifold's sheet does today (ADR 0068, 0069, 0073 to 0075, 0078, 0080). Each item says what other sheets commonly do, what Trifold had then, and what it would take. The items not built are in `DESIGN.md` §10, groups 3 and 7, which keep their order and state; this file keeps the audit behind them.
 
 **Sizes:** S is about one PR, M is one or two, L is three or more. **Priority** is a first suggestion: A next, B after, C later or maybe never.
 
@@ -19,7 +19,7 @@ So the list below does not repeat it:
 
 **The table owns some things on purpose** (PLAYER-MODE.md, Who owns what): current HP, temp HP, death saves and conditions. The sheet shows them while connected and does not keep its own copy.
 
-**Built since:** items 1 to 5, 20 and 21 (ADR 0081): equipped (with AC from equipped armour and shields), attunement, places, coins, item charges, defences, senses and other speeds. Spells and equipment are also added, changed and removed in their own tabs (ADR 0082). Items 13 to 15 (ADR 0083): upcasting, concentration in the turn bar, and spell details on the row. Item 33 (ADR 0084): the editor is the sheet in an editing state, with Undo.
+**Built since:** items 1 to 5, 20 and 21 (ADR 0081): equipped (with AC from equipped armour and shields), attunement, places, coins, item charges, defences, senses and other speeds. Spells and equipment are also added, changed and removed in their own tabs (ADR 0082). Items 13 to 15 (ADR 0083): upcasting, concentration in the turn bar, and spell details on the row. Item 33 (ADR 0084): the editor is the sheet in an editing state, with Undo. Item 26: a character's picture on its card and in the editor (2026-12-04).
 
 ## Inventory and equipment
 

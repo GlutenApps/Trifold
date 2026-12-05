@@ -47,5 +47,4 @@ on every row, and VTT, Encounters and Music have no row to put a pin on.
   to truncated text and then are cut off at the right; the chooser and Dice never move off screen.
   A full tray first failed on the macOS runner at 1100 px, where Dice was the part cut off. The
   smoke spec checks a full tray at 1100 px and at the smallest window (760 px).
-- Not done: dragging sections to reorder, a hotkey per tray slot, more than four sections,
-  pinning from a timer or counter row.
+- Not done: `DESIGN.md` §10 item 28.
