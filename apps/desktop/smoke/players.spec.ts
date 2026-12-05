@@ -44,6 +44,12 @@ async function openTool(page: Page, tool: string, marker: Locator) {
 async function sampleDir(library: string): Promise<string> {
   let found: string | null = null;
   await expect(async () => {
+    // The sample is whole only once the Library says it was added: its records are written
+    // before its pictures, and closing the app in between leaves a campaign with no maps.
+    const settings = JSON.parse(await readFile(join(library, 'library.json'), 'utf8')) as {
+      sampleCampaign?: { added?: boolean };
+    };
+    expect(settings.sampleCampaign?.added).toBe(true);
     for (const slug of await readdir(join(library, 'campaigns'))) {
       const scenes = await readdir(join(library, 'campaigns', slug, 'scenes')).catch(() => []);
       if (scenes.length) found = join(library, 'campaigns', slug);
@@ -569,7 +575,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await phone.close();
   } catch (err) {
     // A failure on CI keeps what main logged (the table server, the map image it was sent).
-    await keepLogs({ library, userData });
+    await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
     await app.close();

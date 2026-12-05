@@ -488,7 +488,9 @@ export class CampaignPackager {
     for (const sub of CAMPAIGN_LAYOUT) {
       await mkdir(store.resolvePath(`${dir}/${sub}`), { recursive: true });
     }
-    await store.writeJson(`${dir}/campaign.json`, parts.campaign);
+    // `campaign.json` is written last. A folder without it is not a campaign, so an import cut
+    // short (Trifold closed, the disk full) leaves nothing that looks like one: written first,
+    // it left a campaign with its records and no pictures, which nothing would ever complete.
     for (const { folder } of ENTITIES) {
       for (const item of parts[folder])
         await store.writeJson(`${dir}/${folder}/${entityFile(item.id)}`, item);
@@ -505,6 +507,7 @@ export class CampaignPackager {
         sourceId: newSource,
       });
     }
+    await store.writeJson(`${dir}/campaign.json`, parts.campaign);
 
     let homebrewAdded = 0;
     let homebrewKept = 0;

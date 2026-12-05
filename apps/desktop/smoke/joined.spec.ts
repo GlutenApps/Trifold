@@ -518,7 +518,10 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await dice.getByRole('textbox', { name: 'Dice expression' }).fill('2d6+1');
     await dice.getByRole('button', { name: 'Roll typed' }).click();
     const mine = dice.getByTestId('latest-roll');
-    await expect(mine).toContainText('Brannoc Hale', { timeout: 10_000 });
+    // A table roll comes back from the GM's computer: until it does, the latest roll is still
+    // the Stealth check made from the sheet earlier, which is Brannoc's and a table roll too.
+    await expect(mine).toContainText('2d6+1', { timeout: 10_000 });
+    await expect(mine).toContainText('Brannoc Hale');
     await expect(mine).toContainText('table');
     // The total tumbles before it settles: read it once it has.
     const settled = '[data-testid="roll-reveal"][data-settled="true"]';
@@ -769,7 +772,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     }).toPass({ timeout: 10_000 });
   } catch (err) {
     // A failure on CI keeps what both Trifolds' main processes logged.
-    await keepLogs({ gmLibrary, gmData, playerLibrary, playerData });
+    await keepLogs({ gmLibrary, gmData, playerLibrary, playerData }, { gm, player });
     throw err;
   } finally {
     await player?.close();
