@@ -1,8 +1,8 @@
-import { rm } from 'node:fs/promises';
 import { ulid } from 'ulid';
 import type { NoteFolderContents } from '@trifold/api';
 import {
   clampCounterValue,
+  liftChildren,
   moveCounter,
   nextCounterOrder,
   placeItem,
@@ -22,7 +22,7 @@ import {
   Session,
   Scene,
 } from '@trifold/schema';
-import type { CampaignRepository } from './repository';
+import { stamped, type CampaignRepository } from './repository';
 
 /** A new note's fields before saveNote fills in the id and order. */
 function blank(at: string): Note {
@@ -89,9 +89,7 @@ export class CampaignEntities {
     const adventure = Adventure.parse({
       ...input,
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: input.id || ulid(),
-      createdAt: input.createdAt || nowIso(),
-      updatedAt: nowIso(),
+      ...stamped(input),
     });
     await this.repo.writeEntity('adventures', adventure.id, adventure);
     return adventure;
@@ -111,11 +109,9 @@ export class CampaignEntities {
     const note = Note.parse({
       ...input,
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: input.id || ulid(),
+      ...stamped(input),
       parentId,
       order,
-      createdAt: input.createdAt || nowIso(),
-      updatedAt: nowIso(),
     });
     await this.repo.writeEntity('notes', note.id, note);
     return note;
@@ -148,28 +144,20 @@ export class CampaignEntities {
       if (contents === 'delete') {
         for (const child of children) await this.removeNote(child.id, 'delete');
       } else {
-        const parentId = target.parentId ?? null;
-        let order = Math.max(
-          -1,
-          ...notes.filter((n) => (n.parentId ?? null) === parentId).map((n) => n.order),
-        );
         await this.repo.writeEntities(
           'notes',
-          children.map((child) => ({ ...child, parentId, order: ++order, updatedAt: nowIso() })),
+          liftChildren(notes, id).map((child) => ({ ...child, updatedAt: nowIso() })),
         );
       }
     }
-    await rm(this.repo.entityPath('notes', id), { force: true });
-    await this.repo.touch();
+    await this.repo.removeEntity('notes', id);
   }
 
   async saveNpc(input: NPC): Promise<NPC> {
     const npc = NPC.parse({
       ...input,
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: input.id || ulid(),
-      createdAt: input.createdAt || nowIso(),
-      updatedAt: nowIso(),
+      ...stamped(input),
     });
     await this.repo.writeEntity('npcs', npc.id, npc);
     return npc;
@@ -194,8 +182,7 @@ export class CampaignEntities {
   }
 
   async removeNpc(id: string): Promise<void> {
-    await rm(this.repo.entityPath('npcs', id), { force: true });
-    await this.repo.touch();
+    await this.repo.removeEntity('npcs', id);
   }
 
   // ---------- counters (ADR 0019) ----------
@@ -206,19 +193,16 @@ export class CampaignEntities {
     const counter = CampaignCounter.parse({
       ...input,
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: input.id || ulid(),
+      ...stamped(input),
       value: clampCounterValue(input.value, input),
       order,
-      createdAt: input.createdAt || nowIso(),
-      updatedAt: nowIso(),
     });
     await this.repo.writeEntity('counters', counter.id, counter);
     return counter;
   }
 
   async removeCounter(id: string): Promise<void> {
-    await rm(this.repo.entityPath('counters', id), { force: true });
-    await this.repo.touch();
+    await this.repo.removeEntity('counters', id);
   }
 
   /** Puts a counter at `index` and renumbers the list; resolves to the list in order. */
@@ -238,18 +222,15 @@ export class CampaignEntities {
     const timer = CampaignTimer.parse({
       ...input,
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: input.id || ulid(),
+      ...stamped(input),
       order,
-      createdAt: input.createdAt || nowIso(),
-      updatedAt: nowIso(),
     });
     await this.repo.writeEntity('timers', timer.id, timer);
     return timer;
   }
 
   async removeTimer(id: string): Promise<void> {
-    await rm(this.repo.entityPath('timers', id), { force: true });
-    await this.repo.touch();
+    await this.repo.removeEntity('timers', id);
   }
 
   /** Puts a timer at `index` and renumbers the list; resolves to the list in order. */
@@ -268,18 +249,15 @@ export class CampaignEntities {
     const pin = PinnedRoll.parse({
       ...input,
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: input.id || ulid(),
+      ...stamped(input),
       name: input.name.trim() || input.label || 'Roll',
-      createdAt: input.createdAt || nowIso(),
-      updatedAt: nowIso(),
     });
     await this.repo.writeEntity('pinnedRolls', pin.id, pin);
     return pin;
   }
 
   async removePinnedRoll(id: string): Promise<void> {
-    await rm(this.repo.entityPath('pinnedRolls', id), { force: true });
-    await this.repo.touch();
+    await this.repo.removeEntity('pinnedRolls', id);
   }
 
   // ---------- sessions (ADR 0040) ----------
@@ -301,17 +279,14 @@ export class CampaignEntities {
   }
 
   async removeSession(id: string): Promise<void> {
-    await rm(this.repo.entityPath('sessions', id), { force: true });
-    await this.repo.touch();
+    await this.repo.removeEntity('sessions', id);
   }
 
   async saveScene(input: Scene): Promise<Scene> {
     const scene = Scene.parse({
       ...input,
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: input.id || ulid(),
-      createdAt: input.createdAt || nowIso(),
-      updatedAt: nowIso(),
+      ...stamped(input),
     });
     await this.repo.writeEntity('scenes', scene.id, scene);
     return scene;
@@ -326,17 +301,11 @@ export class CampaignEntities {
     const target = scenes.find((s) => s.id === id);
     const children = scenes.filter((s) => s.parentId === id);
     if (target && children.length) {
-      const parentId = target.parentId ?? null;
-      let order = Math.max(
-        -1,
-        ...scenes.filter((s) => (s.parentId ?? null) === parentId).map((s) => s.order),
-      );
       await this.repo.writeEntities(
         'scenes',
-        children.map((child) => ({ ...child, parentId, order: ++order, updatedAt: nowIso() })),
+        liftChildren(scenes, id).map((child) => ({ ...child, updatedAt: nowIso() })),
       );
     }
-    await rm(this.repo.entityPath('scenes', id), { force: true });
-    await this.repo.touch();
+    await this.repo.removeEntity('scenes', id);
   }
 }

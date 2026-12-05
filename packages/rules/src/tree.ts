@@ -104,6 +104,23 @@ export function reorder<T extends TreeItem>(
   ];
 }
 
+/**
+ * The children of `id` as they are once `id` is removed: under its parent, after the last item
+ * there, in the order given. Empty when `id` is unknown or holds nothing.
+ */
+export function liftChildren<T extends TreeItem>(items: readonly T[], id: string): T[] {
+  const target = items.find((i) => i.id === id);
+  if (!target) return [];
+  const parentId = target.parentId ?? null;
+  let order = Math.max(
+    -1,
+    ...items.filter((i) => (i.parentId ?? null) === parentId).map((i) => i.order),
+  );
+  return items
+    .filter((i) => i.parentId === id)
+    .map((child) => ({ ...child, parentId, order: ++order }));
+}
+
 /** Every item under `id`, depth-first: the contents of a folder. */
 export function descendantsOf<T extends TreeItem>(items: readonly T[], id: string): T[] {
   const out: T[] = [];

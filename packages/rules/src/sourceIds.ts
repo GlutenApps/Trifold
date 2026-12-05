@@ -1,0 +1,54 @@
+import type { CompendiumRecord, RecordRef } from '@trifold/schema';
+
+/**
+ * How source ids and record ids are spelled, in one place: the Library's homebrew, a campaign's
+ * own creatures (ADR 0035), what a GM shared with a joined campaign (ADR 0060) and the bundled
+ * SRD.
+ */
+
+/** The id of the Library's homebrew source. */
+export const HOMEBREW_SOURCE_ID = 'homebrew';
+
+/** The start of the id of a campaign's own creature source. */
+export const CAMPAIGN_SOURCE_PREFIX = 'campaign:';
+
+/** A campaign's own source id (ADR 0035): one per campaign folder. */
+export const campaignSourceId = (slug: string): string => `${CAMPAIGN_SOURCE_PREFIX}${slug}`;
+
+/** True for the id of a campaign's own creature source. */
+export const isCampaignSource = (sourceId: string): boolean =>
+  sourceId.startsWith(CAMPAIGN_SOURCE_PREFIX);
+
+/** The start of a joined campaign's shared source id on the player's side. */
+export const SHARED_SOURCE_PREFIX = 'shared:';
+
+/** The id of the source a joined campaign's shared content lives in. */
+export const sharedSourceId = (campaignId: string): string =>
+  `${SHARED_SOURCE_PREFIX}${campaignId}`;
+
+/** True for the id of a joined campaign's shared source. */
+export const isSharedSource = (sourceId: string): boolean =>
+  sourceId.startsWith(SHARED_SOURCE_PREFIX);
+
+/** Bundled sources: they ship with every Trifold, so their records always resolve. */
+export function isBundledSource(sourceId: string): boolean {
+  return sourceId.startsWith('srd-');
+}
+
+/** What a record id of the DM's own records may hold, so it is safe as a file name. */
+export const RECORD_ID = /^[A-Za-z0-9:_-]+$/;
+
+/** The end of the name the campaign importer gives a campaign file's stat blocks. */
+export const CAMPAIGN_FILE_SUFFIX = ' (campaign file)';
+
+/** What names a record wherever one is referred to: its id, source, key and edition. */
+export function refOf(
+  record: Pick<CompendiumRecord, 'id' | 'sourceId' | 'key' | 'edition'>,
+): RecordRef {
+  return {
+    recordId: record.id,
+    sourceId: record.sourceId,
+    key: record.key,
+    edition: record.edition,
+  };
+}

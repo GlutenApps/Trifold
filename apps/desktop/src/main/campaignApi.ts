@@ -1,11 +1,12 @@
 import { app, dialog } from 'electron';
+import { pickedPath, safeFileName } from './dialogs';
 import type { TrifoldApi } from '@trifold/api';
 import { CampaignEntities } from './campaign/entities';
 import { importSceneImage } from './campaign/images';
 import { importCampaignXml } from './campaign/importCampaign';
 import { syncIndex } from './index/sync';
 import { CAMPAIGN_SCHEMA_VERSION, CharacterContent, nowIso } from '@trifold/schema';
-import { compareRecent } from '@trifold/rules';
+import { compareRecent, refOf } from '@trifold/rules';
 import { bringStatBlock, ownStatBlock, shareUsedSources } from './sources/campaignScope';
 import type { LibrarySession } from './library/session';
 import { errorMessage, type Logger } from './log';
@@ -33,9 +34,7 @@ export function createCampaignApi(
   | 'sessions'
 > {
   const repo = () => {
-    const campaigns = session.campaigns;
-    if (!campaigns) throw new Error('No Library is open');
-    return campaigns;
+    return session.requireCampaigns();
   };
   const entities = () => new CampaignEntities(repo());
   const packager = () => session.packager();
@@ -130,7 +129,7 @@ export function createCampaignApi(
             { name: 'All files', extensions: ['*'] },
           ],
         });
-        return result.canceled ? null : (result.filePaths[0] ?? null);
+        return pickedPath(result);
       },
       async importXml(path, mode, options) {
         const { store, sources, index } = session.require();
@@ -151,7 +150,7 @@ export function createCampaignApi(
         const result = await dialog.showSaveDialog({
           title: 'Export campaign',
           // Characters Windows refuses in a file name.
-          defaultPath: `${campaign.name.replace(/[\\/:*?"<>|]/g, '')}.trifold-campaign`,
+          defaultPath: `${safeFileName(campaign.name)}.trifold-campaign`,
           filters: [{ name: 'Trifold campaign', extensions: ['trifold-campaign'] }],
         });
         if (result.canceled || !result.filePath) return null;
@@ -162,7 +161,7 @@ export function createCampaignApi(
         const { campaign } = await repo().bundle();
         const result = await dialog.showSaveDialog({
           title: 'Export for players',
-          defaultPath: `${campaign.name.replace(/[\\/:*?"<>|]/g, '')} (players).${PLAYER_PACK_EXTENSION}`,
+          defaultPath: `${safeFileName(campaign.name)} (players).${PLAYER_PACK_EXTENSION}`,
           filters: [{ name: 'Trifold player pack', extensions: [PLAYER_PACK_EXTENSION] }],
         });
         if (result.canceled || !result.filePath) return null;
@@ -181,7 +180,7 @@ export function createCampaignApi(
           properties: ['openFile'],
           filters: [{ name: 'Trifold campaign', extensions: ['trifold-campaign'] }],
         });
-        const path = result.canceled ? null : (result.filePaths[0] ?? null);
+        const path = pickedPath(result);
         return path ? packager().inspect(path) : null;
       },
       async importPackage(path, mode, options) {
@@ -293,12 +292,7 @@ export function createCampaignApi(
           location: '',
           notes: '',
           isAlive: true,
-          recordRef: {
-            recordId: own.id,
-            sourceId: own.sourceId,
-            key: own.key,
-            edition: own.edition,
-          },
+          recordRef: refOf(own),
           createdAt: '',
           updatedAt: '',
         });
@@ -359,7 +353,7 @@ export function createCampaignApi(
           properties: ['openFile'],
           filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
         });
-        const path = result.canceled ? null : (result.filePaths[0] ?? null);
+        const path = pickedPath(result);
         if (!path) return null;
         const { store } = session.require();
         return importSceneImage(store, slug, path);

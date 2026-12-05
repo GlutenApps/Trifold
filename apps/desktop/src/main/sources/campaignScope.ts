@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CampaignSummary } from '@trifold/api';
+import { CAMPAIGN_FILE_SUFFIX, refOf } from '@trifold/rules';
 import { CompendiumRecord, type RecordRef, type Source } from '@trifold/schema';
 import type { IndexDb } from '../index/IndexDb';
 import type { LibraryStore } from '../library/LibraryStore';
@@ -30,9 +31,6 @@ export function sourceShowsIn(
   if (source.kind === 'campaign') return source.id === campaign.sourceId;
   return !source.campaignIds || source.campaignIds.includes(campaign.id);
 }
-
-/** The name the campaign importer gives a campaign file's stat blocks. */
-const CAMPAIGN_FILE_SUFFIX = ' (campaign file)';
 
 /** A campaign file's own stat blocks (written by `importCampaignXml`). */
 export function isCampaignFileSource(source: Pick<Source, 'kind' | 'name'>): boolean {
@@ -198,12 +196,7 @@ export async function bringStatBlock<T extends { recordRef?: RecordRef }>(
   return {
     value: {
       ...holder,
-      recordRef: {
-        recordId: target.id,
-        sourceId: target.sourceId,
-        key: target.key,
-        edition: target.edition,
-      },
+      recordRef: refOf(target),
     },
     copied: !existing,
   };

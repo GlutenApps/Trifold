@@ -1,4 +1,5 @@
 import { dialog } from 'electron';
+import { pickedPath } from './dialogs';
 import { EVENT_CHANNELS, type TrifoldApi } from '@trifold/api';
 import type { LibrarySession } from './library/session';
 import type { WindowManager } from './windows';
@@ -24,7 +25,7 @@ export function createMusicApi(
           title: 'Add a music folder',
           properties: ['openDirectory'],
         });
-        return result.canceled ? null : (result.filePaths[0] ?? null);
+        return pickedPath(result);
       },
       async addFolder(path) {
         return repo().addFolder(path, progress);

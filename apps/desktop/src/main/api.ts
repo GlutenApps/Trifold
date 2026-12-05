@@ -1,6 +1,7 @@
 import { mkdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, dialog, shell } from 'electron';
+import { pickedPath } from './dialogs';
 import { reviewBooks, type BookReview } from '@trifold/rules';
 import { TEXT_SIZE_ZOOM, type Source } from '@trifold/schema';
 import { reopenLibrary } from './libraryOpen';
@@ -24,7 +25,7 @@ import { RestoreInterrupted } from './backups';
 import type { PresenterHub } from './presenter';
 import type { TableHub } from './table/hub';
 import { canLimitToCampaigns } from './sources/campaignScope';
-import { importXmlSource, isStale, reimportSource } from './sources/importXml';
+import { importXmlSource, isStale, reimportSource, type ImportContext } from './sources/importXml';
 import { listBooks, with2024Books, withBookSettings } from './sources/books';
 import { deleteBooks, withoutDeletedChoices } from './sources/deleteBooks';
 import { PLAYER_PACK_EXTENSION } from './table/playerPack';
@@ -33,14 +34,16 @@ import {
   campaignBooks,
   characterContentOf,
   contentScope,
+  HOMEBREW_SOURCE_ID,
+  isCampaignSource,
+  isSharedSource,
+  sharedSourceId,
   type ContentClause,
 } from '@trifold/rules';
-import { sharedSourceId } from './joined/store';
 import { listDuplicates } from './sources/duplicates';
 import { systemPageUrl } from './systemPages';
 import { isWebUrl } from './webTabs';
 import type { SaveFlush } from './saveFlush';
-import { HOMEBREW_SOURCE_ID } from './sources/homebrew';
 import type { UpdateService } from './updates';
 import { WindowManager } from './windows';
 
@@ -86,11 +89,7 @@ async function recentLibraries(ctx: ApiContext) {
 
 /** The main-process implementation of `TrifoldApi`. Registered by `registerIpc`. */
 export function createApi(ctx: ApiContext): TrifoldApi {
-  const requireStore = () => {
-    const store = ctx.session.store;
-    if (!store) throw new Error('No Library is open');
-    return store;
-  };
+  const requireStore = () => ctx.session.requireStore();
   /**
    * The source the compendium is scoped to besides the ones every campaign sees: the open
    * campaign's own creatures (ADR 0035), or the open joined campaign's shared content (ADR 0060).
@@ -205,6 +204,35 @@ export function createApi(ctx: ApiContext): TrifoldApi {
     return WHOLE_LIBRARY;
   };
   let importing = false;
+  /**
+   * The start of every import: refuses a second one while one runs, then gives what an import
+   * works with. Call `holdImportLock` with nothing awaited in between.
+   */
+  const beginImport = () => {
+    if (importing) throw new Error('An import is already running');
+    const { store, sources, index } = ctx.session.require();
+    return {
+      store,
+      sources,
+      index,
+      logger: ctx.logger,
+      onProgress: (p) => ctx.windows.sendToConsole(EVENT_CHANNELS.importProgress, p),
+    } satisfies ImportContext;
+  };
+  /**
+   * Runs an import with the lock held and lets it go whatever happens. Unless `tellJoined` is
+   * false, a player's Trifold then hears that its own copies may now stand in for shared ones
+   * (ADR 0060).
+   */
+  const holdImportLock = async <T>(work: () => Promise<T>, tellJoined = true): Promise<T> => {
+    importing = true;
+    try {
+      return await work();
+    } finally {
+      importing = false;
+      if (tellJoined) void ctx.joined.ownSourcesChanged();
+    }
+  };
   // An imported file's books and clashes (ADR 0028), read once per import of it.
   const reviews = new Map<string, BookReview>();
   const reviewSource = async (source: Source): Promise<BookReview | undefined> => {
@@ -237,9 +265,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
   /** Where a record of this source is saved: the Library's homebrew or a campaign's creatures. */
   const folderFor = async (sourceId: string) => {
     if (sourceId === HOMEBREW_SOURCE_ID) return requireHomebrew();
-    const folder = sourceId.startsWith('campaign:')
-      ? await ctx.session.creaturesFor(sourceId)
-      : null;
+    const folder = isCampaignSource(sourceId) ? await ctx.session.creaturesFor(sourceId) : null;
     if (!folder) throw new Error('Only your own records can be changed');
     return folder;
   };
@@ -355,7 +381,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
           title: 'Choose a Library folder',
           properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
         });
-        return result.canceled ? null : (result.filePaths[0] ?? null);
+        return pickedPath(result);
       },
       async open(path) {
         return reopenLibrary(ctx, path);
@@ -459,7 +485,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
           properties: ['openFile'],
           filters: [{ name: 'Trifold player pack', extensions: [PLAYER_PACK_EXTENSION] }],
         });
-        const path = result.canceled ? null : (result.filePaths[0] ?? null);
+        const path = pickedPath(result);
         return path ? ctx.joined.inspectPack(path) : null;
       },
       openPack: (path, displayName) => ctx.joined.openPack(path, displayName.trim().slice(0, 40)),
@@ -566,71 +592,19 @@ export function createApi(ctx: ApiContext): TrifoldApi {
             { name: 'All files', extensions: ['*'] },
           ],
         });
-        return result.canceled ? null : (result.filePaths[0] ?? null);
+        return pickedPath(result);
       },
       async importFile(path) {
-        if (importing) throw new Error('An import is already running');
-        const { store, sources, index } = ctx.session.require();
-        importing = true;
-        try {
-          return await importXmlSource(
-            {
-              store,
-              sources,
-              index,
-              logger: ctx.logger,
-              onProgress: (p) => ctx.windows.sendToConsole(EVENT_CHANNELS.importProgress, p),
-            },
-            path,
-          );
-        } finally {
-          importing = false;
-          // A player's own copies may now stand in for shared ones (ADR 0060).
-          void ctx.joined.ownSourcesChanged();
-        }
+        const context = beginImport();
+        return holdImportLock(() => importXmlSource(context, path));
       },
       async setEdition2024Books(sourceId, books) {
-        if (importing) throw new Error('An import is already running');
-        const { store, sources, index } = ctx.session.require();
-        importing = true;
-        try {
-          return await reimportSource(
-            {
-              store,
-              sources,
-              index,
-              logger: ctx.logger,
-              onProgress: (p) => ctx.windows.sendToConsole(EVENT_CHANNELS.importProgress, p),
-            },
-            sourceId,
-            books,
-          );
-        } finally {
-          importing = false;
-          // A player's own copies may now stand in for shared ones (ADR 0060).
-          void ctx.joined.ownSourcesChanged();
-        }
+        const context = beginImport();
+        return holdImportLock(() => reimportSource(context, sourceId, books));
       },
       async reimport(sourceId) {
-        if (importing) throw new Error('An import is already running');
-        const { store, sources, index } = ctx.session.require();
-        importing = true;
-        try {
-          return await reimportSource(
-            {
-              store,
-              sources,
-              index,
-              logger: ctx.logger,
-              onProgress: (p) => ctx.windows.sendToConsole(EVENT_CHANNELS.importProgress, p),
-            },
-            sourceId,
-          );
-        } finally {
-          importing = false;
-          // A player's own copies may now stand in for shared ones (ADR 0060).
-          void ctx.joined.ownSourcesChanged();
-        }
+        const context = beginImport();
+        return holdImportLock(() => reimportSource(context, sourceId));
       },
       async setEnabled(sourceId, enabled) {
         const { store, sources, bundled, index } = ctx.session.require();
@@ -703,7 +677,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       async draft(recordId, home = 'library') {
         const original = ctx.session.require().index.get(recordId);
         // Shared content is the GM's, lent to this campaign's players (ADR 0060): no copies.
-        if (original?.sourceId.startsWith('shared:')) {
+        if (original && isSharedSource(original.sourceId)) {
           throw new Error('Content your GM shared cannot be edited or copied.');
         }
         if (!original) throw new Error('Record not found');
@@ -730,7 +704,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
         const { index, catalog, store } = ctx.session.require();
         const record = index.get(recordId);
         if (!record) throw new Error('Record not found');
-        if (!record.sourceId.startsWith('campaign:'))
+        if (!isCampaignSource(record.sourceId))
           throw new Error('Only a campaign creature can be added to the compendium');
         const added = await requireHomebrew().adopt(record);
         await syncIndex(index, catalog, store, ctx.logger);
@@ -754,8 +728,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
     },
     books: {
       async shareCollection(collectionId, campaignIds) {
-        const repo = ctx.session.campaigns;
-        if (!repo) throw new Error('No Library is open');
+        const repo = ctx.session.requireCampaigns();
         const wanted = new Set(campaignIds);
         for (const { slug, campaign } of await repo.allCampaigns()) {
           const has = campaign.settings.shared.collectionIds.includes(collectionId);
@@ -777,8 +750,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
         return sharingOverview();
       },
       async share(keys, campaignId, share) {
-        const repo = ctx.session.campaigns;
-        if (!repo) throw new Error('No Library is open');
+        const repo = ctx.session.requireCampaigns();
         for (const { slug, campaign } of await repo.allCampaigns()) {
           if (campaign.id !== campaignId) continue;
           await repo.updateCampaignOf(slug, (c) => {
@@ -807,8 +779,8 @@ export function createApi(ctx: ApiContext): TrifoldApi {
         return listBooks(index, books);
       },
       async setRules(keys, use2024) {
-        if (importing) throw new Error('An import is already running');
-        const { store, sources, index } = ctx.session.require();
+        const context = beginImport();
+        const { store, sources, index } = context;
         const wanted = new Set(keys);
         const affected = listBooks(index, store.getSettings().books).filter((b) =>
           wanted.has(b.key),
@@ -816,47 +788,29 @@ export function createApi(ctx: ApiContext): TrifoldApi {
         // A file's unnamed records have no book to mark.
         const named = affected.filter((b) => !b.unnamed);
         const fileIds = [...new Set(named.flatMap((b) => b.files.map((f) => f.id)))];
-        importing = true;
-        try {
+        await holdImportLock(async () => {
           for (const id of fileIds) {
             const source = await sources.get(id);
             if (!source || !(await canReparse(source))) continue;
             const names = named.filter((b) => b.files.some((f) => f.id === id)).map((b) => b.name);
             const next = with2024Books(source.edition2024Books, names, use2024);
             if (JSON.stringify(next) === JSON.stringify(source.edition2024Books)) continue;
-            await reimportSource(
-              {
-                store,
-                sources,
-                index,
-                logger: ctx.logger,
-                onProgress: (p) => ctx.windows.sendToConsole(EVENT_CHANNELS.importProgress, p),
-              },
-              id,
-              next,
-            );
+            await reimportSource(context, id, next);
           }
-        } finally {
-          importing = false;
-          // A player's own copies may now stand in for shared ones (ADR 0060).
-          void ctx.joined.ownSourcesChanged();
-        }
+        });
         index.applyBookSettings(store.getSettings().books);
         return listBooks(index, store.getSettings().books);
       },
       async delete(keys) {
-        if (importing) throw new Error('An import is already running');
-        const { store, sources, index } = ctx.session.require();
+        const { store, sources, index } = beginImport();
         const wanted = new Set(keys);
         const before = listBooks(index, store.getSettings().books).filter((b) => wanted.has(b.key));
         const fileIds = [...new Set(before.flatMap((b) => b.files.map((f) => f.id)))];
-        importing = true;
-        let result: Awaited<ReturnType<typeof deleteBooks>>;
-        try {
-          result = await deleteBooks({ sources, index }, keys, fileIds);
-        } finally {
-          importing = false;
-        }
+        // What follows a delete tells a player's Trifold itself, once the settings are written.
+        const result = await holdImportLock(
+          () => deleteBooks({ sources, index }, keys, fileIds),
+          false,
+        );
         // A book still in another place (an opted-in document) keeps its settings.
         const left = new Set(listBooks(index, store.getSettings().books).map((b) => b.key));
         const gone = keys.filter((k) => !left.has(k));
@@ -910,7 +864,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
           properties: ['openFile'],
           filters: [{ name: 'Trifold backup', extensions: ['zip'] }],
         });
-        const path = result.canceled ? null : (result.filePaths[0] ?? null);
+        const path = pickedPath(result);
         return path ? service.inspect(path) : null;
       },
       async restoreFile(path) {
@@ -925,7 +879,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
           title: 'Also copy backups to',
           properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
         });
-        const folder = result.canceled ? null : (result.filePaths[0] ?? null);
+        const folder = pickedPath(result);
         if (folder) {
           await ctx.config.update({ backupCopy: { folder, lastCopyAt: null, lastError: null } });
           ctx.logger.info(`backups will also be copied to ${folder}`);

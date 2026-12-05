@@ -1,14 +1,14 @@
 import { FormToggle } from '../character/Forms';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { CompendiumRecord, Roll } from '@trifold/schema';
-import { spellRollDice } from '@trifold/rules';
+import { isCampaignSource, spellRollDice } from '@trifold/rules';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { RollReveal, useRollReveal } from '../dice/RollReveal';
 import { Icon } from '../shell/icons';
 import { compendiumActions, logDiceRoll } from './compendiumRolls';
 import { itemTypeName } from './formatting';
-import { isCampaignSource, isOwnRecord, isSharedRecord } from './homebrew';
+import { isOwnRecord, isSharedRecord } from './homebrew';
 import { MarkdownView } from './MarkdownView';
 import { diffRecords, type DiffLine } from './recordDiff';
 import { StatBlock } from './StatBlock';

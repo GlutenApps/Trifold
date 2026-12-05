@@ -40,7 +40,11 @@ export function pinMatches(pin: string, stored: string): boolean {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-const empty = (): PlayersFile => ({
+/**
+ * A players.json with nothing in it yet. Its settings are also what the hub answers with while
+ * no campaign is open.
+ */
+export const emptyPlayers = (): PlayersFile => ({
   schemaVersion: CAMPAIGN_SCHEMA_VERSION,
   devices: [],
   claims: [],
@@ -55,7 +59,7 @@ const empty = (): PlayersFile => ({
  * here, through `LibraryStore`'s atomic write. Every change is saved before it is answered.
  */
 export class PlayersStore {
-  private data: PlayersFile = empty();
+  private data: PlayersFile = emptyPlayers();
 
   private constructor(
     private readonly store: LibraryStore,
@@ -72,7 +76,8 @@ export class PlayersStore {
     warn: (message: string) => void = () => undefined,
   ): Promise<PlayersStore> {
     const out = new PlayersStore(store, relative);
-    out.data = (await store.readJsonOrSetAside(relative, PlayersFile, 'players', warn)) ?? empty();
+    out.data =
+      (await store.readJsonOrSetAside(relative, PlayersFile, 'players', warn)) ?? emptyPlayers();
     return out;
   }
 

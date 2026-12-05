@@ -3,18 +3,17 @@ import { readdir, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ulid } from 'ulid';
 import { featureFromText } from '@trifold/importers';
-import { normalizeKey } from '@trifold/rules';
+import { campaignSourceId, HOMEBREW_SOURCE_ID, normalizeKey, RECORD_ID } from '@trifold/rules';
 import { CompendiumRecord, type Feature, type Source } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
 import { errorMessage, type Logger } from '../log';
+import { countsOf } from './deleteBooks';
 
 /**
  * The DM's own records (DESIGN.md §6.2, DATA-FORMATS.md §5.3): plain JSON files under
  * `homebrew/`, presented to the index as one virtual source whose hash follows the files.
  * `HomebrewRepository` below.
  */
-export const HOMEBREW_SOURCE_ID = 'homebrew';
-const ID = /^[A-Za-z0-9:_-]+$/;
 
 /** Where a set of the DM's records lives and what source it is to the index. */
 export interface RecordFolder {
@@ -38,9 +37,6 @@ export const LIBRARY_HOMEBREW: RecordFolder = {
   idPrefix: HOMEBREW_SOURCE_ID,
   sourceBook: 'Trifold Homebrew',
 };
-
-/** A campaign's own source id (ADR 0035): one per campaign folder. */
-export const campaignSourceId = (slug: string) => `campaign:${slug}`;
 
 /**
  * A campaign's creatures (ADR 0035): `campaigns/<slug>/creatures/`, its own virtual source. Only
@@ -99,8 +95,7 @@ export class HomebrewRepository {
     const hash = createHash('sha1');
     for (const f of files) hash.update(`${f.name}:${Math.round(f.mtimeMs)}\n`);
     const records = await this.list();
-    const counts: Partial<Record<CompendiumRecord['kind'], number>> = {};
-    for (const r of records) counts[r.kind] = (counts[r.kind] ?? 0) + 1;
+    const counts = countsOf(records);
     return {
       schemaVersion: 1,
       id: this.folder.sourceId,
@@ -142,7 +137,7 @@ export class HomebrewRepository {
   }
 
   async get(recordId: string): Promise<CompendiumRecord | null> {
-    if (!ID.test(recordId)) return null;
+    if (!RECORD_ID.test(recordId)) return null;
     try {
       return this.own(
         await this.store.readJson(
@@ -204,7 +199,7 @@ export class HomebrewRepository {
   async save(record: CompendiumRecord): Promise<CompendiumRecord> {
     if (record.sourceId !== this.folder.sourceId)
       throw new Error(`Only ${this.folder.sourceBook} records can be saved here`);
-    if (!ID.test(record.id)) throw new Error('Bad record id');
+    if (!RECORD_ID.test(record.id)) throw new Error('Bad record id');
     const displayName = record.displayName.trim();
     if (!displayName) throw new Error('A name is required');
     const prepared = withParsedFeatures(record);
@@ -220,7 +215,7 @@ export class HomebrewRepository {
   }
 
   async remove(recordId: string): Promise<void> {
-    if (!ID.test(recordId)) return;
+    if (!RECORD_ID.test(recordId)) return;
     try {
       await unlink(this.store.resolvePath(`${this.folder.dir}/${fileName(recordId)}`));
     } catch (err) {

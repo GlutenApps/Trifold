@@ -1,6 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { dialog, nativeImage } from 'electron';
+import { pickedPath } from './dialogs';
 import { ulid } from 'ulid';
 import type { ArtFolderFile, CreatureArt, TrifoldApi } from '@trifold/api';
 import { RecordKind } from '@trifold/schema';
@@ -40,15 +41,13 @@ export function fitArt(file: string): Buffer {
   return fitted.toPNG();
 }
 
-export { creatureArtPath };
-
 export async function chooseImage(title: string): Promise<string | null> {
   const result = await dialog.showOpenDialog({
     title,
     properties: ['openFile'],
     filters: [{ name: 'Images', extensions: IMAGE_EXTENSIONS }],
   });
-  return result.canceled ? null : (result.filePaths[0] ?? null);
+  return pickedPath(result);
 }
 
 /** Every image under a folder, a few levels down, for Add from folder. */
@@ -73,11 +72,7 @@ async function imagesIn(dir: string, depth = 3): Promise<ArtFolderFile[]> {
 
 export function createArtApi(session: LibrarySession): Pick<TrifoldApi, 'art'> {
   const store = () => session.require().store;
-  const campaigns = () => {
-    const repo = session.campaigns;
-    if (!repo) throw new Error('No Library is open');
-    return repo;
-  };
+  const campaigns = () => session.requireCampaigns();
   const checkKey = (kind: RecordKind, key: string) => {
     RecordKind.parse(kind);
     if (!ART_KEY.test(key)) throw new Error(`Not a creature key: ${key}`);
@@ -185,7 +180,7 @@ export function createArtApi(session: LibrarySession): Pick<TrifoldApi, 'art'> {
           title: 'Choose a folder of creature art',
           properties: ['openDirectory'],
         });
-        const dir = result.canceled ? null : (result.filePaths[0] ?? null);
+        const dir = pickedPath(result);
         return dir ? imagesIn(dir) : null;
       },
     },

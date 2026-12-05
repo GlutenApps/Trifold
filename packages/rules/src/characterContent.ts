@@ -5,7 +5,7 @@ import type {
   SheetRefFrom,
   SourceKind,
 } from '@trifold/schema';
-import { SHARED_SOURCE_PREFIX } from './table/statBlock';
+import { HOMEBREW_SOURCE_ID, isSharedSource } from './sourceIds';
 
 /**
  * Player Character Content (ADR 0086): what a campaign's characters are built from. Pure helpers
@@ -53,8 +53,8 @@ export function refOrigin(record: {
   const named = (origin: SheetRefFrom['origin'], name?: string) =>
     name ? { origin, book: name.slice(0, 200) } : { origin };
   if (SRD_BOOKS.some((b) => b.key === record.sourceId)) return { origin: 'srd' };
-  if (record.sourceId === 'homebrew') return { origin: 'homebrew' };
-  if (record.sourceId.startsWith(SHARED_SOURCE_PREFIX))
+  if (record.sourceId === HOMEBREW_SOURCE_ID) return { origin: 'homebrew' };
+  if (isSharedSource(record.sourceId))
     return named('shared', book || record.sharedFrom?.sourceName);
   return named('own', book);
 }

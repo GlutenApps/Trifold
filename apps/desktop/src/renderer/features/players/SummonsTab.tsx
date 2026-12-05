@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ulid } from 'ulid';
 import type { CompendiumSuggestion } from '@trifold/api';
-import { normalizeKey } from '@trifold/rules';
+import { campaignSourceId, isCampaignSource, normalizeKey } from '@trifold/rules';
 import type { MonsterRecord, SummonableEntry } from '@trifold/schema';
 import { errorMessage } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -99,7 +99,7 @@ export function SummonsTab() {
   const edit = (entry: SummonableEntry) =>
     run(async () => {
       // This campaign's own creature is edited in place; a stock one becomes a campaign copy.
-      const own = entry.ref.sourceId.startsWith('campaign:');
+      const own = isCampaignSource(entry.ref.sourceId);
       const record = own
         ? await window.trifold.compendium.get(entry.ref.recordId)
         : await window.trifold.homebrew.draft(entry.ref.recordId, 'campaign');
@@ -117,7 +117,7 @@ export function SummonsTab() {
       record: {
         ...blank,
         id: `creature:monster:${ulid()}`,
-        sourceId: `campaign:${campaign.slug}`,
+        sourceId: campaignSourceId(campaign.slug),
         sourceBook: campaign.name,
       },
     });
@@ -235,7 +235,7 @@ export function SummonsTab() {
                   <span className="muted">
                     {' '}
                     · {e.type || 'creature'} · AC {e.ac ?? '—'} · HP {e.hp ?? '—'}
-                    {e.ref.sourceId.startsWith('campaign:') ? ' · this campaign' : ''}
+                    {isCampaignSource(e.ref.sourceId) ? ' · this campaign' : ''}
                   </span>
                 </span>
                 <button
@@ -243,7 +243,7 @@ export function SummonsTab() {
                   className="chrome-btn xs"
                   aria-label={`Edit ${e.name}`}
                   title={
-                    e.ref.sourceId.startsWith('campaign:')
+                    isCampaignSource(e.ref.sourceId)
                       ? `Edit ${e.name}`
                       : `Customise ${e.name}: this campaign gets its own copy`
                   }

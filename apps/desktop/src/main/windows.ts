@@ -440,12 +440,6 @@ export class WindowManager {
 
   /** The saved display if still attached, else the first non-primary display, else the primary. */
   static pickDisplay(preferredId: number | null | undefined): Display {
-    const all = screen.getAllDisplays();
-    const primary = screen.getPrimaryDisplay();
-    if (preferredId !== null && preferredId !== undefined) {
-      const match = all.find((d) => d.id === preferredId);
-      if (match) return match;
-    }
-    return all.find((d) => d.id !== primary.id) ?? primary;
+    return WindowManager.liveDisplay(preferredId) ?? screen.getPrimaryDisplay();
   }
 }

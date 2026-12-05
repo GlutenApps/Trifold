@@ -23,7 +23,7 @@ import { createSplashWindow, Splash } from './splash';
 import { TableHub } from './table/hub';
 import { JoinedService } from './joined/service';
 import { CharactersRepository } from './characters';
-import { offeredStatus, playerSheetOf, tableNumbers } from '@trifold/rules';
+import { offeredStatus, playerSheetOf, sharedSourceId, tableNumbers } from '@trifold/rules';
 import { NsisSelfInstaller, selfUpdateBlocker } from './updateInstaller';
 import { UpdateService, releaseFolder } from './updates';
 import { UPDATE_PUBLIC_KEYS } from './updateSignature';
@@ -321,7 +321,7 @@ async function main(): Promise<void> {
       windows.sendToConsole(EVENT_CHANNELS.joinedShared, {
         campaignId,
         records,
-        ownCopies: index.standInCount(`shared:${campaignId}`),
+        ownCopies: index.standInCount(sharedSourceId(campaignId)),
       });
     },
     // A linked character's table numbers, offered to the GM (ADR 0071).

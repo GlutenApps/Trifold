@@ -5,6 +5,7 @@ import {
   descendantsOf,
   dropTarget,
   flattenTree,
+  liftChildren,
   placeItem,
   type TreeItem,
 } from './tree';
@@ -120,5 +121,21 @@ describe('placeItem', () => {
     expect(placeItem(items, 'gate', 'act1', 0)).toEqual([]);
     expect(placeItem(items, 'act1', 'later', 0)).toEqual([]);
     expect(placeItem(items, 'missing', null, 0)).toEqual([]);
+  });
+});
+
+describe('liftChildren', () => {
+  it('moves a folder’s children under its parent, after what is there', () => {
+    expect(place(liftChildren(items, 'act1'))).toEqual([
+      'gate@root:3',
+      'hall@root:4',
+      'later@root:5',
+    ]);
+    expect(place(liftChildren(items, 'later'))).toEqual(['rumours@act1:3']);
+  });
+
+  it('gives nothing for an empty folder, a plain item or an unknown id', () => {
+    expect(liftChildren(items, 'intro')).toEqual([]);
+    expect(liftChildren(items, 'missing')).toEqual([]);
   });
 });

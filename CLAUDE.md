@@ -23,7 +23,7 @@ apps/desktop/            Electron main + preload + renderer (hash routes #/conso
   src/main/              index.ts (entry), api.ts + campaignApi.ts + musicApi.ts (IPC implementations), ipc.ts,
                          library/ (LibraryStore, atomic writes, session), index/ (sqlite + FTS5), sources/ (bundled SRD,
                          XML import, homebrew), campaign/ (repository, entities, GM-export import, images, packages),
-                         music/, phoneAudio/ (receiver + helper.ps1), characters.ts, pdfFields.ts (pdf.js: a PDF's widget fields), backups.ts, backupCopy.ts, windows.ts, menu.ts,
+                         music/, phoneAudio/ (receiver + helper.ps1), characters.ts, dialogs.ts (open-dialog results, safe file names), pdfFields.ts (pdf.js: a PDF's widget fields), backups.ts, backupCopy.ts, windows.ts, menu.ts,
                          media.ts (trifold-media:// scheme), webTabs.ts, systemPages.ts, log.ts,
                          table/ (player connector server, ADR 0043: hub (lifecycle, sockets, claims, summons) with protocol (message schemas), http, drags and sheets; LAN listeners, mDNS, players.json),
                          joined/ (player mode, ADR 0058: joined-campaign files, table discovery, the connection to a GM's table)
@@ -40,7 +40,7 @@ apps/desktop/            Electron main + preload + renderer (hash routes #/conso
   build/                 icon.icns/.png/.ico, installer and DMG art, copied unchanged from the brand kit's build/ (docs/brand/BRAND.md)
 packages/schema/         Zod schemas + TS types for every stored object (src/), migrations/
 packages/api/            the single TypeScript interface between renderer and main
-packages/rules/          pure functions: dice, CR/XP tables, 2024 budgets, combat/ (turns, damage, rolls), fog, table/ (player connector views), character/ (sheet numbers), statblock/ parsers
+packages/rules/          pure functions: dice, CR/XP tables, 2024 budgets, combat/ (turns, damage, rolls), fog, sourceIds (how source and record ids are spelled), table/ (player connector views), character/ (sheet numbers), statblock/ parsers
                          (regexes from DATA-FORMATS.md §2.5), art/ (glyph matching), tree, noteSearch, normalizeKey
 packages/importers/      xml/ (stream parser), compendium/ (Lion's Den XML), campaign/ (campaign XML, GM export, package export),
                          open5e/ (build-time SRD normalisation), pdfSheet/ (character sheet PDF fields → sheet, ADR 0073)

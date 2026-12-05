@@ -1,4 +1,5 @@
 export * from './normalizeKey';
+export * from './sourceIds';
 export * from './dice';
 export * from './tables';
 export * from './statblock/featureName';

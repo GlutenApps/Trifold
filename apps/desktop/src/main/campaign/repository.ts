@@ -75,6 +75,18 @@ export function entityFile(id: string): string {
 }
 
 /**
+ * What every save stamps on an entity: its own id or a new one, when it was made (now, for a
+ * new one) and when it was last changed (now).
+ */
+export function stamped(input: { id: string; createdAt: string }): {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+} {
+  return { id: input.id || ulid(), createdAt: input.createdAt || nowIso(), updatedAt: nowIso() };
+}
+
+/**
  * One campaign is open at a time (`current`, for this run only: every launch starts on the
  * Library, ADR 0079); any campaign can be
  * read with `bundleOf`, which is what export uses. Entity lists come back sorted (PCs and NPCs
@@ -137,17 +149,18 @@ export class CampaignRepository {
     return out;
   }
 
+  /** One campaign's own file, validated and migrated. */
+  private readCampaign(slug: string): Promise<Campaign> {
+    return this.store.readJson(this.dir(slug, 'campaign.json'), Campaign, 'campaign');
+  }
+
   async list(): Promise<CampaignSummary[]> {
     const summaries: CampaignSummary[] = [];
     for (const slug of await this.listDir('campaigns')) {
       try {
         const info = await stat(this.store.resolvePath(this.dir(slug)));
         if (!info.isDirectory()) continue;
-        const campaign = await this.store.readJson(
-          this.dir(slug, 'campaign.json'),
-          Campaign,
-          'campaign',
-        );
+        const campaign = await this.readCampaign(slug);
         const pcs = (await this.listDir(this.dir(slug, 'pcs'))).filter((f) =>
           f.endsWith('.json'),
         ).length;
@@ -182,9 +195,7 @@ export class CampaignRepository {
   async create(name: string): Promise<CampaignBundle> {
     const trimmed = name.trim();
     if (!trimmed) throw new Error('A campaign needs a name');
-    const existing = new Set(await this.listDir('campaigns'));
-    let slug = slugify(trimmed);
-    for (let n = 2; existing.has(slug); n += 1) slug = `${slugify(trimmed)}-${n}`;
+    const slug = await this.freeSlug(trimmed);
     const now = nowIso();
     const campaign = Campaign.parse({
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
@@ -209,7 +220,7 @@ export class CampaignRepository {
   async slugFor(campaignId: string): Promise<string> {
     for (const slug of await this.listDir('campaigns')) {
       try {
-        const c = await this.store.readJson(this.dir(slug, 'campaign.json'), Campaign, 'campaign');
+        const c = await this.readCampaign(slug);
         if (c.id === campaignId || c.slug === campaignId) return slug;
       } catch {
         // A campaign.json that cannot be read is not the one asked for: skip it.
@@ -250,11 +261,7 @@ export class CampaignRepository {
 
   /** Any campaign, open or not: what export reads. */
   async bundleOf(slug: string): Promise<CampaignBundle> {
-    const campaign = await this.store.readJson(
-      this.dir(slug, 'campaign.json'),
-      Campaign,
-      'campaign',
-    );
+    const campaign = await this.readCampaign(slug);
     const pcs = (await this.readAll(this.dir(slug, 'pcs'), PCCard, 'pc')).sort((a, b) =>
       a.name.localeCompare(b.name),
     );
@@ -268,9 +275,7 @@ export class CampaignRepository {
     const npcs = (await this.readAll(this.dir(slug, 'npcs'), NPC, 'npc')).sort((a, b) =>
       a.name.localeCompare(b.name),
     );
-    const scenes = (await this.readAll(this.dir(slug, 'scenes'), Scene, 'scene')).sort(
-      (a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt),
-    );
+    const scenes = await this.readScenes(slug);
     const counters = sortCounters(
       await this.readAll(this.dir(slug, 'counters'), CampaignCounter, 'counter'),
     );
@@ -331,7 +336,11 @@ export class CampaignRepository {
 
   /** The open campaign's scenes in tree order. */
   async scenes(): Promise<Scene[]> {
-    const slug = this.requireSlug();
+    return this.readScenes(this.requireSlug());
+  }
+
+  /** A campaign's scenes by `order`, then in the order they were made. */
+  private async readScenes(slug: string): Promise<Scene[]> {
     return (await this.readAll(this.dir(slug, 'scenes'), Scene, 'scene')).sort(
       (a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt),
     );
@@ -362,11 +371,7 @@ export class CampaignRepository {
     const out: Array<{ slug: string; campaign: Campaign }> = [];
     for (const slug of await this.listDir('campaigns')) {
       try {
-        const campaign = await this.store.readJson(
-          this.dir(slug, 'campaign.json'),
-          Campaign,
-          'campaign',
-        );
+        const campaign = await this.readCampaign(slug);
         out.push({ slug, campaign });
       } catch {
         // A folder without a readable campaign.json is not a campaign.
@@ -389,11 +394,7 @@ export class CampaignRepository {
     change: (campaign: Campaign) => Partial<Campaign>,
   ): Promise<Campaign> {
     const run = (this.campaignQueues.get(slug) ?? Promise.resolve()).then(async () => {
-      const current = await this.store.readJson(
-        this.dir(slug, 'campaign.json'),
-        Campaign,
-        'campaign',
-      );
+      const current = await this.readCampaign(slug);
       const next = Campaign.parse({
         ...current,
         ...change(current),
@@ -418,9 +419,11 @@ export class CampaignRepository {
     await this.updateCampaign({});
   }
 
-  /** Absolute path of one entity file; used by CampaignEntities for removal. */
-  entityPath(folder: EntityFolder, id: string): string {
-    return this.store.resolvePath(this.dir(this.requireSlug(), folder, entityFile(id)));
+  /** Deletes one entity file of the open campaign (no error when it is already gone). */
+  async removeEntity(folder: EntityFolder | 'pcs' | 'encounters', id: string): Promise<void> {
+    const slug = this.requireSlug();
+    await rm(this.store.resolvePath(this.dir(slug, folder, entityFile(id))), { force: true });
+    await this.touch();
   }
 
   async writeEntity(folder: EntityFolder, id: string, value: unknown): Promise<void> {
@@ -444,9 +447,7 @@ export class CampaignRepository {
     const pc = PCCard.parse({
       ...input,
       schemaVersion: PC_SCHEMA_VERSION,
-      id: input.id || ulid(),
-      createdAt: input.createdAt || nowIso(),
-      updatedAt: nowIso(),
+      ...stamped(input),
     });
     await this.store.writeJson(this.dir(slug, 'pcs', entityFile(pc.id)), pc);
     await this.touch();
@@ -454,9 +455,7 @@ export class CampaignRepository {
   }
 
   async removePc(pcId: string): Promise<void> {
-    const slug = this.requireSlug();
-    await rm(this.store.resolvePath(this.dir(slug, 'pcs', entityFile(pcId))), { force: true });
-    await this.touch();
+    await this.removeEntity('pcs', pcId);
   }
 
   /**
@@ -541,9 +540,7 @@ export class CampaignRepository {
     const encounter = Encounter.parse({
       ...input,
       schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: input.id || ulid(),
-      createdAt: input.createdAt || nowIso(),
-      updatedAt: nowIso(),
+      ...stamped(input),
     });
     await this.store.writeJson(this.dir(slug, 'encounters', entityFile(encounter.id)), encounter);
     await this.touch();
@@ -560,11 +557,7 @@ export class CampaignRepository {
   }
 
   async removeEncounter(encounterId: string): Promise<void> {
-    const slug = this.requireSlug();
-    await rm(this.store.resolvePath(this.dir(slug, 'encounters', entityFile(encounterId))), {
-      force: true,
-    });
-    await this.touch();
+    await this.removeEntity('encounters', encounterId);
   }
 
   async saveCombatState(encounterId: string, state: CombatState | null): Promise<Encounter> {

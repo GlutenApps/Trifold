@@ -125,8 +125,7 @@ export function createNoteTemplatesApi(
   logger: Logger,
 ): Pick<TrifoldApi, 'noteTemplates'> {
   const repo = () => {
-    if (!session.store) throw new Error('No Library is open');
-    return new NoteTemplatesRepository(session.store, logger);
+    return new NoteTemplatesRepository(session.requireStore(), logger);
   };
   return {
     noteTemplates: {

@@ -8,8 +8,12 @@ import type {
   SourceLicense,
 } from '@trifold/schema';
 import type { IndexDb } from '../index/IndexDb';
-import { sharedSourceId } from '../joined/store';
-import { booksInCollections, type BookCollection } from '@trifold/rules';
+import {
+  booksInCollections,
+  isBundledSource,
+  sharedSourceId,
+  type BookCollection,
+} from '@trifold/rules';
 import { sourceShowsIn, type CampaignView } from '../sources/campaignScope';
 import type { SourceCatalog } from '../sources/catalog';
 import type { HomebrewRepository } from '../sources/homebrew';
@@ -38,12 +42,6 @@ export const PLAYER_FACING_KINDS: readonly RecordKind[] = [
   'condition',
   'rule',
 ];
-
-// The id of the source a joined campaign's shared content lives in, on the player's side.
-export { sharedSourceId };
-
-/** Bundled sources ship with every Trifold. */
-const isBundled = (sourceId: string): boolean => sourceId.startsWith('srd-');
 
 export interface SharedContent {
   /** Changes whenever what is shared changes; a player's Trifold syncs when it differs. */
@@ -75,7 +73,7 @@ export function selectShared(input: SharedSelection): SharedContent {
   const sourceId = sharedSourceId(input.campaignId);
   const out = new Map<string, CompendiumRecord>();
   const add = (record: CompendiumRecord, sourceName: string, nonSrd: boolean) => {
-    if (isBundled(record.sourceId)) return;
+    if (isBundledSource(record.sourceId)) return;
     const id = `${sourceId}:${record.id}`;
     if (out.has(id)) return;
     // The same record, moved: a copy with its own id and source, and no link back to the
@@ -95,7 +93,7 @@ export function selectShared(input: SharedSelection): SharedContent {
     if (record.kind === 'monster') continue;
     // Homebrew made from an imported record carries that record's text.
     const from = record.basedOn?.sourceId;
-    add(record, 'Homebrew', !!from && !isBundled(from) && from !== record.sourceId);
+    add(record, 'Homebrew', !!from && !isBundledSource(from) && from !== record.sourceId);
   }
   for (const { record, sourceName, nonSrd } of input.creatures) {
     if (record.kind === 'monster') add(record, sourceName, nonSrd);
@@ -135,7 +133,7 @@ export async function loadShared(
   for (const id of shared.sourceIds) {
     const source = byId.get(id);
     // Only an imported source the campaign itself sees; a source since removed shares nothing.
-    if (!source || !source.enabled || isBundled(source.id)) continue;
+    if (!source || !source.enabled || isBundledSource(source.id)) continue;
     if (source.kind !== 'xml' && source.kind !== 'open5e') continue;
     if (!sourceShowsIn(source, view)) continue;
     sources.push({ source, records: await from.catalog.readAllRecords(id) });

@@ -18,10 +18,12 @@ import {
 import {
   compareRecent,
   quickNoteTitle,
+  isSharedSource,
   sharedSourceId,
   SHARED_SOURCE_PREFIX,
 } from '@trifold/rules';
 import type { LibraryStore } from '../library/LibraryStore';
+import { countsOf } from '../sources/deleteBooks';
 
 /** The player's own files in a joined campaign, one JSON file each. */
 type OwnFolder = 'notes' | 'pinnedRolls';
@@ -128,32 +130,31 @@ export class JoinedStore {
       >
     >,
   ): Promise<JoinedCampaign | null> {
+    return this.change(campaignId, () => patch);
+  }
+
+  /** Reads a joined campaign's shell, applies `change` to it and writes it. Null when not joined. */
+  private async change(
+    campaignId: string,
+    change: (existing: JoinedCampaign) => Partial<JoinedCampaign>,
+  ): Promise<JoinedCampaign | null> {
     const existing = await this.get(campaignId);
     if (!existing) return null;
-    const next = JoinedCampaign.parse({ ...existing, ...patch });
+    const next = JoinedCampaign.parse({ ...existing, ...change(existing) });
     await this.store.writeJson(this.file(campaignId), next);
     return next;
   }
 
   /** Records that the player opened the campaign now. Null when not joined. */
   async opened(campaignId: string, now: Date = new Date()): Promise<JoinedCampaign | null> {
-    const existing = await this.get(campaignId);
-    if (!existing) return null;
-    const next = JoinedCampaign.parse({ ...existing, openedAt: now.toISOString() });
-    await this.store.writeJson(this.file(campaignId), next);
-    return next;
+    return this.change(campaignId, () => ({ openedAt: now.toISOString() }));
   }
 
   /** Keeps an address the player typed, first among those to try. Null when not joined. */
   async addAddress(campaignId: string, address: string): Promise<JoinedCampaign | null> {
-    const existing = await this.get(campaignId);
-    if (!existing) return null;
-    const next = JoinedCampaign.parse({
-      ...existing,
+    return this.change(campaignId, (existing) => ({
       addresses: withAddress(existing.addresses, address),
-    });
-    await this.store.writeJson(this.file(campaignId), next);
-    return next;
+    }));
   }
 
   /** Records a connection that worked: its address goes first, and the campaign was live now. */
@@ -162,15 +163,10 @@ export class JoinedStore {
     address: string,
     now: Date = new Date(),
   ): Promise<JoinedCampaign | null> {
-    const existing = await this.get(campaignId);
-    if (!existing) return null;
-    const next = JoinedCampaign.parse({
-      ...existing,
+    return this.change(campaignId, (existing) => ({
       addresses: withAddress(existing.addresses, address),
       lastLiveAt: now.toISOString(),
-    });
-    await this.store.writeJson(this.file(campaignId), next);
-    return next;
+    }));
   }
 
   // ---------- the player's own notes and pinned rolls ----------
@@ -323,8 +319,7 @@ export class JoinedStore {
     const joined = await this.get(campaignId);
     if (!joined) throw new Error('This Library has not joined that campaign');
     const dir = this.sharedDir(campaignId);
-    const counts: Record<string, number> = {};
-    for (const r of content.records) counts[r.kind] = (counts[r.kind] ?? 0) + 1;
+    const counts = countsOf(content.records);
     const source = Source.parse({
       schemaVersion: SOURCE_SCHEMA_VERSION,
       id: sharedSourceId(campaignId),
@@ -366,8 +361,8 @@ export class JoinedStore {
 
   /** A shared source's records; unreadable lines are skipped. */
   async sharedRecords(sourceId: string): Promise<CompendiumRecord[]> {
-    const campaignId = sourceId.slice(SHARED_PREFIX.length);
-    if (!sourceId.startsWith(SHARED_PREFIX) || !JoinedCampaignId.safeParse(campaignId).success) {
+    const campaignId = sourceId.slice(SHARED_SOURCE_PREFIX.length);
+    if (!isSharedSource(sourceId) || !JoinedCampaignId.safeParse(campaignId).success) {
       return [];
     }
     let text: string;
@@ -398,10 +393,6 @@ export class JoinedStore {
     await rm(dir, { recursive: true, force: true });
   }
 }
-
-// The shared source's id (ADR 0060) is in @trifold/rules, where the player console reads it too.
-export { sharedSourceId };
-const SHARED_PREFIX = SHARED_SOURCE_PREFIX;
 
 /** More records than this from one table is not shared content. */
 const SHARED_MAX_RECORDS = 50_000;

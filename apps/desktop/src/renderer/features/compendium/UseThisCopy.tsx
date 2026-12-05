@@ -1,5 +1,5 @@
 import type { CompendiumRecord } from '@trifold/schema';
-import { copyKeyOf, duplicateGroupKey } from '@trifold/rules';
+import { copyKeyOf, duplicateGroupKey, isCampaignSource } from '@trifold/rules';
 import { useAppStore } from '../../stores/appStore';
 import { chooseCopy } from '../settings/DuplicatesView';
 import { Icon } from '../shell/icons';
@@ -22,7 +22,7 @@ export function UseThisCopy({
   // Another place: another file, or another book in this file. Editions alone do not count.
   const place = (r: CompendiumRecord) => `${r.sourceId}|${r.sourceBook ?? ''}`;
   const elsewhere = copies.some((c) => c.id !== record.id && place(c) !== place(record));
-  if (!elsewhere || record.sourceId.startsWith('campaign:')) return null;
+  if (!elsewhere || isCampaignSource(record.sourceId)) return null;
   const chosen = choices?.[duplicateGroupKey(record.kind, record.key)] === mine;
   return (
     <button

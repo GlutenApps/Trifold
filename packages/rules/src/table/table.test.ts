@@ -3,7 +3,13 @@ import { mapImageKey } from './view';
 import { isClaimable } from './claimable';
 import { hostAllowed, isPrivateAddress, portsToTry, TABLE_PORTS, tableUrl } from './network';
 import type { Claim, TableSnapshot, TableToken } from './types';
-import { visibleTokenIds, viewFor } from './view';
+import {
+  isTablePicturePath,
+  TABLE_PICTURE_ROUTES,
+  tablePaths,
+  visibleTokenIds,
+  viewFor,
+} from './view';
 import { statBlockRecordId } from './statBlock';
 import { cleanAppVersion, TABLE_PROTOCOL, whoMustUpdate } from './version';
 
@@ -313,5 +319,50 @@ describe('table protocol (ADR 0076)', () => {
     expect(cleanAppVersion('0.7.0-alpha.1')).toBe('0.7.0-alpha.1');
     expect(cleanAppVersion('<script>')).toBeUndefined();
     expect(cleanAppVersion(7)).toBeUndefined();
+  });
+});
+
+describe('table picture paths', () => {
+  const built = [
+    tablePaths.map('scene 1', 'k-1'),
+    tablePaths.tokenArt('t/1', 'a.png'),
+    tablePaths.tokenGlyph('t1', 'glyph'),
+    tablePaths.screenImage('s1', 'b.png'),
+    tablePaths.portrait('npc', 'n1', 'c.png'),
+    tablePaths.portrait('summon', 'x', 'd.png'),
+  ];
+
+  it('are all paths a player’s Trifold may fetch, with or without the version', () => {
+    for (const path of built) {
+      expect(isTablePicturePath(path)).toBe(true);
+      expect(isTablePicturePath(path.split('?')[0]!)).toBe(true);
+    }
+  });
+
+  it('each match one of the server’s routes once decoded', () => {
+    const routes = Object.values(TABLE_PICTURE_ROUTES);
+    for (const path of built) {
+      const decoded = decodeURIComponent(path.split('?')[0]!);
+      // An id with a slash in it is the one thing that decodes out of its segment.
+      expect(routes.filter((r) => r.test(decoded)).length).toBe(path.includes('%2F') ? 0 : 1);
+    }
+    expect(TABLE_PICTURE_ROUTES.map.exec('/map/s1/k-1.jpg')?.slice(1)).toEqual(['s1', 'k-1']);
+    expect(TABLE_PICTURE_ROUTES.portrait.exec('/c/pc/p1/portrait')?.slice(1)).toEqual(['pc', 'p1']);
+  });
+
+  it('refuse anything else', () => {
+    for (const path of [
+      '/shared',
+      '/',
+      '/t/a/art?v=',
+      '/t/a/art?x=1',
+      '/c/gm/a/portrait',
+      '/map/a/b.png',
+      '/t/a/b/art',
+      'http://x/t/a/art',
+      '/t/a/art#x',
+    ]) {
+      expect(isTablePicturePath(path)).toBe(false);
+    }
   });
 });

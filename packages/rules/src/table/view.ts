@@ -31,6 +31,47 @@ export const tablePaths = {
     `/c/${kind}/${encodeURIComponent(id)}/portrait?v=${shortHash(src)}`,
 };
 
+/**
+ * The shapes of `tablePaths` as patterns, one per kind of picture, for a path whose segments
+ * match `segment`. Both sides of the table read these, so a new picture kind is added here once.
+ */
+const pictureShapes = (segment: string) => ({
+  map: `/map/(${segment})/(${segment})\\.jpg`,
+  tokenArt: `/t/(${segment})/(art|glyph)`,
+  screenImage: `/screen/(${segment})/image`,
+  portrait: `/c/(pc|npc|summon)/(${segment})/portrait`,
+});
+
+const whole = (pattern: string) => new RegExp(`^${pattern}$`);
+
+/**
+ * What the table server matches a request's decoded path against, without its query. The groups
+ * are the ids in the path, in order (and `art` or `glyph`, and the creature kind).
+ */
+export const TABLE_PICTURE_ROUTES = (() => {
+  const shapes = pictureShapes('[^/]+');
+  return {
+    map: whole(shapes.map),
+    tokenArt: whole(shapes.tokenArt),
+    screenImage: whole(shapes.screenImage),
+    portrait: whole(shapes.portrait),
+  };
+})();
+
+const PICTURE_PATH = (() => {
+  const shapes = pictureShapes('[^/?#]+');
+  const any = [shapes.map, shapes.tokenArt, shapes.portrait, shapes.screenImage].join('|');
+  return whole(`(?:${any})(\\?v=[0-9a-z]+)?`);
+})();
+
+/**
+ * True for a path a table serves a picture under, as `tablePaths` writes it (still encoded,
+ * with its version query or none). A player's Trifold fetches nothing else from a table.
+ */
+export function isTablePicturePath(path: string): boolean {
+  return PICTURE_PATH.test(path);
+}
+
 /** A short FNV-1a hash, so a changed picture gets a new URL and is never served from cache. */
 export function shortHash(text: string): string {
   let h = 0x811c9dc5;

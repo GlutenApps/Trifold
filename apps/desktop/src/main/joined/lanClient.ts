@@ -1,6 +1,6 @@
 import { WebSocket } from 'ws';
 import { tableUrl, cleanAppVersion, isPrivateAddress, whoMustUpdate } from '@trifold/rules';
-import type { ClientMessage, ServerMessage } from '@trifold/api';
+import type { ClientMessage, PlayerLink, ServerMessage } from '@trifold/api';
 
 /**
  * A player's Trifold as a device at a GM's table (docs/PLAYER-MODE.md, "Connection"): one
@@ -51,15 +51,7 @@ export function formatTableAddress({ host, port }: TableEndpoint): string {
  * that is up with another campaign, an address that is not one to connect to, and a table on
  * another protocol (ADR 0076), with the side that has to update.
  */
-export type LanLink =
-  | 'connecting'
-  | 'open'
-  | 'reconnecting'
-  | 'stopped'
-  | 'otherCampaign'
-  | 'refused'
-  | 'gmUpdate'
-  | 'playerUpdate';
+export type LanLink = PlayerLink;
 
 /** What a table says about itself on connecting. */
 export interface PeekedTable {

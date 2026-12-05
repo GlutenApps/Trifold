@@ -16,14 +16,19 @@ import type {
 import {
   filesOnlyLeftOutPcsUse,
   homebrewIdsIn,
-  HOMEBREW_SOURCE,
   importedSourceRefs,
-  isBundledSource,
   prepareExport,
   recordRefsIn,
   withNewIds,
   type CampaignParts,
 } from '@trifold/importers';
+import {
+  campaignSourceId,
+  HOMEBREW_SOURCE_ID,
+  isBundledSource,
+  isCampaignSource,
+  RECORD_ID,
+} from '@trifold/rules';
 import {
   Adventure,
   CAMPAIGN_SCHEMA_VERSION,
@@ -52,11 +57,7 @@ import { ART_KEY, creatureArtPath } from '../artPaths';
 import { writeFileAtomic } from '../library/atomicWrite';
 import type { LibraryStore } from '../library/LibraryStore';
 import { errorMessage, type Logger } from '../log';
-import {
-  campaignSourceId,
-  fileName as homebrewFile,
-  type HomebrewRepository,
-} from '../sources/homebrew';
+import { fileName as homebrewFile, type HomebrewRepository } from '../sources/homebrew';
 import { CAMPAIGN_LAYOUT, entityFile, type CampaignRepository } from './repository';
 
 /**
@@ -75,7 +76,6 @@ const MEDIA = ['images', 'tokens'] as const;
 const PLAYERS_FILE = 'players.json';
 /** The campaign's own creatures (ADR 0035): exported as files, imported with their ids fixed up. */
 const CREATURES = 'creatures';
-const RECORD_ID = /^[A-Za-z0-9:_-]+$/;
 /**
  * An entity's id as a file may give it: Trifold writes ULIDs, and the sample campaign and older
  * imports use short plain names. An id is the entity's file name on import, so one that is
@@ -538,7 +538,7 @@ export class CampaignPackager {
     for (const name of files.keys()) {
       if (!name.startsWith('homebrew/') || !name.endsWith('.json')) continue;
       const record = parse(name, CompendiumRecord, 'record');
-      if (!record || record.sourceId !== HOMEBREW_SOURCE || !RECORD_ID.test(record.id)) continue;
+      if (!record || record.sourceId !== HOMEBREW_SOURCE_ID || !RECORD_ID.test(record.id)) continue;
       const mine = await this.deps.homebrew.get(record.id);
       if (mine) {
         if (JSON.stringify(mine) !== JSON.stringify(record)) homebrewKept += 1;
@@ -581,9 +581,9 @@ export class CampaignPackager {
     let unresolved = 0;
     for (const ref of recordRefsIn(parts)) {
       // Bundled records are always there; the campaign's own creatures came in with it.
-      if (isBundledSource(ref.sourceId) || ref.sourceId.startsWith('campaign:')) continue;
+      if (isBundledSource(ref.sourceId) || isCampaignSource(ref.sourceId)) continue;
       const found =
-        ref.sourceId === HOMEBREW_SOURCE
+        ref.sourceId === HOMEBREW_SOURCE_ID
           ? (await this.deps.homebrew.get(ref.recordId)) !== null
           : this.deps.hasRecord(ref);
       if (!found) unresolved += 1;

@@ -10,13 +10,12 @@ import {
   type ImportedEncounter,
   type ImportedPc,
 } from '@trifold/importers';
-import { normalizeKey } from '@trifold/rules';
+import { CAMPAIGN_FILE_SUFFIX, normalizeKey, refOf } from '@trifold/rules';
 import {
   CAMPAIGN_SCHEMA_VERSION,
   PC_SCHEMA_VERSION,
   nowIso,
   type CombatantTemplate,
-  type CompendiumRecord,
   type Encounter,
   type MonsterRecord,
   type Note,
@@ -27,6 +26,7 @@ import {
 import type { IndexDb } from '../index/IndexDb';
 import type { LibraryStore } from '../library/LibraryStore';
 import type { Logger } from '../log';
+import { countsOf } from '../sources/deleteBooks';
 import type { SourceRepository } from '../sources/repository';
 import { CampaignEntities } from './entities';
 import type { CampaignRepository } from './repository';
@@ -83,12 +83,7 @@ function recordTemplate(
     id: ulid(),
     ref: {
       kind: 'record',
-      ref: {
-        recordId: record.id,
-        sourceId: record.sourceId,
-        key: record.key,
-        edition: record.edition,
-      },
+      ref: refOf(record),
       name: record.displayName,
     },
     quantity: c.quantity,
@@ -142,12 +137,11 @@ export async function importCampaignXml(
 
   // Inline stat blocks and nested spells → their own source, indexed immediately.
   if (parsed.statBlocks.length > 0) {
-    const counts: Partial<Record<CompendiumRecord['kind'], number>> = {};
-    for (const r of parsed.statBlocks) counts[r.kind] = (counts[r.kind] ?? 0) + 1;
+    const counts = countsOf(parsed.statBlocks);
     const source: Source = {
       schemaVersion: 1,
       id: statBlockSourceId,
-      name: `${name} (campaign file)`,
+      name: `${name}${CAMPAIGN_FILE_SUFFIX}`,
       kind: 'xml',
       enabled: true,
       // An adventure's own stat blocks stay in its campaign (ADR 0036); the DM can widen it.
@@ -206,12 +200,7 @@ export async function importCampaignXml(
       isAlive: n.isAlive,
       ...(record
         ? {
-            recordRef: {
-              recordId: record.id,
-              sourceId: record.sourceId,
-              key: record.key,
-              edition: record.edition,
-            },
+            recordRef: refOf(record),
           }
         : {}),
       createdAt: '',

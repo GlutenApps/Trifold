@@ -13,6 +13,7 @@ import type {
   RecordRef,
   Scene,
 } from '@trifold/schema';
+import { HOMEBREW_SOURCE_ID, isBundledSource, isCampaignSource } from '@trifold/rules';
 
 /**
  * Campaign export and import as pure data (ADR 0015). The main process reads the campaign folder
@@ -34,13 +35,6 @@ export interface CampaignParts {
   /** The session log (ADR 0040), also a result of play: a fresh start leaves it out. */
   sessions: Session[];
 }
-
-/** Bundled sources: they ship with every Trifold, so their records always resolve. */
-export function isBundledSource(sourceId: string): boolean {
-  return sourceId.startsWith('srd-');
-}
-
-export const HOMEBREW_SOURCE = 'homebrew';
 
 /**
  * Resets what play changed and keeps what the DM wrote or built: PC and NPC HP, the dead, fights
@@ -146,15 +140,15 @@ export function importedSourceRefs(parts: CampaignParts): RecordRef[] {
   return recordRefsIn(parts).filter(
     // A campaign's own creatures (ADR 0035) travel inside the campaign, not as a source.
     (r) =>
-      r.sourceId !== HOMEBREW_SOURCE &&
+      r.sourceId !== HOMEBREW_SOURCE_ID &&
       !isBundledSource(r.sourceId) &&
-      !r.sourceId.startsWith('campaign:'),
+      !isCampaignSource(r.sourceId),
   );
 }
 
 export function homebrewIdsIn(parts: CampaignParts): string[] {
   return recordRefsIn(parts)
-    .filter((r) => r.sourceId === HOMEBREW_SOURCE)
+    .filter((r) => r.sourceId === HOMEBREW_SOURCE_ID)
     .map((r) => r.recordId);
 }
 
