@@ -3,6 +3,7 @@ import { libraryUrl, mediaUrl, type ArtFolderFile } from '@trifold/api';
 import { errorMessage } from '@trifold/schema';
 import { useArtStore } from '../../stores/artStore';
 import { useCampaignStore } from '../../stores/campaignStore';
+import { searchAll } from '../compendium/searchAll';
 import { ArtThumb } from '../shell/ArtThumb';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
@@ -61,11 +62,10 @@ export function ImagesPage() {
   );
 
   useEffect(() => {
-    void window.trifold.compendium
-      .search({ kind: 'monster', limit: 2000, collapse: true })
-      .then((r) =>
+    void searchAll({ kind: 'monster', collapse: true })
+      .then((rows) =>
         setCreatures(
-          r.rows.map((row) => ({
+          rows.map((row) => ({
             key: row.key,
             name: row.displayName,
             type: row.type ?? '',

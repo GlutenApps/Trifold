@@ -117,5 +117,13 @@ describe('NPC stat block edits', () => {
     expect(next[0]!.cache).toMatchObject({ cr: '2', xp: 450, hp: 40 });
     expect(next[1]).toBe(rows[1]);
     expect(withNpcCache([rows[1]!], npc, own)).toBeNull();
+    // Unlinked: the row keeps only what the NPC itself holds.
+    expect(withNpcCache(rows, npc, null)![0]!.cache).toEqual({
+      xp: 0,
+      cr: '',
+      type: '',
+      hp: npc.hp?.max ?? 0,
+      ac: 10,
+    });
   });
 });

@@ -211,7 +211,11 @@ export function splitToRecord(
   };
 }
 
-/** A fight without some fighters; the turn stays on the same fighter where it can. */
+/**
+ * A fight without some fighters; the turn stays on the same fighter where it can. A fight not
+ * begun (turn -1) stays not begun, and one that loses every fighter has no turn, as when the
+ * tracker removes them one at a time.
+ */
 export function withoutFighters<S extends { combatants: Combatant[]; turnIndex: number }>(
   state: S,
   test: (ref: EntityRef) => boolean,
@@ -224,6 +228,6 @@ export function withoutFighters<S extends { combatants: Combatant[]; turnIndex: 
   return {
     ...state,
     combatants,
-    turnIndex: Math.max(0, Math.min(turnIndex, combatants.length - 1)),
+    turnIndex: state.turnIndex < 0 ? state.turnIndex : Math.min(turnIndex, combatants.length - 1),
   };
 }

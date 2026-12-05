@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createMigrator, migrate, MigrationError, type MigrationRegistry } from './index';
+import {
+  createMigrator,
+  migrate,
+  MigrationError,
+  withSharedSheet,
+  type MigrationRegistry,
+} from './index';
 
 const versions = {
   appConfig: 1,
@@ -186,5 +192,45 @@ describe('migrate', () => {
   it('rejects non-objects', () => {
     expect(() => migrate('record', 'nope')).toThrow(MigrationError);
     expect(() => migrate('record', [1])).toThrow(MigrationError);
+  });
+});
+
+describe('a PC card’s shared sheet', () => {
+  // A character schema one version on, as the first bump will make it.
+  const character = (doc: unknown) => {
+    const sheet = doc as { schemaVersion?: number };
+    if ((sheet.schemaVersion ?? 1) > 2) throw new MigrationError('character: newer');
+    return { ...sheet, schemaVersion: 2, added: true };
+  };
+  const card = (sheetVersion: number) => ({
+    schemaVersion: 1,
+    id: 'p1',
+    name: 'Thora',
+    playerSheet: {
+      character: { schemaVersion: sheetVersion, name: 'Thora' },
+      from: 'Sam',
+      sharedAt: '2026-12-01T00:00:00.000Z',
+    },
+  });
+
+  it('comes forward with the card', () => {
+    expect(withSharedSheet(card(1), character)['playerSheet']).toEqual({
+      character: { schemaVersion: 2, name: 'Thora', added: true },
+      from: 'Sam',
+      sharedAt: '2026-12-01T00:00:00.000Z',
+    });
+  });
+
+  it('is left out when it cannot be read, and the card stays', () => {
+    const out = withSharedSheet(card(3), character);
+    expect(out).toEqual({ schemaVersion: 1, id: 'p1', name: 'Thora' });
+    expect(withSharedSheet({ id: 'p1', playerSheet: 'x' }, character)).toEqual({ id: 'p1' });
+  });
+
+  it('is reached by migrate for a pc, and a card without one is untouched', () => {
+    expect(migrate('pc', { schemaVersion: 1, id: 'p1' })).not.toHaveProperty('playerSheet');
+    const out = migrate('pc', card(99));
+    expect(out).not.toHaveProperty('playerSheet');
+    expect(out['name']).toBe('Thora');
   });
 });

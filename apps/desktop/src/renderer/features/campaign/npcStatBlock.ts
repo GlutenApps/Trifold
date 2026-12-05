@@ -84,8 +84,9 @@ export async function saveStatBlock(
   };
 }
 
-/** The numbers an encounter row shows for this NPC. */
-export function npcRowCache(npc: NPC, record: MonsterRecord): CombatantTemplate['cache'] {
+/** The numbers an encounter row shows for this NPC; one with no stat block has only its own HP. */
+export function npcRowCache(npc: NPC, record: MonsterRecord | null): CombatantTemplate['cache'] {
+  if (!record) return { xp: 0, cr: '', type: '', hp: npc.hp?.max ?? 0, ac: 10 };
   return {
     xp: record.data.xp,
     cr: record.data.cr,
@@ -99,7 +100,7 @@ export function npcRowCache(npc: NPC, record: MonsterRecord): CombatantTemplate[
 export function withNpcCache(
   templates: readonly CombatantTemplate[],
   npc: NPC,
-  record: MonsterRecord,
+  record: MonsterRecord | null,
 ): CombatantTemplate[] | null {
   let changed = false;
   const next = templates.map((t) => {
@@ -111,7 +112,7 @@ export function withNpcCache(
 }
 
 /** Every encounter row holding the NPC takes its new numbers (the open builder's copy first). */
-export async function refreshNpcRows(npc: NPC, record: MonsterRecord): Promise<void> {
+export async function refreshNpcRows(npc: NPC, record: MonsterRecord | null): Promise<void> {
   await flushPendingSaves();
   const campaign = useCampaignStore.getState();
   const fightId = useCombatStore.getState().encounterId;

@@ -227,6 +227,22 @@ describe('spells', () => {
     ).toBeInTheDocument();
   });
 
+  it('offers no Undo once something else has changed the sheet', async () => {
+    const seen = vi.fn();
+    const user = userEvent.setup();
+    render(<AtTheTable seen={seen} />);
+    await user.click(screen.getByRole('button', { name: 'Cast Bless with a level 1 slot' }));
+    const readout = screen.getByTestId('sheet-last-roll');
+    expect(within(readout).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    // Undo puts the whole sheet back as it was, which would take this Prepare with it.
+    await user.click(screen.getByRole('button', { name: 'Prepare Shield of Faith' }));
+    expect(readout).toHaveTextContent('Bless');
+    expect(within(readout).queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(seen.mock.lastCall![0].spells.find((x: { id: string }) => x.id === 's3').prepared).toBe(
+      true,
+    );
+  });
+
   it('casts a cantrip without spending anything, and says so', async () => {
     const seen = vi.fn();
     const user = userEvent.setup();
@@ -466,6 +482,17 @@ describe('changing spells and equipment in their tabs (ADR 0082)', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Remove Aid' }));
     expect(seen.mock.lastCall![0].spells.map((x: { name: string }) => x.name)).not.toContain('Aid');
+  });
+
+  it('offers Add an item on a sheet with no items and no coins', async () => {
+    const user = userEvent.setup();
+    const bare = {
+      ...cleric,
+      sheet: { ...cleric.sheet!, equipment: [], gp: 0, coins: { cp: 0, sp: 0, ep: 0, pp: 0 } },
+    };
+    render(<AtTheTable start={bare} />);
+    await user.click(screen.getByRole('tab', { name: 'Equipment' }));
+    expect(screen.getByRole('button', { name: 'Add an item' })).toBeTruthy();
   });
 
   it('adds an item, then moves it to a place and sets how many in place', async () => {

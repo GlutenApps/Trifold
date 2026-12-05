@@ -41,7 +41,15 @@ export function Picker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conn.error]);
 
+  // A claim sent as the link dropped gets no answer: stop waiting for one, so the list can be
+  // picked from again once the page is back.
+  useEffect(() => {
+    if (conn.link !== 'open') setBusy(false);
+  }, [conn.link]);
+
   const send = (entry: PickerEntry, withPin?: string) => {
+    // Nothing is sent while the link is down, so nothing would ever answer.
+    if (conn.link !== 'open') return;
     if (deviceName === undefined) saveLabel(label);
     setBusy(true);
     conn.clearError();
@@ -92,6 +100,7 @@ export function Picker({
           <button
             type="button"
             className="pc-btn primary"
+            disabled={busy || conn.link !== 'open'}
             onClick={() => {
               if (view.reclaimMode === 'pin') return setAsking({ entry, step: 'pin' });
               setAsking(null);
@@ -137,7 +146,11 @@ export function Picker({
             <button type="button" className="pc-btn" onClick={() => setAsking(null)}>
               Cancel
             </button>
-            <button type="submit" className="pc-btn primary" disabled={pin.length !== 4 || busy}>
+            <button
+              type="submit"
+              className="pc-btn primary"
+              disabled={pin.length !== 4 || busy || conn.link !== 'open'}
+            >
               {setting ? 'Set PIN' : 'Continue'}
             </button>
           </div>

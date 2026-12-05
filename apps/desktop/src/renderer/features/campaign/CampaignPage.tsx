@@ -555,6 +555,13 @@ function NpcsTab() {
               const saved = await saveNpc(next);
               if (!saved) return;
               if (record) await refreshNpcRows(saved, record);
+              else if (saved.recordRef?.recordId !== view.item.recordRef?.recordId) {
+                // Another stat block picked, or none now: the encounter rows take its numbers.
+                const linked = saved.recordRef
+                  ? await window.trifold.compendium.get(saved.recordRef.recordId).catch(() => null)
+                  : null;
+                await refreshNpcRows(saved, linked?.kind === 'monster' ? linked : null);
+              }
               if (another) setView({ kind: 'edit', item: blankNpc(), key: view.key + 1 });
               else toList(saved.id);
             } catch (err) {

@@ -340,4 +340,38 @@ describe('Send to your GM (ADR 0086)', () => {
     expect(window.trifold.homebrew.save).toHaveBeenCalledTimes(1);
     useTableStore.setState({ status: null });
   });
+
+  it('saves one copy when the answer fails and Accept is pressed again, and names a failed Decline', async () => {
+    const user = userEvent.setup();
+    open();
+    useTableStore.setState({
+      status: {
+        state: 'on',
+        campaignId: 'C1',
+        homebrewOffers: [{ requestId: 'r1', label: 'Sam', record: wick }],
+      } as never,
+    });
+    vi.mocked(window.trifold.homebrew.save).mockClear();
+    vi.mocked(window.trifold.homebrew.save).mockImplementation(async (r) => r);
+    vi.mocked(window.trifold.table.answerHomebrew).mockClear();
+    vi.mocked(window.trifold.table.answerHomebrew)
+      .mockRejectedValueOnce(new Error('The table stopped'))
+      .mockRejectedValueOnce(new Error('The table stopped'));
+    render(<SharedTab />);
+    const sent = await screen.findByTestId('sent-by-players');
+    await user.click(within(sent).getByRole('button', { name: 'Accept Wick of Sam' }));
+    expect(await within(sent).findByRole('alert')).toHaveTextContent(
+      'Could not accept Wick of Sam: The table stopped',
+    );
+    await user.click(within(sent).getByRole('button', { name: 'Decline Wick of Sam' }));
+    expect(await within(sent).findByRole('alert')).toHaveTextContent(
+      'Could not decline Wick of Sam: The table stopped',
+    );
+    await user.click(within(sent).getByRole('button', { name: 'Dismiss' }));
+    expect(within(sent).queryByRole('alert')).toBeNull();
+    await user.click(within(sent).getByRole('button', { name: 'Accept Wick of Sam' }));
+    await waitFor(() => expect(window.trifold.table.answerHomebrew).toHaveBeenCalledTimes(3));
+    expect(window.trifold.homebrew.save).toHaveBeenCalledTimes(1);
+    useTableStore.setState({ status: null });
+  });
 });

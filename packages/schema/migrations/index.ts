@@ -188,4 +188,35 @@ export function createMigrator(registry: MigrationRegistry, versions: VersionTab
   };
 }
 
-export const migrate = createMigrator(MIGRATIONS, CURRENT_SCHEMA_VERSION);
+/**
+ * A PC card carries the player's shared sheet (ADR 0078), a character document inside the card
+ * with its own schema version. It comes forward with the card; one that cannot (written by a
+ * newer app, or with no step from its version) is left out, so the card still loads. The player
+ * owns the sheet and can share it again.
+ */
+export function withSharedSheet(
+  pc: JsonObject,
+  character: (doc: unknown) => JsonObject,
+): JsonObject {
+  const shared = pc['playerSheet'];
+  if (shared === undefined) return pc;
+  if (isJsonObject(shared)) {
+    try {
+      return { ...pc, playerSheet: { ...shared, character: character(shared['character']) } };
+    } catch {
+      // Falls through: the card without the sheet.
+    }
+  }
+  const rest = { ...pc };
+  delete rest['playerSheet'];
+  return rest;
+}
+
+const migrateFile = createMigrator(MIGRATIONS, CURRENT_SCHEMA_VERSION);
+
+export function migrate(kind: FileKind, doc: unknown): JsonObject {
+  const current = migrateFile(kind, doc);
+  return kind === 'pc'
+    ? withSharedSheet(current, (sheet) => migrateFile('character', sheet))
+    : current;
+}

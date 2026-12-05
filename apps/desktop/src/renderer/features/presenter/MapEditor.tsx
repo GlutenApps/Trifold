@@ -465,7 +465,6 @@ export function MapEditor({
       hidden: false,
       nameMasked: true,
       dead: !p.npc.isAlive,
-      ...(p.npc.portrait ? { art: p.npc.portrait } : {}),
       ...(glyph ? { glyph } : {}),
     };
   };
