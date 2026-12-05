@@ -27,6 +27,9 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **The player table no longer hangs on a malformed address.** A phone or browser that asks the table for an address it can't read gets an error back.
 - **Player packs and table downloads stop at their size limit** as they are read, instead of after the whole file is in memory.
 - **Phones get the map while the console is covered or minimized.** The console kept phones up to date only while it was being drawn on screen; it now keeps sending when another window is in front. A map image that fails to draw is tried again instead of waiting for the next change, and the failure goes to the log. The console also reads the map picture in a way the browser's image cache can't block, which sometimes kept phones from ever getting the map.
+- **Changes made in the same moment all count.** Two changes to one PC, NPC or scene inside a save's round trip (a player's phone and the DM, two creatures dropping at once, a fight ending) could lose the first. Each change now shows at once and builds on the last, and they are written in order.
+- **A companion that stays keeps its HP and conditions when a fight ends.** They were never carried out of the fight onto its token.
+- **Scenes:** an edit to one scene is no longer dropped by an edit to another straight after, and a scene deleted with an edit still waiting is not written back.
 
 ## [0.5.0-beta.4] - 2026-11-24
 

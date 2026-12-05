@@ -18,7 +18,17 @@ import {
   type Session,
 } from '@trifold/schema';
 import { childrenOf, descendantsOf, nextOrder, placeItem } from '@trifold/rules';
-import { cancelSave, encounterSlot, flushPendingSaves } from './pendingSaves';
+import { cancelSave, encounterSlot, flushPendingSaves, sceneSlot } from './pendingSaves';
+
+/** One card's or scene's writes that are still out (see `saveInOrder`). */
+interface Lane {
+  tail: Promise<unknown>;
+  out: number;
+  /** The last copy main confirmed. */
+  confirmed: unknown;
+}
+const lanes = new Map<string, Lane>();
+const laneKey = (kind: 'pc' | 'npc' | 'scene', id: string) => `${kind}:${id}`;
 
 /**
  * The one owner of the open campaign: `current` is the CampaignBundle (campaign, notes, PCs,
@@ -122,6 +132,60 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     set({ current: { ...current, npcs: npcs.sort((a, b) => a.name.localeCompare(b.name)) } });
   };
 
+  /** Puts a saved scene into the open bundle. */
+  const putScene = (scene: Scene | null) => {
+    const current = get().current;
+    if (!scene || !current) return;
+    set({
+      current: { ...current, scenes: [...current.scenes.filter((x) => x.id !== scene.id), scene] },
+    });
+  };
+
+  /**
+   * Saves a card or a scene that is already in the bundle so that changes made in the same
+   * moment build on each other. A fight ending, a player's phone and the DM can each change one
+   * card within a save's round trip, and each reads the card, changes it and saves it: the copy
+   * goes into the bundle at once, so the next change starts from it; writes for one id reach
+   * main one at a time, in order; and only the last answer is put back, since an earlier one is
+   * already behind what the bundle shows. If the last write fails, the bundle goes back to the
+   * last copy main confirmed. Something new has nothing to build on and is saved plainly.
+   */
+  const saveInOrder = async <T extends { id: string }>(
+    kind: 'pc' | 'npc' | 'scene',
+    next: T,
+    held: () => T | undefined,
+    put: (item: T) => void,
+    write: (item: T) => Promise<T>,
+  ): Promise<T | null> => {
+    const was = next.id ? held() : undefined;
+    if (!was) {
+      const saved = await guard(() => write(next));
+      if (saved) put(saved);
+      return saved;
+    }
+    const key = laneKey(kind, next.id);
+    const lane = lanes.get(key) ?? { tail: Promise.resolve(), out: 0, confirmed: was };
+    lanes.set(key, lane);
+    // With nothing out, the write goes now; behind another, when that one has answered.
+    const run =
+      lane.out === 0 ? guard(() => write(next)) : lane.tail.then(() => guard(() => write(next)));
+    lane.out += 1;
+    put(next);
+    lane.tail = run;
+    const saved = await run;
+    lane.out -= 1;
+    if (saved) lane.confirmed = saved;
+    if (lane.out === 0) {
+      if (lanes.get(key) === lane) lanes.delete(key);
+      // Deleted meanwhile, or another campaign is open: nothing to put back.
+      if (held()) put(lane.confirmed as T);
+    }
+    return saved;
+  };
+
+  /** Lets a card's or scene's writes that are still out finish, so a delete is the last word. */
+  const settled = (kind: 'pc' | 'npc' | 'scene', id: string) => lanes.get(laneKey(kind, id))?.tail;
+
   const refreshList = async () => set({ campaigns: await window.trifold.campaigns.list() });
 
   return {
@@ -151,14 +215,14 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
       set({ importing: false });
     },
 
-    async saveScene(scene) {
-      const saved = await guard(() => window.trifold.scenes.save(scene));
-      const current = get().current;
-      if (saved && current) {
-        const others = current.scenes.filter((x) => x.id !== saved.id);
-        set({ current: { ...current, scenes: [...others, saved] } });
-      }
-      return saved;
+    saveScene(scene) {
+      return saveInOrder(
+        'scene',
+        scene,
+        () => get().current?.scenes.find((x) => x.id === scene.id),
+        putScene,
+        (s) => window.trifold.scenes.save(s),
+      );
     },
 
     async saveSession(session) {
@@ -198,6 +262,9 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async removeScene(sceneId) {
+      // A draft edit still waiting would write the scene back.
+      cancelSave(sceneSlot(sceneId));
+      await settled('scene', sceneId);
       await guard(async () => {
         await window.trifold.scenes.remove(sceneId);
         const current = get().current;
@@ -286,10 +353,14 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
       });
     },
 
-    async saveNpc(npc) {
-      const saved = await guard(() => window.trifold.npcs.save(npc));
-      putNpc(saved);
-      return saved;
+    saveNpc(npc) {
+      return saveInOrder(
+        'npc',
+        npc,
+        () => get().current?.npcs.find((n) => n.id === npc.id),
+        putNpc,
+        (n) => window.trifold.npcs.save(n),
+      );
     },
 
     async copyNpc(campaignId, npcId) {
@@ -305,6 +376,7 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async removeNpc(npcId) {
+      await settled('npc', npcId);
       await guard(async () => {
         await window.trifold.npcs.remove(npcId);
         const current = get().current;
@@ -389,10 +461,14 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
       });
     },
 
-    async savePc(pc) {
-      const saved = await guard(() => window.trifold.pcs.save(pc));
-      putPc(saved);
-      return saved;
+    savePc(pc) {
+      return saveInOrder(
+        'pc',
+        pc,
+        () => get().current?.pcs.find((p) => p.id === pc.id),
+        putPc,
+        (p) => window.trifold.pcs.save(p),
+      );
     },
 
     async copyPc(campaignId, pcId) {
@@ -402,6 +478,7 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async removePc(pcId) {
+      await settled('pc', pcId);
       await guard(async () => {
         await window.trifold.pcs.remove(pcId);
         const current = get().current;
