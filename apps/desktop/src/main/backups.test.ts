@@ -11,6 +11,7 @@ import {
   COPY_SUBFOLDER,
   copiesToPrune,
   RestoreInterrupted,
+  stamp,
   type BackupCopyTarget,
 } from './backups';
 import { LibraryStore } from './library/LibraryStore';
@@ -112,6 +113,21 @@ describe('BackupService', () => {
     // The failure leaves the service usable.
     listing.walk = walk;
     await expect(service.create('manual')).resolves.toMatchObject({ kind: 'manual' });
+  });
+
+  it('names a backup in UTC, and never writes one over another made in the same second', async () => {
+    // 20:30:15 in a zone five hours behind UTC is the next day in UTC: the name follows UTC.
+    expect(stamp(new Date('2026-12-04T20:30:15-05:00'))).toBe('2026-12-05-013015');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T01:30:15Z') });
+    try {
+      const first = await service.create('manual');
+      const second = await service.create('manual');
+      expect(first!.name).toBe('2026-12-05-013015.zip');
+      expect(second!.name).toBe('2026-12-05-013016.zip');
+      expect((await readdir(join(root, 'backups'))).sort()).toEqual([first!.name, second!.name]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('describes itself in a manifest that inspect reads back', async () => {

@@ -69,14 +69,18 @@ export const COPY_SUBFOLDER = 'Trifold backups';
 
 type Kind = BackupInfo['kind'];
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
+/**
+ * Backup names are in UTC, date and time alike. UTC never repeats: a local clock does when the
+ * computer changes time zone or daylight saving ends, and a name made twice would write one
+ * backup over another. The Backups list says so beside the names.
+ */
+function today(at = new Date()): string {
+  return at.toISOString().slice(0, 10);
 }
 
-function stamp(): string {
-  const d = new Date();
-  const two = (n: number) => n.toString().padStart(2, '0');
-  return `${today()}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+/** `2026-12-05-203015`: the UTC date and time to the second. */
+export function stamp(at = new Date()): string {
+  return `${today(at)}-${at.toISOString().slice(11, 19).replace(/:/g, '')}`;
 }
 
 function kindOf(name: string): Kind {
@@ -86,17 +90,17 @@ function kindOf(name: string): Kind {
   return match?.[2] ? 'manual' : 'daily';
 }
 
-function zipNameFor(kind: Kind): string {
+function zipNameFor(kind: Kind, at = new Date()): string {
   switch (kind) {
     case 'daily':
-      return `${today()}.zip`;
+      return `${today(at)}.zip`;
     // One on-close zip a day, replaced at each close: the day's last state.
     case 'quit':
-      return `${today()}-quit.zip`;
+      return `${today(at)}-quit.zip`;
     case 'manual':
-      return `${stamp()}.zip`;
+      return `${stamp(at)}.zip`;
     case 'preRestore':
-      return `${stamp()}-pre-restore.zip`;
+      return `${stamp(at)}-pre-restore.zip`;
   }
 }
 
@@ -329,9 +333,27 @@ export class BackupService {
     }
   }
 
+  /**
+   * The name to write. A manual or pre-restore zip never replaces one already there (two in the
+   * same second): it takes the next second free. The daily and on-close zips are one a day.
+   */
+  private async freeName(kind: Kind): Promise<string> {
+    const at = new Date();
+    if (kind === 'daily' || kind === 'quit') return zipNameFor(kind, at);
+    for (;;) {
+      const name = zipNameFor(kind, at);
+      const taken = await stat(join(this.dir, name)).then(
+        () => true,
+        () => false,
+      );
+      if (!taken) return name;
+      at.setUTCSeconds(at.getUTCSeconds() + 1);
+    }
+  }
+
   private async writeZip(kind: Kind): Promise<BackupInfo | null> {
     await mkdir(this.dir, { recursive: true });
-    const name = zipNameFor(kind);
+    const name = await this.freeName(kind);
     const target = join(this.dir, name);
     const partial = `${target}.partial`;
     const zip = new yazl.ZipFile();

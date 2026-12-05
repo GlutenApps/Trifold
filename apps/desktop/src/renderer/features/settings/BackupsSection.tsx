@@ -364,6 +364,11 @@ export function BackupsSection() {
             {backups.length > 0 && (
               <details className="settings-fold">
                 <summary>Backups in this Library ({backups.length})</summary>
+                <p className="muted small" data-testid="backup-utc-note">
+                  The date and time in a backup’s name are in UTC, not your local time. UTC never
+                  repeats when the clock changes for a time zone or daylight saving, so one backup
+                  can never be written over another. Hover a name for your local time.
+                </p>
                 <table className="track-table">
                   <thead>
                     <tr>
@@ -376,7 +381,7 @@ export function BackupsSection() {
                   <tbody>
                     {backups.map((b) => (
                       <tr key={b.name} className="backup-row" data-testid="backup-row">
-                        <td>{b.name}</td>
+                        <td title={`Made ${when(b.createdAt)}`}>{b.name}</td>
                         <td className="muted small">{KIND_LABEL[b.kind]}</td>
                         <td className="muted small">{size(b.sizeBytes)}</td>
                         <td>
