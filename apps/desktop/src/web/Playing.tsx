@@ -213,7 +213,8 @@ export function Playing({
           .map((c) => (
             <div key={creatureKey(c)} className="pc-concentration" role="alert">
               <span>
-                {me.name}’s concentration broke. {c.name} was tied to it: take it out of play?
+                {(ordered.find((o) => o.id === c.companionOf) ?? me).name}’s concentration broke.{' '}
+                {c.name} was tied to it: take it out of play?
               </span>
               <div className="pc-row">
                 <button

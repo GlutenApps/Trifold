@@ -151,7 +151,9 @@ Always true of an export:
 import asks: **Replace** (a backup is written first) or **Import as a copy** (new ids
 throughout, remapped in every reference, "(copy)" on the name, the next free slug). Replace
 is how a co-DM takes an updated version; it writes a pre-restore backup, clears the campaign's
-folder and writes the file's version in the same place. A homebrew record whose id already
+folder and writes the file's version in the same place. Since 2026-12-05 it keeps `players.json`
+(the table's devices, claims and settings, which no export carries), less any claim or lock on a
+character the file does not have. A homebrew record whose id already
 exists in the Library and differs is not overwritten; the Library's version is kept and the
 import summary says so. References that do not resolve are counted in the summary, never an
 error. A Library backup picked here is refused with a pointer to Settings › Backups, and a

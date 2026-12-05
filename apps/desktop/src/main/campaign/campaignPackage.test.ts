@@ -338,8 +338,29 @@ describe('CampaignPackager', () => {
     expect(copied.pcs[0]!.id).not.toBe('PC1');
     expect(copied.scenes[0]!.tokens[0]!.ref).toMatchObject({ npcId: copied.npcs[0]!.id });
 
-    // Replace: the same campaign, now in its fresh state, after a safety backup.
+    // Replace: the same campaign, now in its fresh state, after a safety backup. The table's
+    // devices, claims and settings stay; a claim on a character the file lacks goes.
+    const playersFile = join(a.root, 'campaigns', 'sunken-keep', 'players.json');
+    const claim = { deviceId: 'D1', claimedAt: nowIso() };
+    await writeFile(
+      playersFile,
+      JSON.stringify({
+        schemaVersion: 1,
+        devices: [],
+        claims: [
+          { creatureKind: 'pc', creatureId: 'PC1', ...claim },
+          { creatureKind: 'pc', creatureId: 'GONE', ...claim },
+        ],
+        reclaimMode: 'pin',
+      }),
+    );
     const replaced = await a.packager.importFrom(file, 'replace');
+    const kept = JSON.parse(await readFile(playersFile, 'utf8')) as {
+      claims: { creatureId: string }[];
+      reclaimMode: string;
+    };
+    expect(kept.claims.map((c) => c.creatureId)).toEqual(['PC1']);
+    expect(kept.reclaimMode).toBe('pin');
     expect(replaced.safety).toMatch(/-pre-restore\.zip$/);
     expect(replaced.campaign.id).toBe(campaignId);
     const after = await a.campaigns.bundleOf(replaced.campaign.slug);

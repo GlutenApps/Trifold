@@ -175,6 +175,8 @@ const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnion('type
 ]);
 
 /** The most homebrew offers held for the DM at once; the oldest go first. */
+/** The most summons one device may have waiting for the DM's answer. */
+const SUMMON_ASKS_PER_DEVICE = 5;
 const HOMEBREW_OFFERS_MAX = 20;
 /** A device sends homebrew at most this often; one sent sooner is dropped. */
 const HOMEBREW_OFFER_MS = 1000;
@@ -918,7 +920,8 @@ export class TableHub {
       case 'undo':
         return this.undo(client);
       case 'cancel':
-        this.approvals = this.approvals.filter((r) => r.client !== client);
+        // The claim being waited for; a summon this device asked for stays with the DM.
+        this.approvals = this.approvals.filter((r) => r.client !== client || !!r.summon);
         this.sheetOffers = this.sheetOffers.filter((o) => o.client !== client);
         this.emit();
         return;
@@ -1224,7 +1227,8 @@ export class TableHub {
         return this.reject(client, 'Too many wrong PINs. Wait a minute.');
       case 'approval':
         this.approvals = [
-          ...this.approvals.filter((r) => r.client !== client),
+          // A new claim replaces this device's earlier one, not a summon it asked for.
+          ...this.approvals.filter((r) => r.client !== client || !!r.summon),
           {
             requestId: ulid(),
             client,
@@ -1666,8 +1670,21 @@ export class TableHub {
     if (problem) return this.reject(client, problem);
     const label = this.device(client)?.label || 'A player';
     if (players.summoning.mode === 'approval' && !approved) {
+      // Asking again for the same creature for the same character corrects the first ask (it
+      // carries its own count) and does not stack; a device's asks are capped like its offers.
+      const same = (r: (typeof this.approvals)[number]) =>
+        r.client === client &&
+        !!r.summon &&
+        r.summon.optionKey === request.optionKey &&
+        r.summon.ownerKind === request.ownerKind &&
+        r.summon.ownerId === request.ownerId;
+      const others = this.approvals.filter((r) => !same(r));
+      const mine = others.filter((r) => r.client === client && r.summon);
+      if (mine.length >= SUMMON_ASKS_PER_DEVICE) {
+        return this.reject(client, 'The DM hasn’t answered your earlier summons yet.');
+      }
       this.approvals = [
-        ...this.approvals,
+        ...others,
         {
           requestId: ulid(),
           client,

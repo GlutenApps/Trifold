@@ -377,7 +377,8 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
     }
     return best;
   };
-  const proficiency = pb ?? 2;
+  // A sheet with no proficiency bonus written on it has its level's (the classes are read).
+  const proficiency = pb ?? deriveSheet(sheet).proficiencyBonus.base;
   for (const a of ABILITIES) {
     const valueField = byKey.get(SAVE_FIELD[a]);
     const mark = markOf(field(`${a}prof`)) ?? markOf(markBeside(valueField));
