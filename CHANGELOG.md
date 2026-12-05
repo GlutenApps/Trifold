@@ -18,6 +18,9 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Campaign saves that fail say so where you are.** A failed encounter save, Start combat or quick note showed its reason only in the Campaign panel, and opening that panel wiped it. The reason now shows in Encounters, the tracker and Quick notes too, and stays until you dismiss it.
+- **Editing a PC or NPC no longer takes back what changed meanwhile.** Saving the form writes only the fields you changed, so HP, conditions and approvals a fight or a player's phone wrote while the form was open stay.
+- **Encounter builder:** How many holds to a whole number from 1 to 50 (a larger or fractional number stopped the encounter saving, without a word), an emptied name box no longer stops the autosave, and a row added while another add was still loading is kept.
 - **Phones get the map while the console is covered or minimized.** The console kept phones up to date only while it was being drawn on screen; it now keeps sending when another window is in front. A map image that fails to draw is tried again instead of waiting for the next change, and the failure goes to the log. The console also reads the map picture in a way the browser's image cache can't block, which sometimes kept phones from ever getting the map.
 
 ## [0.5.0-beta.4] - 2026-11-24

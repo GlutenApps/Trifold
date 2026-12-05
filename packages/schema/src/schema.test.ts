@@ -14,7 +14,7 @@ import {
   webTabId,
   webTabKey,
 } from './library';
-import { NPC, PCCard, Scene } from './campaign';
+import { clampQuantity, MAX_QUANTITY, NPC, PCCard, Scene } from './campaign';
 import { Source } from './source';
 import { migrate } from '../migrations/index';
 
@@ -318,5 +318,20 @@ describe('what a fight leaves behind (ADR 0012)', () => {
       max: 7,
       temp: 0,
     });
+  });
+});
+
+describe('clampQuantity', () => {
+  it('holds a How many box to a whole number the schema takes', () => {
+    expect([500, '2.5', 0, -3, '', 'x', 50, '7'].map(clampQuantity)).toEqual([
+      MAX_QUANTITY,
+      2,
+      1,
+      1,
+      1,
+      1,
+      50,
+      7,
+    ]);
   });
 });

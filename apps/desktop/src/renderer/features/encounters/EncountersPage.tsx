@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ulid } from 'ulid';
 import type { CompendiumRow } from '@trifold/api';
-import type { CombatantTemplate, Encounter, NPC, PCCard } from '@trifold/schema';
+import {
+  clampQuantity,
+  MAX_QUANTITY,
+  type CombatantTemplate,
+  type Encounter,
+  type NPC,
+  type PCCard,
+} from '@trifold/schema';
+import { CampaignErrorBanner } from '../campaign/CampaignErrorBanner';
 import { landOn, navKey, selectPhrase, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
@@ -127,9 +135,9 @@ function TemplateRow({
             aria-label={`How many ${t.ref.name}`}
             title="How many"
             min={1}
-            max={50}
+            max={MAX_QUANTITY}
             value={t.quantity}
-            onChange={(e) => onChange({ quantity: Math.max(1, Number(e.target.value) || 1) })}
+            onChange={(e) => onChange({ quantity: clampQuantity(e.target.value) })}
           />
         )}
       </span>
@@ -220,10 +228,16 @@ function TemplateRow({
 function Builder({
   encounter,
   onChange,
+  onEdit,
   onStart,
 }: {
   encounter: Encounter;
   onChange(e: Encounter): void;
+  /**
+   * Changes the rows as they are when the change lands, not as they were at the click: what
+   * an add or Track as NPC does after waiting on the compendium or a save.
+   */
+  onEdit(edit: (templates: CombatantTemplate[]) => CombatantTemplate[]): void;
   onStart(): void;
 }) {
   const pcs = useCampaignStore((s) => s.current?.pcs ?? NO_PCS);
@@ -272,19 +286,21 @@ function Builder({
             ac: record.data.ac?.value ?? 10,
           }
         : { xp: 0, cr: '', type: '', hp: npc.hp?.max ?? 0, ac: 10 };
-    set({
-      combatants: [
-        ...encounter.combatants,
-        {
-          id: ulid(),
-          ref: { kind: 'npc', npcId: npc.id, name: npc.name },
-          quantity: 1,
-          role: 'enemy',
-          hidden: false,
-          cache,
-        },
-      ],
-    });
+    onEdit((templates) =>
+      templates.some((t) => t.ref.kind === 'npc' && t.ref.npcId === npc.id)
+        ? templates
+        : [
+            ...templates,
+            {
+              id: ulid(),
+              ref: { kind: 'npc', npcId: npc.id, name: npc.name },
+              quantity: 1,
+              role: 'enemy',
+              hidden: false,
+              cache,
+            },
+          ],
+    );
   };
 
   /** A creature becomes a named NPC whose HP carries between fights (ADR 0012). */
@@ -303,7 +319,7 @@ function Builder({
       createdAt: '',
       updatedAt: '',
     });
-    if (npc) set({ combatants: retargetToNpc(encounter.combatants, t.id, npc) });
+    if (npc) onEdit((templates) => retargetToNpc(templates, t.id, npc));
   };
 
   const addCreature = async (row: CompendiumRow) => {
@@ -318,28 +334,26 @@ function Builder({
             ac: record.data.ac?.value ?? 10,
           }
         : { xp: 0, cr: row.cr ?? '', type: row.type ?? '', hp: 0, ac: 10 };
-    set({
-      combatants: [
-        ...encounter.combatants,
-        {
-          id: ulid(),
+    onEdit((templates) => [
+      ...templates,
+      {
+        id: ulid(),
+        ref: {
+          kind: 'record',
           ref: {
-            kind: 'record',
-            ref: {
-              recordId: row.id,
-              sourceId: row.sourceId,
-              key: row.key,
-              edition: row.edition as 'unknown',
-            },
-            name: row.displayName,
+            recordId: row.id,
+            sourceId: row.sourceId,
+            key: row.key,
+            edition: row.edition as 'unknown',
           },
-          quantity: 1,
-          role: 'enemy',
-          hidden: false,
-          cache,
+          name: row.displayName,
         },
-      ],
-    });
+        quantity: 1,
+        role: 'enemy',
+        hidden: false,
+        cache,
+      },
+    ]);
   };
 
   const partyLevels = encounter.combatants
@@ -470,6 +484,11 @@ function Builder({
   );
 }
 
+/** The encounter with a name: a name box emptied on the way to a new name keeps the last one. */
+function named(draft: Encounter, fallback: string): Encounter {
+  return draft.name.trim() ? draft : { ...draft, name: fallback };
+}
+
 /**
  * The builder's autosave. It may land after the builder moved on, so it writes only while the
  * encounter is still in the open campaign and not in a fight: never into another campaign, never
@@ -479,7 +498,7 @@ function saveBuilderDraft(draft: Encounter) {
   const campaign = useCampaignStore.getState();
   const saved = campaign.current?.encounters.find((e) => e.id === draft.id);
   if (!saved || saved.state) return;
-  return campaign.saveEncounter(draft);
+  return campaign.saveEncounter(named(draft, saved.name));
 }
 
 /**
@@ -595,6 +614,7 @@ export function EncountersPage() {
   if (fightId) {
     return (
       <>
+        <CampaignErrorBanner />
         {editError}
         <CombatView />
       </>
@@ -608,7 +628,8 @@ export function EncountersPage() {
   const startCombat = async () => {
     if (!draft) return;
     cancelSave(encounterSlot(draft.id));
-    const saved = await saveEncounter(draft);
+    const before = current.encounters.find((e) => e.id === draft.id);
+    const saved = await saveEncounter(named(draft, before?.name ?? 'Encounter'));
     if (!saved) return;
     // The party joins when the encounter names none of it (ADR 0044).
     await begin(withParty(saved, current.pcs, null), current.pcs);
@@ -617,6 +638,7 @@ export function EncountersPage() {
 
   return (
     <section className="encounters">
+      <CampaignErrorBanner />
       {editError}
       {finished && !fightId && (
         <div className="card" data-testid="fight-result">
@@ -658,6 +680,11 @@ export function EncountersPage() {
             key={draft.id}
             encounter={draft}
             onChange={setDraft}
+            onEdit={(edit) =>
+              setDraft((d) =>
+                d && d.id === draft.id ? { ...d, combatants: edit(d.combatants) } : d,
+              )
+            }
             onStart={() => void startCombat()}
           />
         </>
