@@ -115,9 +115,15 @@ describe('the rules check (ADR 0085)', () => {
     expect(checkSheet(sheet({ maxHp: 17 }), defs, '2024')[0]?.rules).toBe(
       'A Fighter 3 with Constitution +2 has at least 18.',
     );
-    // A Tough-like feature allows two more a level.
-    const tough = sheet({ maxHp: 42, features: [...FIGHTER_3, feature('Tough')] });
-    expect(kinds(tough)).toEqual([]);
+    // A feature whose text adds twice the level allows two more a level.
+    const hardy = sheet({
+      maxHp: 42,
+      features: [
+        ...FIGHTER_3,
+        feature('Hardy', 'Your hit point maximum increases by twice your level.'),
+      ],
+    });
+    expect(kinds(hardy)).toEqual([]);
     const dwarf = sheet({
       maxHp: 39,
       features: [
@@ -155,11 +161,14 @@ describe('the rules check (ADR 0085)', () => {
       ],
     });
     expect(kinds(slippery)).toEqual([]);
-    const resilient = sheet({
+    const steady = sheet({
       saves: ['str', 'con', 'dex'],
-      features: [...FIGHTER_3, feature('Resilient (Dexterity)')],
+      features: [
+        ...FIGHTER_3,
+        feature('Steady', 'You gain proficiency in one saving throw of your choice.'),
+      ],
     });
-    expect(kinds(resilient)).toEqual([]);
+    expect(kinds(steady)).toEqual([]);
   });
 
   it('checks a single caster’s slots, by edition, and leaves others alone', () => {
@@ -284,10 +293,10 @@ describe('the rules check (ADR 0085)', () => {
   });
 
   it('notes a class it has no definition for, and checks nothing without definitions', () => {
-    const artificer = sheet({ classes: [{ name: 'Artificer', level: 3 }], saves: ['con', 'int'] });
-    const found = checkSheet(artificer, defs, '2024');
+    const tinkerer = sheet({ classes: [{ name: 'Tinkerer', level: 3 }], saves: ['con', 'int'] });
+    const found = checkSheet(tinkerer, defs, '2024');
     expect(found).toEqual([
-      expect.objectContaining({ id: 'unknown.artificer', kind: 'unknownClass', outside: false }),
+      expect.objectContaining({ id: 'unknown.tinkerer', kind: 'unknownClass', outside: false }),
     ]);
     expect(outsideClassRules(found, [])).toEqual([]);
     expect(checkSheet(sheet({ maxHp: 300 }), { classes: [], subclasses: [] }, '2024')).toEqual([]);

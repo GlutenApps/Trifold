@@ -15,6 +15,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Editing a character is the sheet** (ADR 0084): Edit turns the sheet into its editing state, in Library › Characters and on the Sheets tab, instead of a long page of boxes. Each change saves at once and is named in the bar at the top, with **Undo** and a **Not set yet** list. Scores have − and +, proficiencies are diamonds to press, defences and languages are chips, and worked-out numbers are set by hand only when you ask, with **Set by hand** on each section. Library › Characters now opens a character's sheet, with Edit.
 - **Easier to scan**: skills, passives, attacks and items line up in columns on the sheet and while editing, and a number set by hand shows in gold instead of with a pencil.
 - **Cantrips** no longer show Prepare or the upcast arrow: cantrips are never prepared and use no slot.
+- **Only SRD names are built in.** Trifold no longer recognises a few classes, feats and creatures from outside the SRD by name. A feature that adds hit points or a saving throw is read from its text; where a sheet lists one with no text, set max HP by hand or let the GM approve the finding. A few imported creatures that had their own icon now get their creature type's icon; your own art is not affected.
 
 ### Fixed
 
