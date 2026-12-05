@@ -1,0 +1,645 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import type { TableIntentEvent, TableStatus, TableTokenEvent } from '@trifold/api';
+import {
+  tableUrl,
+  type ClientMessage,
+  type ServerMessage,
+  type TableSnapshot,
+  type TableSummonEvent,
+  type TableToken,
+} from '@trifold/rules';
+import type { AppConfigStore } from '../appConfig';
+import type { IconResources } from '../icons';
+import { LibraryStore } from '../library/LibraryStore';
+import type { LibrarySession } from '../library/session';
+import type { Logger } from '../log';
+import { TableHub } from './hub';
+import { lanAddresses, type LanAddress } from './listen';
+
+/**
+ * The table server as a phone meets it (ADR 0043): a real hub listening on this machine's own
+ * private address (it answers no other kind, loopback included), a Library in a temp folder, and
+ * phones that are plain WebSocket clients. What the hub hands the console (intents, token events,
+ * summons, its status) is collected here.
+ *
+ * A machine with no private IPv4 address cannot run these; they are skipped there, never in CI.
+ */
+
+const LAN: LanAddress | undefined = lanAddresses().find((a) => a.family === 'IPv4');
+if (!LAN && process.env['CI']) throw new Error('no private IPv4 address to test the table on');
+const HOST = LAN?.host ?? '';
+const CAMPAIGN = 'c1';
+const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
+const stats = {
+  inFight: false,
+  needsInitiative: false,
+  editable: { hp: true, maxHp: true, ac: true, conditions: false },
+};
+
+const token = (id: string, x: number, extra: Partial<TableToken> = {}): TableToken => ({
+  id,
+  kind: 'pc',
+  x,
+  y: 0,
+  footprint: 1,
+  label: id,
+  role: 'ally',
+  hidden: false,
+  dead: false,
+  ...extra,
+});
+
+/** A 100 × 10 map with no fog, two PCs on it and six creatures on the summon list. */
+function snapshot(): TableSnapshot {
+  return {
+    campaignId: CAMPAIGN,
+    campaignName: 'The Lantern at Greyford',
+    scene: {
+      id: 's1',
+      title: 'Bridge',
+      width: 100,
+      height: 10,
+      backdrop: 'dark',
+      hasImage: false,
+      grid: { cellPx: 10, offsetX: 0, offsetY: 0, color: '#000', opacity: 0.3, visible: true },
+      fog: null,
+      imageKey: 'k1',
+      tokenStyle: 'engraved',
+      tokens: [
+        token('t-brannoc', 1, { creature: { kind: 'pc', id: 'brannoc' } }),
+        token('t-wren', 3, { creature: { kind: 'pc', id: 'wren' } }),
+      ],
+    },
+    creatures: [
+      {
+        kind: 'pc',
+        id: 'brannoc',
+        name: 'Brannoc Hale',
+        claimable: true,
+        ...stats,
+        hp: { current: 20, max: 24, temp: 0 },
+        ac: 16,
+        conditions: [],
+      },
+      {
+        kind: 'pc',
+        id: 'wren',
+        name: 'Wren Ashby',
+        claimable: true,
+        ...stats,
+        hp: { current: 12, max: 12, temp: 0 },
+        ac: 13,
+        conditions: [],
+      },
+    ],
+    summonOptions: ['wolf', 'boar', 'ape', 'cat', 'owl', 'rat'].map((key) => ({
+      key,
+      name: key[0]!.toUpperCase() + key.slice(1),
+      type: 'beast',
+      ac: 12,
+      hp: 5,
+    })),
+  } as TableSnapshot;
+}
+
+/** A port nothing listens on, asked of the system. */
+function freePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const probe = createServer();
+    probe.once('error', fail);
+    probe.listen(0, HOST, () => {
+      const { port } = probe.address() as { port: number };
+      probe.close(() => done(port));
+    });
+  });
+}
+
+/** Waits until `check` stops throwing, as the hub answers over a socket. */
+async function until<T>(check: () => T, ms = 3000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    try {
+      return check();
+    } catch (err) {
+      if (Date.now() > end) throw err;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  }
+}
+
+type Of<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
+
+/** A phone's page: what it sends, and everything the table sent it, in order. */
+class Phone {
+  readonly got: ServerMessage[] = [];
+  private taken = 0;
+  deviceToken: string | null = null;
+
+  private constructor(private readonly socket: WebSocket) {
+    // Listening before the socket opens: the table greets a page as soon as it connects.
+    socket.on('message', (data) => {
+      const msg = JSON.parse(String(data)) as ServerMessage;
+      if (msg.type === 'token') this.deviceToken = msg.token;
+      this.got.push(msg);
+    });
+  }
+
+  static async open(port: number, origin = tableUrl(HOST, port)): Promise<Phone> {
+    const socket = new WebSocket(`ws://${HOST}:${port}/ws`, { origin });
+    const phone = new Phone(socket);
+    await new Promise<void>((done, fail) => {
+      socket.once('open', () => done());
+      socket.once('error', fail);
+    });
+    return phone;
+  }
+
+  send(msg: ClientMessage): void {
+    this.socket.send(JSON.stringify(msg));
+  }
+
+  sendRaw(text: string): void {
+    this.socket.send(text);
+  }
+
+  /** The next message of a type that has not been taken yet; earlier ones are passed over. */
+  take<T extends ServerMessage['type']>(
+    type: T,
+    where: (m: Of<T>) => boolean = () => true,
+  ): Promise<Of<T>> {
+    return until(() => {
+      const at = this.got.findIndex(
+        (m, i) => i >= this.taken && m.type === type && where(m as Of<T>),
+      );
+      if (at < 0) {
+        const seen = this.got.slice(this.taken).map((m) => JSON.stringify(m).slice(0, 120));
+        throw new Error(`no "${type}" message; since the last one taken: ${seen.join(' | ')}`);
+      }
+      this.taken = at + 1;
+      return this.got[at] as Of<T>;
+    });
+  }
+
+  /** Says hello, then picks a character and waits until the table says it is theirs. */
+  async join(creatureId: string, label: string): Promise<void> {
+    this.send({ type: 'hello' });
+    await this.take('state');
+    this.send({ type: 'claim', creatureKind: 'pc', creatureId, label });
+    await this.take('token');
+    await this.take('state', (s) => s.mine.some((c) => c.id === creatureId));
+  }
+
+  close(): Promise<void> {
+    return new Promise((done) => {
+      if (this.socket.readyState === WebSocket.CLOSED) return done();
+      this.socket.once('close', () => done());
+      this.socket.close();
+    });
+  }
+}
+
+/** One HTTP request to the table, with any method, path and Host. */
+function http(
+  port: number,
+  path: string,
+  options: { method?: string; host?: string } = {},
+): Promise<{ status: number; body: Buffer }> {
+  return new Promise((done, fail) => {
+    const req = request(
+      {
+        host: HOST,
+        port,
+        path,
+        method: options.method ?? 'GET',
+        headers: { Host: options.host ?? `${HOST}:${port}` },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => done({ status: res.statusCode ?? 0, body: Buffer.concat(chunks) }));
+      },
+    );
+    req.once('error', fail);
+    req.end();
+  });
+}
+
+let root: string;
+let hub: TableHub;
+let port: number;
+let phones: Phone[];
+let intents: TableIntentEvent[];
+let tokens: TableTokenEvent[];
+let summons: TableSummonEvent[];
+let status: TableStatus;
+
+const phone = async (origin?: string): Promise<Phone> => {
+  const p = await Phone.open(port, origin);
+  phones.push(p);
+  await p.take('campaign');
+  return p;
+};
+const held = (): string[] => status.devices.flatMap((d) => d.claims.map((c) => c.id));
+const previewEnds = (): string[] =>
+  tokens.flatMap((t) => (t.kind === 'previewEnd' ? [t.tokenId] : []));
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'trifold-hub-'));
+  const store = await LibraryStore.open(root);
+  port = await freePort();
+  phones = [];
+  intents = [];
+  tokens = [];
+  summons = [];
+  hub = new TableHub({
+    config: {
+      get: () => ({ tableServerPort: null }),
+      update: async () => undefined,
+    } as unknown as AppConfigStore,
+    session: {
+      store,
+      campaigns: {
+        campaignDir: async (id: string, ...rest: string[]) => ['campaigns', id, ...rest].join('/'),
+      },
+    } as unknown as LibrarySession,
+    logger,
+    icons: {} as IconResources,
+    webDir: join(root, 'web'),
+    appVersion: '0.0.0-test',
+    onStatus: (s) => (status = s),
+    onIntent: (e) => intents.push(e),
+    onToken: (e) => tokens.push(e),
+    onSummon: (e) => summons.push(e),
+    addresses: () => [LAN!],
+    mdns: null,
+    ports: [port],
+  });
+  status = await hub.start(CAMPAIGN);
+  expect(status.state).toBe('on');
+  hub.push(snapshot());
+});
+
+afterEach(async () => {
+  await Promise.all(phones.map((p) => p.close()));
+  await hub.stop();
+  await rm(root, { recursive: true, force: true });
+});
+
+describe.skipIf(!LAN)('joining the table', () => {
+  it('greets a page with the campaign, and gives a first claim its device token', async () => {
+    const sam = await phone();
+    expect(sam.got[0]).toMatchObject({
+      type: 'campaign',
+      campaignId: CAMPAIGN,
+      campaignName: 'The Lantern at Greyford',
+      appVersion: '0.0.0-test',
+    });
+    await sam.join('brannoc', "Sam's phone");
+    expect(sam.deviceToken).toBeTruthy();
+    // The claim is in the campaign's players file; the token itself is not.
+    const disk = await readFile(join(root, 'campaigns', CAMPAIGN, 'players.json'), 'utf8');
+    expect(disk).toContain('brannoc');
+    expect(disk).not.toContain(sam.deviceToken!);
+    await until(() => expect(held()).toEqual(['brannoc']));
+  });
+
+  it('knows a device again by its token on a new page', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', "Sam's phone");
+    await sam.close();
+    const again = await phone();
+    again.send({ type: 'hello', token: sam.deviceToken! });
+    const state = await again.take('state');
+    expect(state.mine.map((c) => c.id)).toEqual(['brannoc']);
+  });
+
+  it('answers a message it cannot read with an error, and carries on', async () => {
+    const sam = await phone();
+    sam.sendRaw('{not json');
+    expect((await sam.take('error')).message).toBe('bad message');
+    sam.sendRaw(JSON.stringify({ type: 'claim', creatureKind: 'dragon', creatureId: 'x' }));
+    expect((await sam.take('error')).message).toBe('bad message');
+    sam.sendRaw(JSON.stringify({ type: 'nothing-known' }));
+    expect((await sam.take('error')).message).toBe('bad message');
+    await sam.join('wren', 'Sam');
+  });
+
+  it('refuses a creature the table does not offer', async () => {
+    const sam = await phone();
+    sam.send({ type: 'hello' });
+    sam.send({ type: 'claim', creatureKind: 'pc', creatureId: 'nobody' });
+    expect((await sam.take('error')).message).toContain('can’t be picked');
+  });
+
+  it('in approval mode gives a free character at once, and asks the DM for one that is held', async () => {
+    await hub.setReclaimMode('approval');
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    alex.send({ type: 'hello' });
+    alex.send({ type: 'claim', creatureKind: 'pc', creatureId: 'brannoc', label: 'Alex' });
+    expect((await alex.take('waiting')).creatureName).toBe('Brannoc Hale');
+    const ask = await until(() => {
+      expect(status.approvals).toHaveLength(1);
+      return status.approvals[0]!;
+    });
+    expect(ask).toMatchObject({ label: 'Alex', creatureName: 'Brannoc Hale', takeover: true });
+    await hub.answer(ask.requestId, false);
+    expect((await alex.take('error')).message).toBe('The DM kept Brannoc Hale where it is.');
+    expect(status.approvals).toHaveLength(0);
+    expect(status.devices.map((d) => d.label)).toContain('Sam');
+    expect(held()).toEqual(['brannoc']);
+  });
+});
+
+describe.skipIf(!LAN)('a player’s change', () => {
+  it('reaches the console from the device that holds the character, and from no other', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    alex.send({
+      type: 'intent',
+      creatureKind: 'pc',
+      creatureId: 'brannoc',
+      intent: { kind: 'hp', delta: -5 },
+    });
+    expect((await alex.take('error')).message).toContain('isn’t yours');
+    expect(intents).toEqual([]);
+    sam.send({
+      type: 'intent',
+      creatureKind: 'pc',
+      creatureId: 'brannoc',
+      intent: { kind: 'hp', delta: -5 },
+    });
+    await until(() => expect(intents).toHaveLength(1));
+    expect(intents[0]).toMatchObject({
+      deviceLabel: 'Sam',
+      creatureKind: 'pc',
+      creatureId: 'brannoc',
+      intent: { kind: 'hp', delta: -5 },
+    });
+  });
+
+  it('is refused when the card does not allow it, or the number is out of range', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    const send = (intent: Extract<ClientMessage, { type: 'intent' }>['intent']) =>
+      sam.send({ type: 'intent', creatureKind: 'pc', creatureId: 'brannoc', intent });
+    send({ kind: 'addCondition', name: 'Prone' });
+    expect((await sam.take('error')).message).toBe('Conditions can’t be changed here.');
+    send({ kind: 'ac', value: 99 });
+    expect((await sam.take('error')).message).toBe('AC must be 0 to 40.');
+    expect(intents).toEqual([]);
+  });
+});
+
+describe.skipIf(!LAN)('moving a token', () => {
+  const drag = async (who: Phone, tokenId: string): Promise<void> => {
+    who.send({ type: 'grab', tokenId });
+    await who.take('grabbed');
+    who.send({ type: 'preview', tokenId, x: 2, y: 0, from: { x: 1, y: 0 } });
+    await until(() => expect(tokens.some((t) => t.kind === 'preview')).toBe(true));
+  };
+
+  it('lets only its holder drag it, shows the console the drag, and lands on a whole cell', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    alex.send({ type: 'grab', tokenId: 't-brannoc' });
+    expect((await alex.take('dragEnded')).reason).toBe('That token isn’t yours.');
+    await drag(sam, 't-brannoc');
+    expect(tokens[0]).toMatchObject({ kind: 'preview', tokenId: 't-brannoc', deviceLabel: 'Sam' });
+    sam.send({ type: 'drop', tokenId: 't-brannoc', x: 4.4, y: 0.2, from: { x: 1, y: 0 } });
+    await until(() =>
+      expect(tokens).toContainEqual({
+        kind: 'move',
+        tokenId: 't-brannoc',
+        x: 4,
+        y: 0,
+        deviceLabel: 'Sam',
+      }),
+    );
+  });
+
+  it('refuses a drop off the map or from where the token no longer is', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send({ type: 'drop', tokenId: 't-brannoc', x: 500, y: 0, from: { x: 1, y: 0 } });
+    expect((await sam.take('dragEnded')).reason).toBe('That spot is not on the map.');
+    sam.send({ type: 'drop', tokenId: 't-brannoc', x: 2, y: 0, from: { x: 9, y: 0 } });
+    expect((await sam.take('dragEnded')).reason).toBe('It moved while you were dragging it.');
+    expect(tokens.some((t) => t.kind === 'move')).toBe(false);
+  });
+
+  it('refuses a drag while the DM has movement locked', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send({ type: 'grab', tokenId: 't-brannoc' });
+    await sam.take('grabbed');
+    // A drag already going on stops with the lock, and no new one starts.
+    await hub.setMovementLock('all', true);
+    expect((await sam.take('dragEnded')).reason).toBe('Movement locked by the DM.');
+    expect(previewEnds()).toEqual(['t-brannoc']);
+    sam.send({ type: 'grab', tokenId: 't-brannoc' });
+    expect((await sam.take('dragEnded')).reason).toBe('Movement locked by the DM.');
+  });
+
+  it('ends the drag on the console when the DM grabs the token', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await drag(sam, 't-brannoc');
+    hub.dmGrab('t-brannoc');
+    expect((await sam.take('dragEnded')).reason).toBe('The DM moved t-brannoc.');
+    expect(previewEnds()).toEqual(['t-brannoc']);
+  });
+
+  // Each way a device loses its drag tells the console, so no move ghost stays on the map.
+  it('ends the drag on the console when the DM releases the character', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await drag(sam, 't-brannoc');
+    await hub.release({ kind: 'pc', id: 'brannoc' });
+    expect(previewEnds()).toEqual(['t-brannoc']);
+  });
+
+  it('ends every drag on the console when the DM releases all', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    await drag(sam, 't-brannoc');
+    alex.send({ type: 'grab', tokenId: 't-wren' });
+    await alex.take('grabbed');
+    await hub.release('all');
+    expect(previewEnds().sort()).toEqual(['t-brannoc', 't-wren']);
+    expect(held()).toEqual([]);
+  });
+
+  it('ends the drag on the console when the player lets the character go', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await drag(sam, 't-brannoc');
+    sam.send({ type: 'releaseOne', creatureKind: 'pc', creatureId: 'brannoc' });
+    await until(() => expect(previewEnds()).toEqual(['t-brannoc']));
+    await sam.take('state', (s) => s.mine.length === 0);
+  });
+
+  it('ends the drag on the console when the device’s last page closes', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await drag(sam, 't-brannoc');
+    await sam.close();
+    await until(() => expect(previewEnds()).toEqual(['t-brannoc']));
+  });
+
+  it('ends the drag on the console when another device takes the character over', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await drag(sam, 't-brannoc');
+    await hub.setReclaimMode('approval');
+    alex.send({ type: 'hello' });
+    alex.send({ type: 'claim', creatureKind: 'pc', creatureId: 'brannoc', label: 'Alex' });
+    await alex.take('waiting');
+    const ask = await until(() => {
+      expect(status.approvals).toHaveLength(1);
+      return status.approvals[0]!;
+    });
+    expect(ask.takeover).toBe(true);
+    await hub.answer(ask.requestId, true);
+    await alex.take('state', (s) => s.mine.some((c) => c.id === 'brannoc'));
+    expect(previewEnds()).toEqual(['t-brannoc']);
+    expect((await sam.take('error')).message).toBe('Brannoc Hale was picked up on another device.');
+  });
+});
+
+describe.skipIf(!LAN)('summoning', () => {
+  const ask = (who: Phone, optionKey: string, count = 1): void =>
+    who.send({
+      type: 'summon',
+      ownerKind: 'pc',
+      ownerId: 'brannoc',
+      optionKey,
+      count,
+      initiative: 'shared',
+      concentration: false,
+      persistent: false,
+    });
+
+  it('hands a checked summon to the console, and refuses one that is not on the DM’s list', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    ask(sam, 'dragon');
+    expect((await sam.take('error')).message).toBe('That creature isn’t on the DM’s summon list.');
+    ask(sam, 'wolf', 2);
+    await until(() => expect(summons).toHaveLength(1));
+    expect(summons[0]).toMatchObject({
+      kind: 'spawn',
+      deviceLabel: 'Sam',
+      optionKey: 'wolf',
+      count: 2,
+    });
+  });
+
+  it('refuses a summon for a character the device does not hold, and all of them when off', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    ask(alex, 'wolf');
+    expect((await alex.take('error')).message).toBe('That character isn’t yours on this device.');
+    await hub.setSummoning({ mode: 'off', cap: 8 });
+    ask(sam, 'wolf');
+    expect((await sam.take('error')).message).toBe('The DM has turned summoning off.');
+    expect(summons).toEqual([]);
+  });
+
+  it('in approval mode asks the DM once for a repeated ask, and caps what one device has waiting', async () => {
+    await hub.setSummoning({ mode: 'approval', cap: 8 });
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    ask(sam, 'wolf', 1);
+    await sam.take('error', (e) => e.message.startsWith('Asked the DM to summon Wolf'));
+    // The same creature again corrects the first ask; it does not stack.
+    ask(sam, 'wolf', 3);
+    await sam.take('error', (e) => e.message.startsWith('Asked the DM to summon Wolf'));
+    expect(status.approvals).toHaveLength(1);
+    expect(status.approvals[0]?.summon?.count).toBe(3);
+    for (const key of ['boar', 'ape', 'cat', 'owl']) {
+      ask(sam, key);
+      await sam.take('error', (e) => e.message.startsWith('Asked the DM'));
+    }
+    expect(status.approvals).toHaveLength(5);
+    ask(sam, 'rat');
+    expect((await sam.take('error')).message).toBe(
+      'The DM hasn’t answered your earlier summons yet.',
+    );
+    expect(status.approvals).toHaveLength(5);
+    expect(summons).toEqual([]);
+  });
+
+  it('keeps a summon waiting for the DM when the same phone cancels a claim', async () => {
+    await hub.setSummoning({ mode: 'approval', cap: 8 });
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    ask(sam, 'wolf');
+    await sam.take('error', (e) => e.message.startsWith('Asked the DM'));
+    sam.send({ type: 'cancel' });
+    sam.send({ type: 'hello', token: sam.deviceToken! });
+    await sam.take('state');
+    expect(status.approvals.map((a) => a.summon?.count)).toEqual([1]);
+    await hub.answer(status.approvals[0]!.requestId, true);
+    await until(() => expect(summons).toHaveLength(1));
+    expect(status.approvals).toEqual([]);
+  });
+});
+
+describe.skipIf(!LAN)('what the server answers over HTTP', () => {
+  it('refuses a request under another host name', async () => {
+    expect((await http(port, '/', { host: 'example.com' })).status).toBe(403);
+  });
+
+  it('takes only GET and HEAD', async () => {
+    expect((await http(port, '/', { method: 'POST' })).status).toBe(405);
+  });
+
+  it('answers a malformed address with 400, and stays up', async () => {
+    expect((await http(port, '/%')).status).toBe(400);
+    expect((await http(port, '/map/s1/k1.jpg')).status).toBe(404);
+  });
+
+  it('serves the map picture only under the scene and key it was given for', async () => {
+    hub.setMapImage('s1', 'k1', new Uint8Array([1, 2, 3]));
+    const map = await http(port, '/map/s1/k1.jpg');
+    expect(map.status).toBe(200);
+    expect([...map.body]).toEqual([1, 2, 3]);
+    expect((await http(port, '/map/s1/other.jpg')).status).toBe(404);
+  });
+
+  it('refuses a socket from a page on another origin', async () => {
+    await expect(Phone.open(port, 'http://example.com')).rejects.toThrow(/403/);
+  });
+});
+
+describe.skipIf(!LAN)('stopping', () => {
+  it('tells every page the table closed, and saves who was there', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await hub.stop();
+    await sam.take('closed');
+    expect(status.state).toBe('off');
+    const disk = JSON.parse(
+      await readFile(join(root, 'campaigns', CAMPAIGN, 'players.json'), 'utf8'),
+    ) as { devices: { label: string }[] };
+    expect(disk.devices.map((d) => d.label)).toEqual(['Sam']);
+  });
+});
