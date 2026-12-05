@@ -1502,55 +1502,14 @@ main.pc-center {
   white-space: nowrap;
 }
 
-.pc-tv-top .chip.folded {
-  position: absolute;
-  top: 0;
-  left: 0;
-  visibility: hidden;
-}
-
-.pc-tv-top .chip.chip-more {
-  justify-content: center;
-  opacity: 0.75;
-  border-color: var(--tv-glass);
-}
-
-.pc-tv-top .chip.role-enemy {
-  border-color: color-mix(in srgb, var(--enemy) 60%, transparent);
-}
-
-.pc-tv-top .chip.role-ally {
-  border-color: color-mix(in srgb, var(--ally) 60%, transparent);
-}
-
-.pc-tv-top .chip.active {
-  background: var(--accent);
-  color: var(--accent-contrast);
-  border-color: var(--accent);
-}
-
-.pc-tv-top .chip.dead .chip-name {
-  text-decoration: line-through;
-  opacity: 0.5;
-}
-
-.pc-tv-top .chip.bloodied .chip-name::after {
-  content: ' •';
-  color: var(--danger);
-}
-
+/* A chip's states, the bar's fill and the timer's and counters' states are in map.css, shared
+   with the TV's own copy of these overlays (compendium.css); only sizes and shapes are here. */
 .pc-tv-top .hp-bar {
   width: 36px;
   height: 3px;
   background: var(--tv-glass);
   border-radius: 2px;
   overflow: hidden;
-}
-
-.pc-tv-top .hp-fill {
-  display: block;
-  height: 100%;
-  background: var(--ok);
 }
 
 .pc-tv-corner {
@@ -1600,16 +1559,8 @@ main.pc-center {
   color: var(--danger);
 }
 
-.pc-tv-corner .tv-timer.status-paused .tv-timer-clock {
-  opacity: 0.6;
-}
-
 .pc-tv-corner .tv-timer.status-done {
   box-shadow: inset 0 0 0 2px var(--danger);
-}
-
-.pc-tv-corner .tv-timer.status-done .tv-timer-clock {
-  color: var(--danger);
 }
 
 .pc-tv-corner .tv-counters {
@@ -1631,29 +1582,6 @@ main.pc-center {
   color: var(--tv-white);
   border-radius: 999px;
   font-size: 13px;
-}
-
-.pc-tv-corner .tv-counter-name {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pc-tv-corner .tv-counter-value {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.pc-tv-corner .tv-counter-max {
-  font-weight: 400;
-  opacity: 0.75;
-}
-
-.pc-tv-corner .tv-counter.at-min .tv-counter-value,
-.pc-tv-corner .tv-counter.at-max .tv-counter-value {
-  color: var(--warn);
 }
 
 /* Move's Measure: a ruler on this phone only, over the map and under the tokens' labels. */

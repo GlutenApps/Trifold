@@ -943,3 +943,98 @@
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
+
+/* The TV's overlays (initiative chips, health bar, timer, counters) are drawn twice: at the TV's
+   size (compendium.css) and smaller on the phone page and the player console, inside .pc-tv-top
+   and .pc-tv-corner (playerUi/web.css). What does not depend on the size is here, once, in the
+   one stylesheet both pages load. Each rule names both places, so it weighs the same against the
+   sized rules as when each file had its own copy. */
+/* Out of the row but still measured, so the strip knows how wide it would be. */
+.chip.folded,
+.pc-tv-top .chip.folded {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+
+.chip.chip-more,
+.pc-tv-top .chip.chip-more {
+  justify-content: center;
+  opacity: 0.75;
+  border-color: var(--tv-glass);
+}
+
+.chip.role-enemy,
+.pc-tv-top .chip.role-enemy {
+  border-color: color-mix(in srgb, var(--enemy) 60%, transparent);
+}
+
+.chip.role-ally,
+.pc-tv-top .chip.role-ally {
+  border-color: color-mix(in srgb, var(--ally) 60%, transparent);
+}
+
+.chip.active,
+.pc-tv-top .chip.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent);
+}
+
+.chip.dead .chip-name,
+.pc-tv-top .chip.dead .chip-name {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.chip.bloodied .chip-name::after,
+.pc-tv-top .chip.bloodied .chip-name::after {
+  content: ' •';
+  color: var(--danger);
+}
+
+.hp-fill,
+.pc-tv-top .hp-fill {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+
+.tv-timer.status-paused .tv-timer-clock,
+.pc-tv-corner .tv-timer.status-paused .tv-timer-clock {
+  opacity: 0.6;
+}
+
+.tv-timer.status-done .tv-timer-clock,
+.pc-tv-corner .tv-timer.status-done .tv-timer-clock {
+  color: var(--danger);
+}
+
+.tv-counter-name,
+.pc-tv-corner .tv-counter-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-counter-value,
+.pc-tv-corner .tv-counter-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-counter-max,
+.pc-tv-corner .tv-counter-max {
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.tv-counter.at-min .tv-counter-value,
+.tv-counter.at-max .tv-counter-value,
+.pc-tv-corner .tv-counter.at-min .tv-counter-value,
+.pc-tv-corner .tv-counter.at-max .tv-counter-value {
+  color: var(--warn);
+}

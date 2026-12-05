@@ -2104,17 +2104,20 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   margin: 4px 0 12px;
 }
 
+/* Every menu that drops from a button: the top bar's switcher, the tab menus, More on a row of
+   sub-tabs, Add, templates, conditions. Its items are buttons with role="menuitem". */
 .menu {
   position: absolute;
+  top: calc(100% + 4px);
   right: 0;
-  top: 100%;
-  z-index: 30;
-  min-width: 190px;
-  padding: 6px;
+  z-index: 20;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 4px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: var(--bg-active);
+  background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -2141,7 +2144,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 .menu-sep {
   height: 1px;
   background: var(--border);
-  margin: 4px 2px;
+  margin: 4px 0;
 }
 
 .hotkey-sheet {

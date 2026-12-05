@@ -26,38 +26,13 @@
   max-width: 100%;
 }
 
-.mt {
-  margin-top: 12px;
-}
-
-.list-row {
-  padding: 3px 6px;
-}
-
-.field input,
-.field textarea,
-.field select {
-  font-size: 13px;
-}
-
-.grid-fields {
-  gap: 6px 8px;
-}
-
-/* Scene tree: the title gets the room; actions appear on hover, selection or focus. */
-.scene-row {
-  gap: 4px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-}
-
+/* Scene tree: the title gets the room; actions appear on hover, selection or focus. This rule
+   stays after the feature stylesheets: the TV's title scene is also .scene-title (scene-<kind>
+   in PlayerScreen), and there this display has to come after .scene-layer's. */
 .scene-title {
-  flex: 1;
-  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
-  overflow: hidden;
 }
 
 .scene-title .icon {
@@ -76,13 +51,6 @@
   gap: 0;
 }
 
-/* Combat rows */
-.combatant-row {
-  padding-top: 3px;
-  padding-bottom: 3px;
-  gap: 6px;
-}
-
 /* Reorder sits side by side at row tier, quiet until the row is hovered, focused or selected. */
 .combatant-row .reorder {
   display: inline-flex;
@@ -91,25 +59,6 @@
 
 .combatant-row .init input[type='number'] {
   width: 48px;
-}
-
-textarea {
-  padding: 4px 8px;
-}
-
-/* Result rows wrap their chips instead of scrolling sideways in a narrow list. */
-.list-row {
-  flex-wrap: wrap;
-  row-gap: 2px;
-}
-
-.list-meta {
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.badge.source {
-  max-width: 110px;
 }
 
 /* Map major: the editor's tools stand in a vertical strip beside the canvas (ADR 0004 §3.3). */
