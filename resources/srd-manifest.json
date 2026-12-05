@@ -17,7 +17,7 @@
           "name": "Creative Commons Attribution 4.0"
         }
       ],
-      "attribution": "This work includes material taken from the System Reference Document 5.2 by Wizards of the Coast, available at https://dnd.wizards.com/resources/systems-reference-document. It is licensed under the Creative Commons Attribution 4.0.",
+      "attribution": "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
       "file": "srd-2024.jsonl",
       "sha256": "d2ac01d7c5912968994ce07aa7b48b4a5af30fbb4e64512fefe032e58f93ecc8",
       "counts": {
@@ -50,7 +50,7 @@
           "name": "OPEN GAME LICENSE Version 1.0a"
         }
       ],
-      "attribution": "This work includes material taken from the System Reference Document 5.1 by Wizards of the Coast, available at https://dnd.wizards.com/resources/systems-reference-document. It is licensed under the Creative Commons Attribution 4.0 and OPEN GAME LICENSE Version 1.0a.",
+      "attribution": "This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.",
       "file": "srd-2014.jsonl",
       "sha256": "2d1cb457c4f4ea045baf01b640e1e6b600f7065cfbf76e4e5e7915fde2ec769a",
       "counts": {

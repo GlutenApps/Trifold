@@ -231,7 +231,7 @@ Spell, item, feat, species, background, class, condition and rule records keep t
 
 **Edition handling.** See §7.
 
-**Attribution.** Settings › About lists every enabled source's license text, the exact SRD attribution statements and the game-icons author credits.
+**Attribution.** Settings › About lists every enabled source's license text, the exact SRD attribution statements and the game-icons author credits. The two statements are kept word for word from each SRD's own legal page (`packages/importers/src/open5e/attribution.ts`); the snapshot's metadata does not carry them, and a statement put together from it is used only for a document that is not an SRD.
 
 ### 6.2 Homebrew and duplication
 

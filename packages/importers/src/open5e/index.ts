@@ -1,5 +1,6 @@
 export * from './types';
 export * from './normalize';
+export * from './attribution';
 
 /** Shape of `resources/srd-manifest.json`, written by `scripts/fetch-open5e.ts`. */
 export interface SrdManifestDocument {
@@ -11,7 +12,10 @@ export interface SrdManifestDocument {
   publisher: string;
   permalink: string;
   licenses: Array<{ key: string; name: string }>;
-  /** Composed from the document metadata above; shown on the About page. */
+  /**
+   * Shown on the About page. For the two SRDs it is `SRD_ATTRIBUTION`'s exact statement; for
+   * another document, a sentence put together from the metadata above.
+   */
   attribution: string;
   file: string;
   sha256: string;
