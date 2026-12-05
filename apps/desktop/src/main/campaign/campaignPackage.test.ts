@@ -16,7 +16,9 @@ import { BackupService } from '../backups';
 import { LibraryStore } from '../library/LibraryStore';
 import type { Logger } from '../log';
 import { campaignCreatures, HomebrewRepository } from '../sources/homebrew';
-import { CampaignPackager } from './campaignPackage';
+import yazl from 'yazl';
+import { writeZipTo } from '../zipWrite';
+import { CampaignPackager, readAllEntries, ZipTooLarge } from './campaignPackage';
 import { CampaignRepository } from './repository';
 
 const logger: Logger = { log: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -468,6 +470,42 @@ describe('CampaignPackager', () => {
     const result = await b.packager.importFrom(file, 'new');
     expect(result).toMatchObject({ homebrewAdded: 0, homebrewKept: 1 });
     expect((await b.homebrew.get(wolf.id))?.displayName).toBe('Our own wolf');
+  });
+
+  it('skips an entity whose id is not a plain id, so a file cannot name a path', async () => {
+    const good = join(out, 'keep.trifold-campaign');
+    await a.packager.exportTo(campaignId, options(), good);
+    // The same export with one more encounter, whose id climbs out of its folder.
+    const entries = await readAllEntries(good);
+    const [name, bytes] = [...entries].find(([n]) => n.startsWith('campaign/encounters/'))!;
+    const escaped = { ...JSON.parse(bytes.toString('utf8')), id: '../../../library' };
+    const zip = new yazl.ZipFile();
+    for (const [n, data] of entries) zip.addBuffer(data, n);
+    zip.addBuffer(Buffer.from(JSON.stringify(escaped)), name.replace(/[^/]+$/, 'extra.json'));
+    zip.end();
+    const crafted = join(out, 'crafted.trifold-campaign');
+    await writeZipTo(zip, crafted);
+
+    const settings = await readFile(join(b.root, 'library.json'), 'utf8');
+    const result = await b.packager.importFrom(crafted, 'new');
+    expect(await readFile(join(b.root, 'library.json'), 'utf8')).toBe(settings);
+    const bundle = await b.campaigns.bundleOf(result.campaign.slug);
+    expect(bundle.encounters.map((e) => e.name)).toEqual(['Bridge ambush']);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'campaign import: campaign/encounters/extra.json skipped: its id is not a plain id',
+    );
+  });
+
+  it('stops reading a zip once it passes a limit, when it is given one', async () => {
+    const zip = new yazl.ZipFile();
+    zip.addBuffer(Buffer.alloc(4000, 1), 'a.bin');
+    zip.addBuffer(Buffer.alloc(4000, 2), 'b.bin');
+    zip.end();
+    const file = join(out, 'big.zip');
+    await writeZipTo(zip, file);
+    await expect(readAllEntries(file, 5000)).rejects.toBeInstanceOf(ZipTooLarge);
+    expect([...(await readAllEntries(file, 8000)).keys()]).toEqual(['a.bin', 'b.bin']);
+    expect((await readAllEntries(file)).size).toBe(2);
   });
 
   it('refuses a Library backup or a foreign file before writing anything', async () => {
