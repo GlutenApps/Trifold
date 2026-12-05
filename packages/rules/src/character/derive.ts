@@ -1,3 +1,4 @@
+import { trailingGroup } from './brackets';
 import type {
   Ability,
   Character,
@@ -132,8 +133,14 @@ export function parseClassLine(text: string, level: number): Sheet['classes'] {
     .map((p) => p.trim())
     .filter(Boolean);
   const classes = parts.map((p) => {
-    const m = /^(.*?)(?:\s*\(([^)]*)\))?\s+(\d{1,2})$/.exec(p);
-    return m ? { name: m[1]!.trim(), subclass: (m[2] ?? '').trim(), level: Number(m[3]) } : null;
+    const m = /^(.*\S)\s+(\d{1,2})$/.exec(p);
+    if (!m) return null;
+    // The subclass is the last bracket group, which may hold brackets of its own
+    // ("Cleric (Hearth Domain (HB)) 3"), as `classLine` writes it.
+    const sub = trailingGroup(m[1]!);
+    return sub
+      ? { name: sub.head, subclass: sub.group, level: Number(m[2]) }
+      : { name: m[1]!.trim(), subclass: '', level: Number(m[2]) };
   });
   const read = classes.every((c) => c && c.name && c.level >= 1 && c.level <= 20);
   if (parts.length && read && classes.reduce((n, c) => n + c!.level, 0) === level) {

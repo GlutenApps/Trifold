@@ -14,6 +14,7 @@ import {
   SendToGm,
   SharedTab,
   ShareToggle,
+  sharedCount,
 } from './SharedTab';
 
 const table = vi.hoisted(() => ({
@@ -158,6 +159,17 @@ describe('SharedTab', () => {
         shared: { sourceIds: [], homebrewIds: ['hb-gone'], collectionIds: [], bookKeys: ['tome'] },
       }),
     });
+  });
+});
+
+describe('sharedCount', () => {
+  it('counts books and collections as well as files and homebrew', () => {
+    expect(
+      sharedCount({
+        shared: { sourceIds: [], homebrewIds: ['h'], collectionIds: ['c'], bookKeys: ['a', 'b'] },
+      }),
+    ).toBe(4);
+    expect(sharedCount({})).toBe(0);
   });
 });
 

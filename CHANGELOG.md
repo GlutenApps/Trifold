@@ -27,6 +27,13 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Pick your character no longer locks up after a dropped connection.** A pick made as the link dropped left every character greyed out until the page was reloaded.
 - **Homebrew a player sent is saved once.** A second click on Accept, or Accept again after the table failed to answer, saved another copy. A Decline that fails now says so, and the message can be dismissed.
 - **Library › Images lists every creature.** A Library with more than 2,000 creatures showed only the first 2,000, undercounted those needing art and could not match files to the rest. The character builders read their options the same way.
+- **Exhaustion stays at 6 in the tracker.** Adding it again at level 6 used to drop the level.
+- **The Shared sources tab counts books and collections**, not only whole files and homebrew.
+- **A roll pinned in one campaign can be pinned in another** without restarting Trifold.
+- **Changing the Library's role says when it fails**, instead of the box snapping back with no message.
+- **A class line with a bracketed subclass name is read back whole.** `Cleric (Hearth Domain (HB)) 3` no longer loses its subclass.
+- **The map's creature search no longer shows results for text you already cleared.**
+- **Editing a PC opens Basics when player control is turned off**, not when it is left on.
 - **Music: skipping quickly no longer brings the skipped track back.** Pressing Next twice in a moment could fade the first track back in over the new one and then cut it off. A track that fails to start is also forgotten properly.
 - **Music: Play pressed again while a pause is fading keeps playing.** The pause used to land anyway, leaving the transport showing Playing in silence.
 - **Music: the saved output device is used from the first sound after a restart.** The picker showed it while audio went to the system's default until it was picked again. A device that is unplugged no longer stops the music: it says so and plays through the one it had.

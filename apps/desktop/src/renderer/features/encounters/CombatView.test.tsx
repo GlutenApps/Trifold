@@ -96,6 +96,34 @@ describe('CombatView', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps Exhaustion at level 6 when it is added again', async () => {
+    const state = useCombatStore.getState().state!;
+    useCombatStore.setState({
+      state: {
+        ...state,
+        combatants: state.combatants.map((c) =>
+          c.id === 'Wolf'
+            ? {
+                ...c,
+                conditions: [{ id: 'x', name: 'Exhaustion', level: 5, appliedRound: 1 }],
+              }
+            : c,
+        ),
+      },
+    });
+    const level = () =>
+      useCombatStore
+        .getState()
+        .state!.combatants.find((c) => c.id === 'Wolf')!
+        .conditions.find((k) => k.name === 'Exhaustion')?.level;
+    render(<CombatView />);
+    await userEvent.selectOptions(screen.getByLabelText('Condition'), 'Exhaustion');
+    await userEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+    expect(level()).toBe(6);
+    await userEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+    expect(level()).toBe(6);
+  });
+
   it('puts the way back to the encounter list before the round', () => {
     render(<CombatView />);
     const bar = screen.getByRole('heading', { name: /Round 1/ }).parentElement!;

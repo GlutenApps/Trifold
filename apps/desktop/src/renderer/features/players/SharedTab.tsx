@@ -378,10 +378,7 @@ export function SharedTab() {
         )}
         collections={collections.filter((c) => shared.collectionIds.includes(c.id))}
         nothingShared={
-          shared.sourceIds.length === 0 &&
-          shared.bookKeys.length === 0 &&
-          shared.homebrewIds.length === 0 &&
-          shared.collectionIds.length === 0 &&
+          sharedCount(campaign.settings) === 0 &&
           (campaign.settings.summonable ?? []).length === 0 &&
           !npcCompanions
         }
@@ -479,6 +476,17 @@ export function asOwnHomebrew(record: CompendiumRecord): CompendiumRecord {
     id: `homebrew:${record.kind}:${ulid()}`,
     sourceId: 'homebrew',
   } as CompendiumRecord;
+}
+
+/** How many things a campaign shares with players: books, collections, files and homebrew. */
+export function sharedCount(settings: Partial<Pick<CampaignSettings, 'shared'>>): number {
+  const shared = sharedOf(settings);
+  return (
+    shared.bookKeys.length +
+    shared.collectionIds.length +
+    shared.sourceIds.length +
+    shared.homebrewIds.length
+  );
 }
 
 /**

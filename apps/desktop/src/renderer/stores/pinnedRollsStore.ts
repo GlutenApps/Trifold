@@ -65,6 +65,14 @@ export function useCanPin(): boolean {
   return running || joined;
 }
 
+/** Whether one of the pins made from a log entry is among these, the open campaign's. */
+export function pinnedHere(
+  made: readonly string[] | undefined,
+  pins: readonly PinnedRoll[],
+): boolean {
+  return !!made && made.some((id) => pins.some((p) => p.id === id));
+}
+
 function owner(): string | null {
   return home()?.id ?? null;
 }
@@ -76,8 +84,11 @@ function update(campaignId: string, change: (pins: readonly PinnedRoll[]) => Pin
 }
 
 interface PinnedRollsState {
-  /** Log entry id → pin id, for the entries pinned this session. */
-  fromLog: Record<string, string>;
+  /**
+   * Log entry id → the pins made from it this session. A roll can be pinned once in each
+   * campaign, so an entry pinned in one is still free to pin in the next one opened.
+   */
+  fromLog: Record<string, readonly string[]>;
   /** The pin whose name field should open, set when a roll has just been pinned. */
   naming: string | null;
   error: string | null;
@@ -102,7 +113,8 @@ export const usePinnedRollsStore = create<PinnedRollsState>((set, get) => {
 
     async pin(entry) {
       const campaignId = owner();
-      if (!campaignId || inFlight.has(entry.id) || get().fromLog[entry.id]) return null;
+      if (!campaignId || inFlight.has(entry.id)) return null;
+      if (pinnedHere(get().fromLog[entry.id], home()?.pins ?? NONE)) return null;
       inFlight.add(entry.id);
       const at = nowIso();
       try {
@@ -123,7 +135,12 @@ export const usePinnedRollsStore = create<PinnedRollsState>((set, get) => {
           updatedAt: at,
         });
         update(campaignId, (pins) => [...pins, saved]);
-        set({ fromLog: { ...get().fromLog, [entry.id]: saved.id }, naming: saved.id, error: null });
+        const fromLog = get().fromLog;
+        set({
+          fromLog: { ...fromLog, [entry.id]: [...(fromLog[entry.id] ?? []), saved.id] },
+          naming: saved.id,
+          error: null,
+        });
         return saved;
       } catch (err) {
         fail(err);
@@ -158,7 +175,9 @@ export const usePinnedRollsStore = create<PinnedRollsState>((set, get) => {
         await at.remove(id);
         update(campaignId, (pins) => pins.filter((p) => p.id !== id));
         const fromLog = Object.fromEntries(
-          Object.entries(get().fromLog).filter(([, pinId]) => pinId !== id),
+          Object.entries(get().fromLog)
+            .map(([entryId, made]) => [entryId, made.filter((pinId) => pinId !== id)] as const)
+            .filter(([, made]) => made.length > 0),
         );
         set({ fromLog, naming: get().naming === id ? null : get().naming });
       } catch (err) {

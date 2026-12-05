@@ -16,7 +16,7 @@ import { Icon } from '../shell/icons';
 import { CampaignDetails } from './CampaignDetails';
 import { CampaignNotes } from './CampaignNotes';
 import { SessionsTab } from './SessionsTab';
-import { SharedTab, sharedOf } from '../players/SharedTab';
+import { SharedTab, sharedCount } from '../players/SharedTab';
 import { SummonsTab } from '../players/SummonsTab';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { useSourcesStore } from '../../stores/sourcesStore';
@@ -781,13 +781,7 @@ export function CampaignPage() {
         ['party', `Party (${current.pcs.length})`],
         ['npcs', `NPCs (${current.npcs.length})`],
         ['summons', `Companions (${(current.campaign.settings.summonable ?? []).length})`],
-        [
-          'shared',
-          `Shared sources (${
-            sharedOf(current.campaign.settings).sourceIds.length +
-            sharedOf(current.campaign.settings).homebrewIds.length
-          })`,
-        ],
+        ['shared', `Shared sources (${sharedCount(current.campaign.settings)})`],
         ['notes', `Notes (${current.notes.filter((n) => n.kind !== 'folder').length})`],
         ['sessions', `Sessions (${current.sessions.length})`],
       ]

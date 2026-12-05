@@ -126,7 +126,11 @@ function AppearanceSection({ hasLibrary }: { hasLibrary: boolean }) {
           id="settings-role"
           disabled={!hasLibrary}
           value={library?.settings?.role ?? 'gm'}
-          onChange={(e) => void setRole(e.target.value === 'player' ? 'player' : 'gm')}
+          onChange={(e) =>
+            void setRole(e.target.value === 'player' ? 'player' : 'gm').catch((err: unknown) =>
+              useAppStore.setState({ error: errorMessage(err) }),
+            )
+          }
         >
           <option value="gm">Game master</option>
           <option value="player">Player</option>

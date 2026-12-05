@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PinnedRoll } from '@trifold/schema';
-import { useCanPin, usePinnedRolls, usePinnedRollsStore } from '../../stores/pinnedRollsStore';
+import {
+  pinnedHere,
+  useCanPin,
+  usePinnedRolls,
+  usePinnedRollsStore,
+} from '../../stores/pinnedRollsStore';
 import type { RollLogEntry } from '../../stores/rollLogStore';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
@@ -145,9 +150,9 @@ function PinnedRow({ pin }: { pin: PinnedRoll }) {
 export function PinButton({ entry }: { entry: RollLogEntry }) {
   const open = useCanPin();
   const pins = usePinnedRolls();
-  const pinId = usePinnedRollsStore((s) => s.fromLog[entry.id]);
+  const made = usePinnedRollsStore((s) => s.fromLog[entry.id]);
   const pin = usePinnedRollsStore((s) => s.pin);
-  const pinned = !!pinId && pins.some((p) => p.id === pinId);
+  const pinned = pinnedHere(made, pins);
   return (
     <span className="row-actions roll-actions">
       <button

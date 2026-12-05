@@ -1,5 +1,6 @@
 import type { ClassRecord } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
+import { trailingGroup } from './brackets';
 import {
   readClass,
   type CasterType,
@@ -45,23 +46,7 @@ export function isImportedClass(record: ClassRecord): boolean {
   );
 }
 
-/**
- * A name's trailing bracket group, balanced: `Improved Critical (Champion (Legacy))` gives
- * `Improved Critical` and `Champion (Legacy)`. Null when the name does not end in one.
- */
-export function trailingGroup(name: string): { head: string; group: string } | null {
-  const s = name.trim();
-  if (!s.endsWith(')')) return null;
-  let depth = 0;
-  for (let i = s.length - 1; i >= 0; i -= 1) {
-    if (s[i] === ')') depth += 1;
-    else if (s[i] === '(') {
-      depth -= 1;
-      if (depth === 0) return { head: s.slice(0, i).trim(), group: s.slice(i + 1, -1).trim() };
-    }
-  }
-  return null;
-}
+export { trailingGroup };
 
 /** A subclass's name compared whole, brackets kept: `Hearth Domain (HB)` is not `Hearth Domain`. */
 const nameKey = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
