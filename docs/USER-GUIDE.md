@@ -351,7 +351,7 @@ Settings is one page of sections, most used first.
 
 ## Backups and moving data
 
-**Daily backups.** In **Settings › Backups**, with **Daily backup** on, Trifold zips the Library into its `backups` folder once a day while it is open, and again on close if anything changed (`<date>-quit.zip`). **Back up now** writes one whenever you like. A zip holds everything except the search index, logs and earlier backups; your music files live outside the Library and are not included. **Keep** sets how many days of zips stay.
+**Daily backups.** In **Settings › Backups**, with **Daily backup** on, Trifold zips the Library into its `backups` folder once a day while it is open, and again on close if anything changed (`<date>-quit.zip`). **Back up now** writes one whenever you like. A zip holds everything except the search index, logs and earlier backups; your music files live outside the Library and are not included. **Keep** sets how many days of zips stay. The date and time in a zip's name are in UTC, not your local time: UTC never repeats when the clock changes for a time zone or daylight saving, so one backup is never written over another. Hover a name in the list for your local time.
 
 **Second copy.** **Choose folder…** names a folder on another drive, or one your cloud sync app keeps, and every backup is copied there under `Trifold backups/<Library folder name>/`. That folder keeps the same days of zips as the Library, plus one a week for eight weeks. Settings shows when the last copy was made, or the error when the folder cannot be reached. **Stop copying** turns it off.
 
