@@ -47,4 +47,4 @@ tool is the pool plus a log you open when a roll needs checking.
   chips and Roll remain copies with their own accessible names.
 - Hotkeys and Layouts pop-ups are 440 px wide so their tables keep their columns; Dice
   keeps the flyout width.
-- Not done: a pop-up that remembers its size; dragging a pop-up; more than one at once.
+- Not done: `DESIGN.md` §10 item 28.

@@ -65,5 +65,4 @@ system sound settings. Trifold's effects and ambience can play over the phone's 
 - AirPlay Receiver is unavailable on MDM-managed Macs. Deep-link identifiers for System
   Settings have changed between macOS versions before; the button disables itself when a
   page cannot open.
-- Not done, and worth revisiting: bringing the phone's audio inside Trifold's mixer so levels
-  and panic mute reach it. It needs native code on each platform.
+- Not done, and worth revisiting: the phone's audio inside Trifold's mixer, `DESIGN.md` §10 item 54.

@@ -48,5 +48,4 @@ time.
 
 - The dock has five tools; at 900 px high the last open one scrolls inside, as before.
 - Both windows read the same machine clock, so the TV and the console agree to the second.
-- Not done: counting up past zero, adding time to a running timer, a timer tied to combat
-  rounds, a choice of chime sounds.
+- Not done: `DESIGN.md` §10 item 32.

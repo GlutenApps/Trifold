@@ -378,7 +378,7 @@ New messages `roll {expression, label?}` from the player and `rolled {…}` from
 
 Built (ADR 0059): the switch at the top of a player's Dice pop-up, a Table or Private badge beside the strip's pool, `roll {expression}` and `rolled {roll}`, the roll made in the GM's table server by `rollForTable` (`packages/rules/src/table/rolls.ts`), and both roll logs showing it with the source `table` and the character's name. The label is the expression; a player's own label is left for later. Rolls from a stat block in the player's compendium stay private.
 
-Later, not in this plan: a dedicated place in both consoles to show table rolls and a GM-only setting (`DESIGN.md` §10 item 10); rolls from the phone page.
+Later, not in this plan: a dedicated place in both consoles to show table rolls and a GM-only setting (`DESIGN.md` §10 item 6); rolls from the phone page.
 
 ---
 
@@ -409,7 +409,7 @@ The GM's console stays the only writer of PC files (PLAYER-CONNECTOR.md, Stored 
 3. The GM sees what changed (level 4 → 5, max HP 31 → 38) in the Player devices pop-up, with the same dot other requests put on the Player devices button, the VTT tab and the strip's VTT section, and chooses Accept or Dismiss. Accept goes to the console as an event and the console applies it to the PC card through its store, like any intent. The player gets `sheetAnswer {accepted}`.
 4. A per-campaign setting, **Accept sheet updates automatically**, skips the prompt. Default off. It lives in `players.json` beside the reclaim mode and the summoning mode, since main enforces it and the Player devices pop-up already reads those from the hub's status. Additive, no bump.
 
-Built (ADR 0071): steps 1 to 4 as written, with the sheet link travelling in the offer too. Also built (ADR 0072): a GM can create a PC card from a player's offered sheet: **New PC from player sheet** on a request from a player who holds nothing yet. A portrait travels as a picture upload and is left for later (PLAYER-CONNECTOR.md, Not built yet).
+Built (ADR 0071): steps 1 to 4 as written, with the sheet link travelling in the offer too. Also built (ADR 0072): a GM can create a PC card from a player's offered sheet: **New PC from player sheet** on a request from a player who holds nothing yet. A portrait travels as a picture upload and is left for later (`DESIGN.md` §10 item 25).
 
 ## Way 1: keep the sheet elsewhere
 
@@ -527,8 +527,8 @@ What is left of Parts 1 to 3, and what a player needs beyond them, in order. Ite
 | 12 | The `TRIFOLD_PLAYER_MODE` flag removed, and a release | S | Flag removed by Ian's call on 2026-11-24, ahead of item 11; released as the 0.5.0-beta.1 pre-release |
 | **F** | **After release** | | |
 | 13 | Character builder, 2014 (phase 8) | L | Built (docs/BUILDER.md) |
-| 14 | Manual PDF field matching, if real sheets fail to import | M | `DESIGN.md` §10 item 17 |
-| 15 | Optional: private handouts or messages between the GM and one player; a player's own token art | M each | `DESIGN.md` §10 items 11 and 12 |
+| 14 | Manual PDF field matching, if real sheets fail to import | M | `DESIGN.md` §10 item 42 |
+| 15 | Optional: private handouts or messages between the GM and one player; a player's own token art | M each | `DESIGN.md` §10 items 7 and 8 |
 
 Part 4 (remote play) stays paused until after release.
 
@@ -563,7 +563,7 @@ Done when these pass on Windows 11 and macOS, along with `pnpm test`, `typecheck
 
 # Part 4: Remote play (paused)
 
-Not to be built until Parts 1 to 3 are built and working (`DESIGN.md` §10 item 24). This part records the design so far and what has been decided, so the work in Part 1 does not close it off. It gets its own ADR and its own pass against the code before anyone starts.
+Not to be built until Parts 1 to 3 are built and working (`DESIGN.md` §10 item 55). This part records the design so far and what has been decided, so the work in Part 1 does not close it off. It gets its own ADR and its own pass against the code before anyone starts.
 
 ## The design in brief
 

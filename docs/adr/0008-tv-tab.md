@@ -63,4 +63,4 @@ the tool is not on screen.
   places the party just as well. The `entryMarkers` field stays in the scene schema so old
   files load; the editor ignores it. The Scenes tool uses a clapperboard glyph so it no
   longer shares the picture frame with the map's Backgrounds tool.
-- Not done: a picture-in-picture of the live output while a different scene is selected.
+- Not done: `DESIGN.md` §10 item 33.

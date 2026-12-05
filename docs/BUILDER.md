@@ -52,21 +52,24 @@ The sheet stays as it is. A character made by the builder also keeps `build`: th
 
 With a campaign's `allowLegacy` on, the background and species steps also list SRD 5.1 (2014) ones and imported ones. They are applied the way the 2024 rules apply older options: an older background gets the 2024 increase among any three abilities and an origin feat picked from the list; an older species keeps its traits and its listed increases are dropped in favour of the background's. Where the data cannot describe an option, the step says so and leaves it to the sheet. Built: the Origin step's **Include legacy (2014) backgrounds and species** adds the bundled SRD 5.1 ones, badged legacy. A legacy background keeps its skills, equipment and feature, asks for an origin feat, and its increase goes to any abilities (+2/+1, or +1 to three picked); a legacy species keeps its traits, with size and speed read from them and its ability score increases left out. SRD 5.1 subraces (High Elf, Hill Dwarf and the like) are not offered: their records only add to a parent and do not say its speed. Imported options and the campaign's `allowLegacy` default wait for later; ADR 0086 proposes both, as part of a campaign's Player Character Content.
 
+## The 2014 builder
+
+Built (phase 8). Its data and rules: SRD 5.1 classes read their proficiencies, skill choice, equipment lines and caster type from the snapshot (`DATA-FORMATS.md` §4), subraces keep their parent, and `packages/rules/src/character/build2014.ts` reads races with their subraces and ability increases, equipment lines and their items, spells known and prepared (with the bard's, sorcerer's and ranger's spells-known tables, which the snapshot lacks), and the slots that differ from 2024 (half casters from 2nd level, the warlock's slot level). Built too: the flow and Level up. **Guided builder** under New character has **Rules**, 2024 or Legacy (2014); the 2014 builder takes the SRD 5.1's steps:
+
+- **Class:** with its subclass at 1st level for the cleric, sorcerer and warlock.
+- **Race:** its subrace, the +1s a race lets the player place, and languages.
+- **Background:** the SRD 5.1's, or a 2024 one used the 2014 way, with its skills, tool and kit but no increase or feat.
+- **Ability scores:** standard array, point buy or rolled, then the race's increases.
+- **Features:** a Fighter's Fighting Style, or a Rogue's Expertise, as in the 2024 builder.
+- **Equipment:** line by line, (a) or (b).
+- **Spells:** cantrips, and spells known or prepared, or a wizard's spellbook with the first picks prepared.
+- **Review.**
+
+The sheet's spellcasting ability is the class's SRD 5.1 one, and the character plays under the 2014 rules. Level up on a 2014 character reads the SRD 5.1's classes, subclasses, spells and feats, and follows the 2014 counts and slots.
+
 ## Not in the first version
 
-- Spells, feats, species and backgrounds from imported books: the builder and Level up offer the SRD's. Classes and subclasses from every book are built (ADR 0085); which books a campaign's characters use is ADR 0086.
-- Encumbrance, attunement, coin purses.
-- The 2014 builder (phase 8). Built so far: its data and rules. SRD 5.1 classes read their proficiencies, skill choice, equipment lines and caster type from the snapshot (`DATA-FORMATS.md` §4), subraces keep their parent, and `packages/rules/src/character/build2014.ts` reads races with their subraces and ability increases, equipment lines and their items, spells known and prepared (with the bard's, sorcerer's and ranger's spells-known tables, which the snapshot lacks), and the slots that differ from 2024 (half casters from 2nd level, the warlock's slot level). Built too: the flow and Level up. **Guided builder** under New character has **Rules**, 2024 or Legacy (2014); the 2014 builder takes the SRD 5.1's steps:
-  - **Class:** with its subclass at 1st level for the cleric, sorcerer and warlock.
-  - **Race:** its subrace, the +1s a race lets the player place, and languages.
-  - **Background:** the SRD 5.1's, or a 2024 one used the 2014 way, with its skills, tool and kit but no increase or feat.
-  - **Ability scores:** standard array, point buy or rolled, then the race's increases.
-  - **Features:** a Fighter's Fighting Style, or a Rogue's Expertise, as in the 2024 builder.
-  - **Equipment:** line by line, (a) or (b).
-  - **Spells:** cantrips, and spells known or prepared, or a wizard's spellbook with the first picks prepared.
-  - **Review.**
-
-  The sheet's spellcasting ability is the class's SRD 5.1 one, and the character plays under the 2014 rules. Level up on a 2014 character reads the SRD 5.1's classes, subclasses, spells and feats, and follows the 2014 counts and slots.
+All built since: spells, feats, species and backgrounds from imported books, through the campaign's content set (ADR 0086); attunement and coins (ADR 0081); the 2014 builder (above); multiclassing (ADR 0085). Encumbrance is `DESIGN.md` §10 item 13.
 
 ## Order of work (one PR each)
 

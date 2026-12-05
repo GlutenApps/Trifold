@@ -71,5 +71,4 @@ address of is none of those.
   it.
 - Moving a web tab between groups remounts the guest and reloads the page. Rare enough to
   accept.
-- Not done: a per-tab zoom, find in page, downloads from a page (Electron's default save
-  dialog handles them), an app-mode window using the system browser's own profile.
+- Not done: `DESIGN.md` §10 item 34. Per-tab zoom is built since.

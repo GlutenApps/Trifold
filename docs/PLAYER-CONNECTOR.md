@@ -526,6 +526,4 @@ logged through `log.ts`. Tokens never reach the log.
 
 ## Not built yet
 
-- Editing a character's name or portrait from the phone. A portrait would be an upload saved as
-  the character's creature art, shrunk to 512 px like other art.
-- Changing the table server's port in Settings.
+Editing a character's name or picture from the phone, and the table server's port in Settings: `DESIGN.md` §10 items 25 and 36.
