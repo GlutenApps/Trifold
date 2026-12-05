@@ -27,6 +27,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Pick your character no longer locks up after a dropped connection.** A pick made as the link dropped left every character greyed out until the page was reloaded.
 - **Homebrew a player sent is saved once.** A second click on Accept, or Accept again after the table failed to answer, saved another copy. A Decline that fails now says so, and the message can be dismissed.
 - **Library › Images lists every creature.** A Library with more than 2,000 creatures showed only the first 2,000, undercounted those needing art and could not match files to the rest. The character builders read their options the same way.
+- **Level up adds a feature a class gives again at a later level.** Where a class repeats a name with new text (the Fighter's Indomitable and Extra Attack, the Barbarian's Brutal Critical), the sheet kept the first level's text and got nothing later. The later one now gets its own row, marked with its level. A feature the sheet already lists is still not added twice.
 - **Exhaustion stays at 6 in the tracker.** Adding it again at level 6 used to drop the level.
 - **The Shared sources tab counts books and collections**, not only whole files and homebrew.
 - **A roll pinned in one campaign can be pinned in another** without restarting Trifold.

@@ -375,6 +375,43 @@ function slotsAfter(
   return any(fromSubclass) ? fromSubclass : c.sheet.slots;
 }
 
+/**
+ * Whether Level up adds a level's feature to the sheet. One whose name the sheet does not list
+ * is new. One it does list is not added twice (a sheet typed by hand or read from a PDF may
+ * list it already), unless the class means it to be there again: the SRD gives some names once
+ * more at a later level with other text (a second use, a larger die). `earlier` is what the same
+ * class or subclass gives below this level. The feature gets its own row when the sheet has no
+ * more rows of that name than the class had given before, and none with this text.
+ */
+export function featureIsNew(
+  listed: readonly { name: string; text: string }[],
+  feature: { name: string; text: string },
+  earlier: readonly { name: string; text: string }[],
+): boolean {
+  const key = normalizeKey(feature.name);
+  if (!key) return false;
+  const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
+  const text = squash(feature.text);
+  const same = listed.filter((f) => normalizeKey(f.name) === key);
+  if (same.length === 0) return true;
+  if (same.some((f) => squash(f.text) === text)) return false;
+  const before = new Set(
+    earlier
+      .filter((f) => normalizeKey(f.name) === key)
+      .map((f) => squash(f.text))
+      .filter((t) => t !== text),
+  );
+  return before.size > 0 && same.length <= before.size;
+}
+
+/** What a class or subclass gives below a level, for `featureIsNew`. */
+export function featuresBelow(
+  features: (level: number) => readonly { name: string; text: string }[],
+  level: number,
+): { name: string; text: string }[] {
+  return Array.from({ length: Math.max(0, level - 1) }, (_, i) => features(i + 1)).flat();
+}
+
 export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: CharacterBuild } {
   const ref = c.classRef ?? c.build.class;
   const found = c.sheet.classes.findIndex((r) => sameClass(r, ref));
@@ -389,16 +426,12 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   const abilities = improvedAbilities(c.sheet.abilities, imp);
 
   const features = [...c.sheet.features];
-  // A sheet built from a PDF or by hand may list a feature already: it is not added twice.
-  const has = new Set(features.map((f) => normalizeKey(f.name)));
-  const fresh = (name: string) => {
-    const key = normalizeKey(name);
-    if (!key || has.has(key)) return false;
-    has.add(key);
-    return true;
-  };
+  const fresh = (
+    f: { name: string; text: string },
+    from: (level: number) => readonly { name: string; text: string }[],
+  ) => featureIsNew(features, f, featuresBelow(from, level));
   for (const f of c.cls.features(level)) {
-    if (CHOICE_FEATURE.test(f.name) || !fresh(f.name)) continue;
+    if (CHOICE_FEATURE.test(f.name) || !fresh(f, c.cls.features)) continue;
     features.push({
       id: id('feature'),
       name: f.name,
@@ -408,7 +441,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   }
   if (c.subclass) {
     for (const f of c.subclass.option.features(level)) {
-      if (!fresh(f.name)) continue;
+      if (!fresh(f, c.subclass.option.features)) continue;
       features.push({
         id: id('feature'),
         name: f.name,
