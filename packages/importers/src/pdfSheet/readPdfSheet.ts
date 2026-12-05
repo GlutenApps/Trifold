@@ -1,5 +1,5 @@
 import { ulid } from 'ulid';
-import { deriveSheet, blankSheet, scoreModifier } from '@trifold/rules';
+import { deriveSheet, blankSheet, normalizeProficiencyText, scoreModifier } from '@trifold/rules';
 import { fromSheet2024, isSheet2024 } from './sheet2024';
 import type {
   Ability,
@@ -400,7 +400,10 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
     if (mark === 'proficient' || mark === 'expertise') sheet.skills[s] = mark;
   }
 
-  sheet.otherProficiencies = text('proficiencieslang', 'proficiencies & languages').slice(0, 2000);
+  // Kept as Trifold writes it, one line per group, whatever layout the export used.
+  sheet.otherProficiencies = normalizeProficiencyText(
+    text('proficiencieslang', 'proficiencies & languages'),
+  ).slice(0, 2000);
 
   // Spellcasting.
   const castWord = text(

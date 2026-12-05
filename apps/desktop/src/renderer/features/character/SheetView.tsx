@@ -11,6 +11,7 @@ import {
   ABILITY_NAMES,
   armourWorn,
   normalizeKey,
+  normalizeProficiencyText,
   attackBonus,
   attunedCount,
   classLine,
@@ -529,7 +530,8 @@ function defenceLines(sheet: Sheet): { label: string; value: string }[] {
 
 /** "Armor: light, heavy. Languages: Common." as label and value pairs, one per sentence. */
 function proficiencyLines(text: string): { label: string | null; value: string }[] {
-  return text
+  // An exported sheet's "=== ARMOR ===" headings, imported before they were rewritten.
+  return normalizeProficiencyText(text)
     .split(/\.\s+|\.$|\n+/)
     .map((p) => p.trim())
     .filter(Boolean)
