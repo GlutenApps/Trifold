@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { errorMessage, type CompendiumRecord, type SheetRef } from '@trifold/schema';
+import { errorMessage, type CompendiumRecord, type Roll, type SheetRef } from '@trifold/schema';
 import { RecordBody } from '../compendium/RecordDetail';
 import { Icon } from '../shell/icons';
 
@@ -19,6 +19,7 @@ export function SheetRow({
   after,
   actions,
   below,
+  rolls,
   className,
 }: {
   name: string;
@@ -35,6 +36,8 @@ export function SheetRow({
   actions?: ReactNode;
   /** Shown under the row while it is being changed in place: an item's editor. */
   below?: ReactNode;
+  /** Which of a linked spell's rolls to offer when it is opened (`spellRollsFor`). */
+  rolls?(all: readonly Roll[]): Roll[];
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -71,7 +74,7 @@ export function SheetRow({
       {open && (
         <div className="sh-expand">
           {text?.trim() && <p className="sh-text">{text}</p>}
-          {sheetRef && <LinkedText sheetRef={sheetRef} />}
+          {sheetRef && <LinkedText sheetRef={sheetRef} {...(rolls ? { rolls } : {})} />}
         </div>
       )}
     </div>
@@ -114,7 +117,13 @@ export function missingText(
 }
 
 /** A linked record's text, read from the compendium when it is shown. */
-export function LinkedText({ sheetRef }: { sheetRef: SheetRef }) {
+export function LinkedText({
+  sheetRef,
+  rolls,
+}: {
+  sheetRef: SheetRef;
+  rolls?(all: readonly Roll[]): Roll[];
+}) {
   const campaign = useContext(SheetCampaign);
   const [record, setRecord] = useState<CompendiumRecord | null | 'reading'>('reading');
   const [error, setError] = useState<string | null>(null);
@@ -151,7 +160,12 @@ export function LinkedText({ sheetRef }: { sheetRef: SheetRef }) {
   }
   return (
     <div className="sheet-view-record" data-testid="linked-record">
-      <RecordBody record={record} onOpenSpell={() => undefined} classes={false} />
+      <RecordBody
+        record={record}
+        onOpenSpell={() => undefined}
+        classes={false}
+        {...(rolls ? { rolls } : {})}
+      />
     </div>
   );
 }

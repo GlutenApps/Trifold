@@ -264,10 +264,16 @@ describe('spells', () => {
   it('hides unprepared spells on request and says how many', async () => {
     const user = userEvent.setup();
     render(<AtTheTable />);
-    await user.click(screen.getByRole('button', { name: 'Show prepared spells only' }));
+    const show = within(screen.getByRole('group', { name: 'Show spells' }));
+    expect(show.getByRole('button', { name: 'Known' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(show.getByRole('button', { name: 'Prepared' }));
+    expect(show.getByRole('button', { name: 'Prepared' })).toHaveAttribute('aria-pressed', 'true');
+    expect(show.getByRole('button', { name: 'Known' })).toHaveAttribute('aria-pressed', 'false');
     const one = within(screen.getByTestId('spell-level-1'));
     expect(one.queryByText('Shield of Faith')).toBeNull();
     expect(one.getByText('1 more not prepared')).toBeInTheDocument();
+    // Every row left is prepared, so none needs marking.
+    expect(one.getByText('Bless').closest('.sh-row')).not.toHaveClass('marked-row');
   });
 });
 

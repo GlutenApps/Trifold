@@ -20,6 +20,7 @@ import {
   findClass,
   setSlotsUsed,
   slotChoices,
+  spellRollsFor,
   SKILL_ABILITY,
   SKILL_NAMES,
   slotsAt,
@@ -1070,17 +1071,30 @@ export function SheetView({
                     </span>
                   )}
                   {addButton('spell')}
+                  {/* Which spells show, said in words with the lit one pressed, and Prepared
+                      wearing the rows' own Prepare icon. */}
                   {unprepared && (
-                    <button
-                      type="button"
-                      className="chrome-btn xs"
-                      aria-pressed={prepOnly}
-                      aria-label="Show prepared spells only"
-                      title="Show prepared spells only"
-                      onClick={() => setPrepOnly((v) => !v)}
-                    >
-                      <Icon name="filter" />
-                    </button>
+                    <span className="seg" role="group" aria-label="Show spells">
+                      <button
+                        type="button"
+                        className="btn small"
+                        aria-pressed={!prepOnly}
+                        title="Every spell the character knows"
+                        onClick={() => setPrepOnly(false)}
+                      >
+                        Known
+                      </button>
+                      <button
+                        type="button"
+                        className="btn small"
+                        aria-pressed={prepOnly}
+                        title="Only the spells prepared today"
+                        onClick={() => setPrepOnly(true)}
+                      >
+                        <Icon name="checklist" />
+                        Prepared
+                      </button>
+                    </span>
                   )}
                 </>
               }
@@ -1156,7 +1170,9 @@ export function SheetView({
                             name={name}
                             sheetRef={s.ref}
                             muted={unready}
-                            marked={level > 0 && s.prepared}
+                            // With only prepared spells shown, every row would be marked.
+                            marked={level > 0 && s.prepared && !prepOnly}
+                            rolls={(all) => spellRollsFor(all, level, sheet)}
                             after={
                               <>
                                 {known && (known.time || known.range) && (

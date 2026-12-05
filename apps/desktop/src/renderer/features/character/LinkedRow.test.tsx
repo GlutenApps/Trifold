@@ -97,6 +97,56 @@ describe('linked rows on a sheet', () => {
     expect(screen.getByTestId('linked-record')).not.toHaveTextContent('Classes');
   });
 
+  it('offers an opened spell’s rolls only at the levels the character can cast', async () => {
+    const cure = {
+      ...fireBolt,
+      id: 'r2',
+      key: 'cure wounds',
+      name: 'Cure Wounds',
+      displayName: 'Cure Wounds',
+      data: {
+        ...(fireBolt as { data: object }).data,
+        level: 1,
+        rolls: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((level) => ({
+          dice: `${level * 2}d8`,
+          description: 'Healing',
+          level,
+        })),
+      },
+    } as unknown as CompendiumRecord;
+    vi.mocked(window.trifold.compendium.findByKey).mockImplementation(async (kind, key) =>
+      kind === 'spell' && key === 'cure wounds' ? [cure] : [],
+    );
+    const user = userEvent.setup();
+    render(
+      <SheetView
+        character={{
+          ...character,
+          sheet: {
+            ...character.sheet!,
+            slots: [4, 2],
+            spells: [
+              {
+                id: 's3',
+                name: 'Cure Wounds',
+                level: 1,
+                prepared: true,
+                ref: { kind: 'spell', key: 'cure wounds', name: 'Cure Wounds' },
+              },
+            ],
+          },
+        }}
+      />,
+    );
+    await user.click(screen.getByText('Cure Wounds'));
+    const record = await screen.findByTestId('linked-record');
+    expect(
+      within(record)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Healing (level 1): 2d8', 'Healing (level 2): 4d8']);
+  });
+
   it('says so when the record is not in the compendium now', async () => {
     const user = userEvent.setup();
     render(<SheetView character={character} />);

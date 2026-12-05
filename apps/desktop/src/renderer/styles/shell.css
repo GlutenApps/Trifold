@@ -4610,7 +4610,8 @@ button.sh-vital.rolls:hover .sh-v-label {
 }
 
 /* A prepared spell: the row is tinted, with a bar at its edge, so the prepared ones read at a
-   glance. Its Prepare button then needs no tint of its own. */
+   glance. Its Prepare button needs no tint of its own, here or with only prepared spells shown
+   (where no row is marked, since all would be). */
 .sh-row.marked-row {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
   box-shadow: inset 2px 0 0 var(--accent);
@@ -4621,8 +4622,8 @@ button.sh-vital.rolls:hover .sh-v-label {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
-.sh-row.marked-row .row-actions .chrome-btn[aria-pressed='true'],
-.sh-row.marked-row .row-actions .chrome-btn[aria-pressed='true']:hover:not(:disabled) {
+.sh-lvls .row-actions .chrome-btn[aria-pressed='true'],
+.sh-lvls .row-actions .chrome-btn[aria-pressed='true']:hover:not(:disabled) {
   background: none;
 }
 
