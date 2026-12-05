@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describesDocument,
   nameFromKey,
+  normalizeClass,
   normalizeOpen5e,
   normalizeRulesets,
   rulesetDocument,
@@ -235,6 +236,41 @@ describe('normalizeOpen5e', () => {
 });
 
 describe('SRD 5.1 classes (docs/BUILDER.md, the 2014 builder)', () => {
+  it('puts back the two improvement levels the source data lacks, with the class’s own text', () => {
+    const raw = (name: string, levels: number[]) => ({
+      key: `srd_${name.toLowerCase()}`,
+      name,
+      hit_dice: 'D8',
+      features: [
+        {
+          name: 'Ability Score Improvement',
+          desc: 'You can increase one ability score of your choice by 2.',
+          feature_type: 'CLASS_LEVEL_FEATURE',
+          gained_at: levels.map((level) => ({ level })),
+        },
+      ],
+    });
+    const improvements = (name: string, levels: number[], ctx: Open5eContext) => {
+      const record = normalizeClass(raw(name, levels), ctx);
+      if (record.kind !== 'class') throw new Error('kind');
+      return record.data.levels.filter((l) => l.scoreImprovement).map((l) => l.level);
+    };
+    expect(improvements('Cleric', [4, 8, 16, 19], ctx2014)).toEqual([4, 8, 12, 16, 19]);
+    expect(improvements('Warlock', [4, 8, 12, 19], ctx2014)).toEqual([4, 8, 12, 16, 19]);
+    // Data that has them is left as it is, and so are other classes and the other edition.
+    expect(improvements('Cleric', [4, 8, 12, 16, 19], ctx2014)).toEqual([4, 8, 12, 16, 19]);
+    expect(improvements('Wizard', [4, 8], ctx2014)).toEqual([4, 8]);
+    expect(improvements('Cleric', [4, 8, 16], ctx2024)).toEqual([4, 8, 16]);
+    const cleric = normalizeClass(raw('Cleric', [4, 8, 16, 19]), ctx2014);
+    if (cleric.kind !== 'class') throw new Error('kind');
+    expect(cleric.data.levels.find((l) => l.level === 12)?.features).toMatchObject([
+      {
+        name: 'Ability Score Improvement',
+        text: 'You can increase one ability score of your choice by 2.',
+      },
+    ]);
+  });
+
   it('reads the proficiencies feature, the equipment lines and the caster type from the slots', () => {
     const wizard = get('classes', 'srd_wizard', ctx2014);
     if (wizard.kind !== 'class') throw new Error('kind');

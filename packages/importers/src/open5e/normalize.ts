@@ -737,6 +737,15 @@ const SKILL_NAMES_2024 = [
   'Survival',
 ];
 
+/**
+ * Class levels where the SRD 5.1 gives an Ability Score Improvement and Open5e's data has none:
+ * every class has one at 4th, 8th, 12th, 16th and 19th level.
+ */
+const SRD_2014_MISSING_IMPROVEMENTS: Readonly<Record<string, readonly number[]>> = {
+  cleric: [12],
+  warlock: [16],
+};
+
 export function normalizeClass(raw: O5eClass, ctx: Open5eContext): CompendiumRecord {
   const byLevel = new Map<number, ClassLevel>();
   const level = (n: number): ClassLevel => {
@@ -759,6 +768,27 @@ export function normalizeClass(raw: O5eClass, ctx: Open5eContext): CompendiumRec
         text: text(f.desc),
         optional: false,
         ...(g.detail ? { special: g.detail } : {}),
+        rolls: [],
+        modifiers: [],
+      });
+    }
+  }
+  // Open5e's SRD 5.1 data leaves out two Ability Score Improvements the document gives, so
+  // those levels have no row at all. They are put back with the class's own feature text, and
+  // only while the data still lacks them.
+  const improvement = (raw.features ?? []).find(
+    (f) =>
+      f.feature_type === 'CLASS_LEVEL_FEATURE' && /^ability score improvement$/i.test(text(f.name)),
+  );
+  if (ctx.sourceId === 'srd-2014' && !raw.subclass_of && improvement) {
+    for (const n of SRD_2014_MISSING_IMPROVEMENTS[raw.name.trim().toLowerCase()] ?? []) {
+      const entry = level(n);
+      if (entry.scoreImprovement) continue;
+      entry.scoreImprovement = true;
+      entry.features.push({
+        name: text(improvement.name),
+        text: text(improvement.desc),
+        optional: false,
         rolls: [],
         modifiers: [],
       });
