@@ -1040,11 +1040,19 @@ body.resizing {
    container so the feature stylesheets' narrow-panel rules (split collapse, stacked track
    table, hidden list columns) apply here as they do in the console. */
 .lib-content {
+  --lib-pad-x: clamp(16px, 2.5vw, 40px);
   flex: 1;
   min-width: 0;
   overflow: auto;
-  padding: 20px clamp(16px, 2.5vw, 40px);
+  padding: 20px var(--lib-pad-x);
   container: panel / inline-size;
+}
+
+/* A character's sheet (ADR 0090) is drawn for a panel: its cards and tiles are recessed into
+   the panel colour. In Library › Characters the page takes that colour too, so the sheet looks
+   as it does on the Sheets tab. */
+.lib-content:has(.character-editor .sh) {
+  background: var(--bg-panel);
 }
 
 .lib-content .card,
@@ -4099,13 +4107,18 @@ button.sh-vital.rolls:hover .sh-v-label {
   top: calc(var(--tb-h, 0px) - 12px);
 }
 
-/* In Library › Characters the page has 20 px of padding above; the bars stick past it too. */
+/* In Library › Characters the page has 20 px of padding above; the bars stick past it too. The
+   turn bar reaches the page's sides, as on the Sheets tab, so nothing scrolls past beside it. */
 .lib-content .sh .turnbar {
   top: -20px;
+  margin-inline: calc(-1 * var(--lib-pad-x));
+  padding-inline: var(--lib-pad-x);
 }
 
 .lib-content .sh .sh-tabs {
   top: calc(var(--tb-h, 0px) - 20px);
+  margin-inline: calc(-1 * var(--lib-pad-x));
+  padding-inline: var(--lib-pad-x);
 }
 
 .sh-tabs .subtabbar {
@@ -4155,7 +4168,8 @@ button.sh-vital.rolls:hover .sh-v-label {
     display: block;
   }
 
-  .sheets-page .sh-tabs {
+  .sheets-page .sh-tabs,
+  .lib-content .sh .sh-tabs {
     margin-left: 0;
     padding-left: 0;
   }
