@@ -2,7 +2,7 @@ import { rename } from 'node:fs/promises';
 import yazl from 'yazl';
 import { z } from 'zod';
 import { CharacterContent, IsoDateTime, JoinedCampaignId } from '@trifold/schema';
-import { readAllEntries } from '../campaign/campaignPackage';
+import { readAllEntries, ZipTooLarge } from '../campaign/campaignPackage';
 import { writeZipTo } from '../zipWrite';
 import type { SharedContent } from './sharedContent';
 
@@ -74,12 +74,12 @@ export async function readPlayerPack(
 ): Promise<{ manifest: PlayerPackManifest; records: unknown[] }> {
   let entries: Map<string, Buffer>;
   try {
-    entries = await readAllEntries(path);
-  } catch {
+    // The limit is checked as the file is read, not after all of it is in memory.
+    entries = await readAllEntries(path, PACK_MAX_BYTES);
+  } catch (err) {
+    if (err instanceof ZipTooLarge) throw new Error('That player pack is too large.');
     throw new Error('That file is not a player pack.');
   }
-  const total = [...entries.values()].reduce((n, b) => n + b.length, 0);
-  if (total > PACK_MAX_BYTES) throw new Error('That player pack is too large.');
   const rawManifest = entries.get('manifest.json');
   let parsed: unknown = null;
   try {

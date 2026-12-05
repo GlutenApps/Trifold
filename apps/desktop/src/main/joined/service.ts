@@ -140,14 +140,42 @@ const VIEW_FILE = 'last-view.json';
 /** Failed attempts at one address before the next one is tried. */
 const TRIES_PER_ADDRESS = 2;
 
+/**
+ * A response's body, or null once it passes `max` bytes: read piece by piece, so a table that
+ * declares no length (or a false one) cannot make this app hold more than the limit.
+ */
+export async function readLimited(res: Response, max: number): Promise<Uint8Array | null> {
+  const reader = res.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  return out;
+}
+
 async function fetchPicture(url: string): Promise<{ body: Uint8Array; type: string } | null> {
   const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) });
   const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
   if (!res.ok || !type.startsWith('image/')) return null;
   const declared = Number(res.headers.get('content-length') ?? 0);
   if (declared > PICTURE_MAX_BYTES) return null;
-  const body = new Uint8Array(await res.arrayBuffer());
-  return body.length > PICTURE_MAX_BYTES ? null : { body, type };
+  const body = await readLimited(res, PICTURE_MAX_BYTES);
+  return body ? { body, type } : null;
 }
 
 /** Shared content larger than this is not fetched. */
@@ -167,8 +195,8 @@ async function fetchShared(
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok || Number(res.headers.get('content-length') ?? 0) > SHARED_MAX_BYTES) return null;
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.length > SHARED_MAX_BYTES) return null;
+  const bytes = await readLimited(res, SHARED_MAX_BYTES);
+  if (!bytes) return null;
   const body = JSON.parse(new TextDecoder().decode(bytes)) as {
     hash?: unknown;
     records?: unknown;
