@@ -19,6 +19,9 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Campaign saves that fail say so where you are.** A failed encounter save, Start combat or quick note showed its reason only in the Campaign panel, and opening that panel wiped it. The reason now shows in Encounters, the tracker and Quick notes too, and stays until you dismiss it.
+- **Editing a PC or NPC no longer takes back what changed meanwhile.** Saving the form writes only the fields you changed, so HP, conditions and approvals a fight or a player's phone wrote while the form was open stay.
+- **Encounter builder:** How many holds to a whole number from 1 to 50 (a larger or fractional number stopped the encounter saving, without a word), an emptied name box no longer stops the autosave, and a row added while another add was still loading is kept.
 - **Character saves.** A character's last change is written before the app closes or a backup is taken. A save that fails says so on the sheet you have open, not only on the characters list, and is tried again when you leave the sheet. If a new character cannot be saved when the builder or Import from PDF finishes, the builder stays open with the reason instead of leaving an empty character behind.
 - **Importing a campaign file from someone else is safer.** An entry in the file could be written outside the campaign's own folder, over other files in the Library. Trifold now skips any entry whose id isn't a plain name. Files Trifold exported itself are unaffected.
 - **The player table no longer hangs on a malformed address.** A phone or browser that asks the table for an address it can't read gets an error back.
