@@ -19,6 +19,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Character saves.** A character's last change is written before the app closes or a backup is taken. A save that fails says so on the sheet you have open, not only on the characters list, and is tried again when you leave the sheet. If a new character cannot be saved when the builder or Import from PDF finishes, the builder stays open with the reason instead of leaving an empty character behind.
 - **Importing a campaign file from someone else is safer.** An entry in the file could be written outside the campaign's own folder, over other files in the Library. Trifold now skips any entry whose id isn't a plain name. Files Trifold exported itself are unaffected.
 - **The player table no longer hangs on a malformed address.** A phone or browser that asks the table for an address it can't read gets an error back.
 - **Player packs and table downloads stop at their size limit** as they are read, instead of after the whole file is in memory.
