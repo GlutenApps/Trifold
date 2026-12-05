@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
@@ -60,7 +60,7 @@ const character: Character = {
         prepared: false,
         ref: { kind: 'spell', key: 'fire bolt', name: 'Fire Bolt' },
       },
-      { id: 's2', name: 'Quick Clothier', level: 1, prepared: true },
+      { id: 's2', name: 'Tidy Charm', level: 1, prepared: true },
     ],
     equipment: [
       {
@@ -93,6 +93,63 @@ describe('linked rows on a sheet', () => {
     await user.click(screen.getByText('Fire Bolt'));
     expect(await screen.findByTestId('linked-record')).toHaveTextContent('You hurl a mote of fire');
     expect(window.trifold.compendium.findByKey).toHaveBeenCalledWith('spell', 'fire bolt');
+    // A cantrip has no slot to choose: no Cast at, its row's Cast is all of it.
+    expect(screen.queryByRole('group', { name: 'Cast Fire Bolt at' })).toBeNull();
+    // A spell's class list is the compendium's, not the sheet's: the spell is already this one's.
+    expect(screen.getByTestId('linked-record')).not.toHaveTextContent('Classes');
+  });
+
+  it('casts an opened spell only at the levels the character can cast', async () => {
+    const cure = {
+      ...fireBolt,
+      id: 'r2',
+      key: 'cure wounds',
+      name: 'Cure Wounds',
+      displayName: 'Cure Wounds',
+      data: {
+        ...(fireBolt as { data: object }).data,
+        level: 1,
+        rolls: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((level) => ({
+          dice: `${level * 2}d8`,
+          description: 'Healing',
+          level,
+        })),
+      },
+    } as unknown as CompendiumRecord;
+    vi.mocked(window.trifold.compendium.findByKey).mockImplementation(async (kind, key) =>
+      kind === 'spell' && key === 'cure wounds' ? [cure] : [],
+    );
+    const user = userEvent.setup();
+    render(
+      <SheetView
+        character={{
+          ...character,
+          sheet: {
+            ...character.sheet!,
+            slots: [4, 2],
+            spells: [
+              {
+                id: 's3',
+                name: 'Cure Wounds',
+                level: 1,
+                prepared: true,
+                ref: { kind: 'spell', key: 'cure wounds', name: 'Cure Wounds' },
+              },
+            ],
+          },
+        }}
+      />,
+    );
+    await user.click(screen.getByText('Cure Wounds'));
+    await screen.findByTestId('linked-record');
+    // Cast at has a line per slot level the sheet has, with that level's dice; the record's own
+    // roll buttons, a level each up to 9, give way to it.
+    const at = within(screen.getByRole('group', { name: 'Cast Cure Wounds at' }));
+    await waitFor(() => expect(at.getByText('4d8')).toBeInTheDocument());
+    expect(at.getByText('Level 1')).toBeInTheDocument();
+    expect(at.getByText('2d8')).toBeInTheDocument();
+    expect(at.queryByText('Level 3')).toBeNull();
+    expect(within(screen.getByTestId('linked-record')).queryByRole('button')).toBeNull();
   });
 
   it('says so when the record is not in the compendium now', async () => {
@@ -169,7 +226,7 @@ describe('linked rows on a sheet', () => {
 
   it('leaves a row without a link as plain text', () => {
     render(<SheetView character={character} />);
-    expect(screen.getByText('Quick Clothier').closest('details')).toBeNull();
+    expect(screen.getByText('Tidy Charm').closest('details')).toBeNull();
   });
 });
 
@@ -178,7 +235,7 @@ describe('linked rows on the sheet being edited', () => {
     useCharacterStore.setState({ characters: [character], openId: 'K1' });
     const user = userEvent.setup();
     render(<SheetEditor character={character} onDone={() => {}} />);
-    expect(screen.getByText('Quick Clothier').closest('button')).toBeNull();
+    expect(screen.getByText('Tidy Charm').closest('button')).toBeNull();
     const cantrips = within(screen.getByTestId('edit-level-0'));
     await user.click(cantrips.getByRole('button', { name: 'Fire Bolt' }));
     expect(await screen.findByTestId('linked-record')).toHaveTextContent('You hurl a mote of fire');

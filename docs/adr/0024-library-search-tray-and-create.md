@@ -39,4 +39,4 @@ Create campaign), where "campaign XML" meant nothing to a DM who had never used 
 - Search in the Library costs one read of every campaign the first time a query is typed; it is
   dropped when the field is cleared or the DM changes space, so results never go stale for long.
 - Smoke specs that create a campaign click Create campaign first, then Create.
-- Not done: `DESIGN.md` §10 item 30.
+- Not done: `DESIGN.md` §10 item 31.

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { errorMessage, type CompendiumRecord, type SheetRef } from '@trifold/schema';
+import { errorMessage, type CompendiumRecord, type Roll, type SheetRef } from '@trifold/schema';
 import { RecordBody } from '../compendium/RecordDetail';
 import { Icon } from '../shell/icons';
 
@@ -15,9 +15,12 @@ export function SheetRow({
   sheetRef,
   text,
   muted,
+  marked,
   after,
   actions,
   below,
+  opened,
+  rolls,
   className,
 }: {
   name: string;
@@ -26,20 +29,28 @@ export function SheetRow({
   text?: string | undefined;
   /** An unprepared spell: the name is dimmed. */
   muted?: boolean;
+  /** A prepared spell: the whole row is tinted, with a bar at its edge. */
+  marked?: boolean;
   /** What follows the name: a source, a badge, a quantity, a row of pips. */
   after?: ReactNode;
   /** Quiet per-row actions (ADR 0020), always on screen, full when the row is hovered. */
   actions?: ReactNode;
   /** Shown under the row while it is being changed in place: an item's editor. */
   below?: ReactNode;
+  /** Shown first when the row is opened, above its text: a spell's Cast at. */
+  opened?: ReactNode;
+  /** Which of a linked spell's rolls to offer when it is opened (`spellRollsFor`). */
+  rolls?(all: readonly Roll[]): Roll[];
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const opens = !!sheetRef || !!text?.trim();
+  const opens = !!sheetRef || !!text?.trim() || !!opened;
   const live = opens || !!actions;
   return (
     <div className={`sh-item${className ? ` ${className}` : ''}`}>
-      <div className={`sh-row${live ? ' acts' : ''}${muted ? ' muted-row' : ''}`}>
+      <div
+        className={`sh-row${live ? ' acts' : ''}${muted ? ' muted-row' : ''}${marked ? ' marked-row' : ''}`}
+      >
         {opens ? (
           <button
             type="button"
@@ -65,8 +76,9 @@ export function SheetRow({
       {below}
       {open && (
         <div className="sh-expand">
+          {opened}
           {text?.trim() && <p className="sh-text">{text}</p>}
-          {sheetRef && <LinkedText sheetRef={sheetRef} />}
+          {sheetRef && <LinkedText sheetRef={sheetRef} {...(rolls ? { rolls } : {})} />}
         </div>
       )}
     </div>
@@ -109,7 +121,13 @@ export function missingText(
 }
 
 /** A linked record's text, read from the compendium when it is shown. */
-export function LinkedText({ sheetRef }: { sheetRef: SheetRef }) {
+export function LinkedText({
+  sheetRef,
+  rolls,
+}: {
+  sheetRef: SheetRef;
+  rolls?(all: readonly Roll[]): Roll[];
+}) {
   const campaign = useContext(SheetCampaign);
   const [record, setRecord] = useState<CompendiumRecord | null | 'reading'>('reading');
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +164,12 @@ export function LinkedText({ sheetRef }: { sheetRef: SheetRef }) {
   }
   return (
     <div className="sheet-view-record" data-testid="linked-record">
-      <RecordBody record={record} onOpenSpell={() => undefined} />
+      <RecordBody
+        record={record}
+        onOpenSpell={() => undefined}
+        classes={false}
+        {...(rolls ? { rolls } : {})}
+      />
     </div>
   );
 }

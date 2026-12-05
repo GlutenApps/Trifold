@@ -262,3 +262,28 @@ export function formatTerms(terms: Term[]): string {
     })
     .join('');
 }
+
+/**
+ * A spell roll with the caster's modifier in it (DATA-FORMATS.md §2, `<roll>`): imported books
+ * write the spellcasting ability modifier as `SPELL` (`2d8+SPELL`), and one file as `%0`. With a
+ * caster's `modifier` the placeholder becomes the number (`2d8+3`, `2d8-1`, and `2d8` for +0);
+ * with none (the Compendium, where nobody casts) it is left out and `leftOut` says so, for the
+ * label to say it in words. A roll without a placeholder comes back as it was.
+ */
+export function spellRollDice(
+  dice: string,
+  modifier: number | null,
+): { dice: string; leftOut: boolean } {
+  let leftOut = false;
+  const out = dice
+    .replace(/([+-])?\s*(?:SPELL\b|%0)/gi, (_m, sign: string | undefined) => {
+      if (modifier === null) {
+        leftOut = true;
+        return '';
+      }
+      const value = sign === '-' ? -modifier : modifier;
+      return value === 0 ? '' : `${value > 0 ? '+' : '-'}${Math.abs(value)}`;
+    })
+    .replace(/^\+/, '');
+  return { dice: out || '0', leftOut };
+}

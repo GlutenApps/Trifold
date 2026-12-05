@@ -1,6 +1,6 @@
 import type { CharacterEdition, Sheet } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
-import { scoreModifier } from './derive';
+import { characterLevel, scoreModifier } from './derive';
 
 /**
  * Resources on a Trifold sheet (ADR 0074): spell slots spent, limited-use features, hit dice and
@@ -136,6 +136,29 @@ export function slotChoices(
     if (max > 0) out.push({ level: l, max, left });
   }
   return out;
+}
+
+/**
+ * The rolls an opened spell offers on a character's sheet: only the ones this character can
+ * use. A compendium spell lists a roll for every level (Cure Wounds 2d8 at level 1 to 18d8 at
+ * level 9); `level` means the slot for a spell of level 1 or more, and the character's level for
+ * a cantrip (DATA-FORMATS.md §2, `<roll level>`). A spell keeps the rolls from its own level to
+ * the highest slot the sheet has; a cantrip keeps the one for the character's level, the
+ * highest at or under it. A roll with no level, or a cantrip's level 0, is always kept.
+ */
+export function spellRollsFor<R extends { level?: number | undefined }>(
+  rolls: readonly R[],
+  spellLevel: number,
+  sheet: Pick<Sheet, 'slots' | 'classes'>,
+): R[] {
+  if (spellLevel === 0) {
+    const level = characterLevel(sheet);
+    const tier = Math.max(0, ...rolls.map((r) => r.level ?? 0).filter((l) => l > 0 && l <= level));
+    return rolls.filter((r) => !r.level || r.level === tier);
+  }
+  const highest = sheet.slots.reduce((top, n, i) => (n > 0 ? i + 1 : top), 0);
+  const top = Math.max(spellLevel, highest);
+  return rolls.filter((r) => r.level === undefined || (r.level >= spellLevel && r.level <= top));
 }
 
 /**

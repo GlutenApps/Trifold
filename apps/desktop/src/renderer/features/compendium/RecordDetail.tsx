@@ -1,6 +1,7 @@
 import { FormToggle } from '../character/Forms';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { CompendiumRecord, Roll } from '@trifold/schema';
+import { spellRollDice } from '@trifold/rules';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { RollReveal, useRollReveal } from '../dice/RollReveal';
@@ -191,15 +192,19 @@ function RollPills({ actor, rolls }: { actor: string; rolls: Roll[] }) {
     <p className="roll-pills">
       {rolls.map((r, i) => {
         const label = `${r.description ?? 'Roll'}${r.level ? ` (level ${r.level})` : ''}`;
+        // A book's SPELL (or %0) is the caster's modifier; with no caster here it is said in
+        // words and the dice roll alone (ADR 0089).
+        const { dice, leftOut } = spellRollDice(r.dice, null);
+        const shown = leftOut ? `${dice} + spellcasting modifier` : dice;
         return (
           <button
             key={i}
             type="button"
             className="badge roll clickable"
-            title={`Roll ${r.dice}`}
-            onClick={() => void logDiceRoll(actor, label, r.dice)}
+            title={`Roll ${dice}${leftOut ? ', without a caster’s modifier' : ''}`}
+            onClick={() => void logDiceRoll(actor, label, dice)}
           >
-            {label}: {r.dice}
+            {label}: {shown}
           </button>
         );
       })}
@@ -244,9 +249,18 @@ function Rows({ rows }: { rows: Array<[string, string | undefined | null]> }) {
 export function RecordBody({
   record,
   onOpenSpell,
+  classes = true,
+  rolls,
 }: {
   record: CompendiumRecord;
   onOpenSpell(key: string): void;
+  /**
+   * A spell's class list. A sheet leaves it out: the spell is already the character's, and a full
+   * compendium's list (every class and subclass in every book) runs to a paragraph.
+   */
+  classes?: boolean;
+  /** Which of a spell's rolls to offer: a sheet offers only the levels its character can cast. */
+  rolls?(all: readonly Roll[]): Roll[];
 }) {
   const actions = useMemo(
     () => (record.kind === 'monster' ? compendiumActions(record) : undefined),
@@ -271,10 +285,10 @@ export function RecordBody({
               ['Range', d.range],
               ['Components', d.components],
               ['Duration', d.duration],
-              ['Classes', d.classes.join(', ')],
+              ['Classes', classes ? d.classes.join(', ') : undefined],
             ]}
           />
-          <RollPills actor={record.displayName} rolls={d.rolls} />
+          <RollPills actor={record.displayName} rolls={rolls ? rolls(d.rolls) : d.rolls} />
           <Text text={d.text} />
         </article>
       );

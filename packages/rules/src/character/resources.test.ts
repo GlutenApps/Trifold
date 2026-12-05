@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Sheet } from '@trifold/schema';
 import { blankSheet } from './derive';
 import {
+  spellRollsFor,
   hitDice,
   castSpell,
   endConcentration,
@@ -206,5 +207,43 @@ describe('casting (docs/CHARACTER-SHEET.md, items 13 and 14)', () => {
     expect(endConcentration(on).concentrating).toBeUndefined();
     expect(shortRest(on).sheet.concentrating?.name).toBe('Bless');
     expect(longRest(on, '2024').sheet.concentrating).toBeUndefined();
+  });
+});
+
+describe('spellRollsFor', () => {
+  const upcast = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((level) => ({ dice: `${level * 2}d8`, level }));
+  const wizard = (level: number, slots: number[]): Sheet => ({
+    ...blankSheet(),
+    classes: [{ name: 'Wizard', subclass: '', level }],
+    slots,
+  });
+
+  it('keeps a spell’s rolls from its own level to the highest slot the sheet has', () => {
+    const dice = (s: Sheet) => spellRollsFor(upcast, 1, s).map((r) => r.dice);
+    expect(dice(wizard(5, [4, 3, 2]))).toEqual(['2d8', '4d8', '6d8']);
+    // A level with no slots between counts by the highest one.
+    expect(dice(wizard(5, [4, 0, 2]))).toEqual(['2d8', '4d8', '6d8']);
+    // No slots at all: the spell's own level only.
+    expect(dice(wizard(1, []))).toEqual(['2d8']);
+    expect(spellRollsFor(upcast, 2, wizard(5, [4, 3, 2])).map((r) => r.dice)).toEqual([
+      '4d8',
+      '6d8',
+    ]);
+  });
+
+  it('keeps a cantrip’s roll for the character’s level', () => {
+    const tiers = [1, 5, 11, 17].map((level, i) => ({ dice: `${i + 1}d10`, level }));
+    const dice = (level: number) => spellRollsFor(tiers, 0, wizard(level, [])).map((r) => r.dice);
+    expect(dice(1)).toEqual(['1d10']);
+    expect(dice(4)).toEqual(['1d10']);
+    expect(dice(5)).toEqual(['2d10']);
+    expect(dice(17)).toEqual(['4d10']);
+  });
+
+  it('keeps a roll that does not scale', () => {
+    const flat: { dice: string; level?: number }[] = [{ dice: '1d10', level: 0 }];
+    const plain: { dice: string; level?: number }[] = [{ dice: '1d6' }];
+    expect(spellRollsFor(flat, 0, wizard(3, []))).toHaveLength(1);
+    expect(spellRollsFor(plain, 3, wizard(3, [4, 2]))).toHaveLength(1);
   });
 });
