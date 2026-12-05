@@ -534,8 +534,11 @@ export class JoinedService {
     if (current.link !== 'open' || !pcId || !characterId || !this.opts.characterOffer) return;
     const offer = await this.opts.characterOffer(characterId).catch(() => null);
     if (!offer || this.current !== current || current.offerPc !== pcId) return;
+    // The answer is kept by the numbers alone (ADR 0090): a status the GM answered is followed
+    // from the table after, and is no longer offered, so the same numbers then match it.
     const key = JSON.stringify({ pcId, offer });
-    if (key === current.sheetAnswered || key === current.offered) return;
+    if (key === current.offered) return;
+    if (!offer.status && key === current.sheetAnswered) return;
     current.offered = key;
     current.client?.send({ type: 'sheetOffer', creatureId: pcId, offer });
     this.opts.logger.info(`joined: offered sheet numbers for pc ${pcId}`);
@@ -827,7 +830,7 @@ export class JoinedService {
         }
         if (message.type === 'sheetAnswer' && current.offered) {
           // Accepted or dismissed, the same numbers are not offered again.
-          const answered = current.offered;
+          const answered = numbersKey(current.offered);
           current.sheetAnswered = answered;
           current.offered = null;
           this.save('the sheet answer', (store) =>
@@ -1026,5 +1029,17 @@ export class JoinedService {
     this.searching = false;
     this.syncDiscovery();
     this.joinedIds.clear();
+  }
+}
+
+/** An offer's key without its status (ADR 0090): what `sheetAnswered` keeps. */
+export function numbersKey(key: string): string {
+  try {
+    const parsed = JSON.parse(key) as { pcId: string; offer: SheetOffer };
+    if (!parsed.offer?.status) return key;
+    const { status: _status, ...offer } = parsed.offer;
+    return JSON.stringify({ pcId: parsed.pcId, offer });
+  } catch {
+    return key;
   }
 }

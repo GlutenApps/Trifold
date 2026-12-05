@@ -33,6 +33,7 @@ import {
   type TableSummonEvent,
   type TableToken,
   decideClaim,
+  CONDITION_NAMES,
   intentProblem,
   pinLocked,
   UNDO_MS,
@@ -162,6 +163,25 @@ const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnion('type
       name: z.string().trim().min(1).max(80),
       numbers: TableNumbers,
       sheetUrl: SheetUrl.optional(),
+      // HP and conditions changed away from a table (ADR 0090), held to what an intent may set.
+      status: z
+        .object({
+          currentHp: z.number().int().min(0).max(999),
+          tempHp: z.number().int().min(0).max(999),
+          conditions: z
+            .array(
+              z
+                .object({
+                  name: z
+                    .string()
+                    .refine((n) => (CONDITION_NAMES as readonly string[]).includes(n)),
+                  level: z.number().int().min(1).max(6).optional(),
+                })
+                .refine((c) => c.level === undefined || c.name === 'Exhaustion'),
+            )
+            .max(20),
+        })
+        .optional(),
     }),
   }),
   // A sheet to read on the PC card (ADR 0078): allowed past MESSAGE_BYTES, like a homebrew offer.

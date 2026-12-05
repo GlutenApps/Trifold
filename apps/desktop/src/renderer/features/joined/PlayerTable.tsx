@@ -7,6 +7,7 @@ import { useSourcesStore } from '../../stores/sourcesStore';
 import { logTableRoll, useTableRollStore } from '../../stores/tableRollStore';
 import { useConnection, type Connection } from '../../../playerUi/connection';
 import { createBridgeClient, withTableUrls } from './bridgeClient';
+import { useFollowTable } from './followTable';
 
 /**
  * The open joined campaign's table, for every panel of the player console
@@ -61,6 +62,8 @@ export function PlayerTableProvider({
   // Otherwise there is nobody to ask, and every roll is private.
   const canRollAtTable = conn.link === 'open' && (conn.view?.mine.length ?? 0) > 0;
   const { send } = conn;
+  // The linked character's HP and conditions follow the table (ADR 0090).
+  useFollowTable(conn);
   useEffect(() => {
     if (!canRollAtTable) return;
     useTableRollStore.getState().setSend((expression, extra) =>

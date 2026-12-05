@@ -51,6 +51,17 @@ describe('rollFromSheet', () => {
     expect(useRollLogStore.getState().entries).toEqual([]);
   });
 
+  it('rolls the Library sheet here even with Table chosen and a table connected (ADR 0090)', () => {
+    const send = vi.fn();
+    useTableRollStore.setState({ mode: 'table', send });
+    const onRolled = vi.fn();
+    rollFromSheet('Death save', '1d20', { actor: 'Bren', mode: 'normal', private: true, onRolled });
+    expect(send).not.toHaveBeenCalled();
+    const [entry] = useRollLogStore.getState().entries;
+    expect(entry).toMatchObject({ label: 'Death save: 1d20', actor: 'Bren' });
+    expect(onRolled.mock.lastCall![0].total).toBe(entry!.total);
+  });
+
   it('rolls here with Private chosen, at the table or not', () => {
     const send = vi.fn();
     useTableRollStore.setState({ mode: 'private', send });

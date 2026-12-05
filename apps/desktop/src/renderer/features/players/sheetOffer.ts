@@ -1,6 +1,13 @@
 import type { SheetOffer, TableSheetEvent, TableSheetShareEvent } from '@trifold/api';
-import { autoApprove, characterContentOf, checkSheet, type Finding } from '@trifold/rules';
-import type { Ability, Character, PCCard } from '@trifold/schema';
+import { ulid } from 'ulid';
+import {
+  autoApprove,
+  characterContentOf,
+  checkSheet,
+  type Finding,
+  type SheetOfferStatus,
+} from '@trifold/rules';
+import type { Ability, Character, ConditionInstance, PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { blankPc } from '../campaign/CharacterEditors';
@@ -15,18 +22,23 @@ import { classDefinitions } from '../character/classDefinitions';
 const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const signed = (n: number | undefined) => (n === undefined ? '—' : n >= 0 ? `+${n}` : String(n));
 
-/** The PC card with an offer's numbers in it; play state (HP, conditions) is left alone. */
+/**
+ * The PC card with an offer's numbers in it. Play state (HP, conditions) is left alone, unless the
+ * offer carries a status changed away from the table (ADR 0090): then current HP (held under the
+ * new max), temporary HP and conditions are the offer's.
+ */
 export function withSheetOffer(pc: PCCard, offer: SheetOffer): PCCard {
   const n = offer.numbers;
   const { spellSaveDc: _dc, sheetUrl: _url, ...rest } = pc;
+  const card = offer.status ? withStatus(rest, offer.status, n.maxHp) : rest;
   return {
-    ...rest,
+    ...card,
     name: offer.name,
     classText: n.classText,
     level: n.level,
     maxHp: n.maxHp,
     // A lower maximum takes current HP down with it; a higher one leaves the wound as it is.
-    ...(pc.currentHp !== undefined ? { currentHp: Math.min(pc.currentHp, n.maxHp) } : {}),
+    ...(card.currentHp !== undefined ? { currentHp: Math.min(card.currentHp, n.maxHp) } : {}),
     ac: n.ac,
     initiativeBonus: n.initiativeBonus,
     speed: n.speed,
@@ -40,6 +52,37 @@ export function withSheetOffer(pc: PCCard, offer: SheetOffer): PCCard {
         : {}),
   };
 }
+
+/** A card's HP and conditions from a status offered (ADR 0090); full HP keeps none. */
+function withStatus<T extends Omit<PCCard, 'spellSaveDc' | 'sheetUrl'>>(
+  pc: T,
+  status: SheetOfferStatus,
+  maxHp: number,
+): T {
+  const { currentHp: _hp, tempHp: _temp, conditions: _held, ...rest } = pc;
+  const current = Math.min(status.currentHp, maxHp);
+  const kept = new Map((pc.conditions ?? []).map((c) => [conditionText(c), c]));
+  const conditions: ConditionInstance[] = status.conditions.map(
+    (c) =>
+      // A condition the card already has keeps its own id and what it says of it.
+      kept.get(conditionText(c)) ?? {
+        id: ulid(),
+        name: c.name,
+        ...(c.level ? { level: c.level } : {}),
+        appliedRound: 0,
+      },
+  );
+  return {
+    ...rest,
+    ...(current < maxHp ? { currentHp: current } : {}),
+    ...(status.tempHp > 0 ? { tempHp: status.tempHp } : {}),
+    ...(conditions.length ? { conditions } : {}),
+  } as T;
+}
+
+/** "Poisoned", "Exhaustion 2". */
+const conditionText = (c: { name: string; level?: number | undefined }) =>
+  c.level ? `${c.name} ${c.level}` : c.name;
 
 /** "Level 4 → 5", "Max HP 31 → 38": what accepting the offer would change on the card. */
 export function sheetChanges(pc: PCCard, offer: SheetOffer): string[] {
@@ -62,6 +105,20 @@ export function sheetChanges(pc: PCCard, offer: SheetOffer): string[] {
     diff(`${a.toUpperCase()} save`, signed(pc.saves[a]), signed(n.saves[a]));
   diff('Spell save DC', pc.spellSaveDc ?? '—', n.spellSaveDc ?? '—');
   if (offer.sheetUrl && offer.sheetUrl !== pc.sheetUrl) out.push('A new character sheet link');
+  // Played away from the table (ADR 0090): HP and conditions as the player's sheet has them.
+  const st = offer.status;
+  if (st) {
+    const hpOf = (current: number, temp: number) =>
+      `${current}/${n.maxHp}${temp ? ` +${temp}` : ''}`;
+    diff(
+      'HP',
+      hpOf(Math.min(pc.currentHp ?? pc.maxHp, n.maxHp), pc.tempHp ?? 0),
+      hpOf(Math.min(st.currentHp, n.maxHp), st.tempHp),
+    );
+    const had = (pc.conditions ?? []).map(conditionText).sort().join(', ');
+    const has = st.conditions.map(conditionText).sort().join(', ');
+    if (had !== has) out.push(`Conditions ${had || 'none'} → ${has || 'none'}`);
+  }
   return out;
 }
 
@@ -87,9 +144,28 @@ export async function applyTableSheet(event: TableSheetEvent): Promise<void> {
     (c) => c.ref.kind === 'pc' && c.ref.pcId === event.pcId,
   );
   if (!fighter) return;
+  const status = event.offer.status;
   combat.fromDevice(event.deviceLabel, () => {
     if (fighter.hp.max !== next.maxHp) combat.setMaxHp(fighter.id, next.maxHp);
     if (fighter.ac !== next.ac) combat.setAc(fighter.id, next.ac);
+    if (!status) return;
+    // HP played away from the table (ADR 0090): temporary HP out of the way, then the
+    // difference as healing or damage, then the temporary HP offered.
+    const current = Math.min(status.currentHp, next.maxHp);
+    const now = Math.min(fighter.hp.current, next.maxHp);
+    if (current !== now) {
+      if (fighter.hp.temp) combat.setTempHp(fighter.id, 0);
+      if (current > now) combat.heal(fighter.id, current - now);
+      else combat.damage(fighter.id, now - current);
+    }
+    if (status.tempHp !== (current !== now ? 0 : fighter.hp.temp))
+      combat.setTempHp(fighter.id, status.tempHp);
+    const wanted = new Set(status.conditions.map(conditionText));
+    const have = new Set(fighter.conditions.map(conditionText));
+    for (const c of fighter.conditions)
+      if (!wanted.has(conditionText(c))) combat.removeCondition(fighter.id, c.id);
+    for (const c of status.conditions)
+      if (!have.has(conditionText(c))) combat.addCondition(fighter.id, c.name, undefined, c.level);
   });
 }
 

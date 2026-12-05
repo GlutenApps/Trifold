@@ -24,4 +24,4 @@ A player at the table rolled from the Dice pop-up by typing or building an expre
 
 - One click rolls and, for initiative, enters the result: no typing at the table.
 - Roll logs at the table say what each sheet roll was for.
-- The Library's sheet editor does not roll; it has no table or roll log to send to.
+- The Library's sheet editor does not roll; it has no table or roll log to send to. (Replaced by ADR 0090: the Library sheet rolls, always privately.)
