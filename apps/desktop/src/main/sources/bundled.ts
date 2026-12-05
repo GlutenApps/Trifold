@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { AttributionEntry } from '@trifold/api';
-import type { SrdManifest, SrdManifestDocument } from '@trifold/importers';
+import { SRD_ATTRIBUTION, type SrdManifest, type SrdManifestDocument } from '@trifold/importers';
 import { CompendiumRecord, type RecordKind, type Source } from '@trifold/schema';
 import type { Logger } from '../log';
 
@@ -114,7 +114,8 @@ export class BundledSources {
     return this.documents.map((doc) => ({
       sourceId: doc.key,
       name: doc.name,
-      statement: doc.attribution,
+      // The SRDs' own statements, word for word, whatever an older manifest holds.
+      statement: SRD_ATTRIBUTION[doc.key] ?? doc.attribution,
       licenses: doc.licenses.map((l) => ({
         key: l.key,
         name: manifest.licenses[l.key]?.name ?? l.name,

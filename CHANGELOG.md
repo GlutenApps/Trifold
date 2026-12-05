@@ -18,6 +18,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **SRD attribution.** Settings › About now shows each System Reference Document's attribution statement word for word as the document gives it. The statements had been put together from the snapshot's metadata, which named the 2024 document 5.2 and the 2014 one as under two licences at once.
 - **Phones get the map while the console is covered or minimized.** The console kept phones up to date only while it was being drawn on screen; it now keeps sending when another window is in front. A map image that fails to draw is tried again instead of waiting for the next change, and the failure goes to the log. The console also reads the map picture in a way the browser's image cache can't block, which sometimes kept phones from ever getting the map.
 
 ## [0.5.0-beta.4] - 2026-11-24

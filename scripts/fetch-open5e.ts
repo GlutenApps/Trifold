@@ -15,6 +15,7 @@ import {
   rulesetDocument,
   O5E_KINDS,
   O5E_SHARED_KINDS,
+  SRD_ATTRIBUTION,
   type O5eBase,
   type O5eCondition,
   type O5eKind,
@@ -103,9 +104,16 @@ interface ApiLicense {
   desc?: string;
 }
 
+/**
+ * The SRDs give their own attribution statement, which is used word for word. A document that
+ * is not one of them gets a sentence from its metadata; one offered under several licences is
+ * under any one of them, not all.
+ */
 function attributionFor(doc: ApiDocument): string {
+  const exact = SRD_ATTRIBUTION[doc.key];
+  if (exact) return exact;
   const publisher = doc.publisher?.name ?? 'the publisher';
-  const licenses = (doc.licenses ?? []).map((l) => l.name).join(' and ');
+  const licenses = (doc.licenses ?? []).map((l) => l.name).join(' or ');
   const link = doc.permalink ? `, available at ${doc.permalink}` : '';
   return `This work includes material taken from the ${doc.name} by ${publisher}${link}. It is licensed under the ${licenses}.`;
 }
