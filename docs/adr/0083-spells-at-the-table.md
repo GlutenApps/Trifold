@@ -21,4 +21,4 @@ Cast spent a slot of the spell's own level and nothing else. A player could not 
 ## Consequences
 
 - An unlinked spell is never treated as needing concentration; linking it (adding it from the compendium) is how the sheet learns.
-- Not done: `DESIGN.md` §10 item 13. Higher-level effects (more damage, more targets) stay in the spell's text.
+- Not done: `DESIGN.md` §10 item 12. Higher-level effects (more damage, more targets) stay in the spell's text.

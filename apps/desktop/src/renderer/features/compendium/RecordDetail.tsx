@@ -185,13 +185,25 @@ function Text({ text }: { text: string }) {
   );
 }
 
-/** The `<roll>` entries of a spell, item, feat or trait as pills that roll into the shared log. */
-function RollPills({ actor, rolls }: { actor: string; rolls: Roll[] }) {
+/**
+ * The `<roll>` entries of a spell, item, feat or trait as pills that roll into the shared log. A
+ * cantrip's roll levels are the caster's (`cantrip`): "character level 5", not a slot.
+ */
+function RollPills({
+  actor,
+  rolls,
+  cantrip = false,
+}: {
+  actor: string;
+  rolls: Roll[];
+  cantrip?: boolean;
+}) {
   if (rolls.length === 0) return null;
   return (
     <p className="roll-pills">
       {rolls.map((r, i) => {
-        const label = `${r.description ?? 'Roll'}${r.level ? ` (level ${r.level})` : ''}`;
+        const at = cantrip ? 'character level' : 'level';
+        const label = `${r.description ?? 'Roll'}${r.level ? ` (${at} ${r.level})` : ''}`;
         // A book's SPELL (or %0) is the caster's modifier; with no caster here it is said in
         // words and the dice roll alone (ADR 0089).
         const { dice, leftOut } = spellRollDice(r.dice, null);
@@ -288,7 +300,11 @@ export function RecordBody({
               ['Classes', classes ? d.classes.join(', ') : undefined],
             ]}
           />
-          <RollPills actor={record.displayName} rolls={rolls ? rolls(d.rolls) : d.rolls} />
+          <RollPills
+            actor={record.displayName}
+            rolls={rolls ? rolls(d.rolls) : d.rolls}
+            cantrip={d.level === 0}
+          />
           <Text text={d.text} />
         </article>
       );

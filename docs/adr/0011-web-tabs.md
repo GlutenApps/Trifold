@@ -71,4 +71,4 @@ address of is none of those.
   it.
 - Moving a web tab between groups remounts the guest and reloads the page. Rare enough to
   accept.
-- Not done: `DESIGN.md` §10 item 36. Per-tab zoom is built since.
+- Not done: `DESIGN.md` §10 item 35. Per-tab zoom is built since.
