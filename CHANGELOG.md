@@ -19,6 +19,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **2014 Clerics and Warlocks get every ability score improvement.** Level up offered none at Cleric 12 and Warlock 16, because the bundled 2014 rules data lacked those two levels.
 - **Hit dice follow the class's own definition.** A class from an imported book or your homebrew got d8 hit dice whatever its record said; the sheet's hit dice, Spend and the long rest now use the class's die. Dice already marked spent under d8 stay under d8.
 - **A new character from a book's casting class gets its spellcasting ability.** The builders read the ability the class's record names, so the sheet shows a spell save DC and spell attack without setting the ability by hand.
 - **Level up keeps spell slots it does not work out.** When the class has no slot table of its own, slots typed by hand or read from a PDF (a subclass that casts, for example) were emptied. They now stay; a casting subclass from an imported book gets its own table; and a character with a class no book defines keeps the slots on the sheet.
