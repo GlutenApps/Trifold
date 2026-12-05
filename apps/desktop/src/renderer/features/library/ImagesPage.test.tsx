@@ -61,7 +61,7 @@ describe('ImagesPage', () => {
     vi.mocked(window.trifold.art.chooseFolder).mockResolvedValue([
       { path: '/art/goblin-warrior.png', name: 'goblin-warrior' },
       { path: '/art/owlbear.png', name: 'owlbear' },
-      { path: '/art/beholder.png', name: 'beholder' },
+      { path: '/art/mystery-beast.png', name: 'mystery-beast' },
     ]);
     render(<ImagesPage />);
     await waitFor(() => expect(screen.getAllByTestId('images-row')).toHaveLength(4));

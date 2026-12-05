@@ -13,8 +13,8 @@ describe('parseNameTags', () => {
   });
 
   it('collects legacy, UA and third-party tags', () => {
-    expect(parseNameTags('Way of the Four Elements (Legacy)')).toEqual({
-      displayName: 'Way of the Four Elements',
+    expect(parseNameTags('Way of the Open Hand (Legacy)')).toEqual({
+      displayName: 'Way of the Open Hand',
       is2024: false,
       tags: ['legacy'],
     });
