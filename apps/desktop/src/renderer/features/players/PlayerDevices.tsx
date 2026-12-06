@@ -367,34 +367,36 @@ function DeviceList({
             {d.claims.map((c) => (
               <li key={`${c.kind}:${c.id}`} className="device-claim">
                 <span className="grow">{c.name}</span>
-                {(() => {
-                  const locked = status.movement.creatures.includes(`${c.kind}:${c.id}`);
-                  return (
-                    <button
-                      type="button"
-                      className={`chrome-btn xs${locked ? ' on' : ''}`}
-                      aria-label={`Lock ${c.name}'s movement`}
-                      aria-pressed={locked}
-                      title={
-                        locked
-                          ? `${c.name} can't be moved from the phone. Click to unlock`
-                          : `Stop ${c.name} being moved from the phone`
-                      }
-                      onClick={() => onLock(c.kind, c.id, !locked)}
-                    >
-                      <Icon name={locked ? 'lock' : 'unlock'} />
-                    </button>
-                  );
-                })()}
-                <button
-                  type="button"
-                  className="chrome-btn xs"
-                  aria-label={`Release ${c.name}`}
-                  title={`Release ${c.name}: back to DM control, nothing else changes`}
-                  onClick={() => onRelease(c.kind, c.id)}
-                >
-                  <Icon name="linkOff" />
-                </button>
+                <span className="row-actions">
+                  {(() => {
+                    const locked = status.movement.creatures.includes(`${c.kind}:${c.id}`);
+                    return (
+                      <button
+                        type="button"
+                        className={`chrome-btn xs${locked ? ' on' : ''}`}
+                        aria-label={`Lock ${c.name}'s movement`}
+                        aria-pressed={locked}
+                        title={
+                          locked
+                            ? `${c.name} can't be moved from the phone. Click to unlock`
+                            : `Stop ${c.name} being moved from the phone`
+                        }
+                        onClick={() => onLock(c.kind, c.id, !locked)}
+                      >
+                        <Icon name={locked ? 'lock' : 'unlock'} />
+                      </button>
+                    );
+                  })()}
+                  <button
+                    type="button"
+                    className="chrome-btn xs"
+                    aria-label={`Release ${c.name}`}
+                    title={`Release ${c.name}: back to DM control, nothing else changes`}
+                    onClick={() => onRelease(c.kind, c.id)}
+                  >
+                    <Icon name="linkOff" />
+                  </button>
+                </span>
               </li>
             ))}
           </ul>

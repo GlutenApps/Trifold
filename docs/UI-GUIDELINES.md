@@ -142,3 +142,15 @@ See ADR 0014 for the reasoning behind these.
 8. Headings are `h2` / `h3`; no `h1` in a panel.
 9. Works from 480 px (360 px for a dock tool) with no sideways scrolling; layout switches only at 640 or 960 (§10).
 10. Check it in both themes, at 1366 × 768, and at half of a 1920 screen.
+
+## 12. Accepted exceptions
+
+The owner looked at these after the December 2026 audit and chose to keep them. They are not patterns to copy; a new control follows the sections above.
+
+- **Accept and Deny on a player's request** (Players tool) are words, not icons: the choice is made mid-session and words are harder to misread. The same choice under Sent by players keeps its tick and cross.
+- **Share and Send** confirm in their own way and not through `InlineConfirm`.
+- **The music tag editor's fields** and **the between-fights HP editor** keep their own heights.
+- **Four colours** are written as literals because no token fits them.
+- **Hotkey combos** are written once in `hotkeys.ts` and again where a hint shows them.
+- **Blackout, go live, the turn keys, the music keys and panic mute** also work in the Library, with no console on screen.
+

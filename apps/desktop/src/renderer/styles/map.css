@@ -738,15 +738,6 @@
   padding-left: 14px;
 }
 
-.device-claim .chrome-btn {
-  opacity: var(--quiet);
-}
-
-.device-claim:hover .chrome-btn,
-.device-claim:focus-within .chrome-btn {
-  opacity: 1;
-}
-
 .player-devices-actions {
   width: 100%;
 }
@@ -892,15 +883,6 @@
 
 .summon-row:hover {
   background: var(--bg-hover);
-}
-
-.summon-list .summon-row .chrome-btn {
-  opacity: var(--quiet);
-}
-
-.summon-list .summon-row:hover .chrome-btn,
-.summon-list .summon-row:focus-within .chrome-btn {
-  opacity: 1;
 }
 
 .summon-heading {
