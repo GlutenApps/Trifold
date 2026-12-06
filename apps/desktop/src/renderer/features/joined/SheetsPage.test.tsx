@@ -204,6 +204,27 @@ describe('Sheets (ADR 0069)', () => {
     expect(screen.getByTestId('sheet-view')).toBeInTheDocument();
   });
 
+  it('changes an External character’s rules, and Done writes what was changed', async () => {
+    const external: Character = { ...bren, kind: 'external', sheet: undefined };
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([external]);
+    const save = vi.mocked(window.trifold.characters.save);
+    save.mockReset();
+    save.mockImplementation(async (c) => c);
+    useJoinedStore.setState({ current: campaign('K1') });
+    useCharacterStore.setState({ editingSheet: true });
+    const user = userEvent.setup();
+    mount(<SheetsPage />);
+    const editor = within(await screen.findByTestId('sheet-editing'));
+    await user.selectOptions(editor.getByRole('combobox', { name: 'Rules' }), 'Legacy rules');
+    expect(useCharacterStore.getState().characters[0]!.edition).toBe('2014');
+    expect(save).not.toHaveBeenCalled();
+    await user.click(editor.getByRole('button', { name: 'Done' }));
+    // Written at once, not when the save's own wait runs out.
+    await act(async () => {});
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: 'K1', edition: '2014' }));
+    expect(useCharacterStore.getState().editingSheet).toBe(false);
+  });
+
   it('switches to a companion, which shows what the table sends of it', async () => {
     useJoinedStore.setState({ current: campaign('K1') });
     const user = userEvent.setup();

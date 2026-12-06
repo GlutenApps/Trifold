@@ -7,8 +7,9 @@ import { FormsSection } from './Forms';
 /**
  * An External character being changed (ADR 0068): its picture and name on one line, then its
  * table numbers and its forms. The line ends with the rules it is played under where `rules` is
- * set (Library › Characters) and with Done where `onDone` is given (the player console's Sheets
- * tab); `headClass` is that line's class, which the two places lay out differently.
+ * set (Library › Characters and the player console's Sheets tab) and with Done where `onDone` is
+ * given (the Sheets tab); `headClass` is that line's class, which the two places lay out
+ * differently.
  */
 export function ExternalEditor({
   character,

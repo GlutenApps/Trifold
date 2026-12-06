@@ -30,11 +30,16 @@ export function SummonsTab() {
   const [results, setResults] = useState<CompendiumSuggestion[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The search's own failure, apart from an action's: the next search that answers clears it.
+  const [searchError, setSearchError] = useState<string | null>(null);
 
+  // The rows are always the latest text's: a failed search leaves none, and an answer for
+  // earlier text is dropped.
   useEffect(() => {
     const text = query.trim();
     if (text.length < 2) {
       setResults([]);
+      setSearchError(null);
       return;
     }
     let stale = false;
@@ -42,10 +47,14 @@ export function SummonsTab() {
       void window.trifold.compendium
         .suggest(text, { limit: 20 })
         .then((rows) => {
-          if (!stale) setResults(rows.filter((r) => r.kind === 'monster'));
+          if (stale) return;
+          setResults(rows.filter((r) => r.kind === 'monster'));
+          setSearchError(null);
         })
         .catch((err: unknown) => {
-          if (!stale) setError(`Could not search the compendium: ${errorMessage(err)}`);
+          if (stale) return;
+          setResults([]);
+          setSearchError(`Could not search the compendium: ${errorMessage(err)}`);
         });
     }, 150);
     return () => {
@@ -171,9 +180,9 @@ export function SummonsTab() {
 
   return (
     <div className="summons-tab">
-      {error && (
+      {(error ?? searchError) && (
         <p className="banner error" role="alert">
-          {error}
+          {error ?? searchError}
         </p>
       )}
       <p className="muted">

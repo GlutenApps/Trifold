@@ -92,12 +92,12 @@ export function levelUpClasses<C extends OfferedOption<ClassOption>>(c: {
     return c.classes.find((x) => x.option === found);
   };
   const named = sheet.classes.filter((r) => normalizeKey(r.name));
+  // The log's class as the books offer it: a row for the same offered class is the start. A
+  // class the books do not offer is found by its name alone.
+  const logClass = build && offeredFor({ name: build.class.name, ref: build.class })?.option;
   const startRow = build
-    ? (named.find(
-        (r) =>
-          offeredFor(r)?.option ===
-          offeredFor({ name: build.class.name, ref: build.class })?.option,
-      ) ?? named.find((r) => normalizeKey(r.name) === normalizeKey(build.class.name)))
+    ? ((logClass ? named.find((r) => offeredFor(r)?.option === logClass) : undefined) ??
+      named.find((r) => normalizeKey(r.name) === normalizeKey(build.class.name)))
     : named.length > 1
       ? c.startAnswer === null
         ? undefined

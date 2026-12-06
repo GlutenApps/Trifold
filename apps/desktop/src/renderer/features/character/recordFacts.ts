@@ -1,20 +1,51 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CompendiumRecord, SheetRef } from '@trifold/schema';
+import { useCompendiumStore } from '../../stores/compendiumStore';
+import { useSourcesStore } from '../../stores/sourcesStore';
 
 /**
- * Facts a sheet row needs from its linked compendium record, read once per record and kept for
- * the session (docs/CHARACTER-SHEET.md): the reader spells and items both use, and the hook that
- * reads them for the rows on a sheet.
+ * Facts a sheet row needs from its linked compendium record (docs/CHARACTER-SHEET.md): the
+ * reader spells and items both use, and the hook that reads them for the rows on a sheet. A
+ * record is read once and kept until the compendium changes: its sources (a book imported,
+ * switched or removed), or a record edited or removed in the compendium's own editor. The rows
+ * on a sheet that is open are then read again.
  */
 
 type FactKind = 'spell' | 'item';
 
 export interface RecordFacts<T> {
-  /** The record's facts; null when the record is gone or could not be read. Kept either way. */
+  /**
+   * The record's facts; null when the record is gone or could not be read. What was found, and
+   * that a record is gone, is kept; a read that failed is not, and is tried again when asked.
+   */
   read(ref: SheetRef): Promise<T | null>;
   /** Forgets what was read, for tests. */
   clear(): void;
 }
+
+/** Every reader's `clear`, and who reads again after one. */
+const readers = new Set<() => void>();
+const listeners = new Set<() => void>();
+let cleared = 0;
+
+/** Forgets what every reader has read, and has the sheets that are open read again. */
+export function clearRecordFacts(): void {
+  for (const clear of readers) clear();
+  cleared += 1;
+  for (const heard of [...listeners]) heard();
+}
+
+function onCleared(heard: () => void): () => void {
+  listeners.add(heard);
+  return () => listeners.delete(heard);
+}
+
+useSourcesStore.subscribe((now, before) => {
+  if (now.sources !== before.sources) clearRecordFacts();
+});
+useCompendiumStore.subscribe((now, before) => {
+  if (now.recordEdits !== before.recordEdits) clearRecordFacts();
+});
 
 /**
  * A reader of one kind of record's facts. `keyOf` names a link in what is kept; `facts` takes
@@ -26,12 +57,14 @@ export function recordFacts<K extends FactKind, T>(
   facts: (record: Extract<CompendiumRecord, { kind: K }>) => T,
 ): RecordFacts<T> {
   const cache = new Map<string, Promise<T | null>>();
+  const clear = () => cache.clear();
+  readers.add(clear);
   return {
     read(ref) {
       const key = keyOf(ref);
       let found = cache.get(key);
       if (!found) {
-        found = window.trifold.compendium
+        const reading: Promise<T | null> = window.trifold.compendium
           .findByKey(kind, ref.key)
           .then((records) => {
             const record = records.find(
@@ -39,21 +72,24 @@ export function recordFacts<K extends FactKind, T>(
             );
             return record ? facts(record) : null;
           })
-          .catch(() => null);
+          .catch(() => {
+            if (cache.get(key) === reading) cache.delete(key);
+            return null;
+          });
+        found = reading;
         cache.set(key, found);
       }
       return found;
     },
-    clear() {
-      cache.clear();
-    },
+    clear,
   };
 }
 
 /**
- * The facts for each of these linked rows, by row id, as they are read; a row whose record is
- * gone has none. Every row handed in must have its `ref`. With `emptyWhenNone`, having no rows
- * empties the map; without it, the last rows' facts stay.
+ * The facts for each of these linked rows, by row id, as they are read, and read again when
+ * what was kept is cleared; a row whose record is gone has none. Every row handed in must have
+ * its `ref`. With `emptyWhenNone`, having no rows empties the map; without it, the last rows'
+ * facts stay.
  */
 export function useFactsById<T>(
   rows: readonly { id: string; ref?: SheetRef | undefined }[],
@@ -62,6 +98,7 @@ export function useFactsById<T>(
 ): ReadonlyMap<string, T> {
   const [facts, setFacts] = useState<ReadonlyMap<string, T>>(new Map());
   const keys = rows.map((r) => `${r.id}:${r.ref!.key}`).join('|');
+  const readAgain = useSyncExternalStore(onCleared, () => cleared);
   useEffect(() => {
     if (!keys) {
       if (emptyWhenNone) setFacts(new Map());
@@ -81,6 +118,6 @@ export function useFactsById<T>(
     };
     // `keys` stands for the rows read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keys]);
+  }, [keys, readAgain]);
   return facts;
 }

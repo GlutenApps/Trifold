@@ -5,8 +5,8 @@ import { recordFacts, useFactsById } from './recordFacts';
 /**
  * What a spell row shows and casting needs from a linked spell's compendium record
  * (docs/CHARACTER-SHEET.md, items 14 and 15), as `spellFactsOf` reads it. Read once per record
- * and kept for the session; a record that is gone gives none, and the row shows only what the
- * sheet has.
+ * and kept until the compendium changes (`recordFacts`); a record that is gone gives none, and
+ * the row shows only what the sheet has.
  */
 const cached = recordFacts(
   'spell',

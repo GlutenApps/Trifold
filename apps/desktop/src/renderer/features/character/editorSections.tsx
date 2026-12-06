@@ -41,7 +41,7 @@ import { toggleItem, useAttunementNeeded } from './itemFacts';
 import { AttuneButton, AttunedCount, EquipButton, PrepareButton } from './rowActions';
 import { SheetRow } from './LinkedRow';
 import { spellColumnSplit } from './spellColumns';
-import { AddPanel, ItemEditor, type Added } from './SheetEdit';
+import { AddPanel, ItemEditor, Unlinked, type Added } from './SheetEdit';
 import {
   AddBar,
   AddButton,
@@ -183,16 +183,6 @@ function ChangeRemove({
       </button>
     </>
   );
-}
-
-/** Said in a row's panel once a rename has dropped its compendium link. */
-function Unlinked({ was }: { was: string | null }) {
-  return was ? (
-    <p className="muted small" role="status">
-      Renamed, so no longer linked to {was}: it won’t read from the compendium, set AC or need
-      attunement.
-    </p>
-  ) : null;
 }
 
 // ---------- the left column ----------
