@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
-import type { Character, CompendiumRecord, Sheet, SheetItem } from '@trifold/schema';
+import {
+  CHARACTER_SCHEMA_VERSION,
+  type Character,
+  type CompendiumRecord,
+  type Sheet,
+  type SheetItem,
+} from '@trifold/schema';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { clearItemFacts } from './itemFacts';
 import { clearSpellFacts } from './spellFacts';
@@ -14,7 +20,7 @@ import { SheetView } from './SheetView';
 const now = '2026-11-24T00:00:00.000Z';
 
 const cleric: Character = {
-  schemaVersion: 1,
+  schemaVersion: CHARACTER_SCHEMA_VERSION,
   id: 'K9',
   name: 'Maren',
   kind: 'trifold',

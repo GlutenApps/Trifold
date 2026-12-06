@@ -2,6 +2,7 @@ import { JoinedStore } from '../joined/store';
 import { join } from 'node:path';
 import type { LibraryInfo } from '@trifold/api';
 import { campaignSourceId } from '@trifold/rules';
+import { NewerFileError } from '@trifold/schema';
 import { INDEX_VERSION, IndexDb } from '../index/IndexDb';
 import { syncIndex } from '../index/sync';
 import { CampaignPackager } from '../campaign/campaignPackage';
@@ -18,6 +19,10 @@ import { SourceRepository } from '../sources/repository';
 import { listBooks } from '../sources/books';
 import { INDEX_FILE, INDEX_FILES, openOrRebuild } from './indexOpen';
 import { LibraryStore } from './LibraryStore';
+
+/** Why a Library from a newer Trifold does not open: it is refused, never read and saved back. */
+export const LIBRARY_TOO_NEW =
+  'This Library was saved by a newer version of Trifold. Update Trifold to open it.';
 
 /**
  * Everything that exists while a Library is open: the store, the source repositories and
@@ -109,8 +114,8 @@ export class LibrarySession {
       this.campaigns = null;
       this.music = null;
       this.backups = null;
-      this.error = errorMessage(err);
-      this.logger.error(`Library failed to open at ${path}: ${this.error}`);
+      this.error = err instanceof NewerFileError ? LIBRARY_TOO_NEW : errorMessage(err);
+      this.logger.error(`Library failed to open at ${path}: ${errorMessage(err)}`);
     }
 
     if (this.store && this.catalog) {

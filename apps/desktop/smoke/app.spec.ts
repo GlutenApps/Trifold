@@ -57,7 +57,7 @@ test('console, Library, import, search, stat block and player window all work en
 
     // Library folder layout and settings file were created atomically on first run.
     const settings = JSON.parse(await readFile(join(library, 'library.json'), 'utf8'));
-    expect(settings.schemaVersion).toBe(5);
+    expect(settings.schemaVersion).toBe(6);
     await expect(stat(join(library, 'sources'))).resolves.toBeTruthy();
     // A game master's new Library is given the bundled sample campaign once (ADR 0016, ADR 0077),
     // right after the first-run choice.

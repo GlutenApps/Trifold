@@ -2,13 +2,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet, characterLine } from '@trifold/rules';
-import type { Character } from '@trifold/schema';
+import { CHARACTER_SCHEMA_VERSION, type Character } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { CharactersPage } from './CharactersPage';
 
 const now = '2026-11-23T00:00:00.000Z';
 const external = (extra: Partial<Character> = {}): Character => ({
-  schemaVersion: 1,
+  schemaVersion: CHARACTER_SCHEMA_VERSION,
   id: 'C1',
   name: 'Aria',
   kind: 'external',
@@ -34,13 +34,42 @@ const lastSaved = () =>
   vi.mocked(window.trifold.characters.save).mock.calls.at(-1)?.[0] as Character;
 
 beforeEach(() => {
-  useCharacterStore.setState({ characters: [], loaded: false, openId: null, error: null });
+  useCharacterStore.setState({
+    characters: [],
+    loaded: false,
+    openId: null,
+    error: null,
+    skipped: { newer: 0, unreadable: 0 },
+  });
+  vi.mocked(window.trifold.characters.skipped).mockResolvedValue({ newer: 0, unreadable: 0 });
   vi.mocked(window.trifold.characters.save).mockClear();
   vi.mocked(window.trifold.characters.remove).mockClear();
   vi.mocked(window.trifold.characters.list).mockResolvedValue([external()]);
 });
 
 describe('CharactersPage (ADR 0068)', () => {
+  it('says when characters are left out, from a newer Trifold or damaged, and says nothing otherwise', async () => {
+    const { unmount } = render(<CharactersPage />);
+    await screen.findByTestId('character-row');
+    expect(screen.queryByTestId('characters-skipped')).toBeNull();
+    unmount();
+
+    vi.mocked(window.trifold.characters.skipped).mockResolvedValue({ newer: 1, unreadable: 0 });
+    const one = render(<CharactersPage />);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '1 character was saved by a newer version of Trifold and isn’t shown. Update Trifold to open it.',
+    );
+    one.unmount();
+
+    vi.mocked(window.trifold.characters.skipped).mockResolvedValue({ newer: 3, unreadable: 2 });
+    render(<CharactersPage />);
+    await waitFor(() =>
+      expect(screen.getByTestId('characters-skipped')).toHaveTextContent(
+        '3 characters were saved by a newer version of Trifold and aren’t shown. Update Trifold to open them. 2 character files couldn’t be read and aren’t shown. They’re still in the Library folder.',
+      ),
+    );
+  });
+
   it('lists characters with their table numbers', async () => {
     render(<CharactersPage />);
     const row = await screen.findByTestId('character-row');

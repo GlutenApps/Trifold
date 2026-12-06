@@ -3,12 +3,13 @@ import { basename } from 'node:path';
 import { dialog } from 'electron';
 import { pickedPath, safeFileName } from './dialogs';
 import { ulid } from 'ulid';
-import type { TrifoldApi } from '@trifold/api';
+import type { SkippedCharacters, TrifoldApi } from '@trifold/api';
 import { linkSheetRecords, readPdfSheet, type PdfSheetProblem } from '@trifold/importers';
 import {
   CHARACTER_SCHEMA_VERSION,
   Character,
   migrate,
+  NewerFileError,
   nowIso,
   errorMessage,
 } from '@trifold/schema';
@@ -51,11 +52,26 @@ export class CharactersRepository {
   ) {}
 
   async list(): Promise<Character[]> {
+    return (await this.scan()).characters;
+  }
+
+  /** How many character files `list` leaves out, and why. */
+  async skipped(): Promise<SkippedCharacters> {
+    return (await this.scan()).skipped;
+  }
+
+  /**
+   * Every character file read: the characters, by name, and a count of those left out, either
+   * written by a newer Trifold (never read, so never saved back without what it added) or
+   * damaged. A file left out stays where it is.
+   */
+  private async scan(): Promise<{ characters: Character[]; skipped: SkippedCharacters }> {
+    const skipped: SkippedCharacters = { newer: 0, unreadable: 0 };
     let files: string[];
     try {
       files = await readdir(this.store.resolvePath(DIR));
     } catch {
-      return [];
+      return { characters: [], skipped };
     }
     const out: Character[] = [];
     for (const file of files) {
@@ -63,10 +79,13 @@ export class CharactersRepository {
       try {
         out.push(await this.store.readJson(`${DIR}/${file}`, Character, 'character'));
       } catch (err) {
+        if (err instanceof NewerFileError) skipped.newer += 1;
+        else skipped.unreadable += 1;
         this.logger.warn(`${DIR}/${file} skipped: ${errorMessage(err)}`);
       }
     }
-    return out.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    out.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    return { characters: out, skipped };
   }
 
   async get(id: string): Promise<Character | null> {
@@ -166,7 +185,13 @@ export class CharactersRepository {
       const png = Buffer.from(portrait.slice(PNG_DATA.length), 'base64');
       if (png.length) picture = await this.writePortrait(png);
     }
-    const taken = (await this.list()).some((c) => c.id === data.id);
+    // A file left out of the list (a newer Trifold's, or damaged) still holds its id.
+    const taken =
+      (await this.list()).some((c) => c.id === data.id) ||
+      (await stat(this.store.resolvePath(`${DIR}/${data.id}.json`)).then(
+        () => true,
+        () => false,
+      ));
     return this.save({
       ...data,
       ...(taken ? { id: ulid(), createdAt: nowIso() } : {}),
@@ -183,7 +208,18 @@ export function readCharacterFile(text: string): Character {
   } catch {
     throw new Error('This file is not a Trifold character.');
   }
-  const parsed = Character.safeParse(migrate('character', doc));
+  let current: unknown;
+  try {
+    current = migrate('character', doc);
+  } catch (err) {
+    if (err instanceof NewerFileError) {
+      throw new Error(
+        'This character was saved by a newer version of Trifold. Update Trifold to open it.',
+      );
+    }
+    throw new Error('This file is not a Trifold character.');
+  }
+  const parsed = Character.safeParse(current);
   if (!parsed.success) throw new Error('This file is not a Trifold character.');
   return parsed.data;
 }
@@ -211,6 +247,9 @@ export function createCharactersApi(
     characters: {
       async list() {
         return repo().list();
+      },
+      async skipped() {
+        return repo().skipped();
       },
       async save(character) {
         const saved = await repo().save(character);

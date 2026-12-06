@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Character, Sheet, TableNumbers } from '@trifold/schema';
+import { Character, CHARACTER_SCHEMA_VERSION, Sheet, TableNumbers } from '@trifold/schema';
 import {
   armourWorn,
   attackBonus,
@@ -88,7 +88,13 @@ describe('character numbers (ADR 0068)', () => {
 
 describe('table numbers', () => {
   const now = '2026-11-23T00:00:00.000Z';
-  const base = { schemaVersion: 1, id: 'c1', name: 'Aria', createdAt: now, updatedAt: now };
+  const base = {
+    schemaVersion: CHARACTER_SCHEMA_VERSION,
+    id: 'c1',
+    name: 'Aria',
+    createdAt: now,
+    updatedAt: now,
+  };
 
   it('are an External character’s numbers as entered', () => {
     const c = Character.parse({
@@ -283,7 +289,7 @@ describe('max HP worked out (ADR 0085 item 4c)', () => {
     expect(deriveSheet(byHand).maxHp).toEqual({ value: 40, base: 26, overridden: true });
     const now = '2026-11-23T00:00:00.000Z';
     const c = Character.parse({
-      schemaVersion: 1,
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
       id: 'c1',
       name: 'Aria',
       createdAt: now,

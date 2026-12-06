@@ -2,7 +2,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
-import type { CompendiumRecord, PCCard, PlayerSheet } from '@trifold/schema';
+import {
+  CHARACTER_SCHEMA_VERSION,
+  type CompendiumRecord,
+  type PCCard,
+  type PlayerSheet,
+} from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { blankPc } from '../campaign/CharacterEditors';
 import { CampaignPage } from '../campaign/CampaignPage';
@@ -21,7 +26,7 @@ const brannoc: PCCard = {
   updatedAt: now,
 };
 const sheet: PlayerSheet = {
-  schemaVersion: 1,
+  schemaVersion: CHARACTER_SCHEMA_VERSION,
   id: 'K1',
   name: 'Brannoc Hale',
   kind: 'trifold',

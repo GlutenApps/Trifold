@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PdfSheetPreview } from '@trifold/api';
 import { blankSheet } from '@trifold/rules';
-import type { Character } from '@trifold/schema';
+import { CHARACTER_SCHEMA_VERSION, type Character } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { CharactersPage } from './CharactersPage';
 import { SheetEditor } from './SheetEditor';
@@ -123,7 +123,7 @@ describe('Import from PDF', () => {
 
 describe('Update from PDF', () => {
   const builtWizard = (level: number): Character => ({
-    schemaVersion: 1,
+    schemaVersion: CHARACTER_SCHEMA_VERSION,
     id: 'K1',
     name: 'Orrin',
     kind: 'trifold',
@@ -191,7 +191,7 @@ describe('Update from PDF', () => {
 
   it('replaces the sheet of a Trifold character after a preview, and drops a log for other rules', async () => {
     const character: Character = {
-      schemaVersion: 1,
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
       id: 'K1',
       name: 'Orrin',
       kind: 'trifold',

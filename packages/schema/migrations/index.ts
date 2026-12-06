@@ -53,6 +53,12 @@ export type VersionTable = Record<FileKind, number>;
  * uses, so the two cannot drift. Bumping one means a migration from the old version in
  * `MIGRATIONS` for every kind that shares the constant; several tests hard-code these numbers,
  * and the migration test's fixture table keeps its own.
+ *
+ * The rule: a new saved field whose loss would matter to the user raises its file's version, with
+ * a migration (an identity one when nothing about the old shape changes). Files are read through
+ * Zod, which drops keys it does not know, and written back from what was read, so an older build
+ * that opened a newer file would silently lose the new fields on its next save. Raising the
+ * version makes the older build refuse the file instead (`NewerFileError`).
  */
 export const CURRENT_SCHEMA_VERSION: VersionTable = {
   appConfig: APP_CONFIG_SCHEMA_VERSION,
@@ -112,6 +118,14 @@ export const MIGRATIONS: MigrationRegistry = {
         ),
       }),
     },
+    {
+      from: 5,
+      to: 6,
+      // Changes nothing. Settings added at version 5 (recently opened campaigns, source priority,
+      // books, collections, settled duplicates, the Library's role, the player's layouts) would
+      // be dropped by older builds when they save, so those builds now refuse the file instead.
+      migrate: (doc) => doc,
+    },
   ],
   source: [],
   record: [],
@@ -142,7 +156,16 @@ export const MIGRATIONS: MigrationRegistry = {
   session: [],
   players: [],
   joined: [],
-  character: [],
+  character: [
+    {
+      from: 1,
+      to: 2,
+      // Changes nothing. Fields added at version 1 (the HP log, coins, conditions, death saves,
+      // item uses, the build log, Pact Magic slots and more) would be dropped by older builds
+      // when they save, so those builds now refuse the file instead.
+      migrate: (doc) => doc,
+    },
+  ],
 };
 
 /** Removes one minor tool from every saved layout's dock (presets and per-campaign consoles). */
@@ -169,6 +192,20 @@ export class MigrationError extends Error {
   override name = 'MigrationError';
 }
 
+/** The file was written by a newer app than this one: it is refused, never read and saved back. */
+export class NewerFileError extends MigrationError {
+  override name = 'NewerFileError';
+  constructor(
+    readonly kind: FileKind,
+    readonly version: number,
+    readonly supported: number,
+  ) {
+    super(
+      `${kind}: schemaVersion ${version} is newer than this app supports (${supported}). Update the app.`,
+    );
+  }
+}
+
 function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -183,9 +220,7 @@ export function createMigrator(registry: MigrationRegistry, versions: VersionTab
     // Files written before versioning existed are treated as version 1.
     let version = typeof raw === 'number' && Number.isInteger(raw) ? raw : 1;
     if (version > target) {
-      throw new MigrationError(
-        `${kind}: schemaVersion ${version} is newer than this app supports (${target}). Update the app.`,
-      );
+      throw new NewerFileError(kind, version, target);
     }
     let current: JsonObject = { ...doc, schemaVersion: version };
     while (version < target) {

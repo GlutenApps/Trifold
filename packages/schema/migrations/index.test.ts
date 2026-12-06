@@ -3,6 +3,7 @@ import {
   createMigrator,
   migrate,
   MigrationError,
+  NewerFileError,
   withSharedSheet,
   type MigrationRegistry,
 } from './index';
@@ -81,6 +82,7 @@ describe('migrate', () => {
 
   it('refuses documents from a newer app', () => {
     expect(() => run('library', { schemaVersion: 5 })).toThrow(MigrationError);
+    expect(() => run('library', { schemaVersion: 5 })).toThrow(NewerFileError);
   });
 
   it('fails loudly when a step is missing', () => {
@@ -99,7 +101,7 @@ describe('migrate', () => {
       },
     };
     expect(migrate('library', old)).toEqual({
-      schemaVersion: 5,
+      schemaVersion: 6,
       theme: 'light',
       workspace: { presets: [], seeded: false, consoles: {} },
     });
@@ -135,7 +137,7 @@ describe('migrate', () => {
       },
     };
     expect(migrate('library', old)).toEqual({
-      schemaVersion: 5,
+      schemaVersion: 6,
       workspace: {
         presets: [{ name: 'Mine', layout: kept }],
         seeded: true,
@@ -180,13 +182,45 @@ describe('migrate', () => {
       },
     };
     expect(migrate('library', old)).toEqual({
-      schemaVersion: 5,
+      schemaVersion: 6,
       workspace: {
         presets: [{ name: 'Mine', layout: kept }],
         seeded: true,
         consoles: { keep: kept },
       },
     });
+  });
+
+  it('brings a version 5 Library forward unchanged but for its version (library 5 → 6)', () => {
+    const old = { schemaVersion: 5, theme: 'light', sourcePriority: ['homebrew'], role: 'player' };
+    expect(migrate('library', old)).toEqual({ ...old, schemaVersion: 6 });
+  });
+
+  it('refuses a Library from a newer app as newer, not as damaged', () => {
+    const refused = () => migrate('library', { schemaVersion: 7 });
+    expect(refused).toThrow(NewerFileError);
+    expect(refused).toThrow(/newer than this app supports \(6\)/);
+  });
+
+  it('brings a version 1 character forward unchanged but for its version (character 1 → 2)', () => {
+    const old = {
+      schemaVersion: 1,
+      id: 'C1',
+      name: 'Lamplighter',
+      kind: 'trifold',
+      sheet: { coins: { gp: 12 }, hpLog: { rolls: [8] }, pactSlots: { level: 2, count: 2 } },
+    };
+    expect(migrate('character', old)).toEqual({ ...old, schemaVersion: 2 });
+  });
+
+  it('refuses a character from a newer app as newer, not as damaged', () => {
+    const refused = () => migrate('character', { schemaVersion: 3, id: 'C1' });
+    expect(refused).toThrow(NewerFileError);
+    try {
+      refused();
+    } catch (e) {
+      expect(e).toMatchObject({ kind: 'character', version: 3, supported: 2 });
+    }
   });
 
   it('rejects non-objects', () => {

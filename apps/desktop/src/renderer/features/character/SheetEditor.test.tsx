@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
-import type { Character, Sheet } from '@trifold/schema';
+import { CHARACTER_SCHEMA_VERSION, type Character, type Sheet } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { SheetEditor } from './SheetEditor';
 
@@ -10,7 +10,7 @@ import { SheetEditor } from './SheetEditor';
 
 const now = '2026-11-25T00:00:00.000Z';
 const make = (sheet: Partial<Sheet> = {}, name = 'Tamsin'): Character => ({
-  schemaVersion: 1,
+  schemaVersion: CHARACTER_SCHEMA_VERSION,
   id: 'K5',
   name,
   kind: 'trifold',

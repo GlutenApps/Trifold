@@ -301,7 +301,7 @@ Library/
   logs/                        main-process logs and icon-misses.txt
 ```
 
-Schema versions: `library.json` is at 5 and PC cards (`campaigns/<slug>/pcs/<id>.json`) at 2, since `dndBeyondUrl` became `sheetUrl` (ADR 0070); every other Library file is at 1. Settings that belong to the computer rather than to a Library (which Library is open, window positions, the audio source, the update check, the table server's port) are in `config.json` in the app's user-data folder.
+Schema versions: `library.json` is at 6, PC cards (`campaigns/<slug>/pcs/<id>.json`) at 2, since `dndBeyondUrl` became `sheetUrl` (ADR 0070), and characters (`characters/<id>.json`) at 2; every other Library file is at 1. A new saved field whose loss would matter raises its file's version, with a migration (an identity one when nothing else changes): Trifold reads a file through its schema, which drops keys it does not know, and writes back what it read, so an older Trifold would lose the new field on its next save. Raising the version makes an older Trifold refuse the file instead ("newer than this app supports"). `library.json` went to 6 and characters to 2 for that reason alone, after fields had been added to each without a bump. Settings that belong to the computer rather than to a Library (which Library is open, window positions, the audio source, the update check, the table server's port) are in `config.json` in the app's user-data folder.
 
 Backups are zips named by date (`2026-11-16.zip`, with `-quit` or `-pre-restore` variants) holding the whole Library except `backups/`, `logs/` and `index.sqlite`.
 
@@ -400,7 +400,7 @@ A player's character (docs/PLAYER-MODE.md, Part 3; ADR 0068), schema `Character`
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "01J…",
   "name": "Aria",
   "kind": "trifold",

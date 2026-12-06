@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  LIBRARY_SCHEMA_VERSION,
   LibrarySettings,
   PlayerShellLayout,
   PLAYER_MINOR_KINDS,
@@ -213,7 +214,10 @@ describe('the player console in the shell', () => {
     const workspace = (updateSettings.mock.calls.at(-1) as unknown[] | undefined)?.[0] as {
       workspace: unknown;
     };
-    const parsed = LibrarySettings.parse({ schemaVersion: 5, workspace: workspace.workspace });
+    const parsed = LibrarySettings.parse({
+      schemaVersion: LIBRARY_SCHEMA_VERSION,
+      workspace: workspace.workspace,
+    });
     expect(Object.keys(parsed.workspace.consoles)).toEqual(['greyford']);
     expect(Object.keys(parsed.workspace.playerConsoles)).toEqual(['01CAMPAIGN']);
     expect(parsed.workspace.playerConsoles['01CAMPAIGN']?.dock.sections.every((s) => s.open)).toBe(

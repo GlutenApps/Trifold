@@ -13,7 +13,7 @@ import { Ability, IsoDateTime, RecordKind, SafeId } from './common';
  *
  * An External character can become a Trifold one, starting from its numbers; not the reverse.
  */
-export const CHARACTER_SCHEMA_VERSION = 1;
+export const CHARACTER_SCHEMA_VERSION = 2;
 
 const int = z.number().int();
 

@@ -1,7 +1,12 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Character, CharacterBuild, Sheet } from '@trifold/schema';
+import {
+  CHARACTER_SCHEMA_VERSION,
+  type Character,
+  type CharacterBuild,
+  type Sheet,
+} from '@trifold/schema';
 import { blankSheet } from '@trifold/rules';
 import { useCharacterStore } from '../../../stores/characterStore';
 import { builderRecords2014, mockCompendium } from '../../../test/builderFixtures';
@@ -134,7 +139,7 @@ describe('the 2014 builder from New character, and Level up', () => {
 
   it('levels a 2014 character from the SRD 5.1 class', async () => {
     const character: Character = {
-      schemaVersion: 1,
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
       id: 'K1',
       name: 'Odessa',
       kind: 'trifold',
