@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CompendiumRow } from '@trifold/api';
 import type { SheetItem } from '@trifold/schema';
+import { useCompendiumSearch } from '../compendium/useCompendiumSearch';
 import { Icon } from '../shell/icons';
 import { NumField } from './fields';
 
@@ -27,30 +28,12 @@ export function AddPanel({
   onClose(): void;
 }) {
   const [text, setText] = useState('');
-  const [found, setFound] = useState<CompendiumRow[]>([]);
   const [level, setLevel] = useState(1);
   const input = useRef<HTMLInputElement>(null);
   const noun = kind === 'spell' ? 'spell' : 'item';
 
   useEffect(() => input.current?.focus(), []);
-  useEffect(() => {
-    const q = text.trim();
-    if (!q) {
-      setFound([]);
-      return;
-    }
-    let live = true;
-    const t = window.setTimeout(() => {
-      void window.trifold.compendium
-        .search({ kind, text: q, limit: 8 })
-        .then((r) => live && setFound(r.rows))
-        .catch(() => live && setFound([]));
-    }, 150);
-    return () => {
-      live = false;
-      window.clearTimeout(t);
-    };
-  }, [text, kind]);
+  const found = useCompendiumSearch(kind, text, { limit: 8 });
 
   const typed = text.trim();
   const add = (added: Added) => {

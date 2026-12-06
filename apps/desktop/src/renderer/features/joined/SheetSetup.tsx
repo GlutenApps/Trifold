@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { normalizeKey } from '@trifold/rules';
 import { useJoinedStore } from '../../stores/joinedStore';
-import { NewCharacterPanel } from '../character/CharactersPage';
-import { openSheet, useLinkedCharacter } from './CharacterLink';
+import { LinkFromLibrary, NewLinkedCharacter, useLinkedCharacter } from './CharacterLink';
 
 /**
  * Setting up a character at the table (ADR 0078). Holding a PC with no sheet linked, the player
@@ -31,15 +30,9 @@ export function SheetSetup({
   if (making) {
     return (
       <div className="sheet-setup" data-testid="sheet-setup">
-        <NewCharacterPanel
-          forJoined
+        <NewLinkedCharacter
           initialName={pcName ?? ''}
           initialStart={making}
-          onCreated={(made) => {
-            void linkCharacter(made.id).then(() => openSheet(true));
-          }}
-          // The builder and the PDF import open on the Sheets tab; what they make is linked here.
-          onGuided={() => openSheet(false)}
           onClose={() => setMaking(null)}
         />
       </div>
@@ -66,20 +59,11 @@ export function SheetSetup({
           </button>
         )}
         {loaded && characters.length > 0 && (
-          <select
-            aria-label="Use a character from your Library"
-            value=""
-            onChange={(e) => {
-              if (e.target.value) void linkCharacter(e.target.value);
-            }}
-          >
-            <option value="">{match ? 'Another from your Library…' : 'From your Library…'}</option>
-            {characters.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <LinkFromLibrary
+            characters={characters}
+            label="Use a character from your Library"
+            placeholder={match ? 'Another from your Library…' : 'From your Library…'}
+          />
         )}
         <button
           type="button"

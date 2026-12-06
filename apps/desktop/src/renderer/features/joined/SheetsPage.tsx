@@ -1,25 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CreatureView, TableIntent } from '@trifold/api';
 import { statBlockRecordId } from '@trifold/rules';
-import type { CompendiumRecord, ConditionInstance } from '@trifold/schema';
+import type { CompendiumRecord } from '@trifold/schema';
 import { RecordBody } from '../compendium/RecordDetail';
 import { useCharacterStore } from '../../stores/characterStore';
 import { Icon } from '../shell/icons';
-import { ExternalForm } from '../character/ExternalForm';
 import { SheetView } from '../character/SheetView';
 import { SheetEditor } from '../character/SheetEditor';
 import { CharacterPicture } from '../character/CharacterPicture';
-import { GuidedBuilder } from '../character/builder/GuidedBuilder';
-import { GuidedBuilder2014 } from '../character/builder/GuidedBuilder2014';
-import { PdfImport } from '../character/PdfImport';
+import { BuildingCharacter } from '../character/BuildingCharacter';
+import { ExternalEditor } from '../character/ExternalEditor';
 import { CharacterSaveError } from '../character/CharacterSaveError';
 import { SheetSetup } from './SheetSetup';
-import { FormSheet, FormsSection } from '../character/Forms';
+import { FormSheet } from '../character/Forms';
 import { useJoinedStore } from '../../stores/joinedStore';
-import { HeldConditions } from '../campaign/HeldConditions';
-import { HpChip, HpEditor } from '../campaign/HpBetweenFights';
 import { useLinkedCharacter } from './CharacterLink';
-import { conditionIntents, hpIntent } from './MyCharactersTool';
+import { CreatureStatus, TurnBadge } from './CreatureStatus';
 import { creatureKeyOf, orderMine, usePlayerTable } from './PlayerTable';
 
 /**
@@ -38,55 +34,19 @@ function LiveStatus({ creature }: { creature: CreatureView }) {
   const [open, setOpen] = useState(false);
   const send = (intent: TableIntent) =>
     conn.send({ type: 'intent', creatureKind: creature.kind, creatureId: creature.id, intent });
-  const conditions: ConditionInstance[] = creature.conditions.map((x) => ({
-    ...x,
-    appliedRound: 0,
-  }));
   return (
     <div className="sheet-live" data-testid="sheet-live">
-      <div className="status-line">
-        {creature.hp && creature.editable.hp ? (
-          <HpChip
-            name={creature.name}
-            hp={creature.hp}
-            open={open}
-            onToggle={() => setOpen((v) => !v)}
-          />
-        ) : (
-          <span className="muted small">
-            {creature.hp ? `HP ${creature.hp.current}/${creature.hp.max}` : 'HP not tracked'}
-          </span>
-        )}
-        {creature.editable.conditions ? (
-          <HeldConditions
-            name={creature.name}
-            conditions={conditions}
-            onChange={(next) => {
-              for (const intent of conditionIntents(creature.conditions, next)) send(intent);
-            }}
-          />
-        ) : (
-          creature.conditions.map((x) => (
-            <span key={x.id} className="badge warn">
-              {x.name}
-              {x.level ? ` ${x.level}` : ''}
-            </span>
-          ))
-        )}
-        {creature.turn && (
-          <span className={`badge${creature.turn === 'now' ? ' on' : ''}`} role="status">
-            {creature.turn === 'now' ? 'Your turn' : 'You’re next'}
-          </span>
-        )}
-      </div>
-      {open && creature.hp && (
-        <HpEditor
-          name={creature.name}
-          hp={creature.hp}
-          onChange={(change, amount) => send(hpIntent(creature, change, amount))}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      <CreatureStatus
+        creature={creature}
+        live={{
+          hpOpen: open,
+          onToggleHp: () => setOpen((v) => !v),
+          onCloseHp: () => setOpen(false),
+          send,
+        }}
+      >
+        {creature.turn && <TurnBadge turn={creature.turn} />}
+      </CreatureStatus>
     </div>
   );
 }
@@ -165,9 +125,6 @@ export function SheetsPage() {
   const change = useCharacterStore((s) => s.change);
   const flush = useCharacterStore((s) => s.flush);
   const building = useCharacterStore((s) => s.building);
-  const cancelBuilding = useCharacterStore((s) => s.cancelBuilding);
-  const createBuilt = useCharacterStore((s) => s.createBuilt);
-  const createImported = useCharacterStore((s) => s.createImported);
   const linkCharacter = useJoinedStore((s) => s.linkCharacter);
   const view = conn.link === 'open' ? conn.view : null;
   const mine = useMemo(
@@ -188,41 +145,12 @@ export function SheetsPage() {
     return () => void flush(characterId);
   }, [flush, characterId]);
 
-  // Import from PDF (ADR 0073), opened from My characters: Create links what it made.
-  if (building?.forJoined && building.way === 'pdf') {
-    return (
-      <div className="sheets-page" data-testid="sheets-page">
-        <CharacterSaveError />
-        <PdfImport
-          name={building.name}
-          initial={building.preview}
-          onCancel={cancelBuilding}
-          onDone={(preview, name, edition) =>
-            void createImported(name, preview, edition).then(
-              (made) => made && linkCharacter(made.id),
-            )
-          }
-        />
-      </div>
-    );
-  }
-
-  // The guided builder, opened from My characters (docs/BUILDER.md): Finish links what it made.
+  // Import from PDF (ADR 0073) or the guided builder (docs/BUILDER.md), opened from My
+  // characters: Create or Finish links what it made.
   if (building?.forJoined) {
-    const Builder = building.edition === '2014' ? GuidedBuilder2014 : GuidedBuilder;
     return (
       <div className="sheets-page" data-testid="sheets-page">
-        <CharacterSaveError />
-        <Builder
-          name={building.name}
-          builtFor={building.builtFor}
-          onCancel={cancelBuilding}
-          onFinish={(sheet, build) =>
-            void createBuilt(building.name, sheet, build).then(
-              (made) => made && linkCharacter(made.id),
-            )
-          }
-        />
+        <BuildingCharacter building={building} onMade={(made) => void linkCharacter(made.id)} />
       </div>
     );
   }
@@ -300,22 +228,12 @@ export function SheetsPage() {
           />
         ) : editing ? (
           <div className="sheets-editing" data-testid="sheet-editing">
-            <div className="row character-head">
-              <CharacterPicture character={character} size="head" />
-              <input
-                type="text"
-                className="grow character-name"
-                aria-label="Character name"
-                maxLength={80}
-                value={character.name}
-                onChange={(e) => change(character.id, { name: e.target.value })}
-              />
-              <button type="button" className="btn primary" onClick={() => setEditing(false)}>
-                Done
-              </button>
-            </div>
-            <ExternalForm character={character} />
-            <FormsSection character={character} />
+            <ExternalEditor
+              character={character}
+              picture={<CharacterPicture character={character} size="head" />}
+              headClass="row character-head"
+              onDone={() => setEditing(false)}
+            />
           </div>
         ) : (
           <SheetView

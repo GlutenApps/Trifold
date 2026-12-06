@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
 import { spellUpcasts } from '@trifold/rules';
 import type { Roll, SheetRef, SheetSpell } from '@trifold/schema';
+import { recordFacts, useFactsById } from './recordFacts';
 
 /**
  * What a spell row shows and casting needs from a linked spell's compendium record
@@ -37,59 +37,36 @@ export function castingTime(raw: string): { time: string; when?: string } {
   return rest ? { time, when: rest } : { time };
 }
 
-const cache = new Map<string, Promise<SpellFacts | null>>();
+const cached = recordFacts(
+  'spell',
+  (ref) => ref.key,
+  (record): SpellFacts => {
+    const d = record.data;
+    return {
+      concentration: /^\s*concentration/i.test(d.duration),
+      ritual: d.ritual,
+      ...castingTime(d.time),
+      range: d.range.trim(),
+      rolls: d.rolls,
+      upcasts: spellUpcasts(d),
+    };
+  },
+);
 
 export function spellFacts(ref: SheetRef): Promise<SpellFacts | null> {
-  let found = cache.get(ref.key);
-  if (!found) {
-    found = window.trifold.compendium
-      .findByKey('spell', ref.key)
-      .then((records) => {
-        const record = records.find((r) => r.kind === 'spell');
-        if (!record || record.kind !== 'spell') return null;
-        const d = record.data;
-        return {
-          concentration: /^\s*concentration/i.test(d.duration),
-          ritual: d.ritual,
-          ...castingTime(d.time),
-          range: d.range.trim(),
-          rolls: d.rolls,
-          upcasts: spellUpcasts(d),
-        };
-      })
-      .catch(() => null);
-    cache.set(ref.key, found);
-  }
-  return found;
+  return cached.read(ref);
 }
 
 /** Forgets what was read, for tests. */
 export function clearSpellFacts(): void {
-  cache.clear();
+  cached.clear();
 }
 
 /** The facts for each linked spell on the sheet, by spell id, as they are read. */
 export function useSpellFacts(spells: readonly SheetSpell[]): ReadonlyMap<string, SpellFacts> {
-  const [facts, setFacts] = useState<ReadonlyMap<string, SpellFacts>>(new Map());
-  const linked = spells.filter((s) => s.ref);
-  const keys = linked.map((s) => `${s.id}:${s.ref!.key}`).join('|');
-  useEffect(() => {
-    if (!keys) {
-      setFacts(new Map());
-      return;
-    }
-    let live = true;
-    void Promise.all(linked.map(async (s) => [s.id, await spellFacts(s.ref!)] as const)).then(
-      (pairs) => {
-        if (!live) return;
-        setFacts(new Map(pairs.filter((p): p is [string, SpellFacts] => !!p[1])));
-      },
-    );
-    return () => {
-      live = false;
-    };
-    // `keys` stands for the spells read.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keys]);
-  return facts;
+  return useFactsById(
+    spells.filter((s) => s.ref),
+    spellFacts,
+    true,
+  );
 }

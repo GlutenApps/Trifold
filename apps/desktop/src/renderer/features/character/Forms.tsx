@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { CompendiumRow } from '@trifold/api';
 import type { Character, CompendiumRecord, SheetRef } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { useCompendiumSearch } from '../compendium/useCompendiumSearch';
 import { Icon } from '../shell/icons';
 import { LinkedText } from './LinkedRow';
 
@@ -38,26 +39,7 @@ export function FormsSection({
   };
   const forms = character.forms ?? [];
   const [text, setText] = useState('');
-  const [found, setFound] = useState<CompendiumRow[]>([]);
-
-  useEffect(() => {
-    const q = text.trim();
-    if (!q) {
-      setFound([]);
-      return;
-    }
-    let live = true;
-    const t = window.setTimeout(() => {
-      void window.trifold.compendium
-        .search({ kind: 'monster', text: q, limit: 8 })
-        .then((r) => live && setFound(r.rows))
-        .catch(() => live && setFound([]));
-    }, 150);
-    return () => {
-      live = false;
-      window.clearTimeout(t);
-    };
-  }, [text]);
+  const found = useCompendiumSearch('monster', text, { limit: 8 });
 
   const add = (row: CompendiumRow) => {
     if (!forms.some((f) => f.key === row.key)) {

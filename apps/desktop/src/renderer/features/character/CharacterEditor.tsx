@@ -7,8 +7,7 @@ import { usePlayerTableIfAny } from '../joined/PlayerTable';
 import { CharacterSaveError } from './CharacterSaveError';
 import { Icon } from '../shell/icons';
 import { CharacterPicture } from './CharacterPicture';
-import { ExternalForm } from './ExternalForm';
-import { FormsSection } from './Forms';
+import { ExternalEditor } from './ExternalEditor';
 import { SheetEditor } from './SheetEditor';
 import { SheetView } from './SheetView';
 
@@ -149,30 +148,12 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
         />
       )}
       {character.kind === 'external' || !sheet ? (
-        <>
-          <div className="character-id-row">
-            {picture}
-            <input
-              type="text"
-              className="grow character-name"
-              aria-label="Character name"
-              maxLength={80}
-              value={character.name}
-              onChange={(e) => change(id, { name: e.target.value })}
-            />
-            <select
-              aria-label="Rules"
-              value={character.edition}
-              title="The rules this character is played under"
-              onChange={(e) => change(id, { edition: e.target.value as Character['edition'] })}
-            >
-              <option value="2024">2024 rules</option>
-              <option value="2014">Legacy rules</option>
-            </select>
-          </div>
-          <ExternalForm character={character} />
-          <FormsSection character={character} />
-        </>
+        <ExternalEditor
+          character={character}
+          picture={picture}
+          headClass="character-id-row"
+          rules
+        />
       ) : editing ? (
         <SheetEditor
           character={character}

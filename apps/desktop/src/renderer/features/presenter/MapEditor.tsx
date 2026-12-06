@@ -33,6 +33,7 @@ import {
   errorMessage,
 } from '@trifold/schema';
 import { capitalize } from '../compendium/formatting';
+import { useCompendiumSearch } from '../compendium/useCompendiumSearch';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { npcOffered, pcOffered } from '../players/claimFlag';
 import { GiveTo } from '../players/GiveTo';
@@ -200,7 +201,6 @@ export function MapEditor({
     fighters: Combatant[];
   } | null>(null);
   const [query, setQuery] = useState('');
-  const [rows, setRows] = useState<CompendiumRow[]>([]);
   /** The background whose delete waits on the inline confirm. */
   const [confirmBg, setConfirmBg] = useState<string | null>(null);
   const [pop, setPop] = useState<Pop | null>(null);
@@ -358,30 +358,12 @@ export function MapEditor({
   }, [loadIcons]);
 
   // Creature search for placing tokens.
-  useEffect(() => {
-    if (!query.trim()) {
-      setRows([]);
-      return;
-    }
-    // An answer for an earlier query, or one that arrives after the box is cleared, is dropped.
-    let stale = false;
-    const timer = window.setTimeout(() => {
-      window.trifold.compendium
-        .search({ kind: 'monster', text: query, limit: 8, collapse: false })
-        .then((r) => {
-          if (!stale) setRows(r.rows);
-        })
-        .catch((err: unknown) => {
-          if (stale) return;
-          setRows([]);
-          setArtError(`Could not search the compendium: ${errorMessage(err)}`);
-        });
-    }, 150);
-    return () => {
-      stale = true;
-      window.clearTimeout(timer);
-    };
-  }, [query]);
+  const rows = useCompendiumSearch('monster', query, {
+    limit: 8,
+    collapse: false,
+    asTyped: true,
+    onError: (err) => setArtError(`Could not search the compendium: ${errorMessage(err)}`),
+  });
 
   const commit = (next: Scene) => onChange({ ...next, updatedAt: nowIso() });
   const patch = (p: Partial<Scene>) => commit({ ...scene, ...p });

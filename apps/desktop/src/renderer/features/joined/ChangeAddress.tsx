@@ -7,7 +7,7 @@ import { usePlayerTable } from './PlayerTable';
  * shows; main asks it which campaign it is, and when it is this one, keeps the address and
  * connects there. Shown on the VTT tab only while the player is not at the table.
  */
-const PROBLEMS = {
+export const ADDRESS_PROBLEMS = {
   address: 'That is not an address on your local network. Use the one your GM’s Trifold shows.',
   noAnswer:
     'Nothing answered at that address. Check that your GM has let players join and that you are on the same network.',
@@ -44,9 +44,9 @@ export function ChangeAddress() {
     try {
       const answer = await window.trifold.joined.changeAddress(campaign.campaignId, address);
       if (answer.ok) close();
-      else setProblem(PROBLEMS[answer.reason]);
+      else setProblem(ADDRESS_PROBLEMS[answer.reason]);
     } catch {
-      setProblem(PROBLEMS.noAnswer);
+      setProblem(ADDRESS_PROBLEMS.noAnswer);
     } finally {
       setBusy(false);
     }

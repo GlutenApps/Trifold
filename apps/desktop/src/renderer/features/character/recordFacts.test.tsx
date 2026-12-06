@@ -1,0 +1,94 @@
+import { act, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CompendiumRecord, SheetRef } from '@trifold/schema';
+import { recordFacts, useFactsById } from './recordFacts';
+
+const ref = (key: string, name: string): SheetRef => ({ kind: 'item', key, name });
+const record = (kind: 'item' | 'spell', displayName: string) =>
+  ({ kind, key: displayName.toLowerCase(), displayName, data: {} }) as unknown as CompendiumRecord;
+
+describe('recordFacts', () => {
+  const findByKey = () => vi.mocked(window.trifold.compendium.findByKey);
+  beforeEach(() => findByKey().mockReset());
+
+  it('reads a record of its kind once and keeps what it found', async () => {
+    findByKey().mockResolvedValue([record('spell', 'Shield'), record('item', 'Shield')]);
+    const names = recordFacts(
+      'item',
+      (r) => r.key,
+      (r) => `${r.kind} ${r.displayName}`,
+    );
+    expect(await names.read(ref('shield', 'Shield'))).toBe('item Shield');
+    expect(await names.read(ref('shield', 'Shield'))).toBe('item Shield');
+    expect(findByKey()).toHaveBeenCalledTimes(1);
+    expect(findByKey()).toHaveBeenCalledWith('item', 'shield');
+  });
+
+  it('keeps null for a record that is gone or cannot be read, until cleared', async () => {
+    const names = recordFacts(
+      'item',
+      (r) => r.key,
+      (r) => r.displayName,
+    );
+    findByKey().mockResolvedValueOnce([]);
+    expect(await names.read(ref('rope', 'Rope'))).toBeNull();
+    findByKey().mockRejectedValueOnce(new Error('index closed'));
+    expect(await names.read(ref('torch', 'Torch'))).toBeNull();
+    findByKey().mockResolvedValue([record('item', 'Rope')]);
+    expect(await names.read(ref('rope', 'Rope'))).toBeNull();
+    expect(await names.read(ref('torch', 'Torch'))).toBeNull();
+    expect(findByKey()).toHaveBeenCalledTimes(2);
+    names.clear();
+    expect(await names.read(ref('rope', 'Rope'))).toBe('Rope');
+  });
+
+  it('keeps what it read under the name the caller gives a link', async () => {
+    findByKey().mockResolvedValue([record('item', 'Rope')]);
+    const names = recordFacts(
+      'item',
+      (r) => `${r.name}:${r.key}`,
+      (r) => r.displayName,
+    );
+    await names.read(ref('rope', 'Rope'));
+    await names.read(ref('rope', 'Old rope'));
+    await names.read(ref('rope', 'Rope'));
+    expect(findByKey()).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useFactsById', () => {
+  const read = async (r: SheetRef) => (r.key === 'gone' ? null : r.name.toUpperCase());
+  function Facts({ rows, empty }: { rows: { id: string; ref: SheetRef }[]; empty: boolean }) {
+    const facts = useFactsById(rows, read, empty);
+    return <p data-testid="facts">{[...facts].map(([id, f]) => `${id}=${f}`).join(' ')}</p>;
+  }
+  const shown = () => screen.getByTestId('facts').textContent;
+  const settle = () => act(async () => {});
+  const rows = [
+    { id: 'a', ref: ref('rope', 'Rope') },
+    { id: 'b', ref: ref('gone', 'Lost') },
+  ];
+
+  it('gives each row’s facts by its id, and none for a record that is gone', async () => {
+    render(<Facts rows={rows} empty />);
+    expect(shown()).toBe('');
+    await settle();
+    expect(shown()).toBe('a=ROPE');
+  });
+
+  it('empties with no rows when asked to', async () => {
+    const { rerender } = render(<Facts rows={rows} empty />);
+    await settle();
+    rerender(<Facts rows={[]} empty />);
+    await settle();
+    expect(shown()).toBe('');
+  });
+
+  it('otherwise keeps the last rows’ facts when there are none', async () => {
+    const { rerender } = render(<Facts rows={rows} empty={false} />);
+    await settle();
+    rerender(<Facts rows={[]} empty={false} />);
+    await settle();
+    expect(shown()).toBe('a=ROPE');
+  });
+});

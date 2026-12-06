@@ -71,9 +71,14 @@ async function load(
   return classDefinitionsFrom(books, srd);
 }
 
-/** The cache key for a content set: the open campaign's scope keys by the open campaign. */
-const setKey = (contentFor: string | null | undefined) =>
-  contentFor === undefined ? `open:${currentCampaignId() ?? ''}` : `for:${contentFor ?? ''}`;
+/**
+ * The cache key for a content set: the open campaign's scope keys by the open campaign, which is
+ * read from the store unless the caller already has it.
+ */
+const setKey = (
+  contentFor: string | null | undefined,
+  openCampaignId: string | null = currentCampaignId(),
+) => (contentFor === undefined ? `open:${openCampaignId ?? ''}` : `for:${contentFor ?? ''}`);
 
 /** The definitions for an edition and content set; a failed or empty read is tried again. */
 export function classDefinitions(
@@ -114,7 +119,7 @@ export function useClassDefinitions(
   // Read again when what cleared the cache above changes, not only when the sheet remounts.
   const settings = useCampaignStore((s) => s.current?.campaign.settings);
   const joined = useJoinedStore((s) => s.joined);
-  const key = `${edition}|${contentFor === undefined ? `open:${campaignId ?? ''}` : `for:${contentFor ?? ''}`}`;
+  const key = `${edition}|${setKey(contentFor, campaignId)}`;
   const [defs, setDefs] = useState<{ key: string; d: CheckDefinitions } | null>(null);
   useEffect(() => {
     let live = true;

@@ -1,3 +1,4 @@
+import { ADDRESS_PROBLEMS } from './ChangeAddress';
 import { updateText } from './PlayerTable';
 import { useEffect, useState } from 'react';
 import type { FoundTableSummary, PlayerPackInfo } from '@trifold/api';
@@ -67,9 +68,7 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
     } else if (answer.ok) choose(answer.table);
     else {
       setProblem(
-        answer.reason === 'address'
-          ? 'That is not an address on your local network. Use the one your GM’s Trifold shows.'
-          : 'Nothing answered at that address. Check that your GM has let players join and that you are on the same network.',
+        answer.reason === 'address' ? ADDRESS_PROBLEMS.address : ADDRESS_PROBLEMS.noAnswer,
       );
     }
   };
