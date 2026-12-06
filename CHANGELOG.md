@@ -6,6 +6,8 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- **A token with a one-word name shows its first letter**: "W" for Wolf, where it showed "WO". A name of several words still gives the first and last words' letters, and a portrait without a picture now follows the same rule as a token.
+- **A timer that runs out pulses on the phone page and in the player console**, as it does on the TV.
 - **A spent hit die and a level's hit point roll are in the roll log**, under the character's name, rolled with the app's dice. They are always rolled on your own Trifold, even with Table rolls on, because the sheet needs the number at once.
 - **The sheet and its editor name proficiency groups the same way**, and the armor group reads **Armor** in both; the editor said Armour.
 - **Level up and the builder for 2014 characters no longer add the feature that only says to pick a subclass** (the class's archetype, domain or origin heading), as the 2024 ones never did. The class row names the subclass picked. Sheets keep the rows they have.

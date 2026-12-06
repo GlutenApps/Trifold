@@ -1,11 +1,4 @@
-/** The first letters of a name's first two words, in capitals. */
-export const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0] ?? '')
-    .join('')
-    .toUpperCase();
+import { initials } from '@trifold/rules';
 
 /** A character's portrait, or their initials when there is none. */
 export function Portrait({

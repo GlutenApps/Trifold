@@ -183,7 +183,10 @@ describe('map math', () => {
   });
 
   it('builds initials for plain tokens', () => {
-    expect(initials('Goblin')).toBe('GO');
+    expect(initials('Goblin')).toBe('G');
+    expect(initials('Goblin 2')).toBe('G2');
+    expect(initials('Brown Bear Cub')).toBe('BC');
+    expect(initials('  wolf ')).toBe('W');
     expect(initials('Hill Giant (Ancient)')).toBe('HG');
     expect(initials('')).toBe('?');
   });

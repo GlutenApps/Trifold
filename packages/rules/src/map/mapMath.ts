@@ -203,13 +203,17 @@ export function viewTransform(
   };
 }
 
+/**
+ * The letters a token or a portrait shows for a name: one word gives its first letter, more give
+ * the first and the last word's. A part in brackets does not count; no name gives "?".
+ */
 export function initials(label: string): string {
   const words = label
     .replace(/\(.*?\)/g, '')
     .split(/\s+/)
     .filter(Boolean);
   if (words.length === 0) return '?';
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  if (words.length === 1) return words[0]![0]!.toUpperCase();
   return (words[0]![0]! + words[words.length - 1]![0]!).toUpperCase();
 }
 
