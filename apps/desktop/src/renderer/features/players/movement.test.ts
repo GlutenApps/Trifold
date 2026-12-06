@@ -4,7 +4,7 @@ import type { Scene, Token } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { useSceneStore } from '../../stores/sceneStore';
-import { installTableSync } from '../../stores/tableStore';
+import { installTableSync } from './tableSync';
 
 const T = '2026-01-01T00:00:00.000Z';
 const brannoc: Token = {
