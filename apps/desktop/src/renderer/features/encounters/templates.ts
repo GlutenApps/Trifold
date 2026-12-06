@@ -97,6 +97,30 @@ export interface RecordTarget {
   cache: NonNullable<CombatantTemplate['cache']>;
 }
 
+/** The saved record as an encounter row points at it, with the numbers the builder shows. */
+export function recordTarget(record: CompendiumRecord): RecordTarget {
+  const data = record.kind === 'monster' ? record.data : null;
+  return {
+    ref: {
+      kind: 'record',
+      ref: {
+        recordId: record.id,
+        sourceId: record.sourceId,
+        key: record.key,
+        edition: record.edition,
+      },
+      name: record.displayName,
+    },
+    cache: {
+      xp: data?.xp ?? 0,
+      cr: data?.cr ?? '',
+      type: data?.type ?? '',
+      hp: data?.hp?.average ?? 0,
+      ac: data?.ac?.value ?? 10,
+    },
+  };
+}
+
 /** The numbers an encounter row caches from a creature's stat block. */
 export function monsterRowCache(record: MonsterRecord): RecordTarget['cache'] {
   return {

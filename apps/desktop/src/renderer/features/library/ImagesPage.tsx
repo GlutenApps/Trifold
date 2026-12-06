@@ -7,7 +7,7 @@ import { searchAll } from '../compendium/searchAll';
 import { ArtThumb } from '../shell/ArtThumb';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
-import { matchArtFiles, type ArtMatch } from './artMatch';
+import { matchArtFiles, type ArtMatch } from '@trifold/rules';
 
 /**
  * Library › Images (ADR 0033): everything that can be a token, to see what still needs art and

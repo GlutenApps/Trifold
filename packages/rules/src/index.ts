@@ -11,6 +11,7 @@ export * from './statblock/modifier';
 export * from './statblock/editorText';
 export * from './combat/index';
 export * from './art/glyph';
+export * from './art/match';
 export * from './tree';
 export * from './noteSearch';
 export * from './nameSearch';

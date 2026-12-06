@@ -3,7 +3,7 @@ import type { CompendiumRecord, Encounter, Scene } from '@trifold/schema';
 import { campaignSourceId, HOMEBREW_SOURCE_ID, isCampaignSource } from '@trifold/rules';
 import { HOMEBREW_BOOK } from './homebrew';
 import { describePlan, planElsewhere, planReplace } from '../encounters/replaceReferences';
-import { recordTarget } from '../encounters/creatureEdits';
+import { recordTarget } from '../encounters/templates';
 import { refersTo, type RecordIdentity } from '../encounters/templates';
 
 /**
