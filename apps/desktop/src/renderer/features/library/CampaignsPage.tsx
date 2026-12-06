@@ -25,6 +25,7 @@ import { Icon } from '../shell/icons';
 import { CampaignExportPanel, useCampaignPackageImport } from './CampaignPackages';
 import { CardPicture, LibraryCard } from './LibraryCard';
 import { UpdatePrompt } from '../settings/Updates';
+import { formatDate } from '../../format';
 
 /** Inline confirm on a campaign card: the DM types DELETE before the folder goes. */
 function DeleteCampaignConfirm({
@@ -443,7 +444,7 @@ export function CampaignsPage() {
                 when={
                   c.openedAt
                     ? `opened ${openedAgo(c.openedAt)}`
-                    : `updated ${new Date(c.updatedAt).toLocaleDateString()}`
+                    : `updated ${formatDate(c.updatedAt)}`
                 }
                 detail={`${c.pcCount} PCs · ${c.encounterCount} encounters`}
                 picture={

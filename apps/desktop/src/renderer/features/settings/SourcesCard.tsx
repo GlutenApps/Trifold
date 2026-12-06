@@ -8,6 +8,7 @@ import { Icon } from '../shell/icons';
 import { SubTabs } from '../shell/SubTabs';
 import { BooksView } from './BooksView';
 import { DuplicatesView } from './DuplicatesView';
+import { formatWhen } from '../../format';
 
 /**
  * The Sources card, shown under Library › Compendium › Sources (DESIGN.md §6.1), with three tabs:
@@ -185,7 +186,7 @@ function SourceRow({
       <p className="muted small">
         {source.kind === 'homebrew'
           ? 'Records you made or copied with New homebrew and Edit'
-          : `${source.bundled ? 'Snapshot taken' : 'Imported'} ${new Date(source.importedAt).toLocaleString()} · default edition ${source.defaultEdition}`}
+          : `${source.bundled ? 'Snapshot taken' : 'Imported'} ${formatWhen(source.importedAt)} · default edition ${source.defaultEdition}`}
         {source.kind === 'homebrew' && homebrewSharedLine(campaigns, sharing) && (
           <span data-testid="source-shared"> · {homebrewSharedLine(campaigns, sharing)}</span>
         )}

@@ -39,6 +39,7 @@ import { blankNpc, blankPc, CopyFromCampaign, NpcEditor, PcEditor } from './Char
 import { describePlan } from '../encounters/replaceReferences';
 import { planNpcRemoval, removeNpcEverywhere } from './npcRemoval';
 import { editsInPlace, refreshNpcRows, saveStatBlock } from './npcStatBlock';
+import { formatDate, formatTime, isToday } from '../../format';
 
 /** A PC card's HP as the tracker counts it: what it carries, else full. */
 function pcHp(pc: PCCard) {
@@ -173,10 +174,7 @@ function ToApprove({ pc, onOpen }: { pc: PCCard; onOpen(): void }) {
 function sharedWhen(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return 'some time ago';
-  const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return at.toDateString() === new Date().toDateString()
-    ? `today at ${time}`
-    : `${at.toLocaleDateString()} at ${time}`;
+  return `${isToday(at) ? 'today' : formatDate(iso)} at ${formatTime(at)}`;
 }
 
 function PartyTab() {

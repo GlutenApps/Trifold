@@ -9,6 +9,7 @@ import {
 import type { RollLogEntry } from '../../stores/rollLogStore';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { formatDate, formatWhen } from '../../format';
 
 /**
  * Pinned rolls in the Dice pop-up: rolls kept from the log until they are unpinned, saved with
@@ -71,7 +72,6 @@ function PinnedRow({ pin }: { pin: PinnedRoll }) {
     setEditing(false);
   };
 
-  const rolled = new Date(pin.rolledAt);
   return (
     <li
       className={`roll-entry pinned-roll kind-${pin.kind}${confirming ? ' confirming' : ''}`}
@@ -104,8 +104,8 @@ function PinnedRow({ pin }: { pin: PinnedRoll }) {
         {pin.faces}
         {pin.actor ? ` · ${pin.actor}` : ''}
       </span>
-      <span className="muted roll-time" title={rolled.toLocaleString()}>
-        {rolled.toLocaleDateString()}
+      <span className="muted roll-time" title={formatWhen(pin.rolledAt)}>
+        {formatDate(pin.rolledAt)}
       </span>
       <span className="row-actions roll-actions">
         {confirming ? (

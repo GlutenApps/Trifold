@@ -7,6 +7,7 @@ import { Icon } from '../shell/icons';
 import { DicePool } from './DicePool';
 import { PinButton, PinnedRolls } from './PinnedRolls';
 import { RollReveal, useRollReveal } from './RollReveal';
+import { formatTime } from '../../format';
 
 /**
  * The Dice tool (DESIGN.md §6.7), a pop-up above the strip's dice button (ADR 0009): the pool
@@ -120,7 +121,7 @@ export function DiceRoller() {
                 >
                   {e.faces}
                 </span>
-                <span className="muted roll-time">{new Date(e.at).toLocaleTimeString()}</span>
+                <span className="muted roll-time">{formatTime(e.at)}</span>
                 <PinButton entry={e} />
               </li>
             ) : (
@@ -128,7 +129,7 @@ export function DiceRoller() {
                 <span className="roll-total">{e.total}</span>
                 <RollLabel entry={e} />
                 <span className="muted roll-faces">{e.faces}</span>
-                <span className="muted roll-time">{new Date(e.at).toLocaleTimeString()}</span>
+                <span className="muted roll-time">{formatTime(e.at)}</span>
                 <PinButton entry={e} />
               </li>
             ),
