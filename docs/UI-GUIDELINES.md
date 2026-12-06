@@ -107,7 +107,7 @@ One pattern each. Reuse these; do not invent a variant.
 |---|---|
 | **Delete** (destroys data) | `trash` icon, `danger`, then the inline confirm |
 | **Remove from a list** (the thing survives elsewhere: a track from a playlist, a combatant from a fight, a folder from the music scan) | `close` icon, no confirm |
-| **Inline confirm** | Use `<InlineConfirm>` from `features/shell/InlineConfirm.tsx`; never hand-write one. The row's actions become one line: muted "Delete *name*?", `btn small danger` **Delete**, `btn small` **Keep**. Pass `verb` when the action is Remove or Restore, and `question` when the consequence needs saying ("Overwrite the Library with this backup?"). Keep takes focus; Escape or Keep cancels. No dialogs. Deleting a whole campaign keeps its stronger type-the-word confirm. |
+| **Inline confirm** | Use `<InlineConfirm>` from `features/shell/InlineConfirm.tsx`; never hand-write one. The row's actions become one line: muted "Delete *name*?", `btn small danger` **Delete**, `btn small` **Keep**. Pass `verb` when the action is Remove or Restore, and `question` when the consequence needs saying ("Overwrite the Library with this backup?"). An action that is not a delete passes `action`, `tone="primary"` and `keep` for its own button words (Make it a Trifold character, Keep it External). Keep takes focus; Escape or Keep cancels. No dialogs. Deleting a whole campaign keeps its stronger type-the-word confirm. |
 | **Add** | `plus` icon button (`primary` when it is the panel's main action) in the header. When the add must say what it adds (Add action, Goblin Warrior), a `btn` with a `plus` icon and the words. A text submit when it needs a typed name (Create, under Create campaign). Never a typed `+` in a label. |
 | **Back** | `left` icon `chrome-btn` at the start of the header, `title="Back to …"` |
 | **Close** a pop-up, flyout or drawer | `close` icon `chrome-btn xs` at the end of its header |
@@ -150,8 +150,10 @@ The owner looked at these after the December 2026 audit and chose to keep them. 
 
 - **Accept and Deny on a player's request** (Players tool) are words, not icons: the choice is made mid-session and words are harder to misread. The same choice under Sent by players keeps its tick and cross.
 - **Share and Send** confirm in their own way and not through `InlineConfirm`.
+- **The long rest confirm** (a sheet's Resources) is written by hand and not through `InlineConfirm`: its question also says what the rest brings back (spell slots, uses and hit dice), on a line of its own above **Long rest** and **Keep**. It behaves as the shared one does: Keep takes focus, and Escape or Keep cancels.
 - **The music tag editor's fields** and **the between-fights HP editor** keep their own heights.
 - **Four colours** are written as literals because no token fits them.
+- **Two labels go under 12 px**, both badge-like: the initials in the picker's 28 px portrait in the player console (11 px), and a token's name under its disc on the map, which follows the token's size down to a floor of 10 px.
 - **Hotkey combos** are written once in `hotkeys.ts` and again where a hint shows them.
 - **Blackout, go live, the turn keys, the music keys and panic mute** also work in the Library, with no console on screen.
 

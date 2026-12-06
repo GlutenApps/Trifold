@@ -5,6 +5,7 @@ import {
   characterContentOf,
   checkSheet,
   combatantFor,
+  hpUnderMax,
   type Finding,
   type SheetOfferStatus,
 } from '@trifold/rules';
@@ -39,7 +40,7 @@ export function withSheetOffer(pc: PCCard, offer: SheetOffer): PCCard {
     level: n.level,
     maxHp: n.maxHp,
     // A lower maximum takes current HP down with it; a higher one leaves the wound as it is.
-    ...(card.currentHp !== undefined ? { currentHp: Math.min(card.currentHp, n.maxHp) } : {}),
+    ...(card.currentHp !== undefined ? { currentHp: hpUnderMax(card.currentHp, n.maxHp) } : {}),
     ac: n.ac,
     initiativeBonus: n.initiativeBonus,
     speed: n.speed,
@@ -61,7 +62,7 @@ function withStatus<T extends Omit<PCCard, 'spellSaveDc' | 'sheetUrl'>>(
   maxHp: number,
 ): T {
   const { currentHp: _hp, tempHp: _temp, conditions: _held, ...rest } = pc;
-  const current = Math.min(status.currentHp, maxHp);
+  const current = hpUnderMax(status.currentHp, maxHp);
   const kept = new Map((pc.conditions ?? []).map((c) => [conditionText(c), c]));
   const conditions: ConditionInstance[] = status.conditions.map(
     (c) =>
@@ -113,8 +114,8 @@ export function sheetChanges(pc: PCCard, offer: SheetOffer): string[] {
       `${current}/${n.maxHp}${temp ? ` +${temp}` : ''}`;
     diff(
       'HP',
-      hpOf(Math.min(pc.currentHp ?? pc.maxHp, n.maxHp), pc.tempHp ?? 0),
-      hpOf(Math.min(st.currentHp, n.maxHp), st.tempHp),
+      hpOf(hpUnderMax(pc.currentHp ?? pc.maxHp, n.maxHp), pc.tempHp ?? 0),
+      hpOf(hpUnderMax(st.currentHp, n.maxHp), st.tempHp),
     );
     const had = (pc.conditions ?? []).map(conditionText).sort().join(', ');
     const has = st.conditions.map(conditionText).sort().join(', ');
@@ -150,8 +151,8 @@ export async function applyTableSheet(event: TableSheetEvent): Promise<void> {
     if (!status) return;
     // HP played away from the table (ADR 0090): temporary HP out of the way, then the
     // difference as healing or damage, then the temporary HP offered.
-    const current = Math.min(status.currentHp, next.maxHp);
-    const now = Math.min(fighter.hp.current, next.maxHp);
+    const current = hpUnderMax(status.currentHp, next.maxHp);
+    const now = hpUnderMax(fighter.hp.current, next.maxHp);
     if (current !== now) {
       if (fighter.hp.temp) combat.setTempHp(fighter.id, 0);
       if (current > now) combat.heal(fighter.id, current - now);

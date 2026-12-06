@@ -95,6 +95,14 @@ describe('the edit bar', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Add a form' }), 'wolf');
     await user.click(await screen.findByRole('button', { name: /Wolf/ }));
     expect(forms().map((f) => f.key)).toEqual(['wolf']);
+    // The tab is a section like the editor's others, and a pinned form a chip with a quiet close.
+    const section = screen.getByTestId('forms-section');
+    expect(section).toHaveClass('sh-sec');
+    expect(within(section).getByRole('heading', { level: 3, name: 'Forms' })).toBeInTheDocument();
+    const remove = within(section).getByRole('button', { name: 'Remove Wolf' });
+    expect(remove).toHaveClass('chrome-btn', 'xs');
+    expect(remove).not.toHaveClass('danger');
+    expect(remove).toHaveAttribute('title', 'Remove');
     const undo = screen.getByRole('button', { name: 'Undo' });
     expect(undo).toHaveAttribute('title', 'Undo: added the form Wolf');
     await user.click(undo);

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ABILITY_NAMES } from '@trifold/rules';
 import { ABILITIES, SheetUrl, type Character, type TableNumbers } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
+import { InlineConfirm } from '../shell/InlineConfirm';
 import { NumField } from './fields';
 
 /**
@@ -192,21 +193,19 @@ export function ExternalForm({ character }: { character: Character }) {
         />
       </section>
 
-      <section className="sheet-section" aria-label="Make it a Trifold character">
+      <section className="sheet-section make-trifold" aria-label="Make it a Trifold character">
         <h2>Keep the sheet in Trifold</h2>
         {asking ? (
-          <div className="row wraps" role="group" aria-label="Make it a Trifold character?">
-            <span className="small">
-              The sheet starts from these numbers, kept as they are until you fill it in. This
-              cannot be undone: a Trifold character stays one.
-            </span>
-            <button type="button" className="btn primary" onClick={() => makeTrifold(id)}>
-              Make it a Trifold character
-            </button>
-            <button type="button" className="btn" onClick={() => setAsking(false)}>
-              Keep it External
-            </button>
-          </div>
+          <InlineConfirm
+            verb="Make it"
+            name="a Trifold character"
+            question="The sheet starts from these numbers, kept as they are until you fill it in. This cannot be undone: a Trifold character stays one."
+            action="Make it a Trifold character"
+            tone="primary"
+            keep="Keep it External"
+            onConfirm={() => makeTrifold(id)}
+            onKeep={() => setAsking(false)}
+          />
         ) : (
           <>
             <p className="muted small">

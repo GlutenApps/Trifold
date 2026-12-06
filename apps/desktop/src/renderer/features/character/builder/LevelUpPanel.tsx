@@ -50,9 +50,12 @@ export function LevelUpPanel({
   const { options, error } = useBuilderOptions(useContentFor(character));
   if (error) {
     return (
-      <p className="small join-problem" role="alert">
-        Level up could not read the class rules: {error}
-      </p>
+      <div className="banner error" role="alert">
+        <span>Level up could not read the class rules: {error}</span>
+        <button type="button" className="btn small" onClick={onClose}>
+          Close
+        </button>
+      </div>
     );
   }
   if (!options) return <p className="muted small">Reading the class rules…</p>;

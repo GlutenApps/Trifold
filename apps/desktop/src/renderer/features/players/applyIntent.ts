@@ -1,5 +1,12 @@
 import type { TableIntentEvent } from '@trifold/api';
-import { combatantFor, withCondition, withoutCondition } from '@trifold/rules';
+import {
+  applyHpDelta,
+  combatantFor,
+  hpUnderMax,
+  withCondition,
+  withMaxHp,
+  withoutCondition,
+} from '@trifold/rules';
 import type { Combatant, ConditionInstance } from '@trifold/schema';
 import { ulid } from 'ulid';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -73,7 +80,8 @@ export function applyTableIntent(event: TableIntentEvent): void {
     const current = pc.currentHp ?? pc.maxHp;
     switch (intent.kind) {
       case 'hp': {
-        const hp = hpAfter({ current, max: pc.maxHp, temp: pc.tempHp ?? 0 }, intent.delta);
+        // Damage takes temp HP first, as the tracker does in a fight.
+        const hp = applyHpDelta({ current, max: pc.maxHp, temp: pc.tempHp ?? 0 }, intent.delta);
         void campaign.savePc({ ...pc, currentHp: hp.current, tempHp: hp.temp });
         return;
       }
@@ -88,7 +96,7 @@ export function applyTableIntent(event: TableIntentEvent): void {
           ...pc,
           maxHp: intent.value,
           ...(pc.currentHp !== undefined
-            ? { currentHp: Math.min(pc.currentHp, intent.value) }
+            ? { currentHp: hpUnderMax(pc.currentHp, intent.value) }
             : {}),
         });
         return;
@@ -113,29 +121,13 @@ export function applyTableIntent(event: TableIntentEvent): void {
   if (npc?.hp) {
     const hp = npc.hp;
     if (intent.kind === 'hp') {
-      void campaign.saveNpc({ ...npc, hp: hpAfter(hp, intent.delta) });
+      void campaign.saveNpc({ ...npc, hp: applyHpDelta(hp, intent.delta) });
     } else if (intent.kind === 'setTemp') {
       void campaign.saveNpc({ ...npc, hp: { ...hp, temp: intent.value } });
     } else if (intent.kind === 'temp') {
       void campaign.saveNpc({ ...npc, hp: { ...hp, temp: Math.max(0, hp.temp + intent.delta) } });
     }
   }
-}
-
-/**
- * HP outside a fight after a player's change: damage takes temp HP first, as the tracker does in
- * a fight, and current HP stays between 0 and the maximum.
- */
-function hpAfter<T extends { current: number; max: number; temp: number }>(
-  hp: T,
-  delta: number,
-): T {
-  const absorbed = delta < 0 ? Math.min(hp.temp, -delta) : 0;
-  return {
-    ...hp,
-    current: Math.min(hp.max, Math.max(0, hp.current + delta + absorbed)),
-    temp: hp.temp - absorbed,
-  };
 }
 
 /** A summon outside a fight keeps its HP and AC on its token. */
@@ -154,7 +146,7 @@ function applyToSummonToken(tokenId: string, intent: TableIntentEvent['intent'])
   let next = summon;
   switch (intent.kind) {
     case 'hp':
-      next = { ...summon, hp: hpAfter(hp, intent.delta) };
+      next = { ...summon, hp: applyHpDelta(hp, intent.delta) };
       break;
     case 'temp':
       next = { ...summon, hp: { ...hp, temp: Math.max(0, hp.temp + intent.delta) } };
@@ -163,10 +155,7 @@ function applyToSummonToken(tokenId: string, intent: TableIntentEvent['intent'])
       next = { ...summon, hp: { ...hp, temp: intent.value } };
       break;
     case 'maxHp':
-      next = {
-        ...summon,
-        hp: { ...hp, max: intent.value, current: Math.min(hp.current, intent.value) },
-      };
+      next = { ...summon, hp: withMaxHp(hp, intent.value) };
       break;
     case 'ac':
       next = { ...summon, ac: intent.value };

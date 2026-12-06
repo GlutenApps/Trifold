@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sheet, type Character, type CharacterBuild, type CompendiumRecord } from '@trifold/schema';
@@ -65,6 +65,18 @@ beforeEach(() => {
 });
 
 describe('Level up (docs/BUILDER.md)', () => {
+  it('says a failed read of the class rules in a banner, with Close', async () => {
+    vi.mocked(window.trifold.compendium.search).mockRejectedValue(new Error('the index is closed'));
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<LevelUpPanel character={character(2)} onApply={() => undefined} onClose={onClose} />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveClass('banner', 'error');
+    expect(alert).toHaveTextContent('Level up could not read the class rules: the index is closed');
+    await user.click(within(alert).getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('takes the subclass at its level, with fixed hit points', async () => {
     const user = userEvent.setup();
     const onApply = vi.fn();

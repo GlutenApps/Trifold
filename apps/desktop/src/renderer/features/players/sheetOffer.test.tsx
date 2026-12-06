@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SheetOffer, TableStatus } from '@trifold/api';
-import { TableNumbers, type PCCard } from '@trifold/schema';
+import { Combatant, TableNumbers, type PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
+import { useCombatStore } from '../../stores/combatStore';
 import { useTableStore } from '../../stores/tableStore';
 import { TABLE_OFF } from '../../test/setup';
 import { blankPc } from '../campaign/CharacterEditors';
@@ -66,6 +67,12 @@ describe('sheet updates on the GM’s side (ADR 0071)', () => {
     expect(withSheetOffer(full, levelUp)).not.toHaveProperty('currentHp');
   });
 
+  it('leaves a wound as it is under a higher maximum', () => {
+    const higher = { ...levelUp, numbers: { ...levelUp.numbers, maxHp: 40 } };
+    expect(withSheetOffer(brannoc, higher)).toMatchObject({ maxHp: 40, currentHp: 30 });
+    expect(sheetChanges(brannoc, higher)).toContain('Max HP 31 → 40');
+  });
+
   it('applies an accepted offer through the campaign store', () => {
     const savePc = vi.fn(async (pc: PCCard) => pc);
     useCampaignStore.setState({
@@ -111,6 +118,63 @@ describe('a status played away from the table (ADR 0090)', () => {
     expect(healed).not.toHaveProperty('currentHp');
     expect(healed).not.toHaveProperty('tempHp');
     expect(healed).not.toHaveProperty('conditions');
+  });
+});
+
+describe('a status accepted while its character is in the fight (ADR 0090)', () => {
+  const fighter = (hp: { current: number; max: number; temp: number }) =>
+    Combatant.parse({
+      id: 'k',
+      name: 'Brannoc Hale',
+      maskedName: 'Brannoc Hale',
+      ref: { kind: 'pc', pcId: 'brannoc', name: 'Brannoc Hale' },
+      role: 'ally',
+      hp,
+      ac: 16,
+    });
+  const accept = (hp: { current: number; max: number; temp: number }, offer: SheetOffer) => {
+    useCampaignStore.setState({
+      current: { campaign: { id: 'c1' }, pcs: [brannoc], scenes: [] } as never,
+      savePc: vi.fn(async (pc: PCCard) => pc) as never,
+    });
+    useCombatStore.setState({
+      encounterId: 'e',
+      state: {
+        round: 1,
+        turnIndex: 0,
+        combatants: [fighter(hp)],
+        log: [],
+        startedAt: '2026-11-23T00:00:00.000Z',
+      },
+      pendingDamage: [],
+    });
+    void applyTableSheet({ deviceLabel: 'Sam', pcId: 'brannoc', offer });
+    return useCombatStore.getState().state!.combatants[0]!.hp;
+  };
+  const status = (currentHp: number, tempHp: number): SheetOffer => ({
+    ...levelUp,
+    status: { currentHp, tempHp, conditions: [] },
+  });
+
+  it('brings the combatant to the offered HP under the new maximum, then the temp HP', () => {
+    // Damage: 30 is held at the new maximum of 24 first, so 15 comes off, not 21.
+    expect(accept({ current: 30, max: 31, temp: 5 }, status(9, 3))).toEqual({
+      current: 9,
+      max: 24,
+      temp: 3,
+    });
+    // Healing, and an offer over the new maximum stops at it.
+    expect(accept({ current: 4, max: 31, temp: 0 }, status(40, 0))).toEqual({
+      current: 24,
+      max: 24,
+      temp: 0,
+    });
+    // The same HP: only the temp HP changes.
+    expect(accept({ current: 9, max: 31, temp: 5 }, status(9, 2))).toEqual({
+      current: 9,
+      max: 24,
+      temp: 2,
+    });
   });
 });
 

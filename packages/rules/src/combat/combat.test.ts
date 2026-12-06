@@ -4,11 +4,13 @@ import {
   applyDamage,
   applyDeathSave,
   applyHealing,
+  applyHpDelta,
   combatantFor,
   compareInitiative,
   concentrationDc,
   damageMultiplier,
   grantTempHp,
+  hpUnderMax,
   numberedNames,
   parseRollRequest,
   rewindTurn,
@@ -17,6 +19,7 @@ import {
   rollRequest,
   type TurnCombatant,
   upNextIndex,
+  withMaxHp,
 } from './index';
 
 function seq(values: number[], sides: number) {
@@ -118,6 +121,46 @@ describe('damage', () => {
     expect(grantTempHp({ current: 3, max: 20, temp: 8 }, 5).temp).toBe(8);
     expect(concentrationDc(7)).toBe(10);
     expect(concentrationDc(31)).toBe(15);
+  });
+
+  it('applies one signed change: damage through temp HP, healing to the maximum', () => {
+    const hp = { current: 20, max: 24, temp: 4 };
+    expect(applyHpDelta(hp, -3)).toEqual({ current: 20, max: 24, temp: 1 });
+    expect(applyHpDelta(hp, -6)).toEqual({ current: 18, max: 24, temp: 0 });
+    expect(applyHpDelta(hp, -99)).toEqual({ current: 0, max: 24, temp: 0 });
+    expect(applyHpDelta(hp, 3)).toEqual({ current: 23, max: 24, temp: 4 });
+    expect(applyHpDelta(hp, 99)).toEqual({ current: 24, max: 24, temp: 4 });
+    expect(applyHpDelta(hp, 0)).toEqual(hp);
+    // Current HP over the maximum is held at it, also after damage, which applyDamage leaves.
+    expect(applyHpDelta({ current: 30, max: 24, temp: 0 }, -2).current).toBe(24);
+    expect(applyDamage({ current: 30, max: 24, temp: 0 }, 2).hp.current).toBe(28);
+    // What else the hit points carry stays on them.
+    expect(applyHpDelta({ ...hp, note: 'kept' }, -1)).toMatchObject({ note: 'kept', temp: 3 });
+  });
+
+  it('gives a signed change the numbers of the sum it stands for, over every small case', () => {
+    for (let max = 0; max <= 6; max++)
+      for (let current = 0; current <= max + 2; current++)
+        for (let temp = 0; temp <= 3; temp++)
+          for (let delta = -10; delta <= 10; delta++) {
+            const absorbed = delta < 0 ? Math.min(temp, -delta) : 0;
+            expect(applyHpDelta({ current, max, temp }, delta)).toEqual({
+              current: Math.min(max, Math.max(0, current + delta + absorbed)),
+              max,
+              temp: temp - absorbed,
+            });
+          }
+  });
+
+  it('holds current HP under a maximum', () => {
+    expect(hpUnderMax(20, 12)).toBe(12);
+    expect(hpUnderMax(20, 30)).toBe(20);
+    expect(withMaxHp({ current: 7, max: 10, temp: 2 }, 5)).toEqual({ current: 5, max: 5, temp: 2 });
+    expect(withMaxHp({ current: 7, max: 10, temp: 2 }, 20)).toEqual({
+      current: 7,
+      max: 20,
+      temp: 2,
+    });
   });
 });
 
