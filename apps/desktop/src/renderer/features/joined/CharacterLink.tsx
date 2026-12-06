@@ -3,7 +3,7 @@ import type { Character } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useShellStore } from '../../stores/shellStore';
-import { NewCharacterPanel } from '../character/CharactersPage';
+import { NewCharacterPanel } from '../character/NewCharacterPanel';
 import { usePlayerTable } from './PlayerTable';
 
 /**

@@ -3,141 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sheet, type Character, type CharacterBuild, type CompendiumRecord } from '@trifold/schema';
 import { useSourcesStore } from '../../../stores/sourcesStore';
+import {
+  bookFighter,
+  levelUpRecords as records,
+  mockCompendium,
+  plainClass,
+  weaponRecord as weapon,
+  withExtra,
+} from '../../../test/builderFixtures';
 import { LevelUpPanel } from './LevelUpPanel';
-
-const header = { schemaVersion: 1, sourceId: 'srd-2024', edition: '2024', tags: [] };
-const feature = (name: string, text: string) => ({
-  name,
-  text,
-  optional: false,
-  rolls: [],
-  modifiers: [],
-});
-
-/** SRD-text records, as the snapshot holds them. */
-const records = [
-  {
-    ...header,
-    id: 'c1',
-    kind: 'class',
-    key: 'fighter',
-    name: 'Fighter',
-    displayName: 'Fighter',
-    data: {
-      hd: 10,
-      proficiency: 'Strength, Constitution, Athletics, Perception',
-      numSkills: 2,
-      levels: [
-        {
-          level: 3,
-          scoreImprovement: false,
-          features: [feature('Fighter Subclass', 'You gain a Fighter subclass.')],
-          counters: [],
-        },
-        {
-          level: 4,
-          scoreImprovement: true,
-          features: [feature('Ability Score Improvement', 'You gain the ASI feat.')],
-          counters: [],
-        },
-      ],
-      extra: { casterType: ['NONE'], primaryAbility: ['Strength'], equipment: [] },
-    },
-  },
-  {
-    ...header,
-    id: 'c2',
-    kind: 'class',
-    key: 'champion',
-    name: 'Champion',
-    displayName: 'Champion',
-    data: {
-      levels: [
-        {
-          level: 3,
-          scoreImprovement: false,
-          features: [feature('Improved Critical', 'A Critical Hit on a 19 or 20.')],
-          counters: [],
-        },
-      ],
-      extra: { subclassOf: ['Fighter'] },
-    },
-  },
-  {
-    ...header,
-    id: 'f1',
-    kind: 'feat',
-    key: 'alert',
-    name: 'Alert',
-    displayName: 'Alert',
-    data: { text: 'You gain a bonus to Initiative.', rolls: [], modifiers: [], extra: {} },
-  },
-  {
-    ...header,
-    id: 'f2',
-    kind: 'feat',
-    key: 'grappler',
-    name: 'Grappler',
-    displayName: 'Grappler',
-    data: {
-      prerequisite: 'Level 4+, Strength or Dexterity 13+',
-      text: 'Ability Score Increase. Increase your Strength or Dexterity score by 1, to a maximum of 20.',
-      rolls: [],
-      modifiers: [],
-      extra: {},
-    },
-  },
-] as unknown as CompendiumRecord[];
-
-const opt = (name: string, text: string) => ({ ...feature(name, text), optional: true });
-/**
- * A Fighter from an imported book, written the XML way (ADR 0085, DATA-FORMATS.md §2.12): its
- * own features under a level prefix, a choice with two options, and a counter. The book, the
- * choice and every text are made up.
- */
-const bookFighter = {
-  schemaVersion: 1,
-  sourceId: 'xml-1',
-  sourceBook: 'Test Book',
-  edition: '2024',
-  tags: [],
-  id: 'x1',
-  kind: 'class',
-  key: 'fighter',
-  name: 'Fighter [5.5e]',
-  displayName: 'Fighter',
-  data: {
-    hd: 10,
-    proficiency: 'Strength, Constitution, Athletics, Perception',
-    numSkills: 2,
-    levels: [
-      {
-        level: 1,
-        scoreImprovement: false,
-        features: [feature('Level 1: Second Wind', 'Heal yourself.')],
-        counters: [],
-      },
-      {
-        level: 2,
-        scoreImprovement: false,
-        features: [
-          feature('Level 2: Action Surge', 'One more action.'),
-          feature('Level 2: Stance', 'Pick a stance.'),
-          opt('Level 2: Stance: Guarded', 'Stand firm.'),
-          opt('Level 2: Stance: Bold', 'Press on.'),
-        ],
-        counters: [{ name: 'Action Surge', value: 1, reset: 'S' }],
-      },
-      {
-        level: 3,
-        scoreImprovement: false,
-        features: [feature('Level 3: Fighter Subclass', 'Choose a subclass.')],
-        counters: [],
-      },
-    ],
-    extra: {},
-  },
-} as unknown as CompendiumRecord;
 
 let shown: CompendiumRecord[] = records;
 
@@ -185,16 +59,7 @@ beforeEach(() => {
   shown = records;
   // A new list of sources forgets the class definitions read for the last test.
   useSourcesStore.setState({ sources: [] });
-  vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
-    rows: shown
-      .filter((r) => r.kind === q.kind && (!q.sourceIds || q.sourceIds.includes(r.sourceId)))
-      .map((r) => ({ id: r.id, sourceId: r.sourceId }) as never),
-    total: 0,
-    tookMs: 0,
-  }));
-  vi.mocked(window.trifold.compendium.get).mockImplementation(
-    async (id) => shown.find((r) => r.id === id) ?? null,
-  );
+  mockCompendium(() => shown);
 });
 
 describe('Level up (docs/BUILDER.md)', () => {
@@ -277,36 +142,12 @@ describe('Level up (docs/BUILDER.md)', () => {
   });
 
   it('asks for an SRD class’s choice: one more weapon mastery, not one taken (ADR 0085)', async () => {
-    const weapon = (id: string, name: string, properties: string[]) => ({
-      ...header,
-      id,
-      kind: 'item',
-      key: name.toLowerCase(),
-      name,
-      displayName: name,
-      data: {
-        typeCode: 'M',
-        magic: false,
-        dmg1: '1d8',
-        properties,
-        rolls: [],
-        modifiers: [],
-        extra: {},
-      },
-    });
-    const fighter = records[0] as CompendiumRecord & { data: { extra: Record<string, string[]> } };
     shown = [
-      {
-        ...fighter,
-        data: {
-          ...fighter.data,
-          extra: { ...fighter.data.extra, 'table:Weapon Mastery': ['3', '3', '3', '4'] },
-        },
-      } as CompendiumRecord,
+      withExtra(records[0]!, { 'table:Weapon Mastery': ['3', '3', '3', '4'] }),
       ...records.slice(1),
       weapon('w1', 'Longsword', ['V', 'M']),
       weapon('w2', 'Rapier', ['F', 'M']),
-    ] as CompendiumRecord[];
+    ];
     const c = character(3);
     c.build = { ...build, picks: [{ level: 1, feature: 'Weapon Mastery', option: 'Longsword' }] };
     const user = userEvent.setup();
@@ -388,23 +229,6 @@ describe('Level up for every character (ADR 0085 §4)', () => {
 });
 
 describe('Multiclassing (ADR 0085 item 6)', () => {
-  const plainClass = (id: string, key: string, name: string, hd: number, primary: string) =>
-    ({
-      ...header,
-      id,
-      kind: 'class',
-      key,
-      name,
-      displayName: name,
-      data: {
-        hd,
-        proficiency: 'Dexterity, Intelligence, Acrobatics, Stealth',
-        numSkills: 2,
-        levels: [],
-        extra: { casterType: ['NONE'], primaryAbility: [primary], equipment: [] },
-      },
-    }) as unknown as CompendiumRecord;
-
   it('takes a first level in a new class the scores allow, and names what another needs', async () => {
     shown = [
       ...records,

@@ -1,43 +1,47 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   ABILITY_NAMES,
   buildSheet2024,
   featCategory,
   maxSpellLevel,
   spellCounts,
-  deriveSheet,
-  pointBuySpent,
-  POINT_BUY_BUDGET,
-  POINT_BUY_COST,
-  rollAbilityScore,
   scoreModifier,
-  SKILL_NAMES,
-  skillKey,
-  STANDARD_ARRAY,
   withBackgroundIncrease,
   spellOnClassList,
 } from '@trifold/rules';
 import {
   ABILITIES,
-  SKILLS,
   type Ability,
   type Character,
   type CharacterBuild,
   type Skill,
 } from '@trifold/schema';
-import { previewCharacter } from '../previewCharacter';
-import { SheetView } from '../SheetView';
 import { signed } from '../fields';
-import { refOf, useBuilderOptions, type BuilderOptions } from './options';
+import { refOf, type BuilderOptions } from './options';
 import { bookOf } from '../classDefinitions';
-import { BuildingFor, AskYourGm } from './BuildingFor';
-import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
+import { AskYourGm } from './BuildingFor';
+import { choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
+import {
+  abbr,
+  AbilityScoreFields,
+  BuilderChoice,
+  BuilderContent,
+  BuilderFrame,
+  ClassSkills,
+  FeaturesStep,
+  KitOptions,
+  KitSummary,
+  ReviewStep,
+  skillsSoFar,
+  SpellsStep,
+  useAbilityScores,
+} from './builderParts';
 
 /**
  * The guided builder (docs/BUILDER.md): a 2024-rules character by choosing, in the SRD's order:
  * class, origin, ability scores, then a review of the sheet it will write. Nothing is saved
  * before Finish. Equipment and spells are the next steps to come; until then they are added on
- * the sheet.
+ * the sheet. The frame and the steps the 2014 builder has too are in `builderParts`.
  */
 
 type Step = 'class' | 'origin' | 'abilities' | 'features' | 'equipment' | 'spells' | 'review';
@@ -54,10 +58,6 @@ const STEPS: Array<{ id: Step; label: string }> = [
   { id: 'spells', label: 'Spells' },
   { id: 'review', label: 'Review' },
 ];
-type Method = CharacterBuild['abilityMethod'];
-
-const d6 = () => 1 + Math.floor(Math.random() * 6);
-const abbr = (a: Ability) => a.toUpperCase();
 
 export function GuidedBuilder({
   name,
@@ -71,40 +71,27 @@ export function GuidedBuilder({
   onCancel(): void;
   onFinish(sheet: Character['sheet'] & object, build: CharacterBuild): void;
 }) {
-  const { options, error } = useBuilderOptions(builtFor?.campaignId ?? null);
-  if (error) {
-    return (
-      <div className="banner error" role="alert">
-        <span>The builder could not read its content: {error}</span>
-        <button type="button" className="btn small" onClick={onCancel}>
-          Back
-        </button>
-      </div>
-    );
-  }
-  if (!options) return <p className="muted">Reading the classes, species and backgrounds…</p>;
-  if (options.classes.length === 0 || options.backgrounds.length === 0) {
-    return (
-      <div className="banner warn" role="alert">
-        <span>
-          {builtFor
-            ? `${builtFor.name}’s Player Character Content gives no 2024 class or background to build from. Ask your GM, or start with a blank sheet.`
-            : 'The guided builder found no 2024 class or background to build from. The bundled 2024 SRD may be switched off: switch it on under Library › Compendium › Sources › Files, or start with a blank sheet.'}
-        </span>
-        <button type="button" className="btn small" onClick={onCancel}>
-          Back
-        </button>
-      </div>
-    );
-  }
   return (
-    <BuilderSteps
-      name={name}
+    <BuilderContent
       builtFor={builtFor}
-      options={options}
       onCancel={onCancel}
-      onFinish={onFinish}
-    />
+      empty={(options) => options.classes.length === 0 || options.backgrounds.length === 0}
+      emptyHint={
+        builtFor
+          ? `${builtFor.name}’s Player Character Content gives no 2024 class or background to build from. Ask your GM, or start with a blank sheet.`
+          : 'The guided builder found no 2024 class or background to build from. The bundled 2024 SRD may be switched off: switch it on under Library › Compendium › Sources › Files, or start with a blank sheet.'
+      }
+    >
+      {(options) => (
+        <BuilderSteps
+          name={name}
+          builtFor={builtFor}
+          options={options}
+          onCancel={onCancel}
+          onFinish={onFinish}
+        />
+      )}
+    </BuilderContent>
   );
 }
 
@@ -135,18 +122,8 @@ function BuilderSteps({
   const [threeAbilities, setThreeAbilities] = useState<Ability[]>([]);
   const [size, setSize] = useState<'Small' | 'Medium'>('Medium');
   const [languages, setLanguages] = useState('Common');
-  const [method, setMethod] = useState<Method>('standard');
-  /** Array and rolled: which pool value (by index) each ability took. */
-  const [assigned, setAssigned] = useState<Partial<Record<Ability, number>>>({});
-  const [rolled, setRolled] = useState<Array<{ score: number; dice: number[] }> | null>(null);
-  const [bought, setBought] = useState<Record<Ability, number>>({
-    str: 8,
-    dex: 8,
-    con: 8,
-    int: 8,
-    wis: 8,
-    cha: 8,
-  });
+  const abilityScores = useAbilityScores();
+  const { method, baseScores } = abilityScores;
   const [increaseMode, setIncreaseMode] = useState<'twoOne' | 'all'>('twoOne');
   const [plus2, setPlus2] = useState<Ability | ''>('');
   const [plus1, setPlus1] = useState<Ability | ''>('');
@@ -182,38 +159,21 @@ function BuilderSteps({
     : [];
   const casts = counts.cantrips + counts.prepared > 0 && classSpells.length > 0;
   // The class's choices at 1st level, from the skills its background and class give so far.
-  const skillsSoFar = Object.fromEntries(
-    [...(background?.option.skills ?? []).map(skillKey), ...classSkills]
-      .filter((k): k is Skill => !!k)
-      .map((k) => [k, 'proficient' as const]),
-  );
   const choices =
-    cls?.option.choices?.(1, choiceContext(options.feats, options.items, skillsSoFar)) ?? [];
+    cls?.option.choices?.(
+      1,
+      choiceContext(
+        options.feats,
+        options.items,
+        skillsSoFar(background?.option.skills ?? [], classSkills),
+      ),
+    ) ?? [];
   const picks = picksOf(choices, choicePicks);
   const steps = STEPS.filter(
     (x) => (x.id !== 'spells' || casts) && (x.id !== 'features' || choices.length > 0),
   );
-  const order = steps.map((x) => x.id);
   const species = speciesList.find((s) => pickKey(s.option) === speciesKey);
-  const pool = useMemo(
-    () => (method === 'standard' ? [...STANDARD_ARRAY] : (rolled?.map((r) => r.score) ?? [])),
-    [method, rolled],
-  );
 
-  const baseScores = useMemo((): Record<Ability, number> | null => {
-    if (method === 'pointBuy') return bought;
-    if (!ABILITIES.every((a) => assigned[a] !== undefined)) return null;
-    return Object.fromEntries(ABILITIES.map((a) => [a, pool[assigned[a]!]!])) as Record<
-      Ability,
-      number
-    >;
-  }, [method, bought, assigned, pool]);
-  const spent = pointBuySpent(ABILITIES.map((a) => bought[a])) ?? 0;
-
-  const skillOptions =
-    cls?.option.skills.from === 'any'
-      ? SKILLS
-      : (cls?.option.skills.from ?? []).map(skillKey).filter((k): k is Skill => !!k);
   const increase: CharacterBuild['increase'] | null = !background
     ? null
     : increaseMode === 'all'
@@ -229,13 +189,12 @@ function BuilderSteps({
   const ready: Record<Step, boolean> = {
     class: !!cls && classSkills.length === cls.option.skills.choose,
     origin: !!background && !!species && (!background.option.legacy || !!originFeat),
-    abilities: !!baseScores && !!increase && (method !== 'pointBuy' || spent <= POINT_BUY_BUDGET),
+    abilities: abilityScores.ready && !!increase,
     features: !!picks,
     equipment: true,
     spells: true,
     review: true,
   };
-  const reachable = (s: Step) => order.slice(0, order.indexOf(s)).every((x) => ready[x]);
 
   const built =
     cls && background && species && baseScores && increase
@@ -283,92 +242,50 @@ function BuilderSteps({
         })
       : null;
 
-  const next = order[order.indexOf(step) + 1];
-  const prev = order[order.indexOf(step) - 1];
-
   return (
-    <section className="guided-builder" data-testid="guided-builder" aria-label="Guided builder">
-      <div className="row character-head">
-        <h2 className="grow">Building {name}</h2>
-        <button type="button" className="btn" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-      <BuildingFor builtFor={builtFor} />
-      <div className="subtablist" role="tablist" aria-label="Builder steps">
-        {steps.map((s, i) => (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            className={`subtab${step === s.id ? ' active' : ''}`}
-            aria-selected={step === s.id}
-            disabled={!reachable(s.id)}
-            onClick={() => setStep(s.id)}
-          >
-            {i + 1} {s.label}
-          </button>
-        ))}
-      </div>
-
+    <BuilderFrame
+      name={name}
+      builtFor={builtFor}
+      steps={steps}
+      step={step}
+      onStep={setStep}
+      ready={ready}
+      canFinish={!!built}
+      onCancel={onCancel}
+      onFinish={() => built && onFinish(built.sheet, built.build)}
+    >
       {step === 'class' && (
         <div className="builder-step" data-testid="builder-class">
           <p className="muted small">Your class decides your hit points, training and features.</p>
           <ul className="builder-choices" aria-label="Classes">
             {options.classes.map(({ option: c, ask }) => (
-              <li key={c.key}>
-                <label className={`builder-choice${classKey === c.key ? ' on' : ''}`}>
-                  <input
-                    type="radio"
-                    name="builder-class"
-                    checked={classKey === c.key}
-                    onChange={() => {
-                      setClassKey(c.key);
-                      setClassSkills([]);
-                      setChoicePicks({});
-                      setSpellKeys([]);
-                    }}
-                  />
-                  <span>
-                    <strong>
-                      {c.name}
-                      <AskYourGm ask={ask} />
-                    </strong>
-                    <span className="muted small">
-                      d{c.hitDie} · {c.primaryAbility} · saves{' '}
-                      {c.saves.map((a) => ABILITY_NAMES[a]).join(', ')}
-                      {bookOf(c) ? ` · ${bookOf(c)}` : ''}
-                    </span>
-                  </span>
-                </label>
-              </li>
+              <BuilderChoice
+                key={c.key}
+                group="builder-class"
+                checked={classKey === c.key}
+                onPick={() => {
+                  setClassKey(c.key);
+                  setClassSkills([]);
+                  setChoicePicks({});
+                  setSpellKeys([]);
+                }}
+                title={
+                  <>
+                    {c.name}
+                    <AskYourGm ask={ask} />
+                  </>
+                }
+                detail={
+                  <>
+                    d{c.hitDie} · {c.primaryAbility} · saves{' '}
+                    {c.saves.map((a) => ABILITY_NAMES[a]).join(', ')}
+                    {bookOf(c) ? ` · ${bookOf(c)}` : ''}
+                  </>
+                }
+              />
             ))}
           </ul>
-          {cls && (
-            <fieldset className="builder-skills">
-              <legend>
-                Choose {cls.option.skills.choose} skills ({classSkills.length} chosen)
-              </legend>
-              {skillOptions.map((k) => {
-                const on = classSkills.includes(k);
-                return (
-                  <label key={k} className="field inline">
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      disabled={!on && classSkills.length >= cls.option.skills.choose}
-                      onChange={(e) =>
-                        setClassSkills((list) =>
-                          e.target.checked ? [...list, k] : list.filter((x) => x !== k),
-                        )
-                      }
-                    />
-                    {SKILL_NAMES[k]}
-                  </label>
-                );
-              })}
-            </fieldset>
-          )}
+          {cls && <ClassSkills cls={cls.option} picked={classSkills} onChange={setClassSkills} />}
         </div>
       )}
 
@@ -393,38 +310,34 @@ function BuilderSteps({
           <h3>Background</h3>
           <ul className="builder-choices" aria-label="Backgrounds">
             {backgroundList.map(({ option: b, ask }) => (
-              <li key={pickKey(b)}>
-                <label className={`builder-choice${backgroundKey === pickKey(b) ? ' on' : ''}`}>
-                  <input
-                    type="radio"
-                    name="builder-background"
-                    checked={backgroundKey === pickKey(b)}
-                    onChange={() => {
-                      setBackgroundKey(pickKey(b));
-                      setPlus2('');
-                      setPlus1('');
-                      setThreeAbilities([]);
-                    }}
-                  />
-                  <span>
-                    <strong>
-                      {b.name}
-                      {b.legacy && (
-                        <>
-                          {' '}
-                          <span className="badge">legacy</span>
-                        </>
-                      )}
-                      <AskYourGm ask={ask} />
-                    </strong>
-                    <span className="muted small">
-                      {b.legacy
-                        ? `Any three abilities · an origin feat · ${b.skills.join(', ')}`
-                        : `${b.abilities.map(abbr).join(', ')} · ${b.feat} · ${b.skills.join(', ')}`}
-                    </span>
-                  </span>
-                </label>
-              </li>
+              <BuilderChoice
+                key={pickKey(b)}
+                group="builder-background"
+                checked={backgroundKey === pickKey(b)}
+                onPick={() => {
+                  setBackgroundKey(pickKey(b));
+                  setPlus2('');
+                  setPlus1('');
+                  setThreeAbilities([]);
+                }}
+                title={
+                  <>
+                    {b.name}
+                    {b.legacy && (
+                      <>
+                        {' '}
+                        <span className="badge">legacy</span>
+                      </>
+                    )}
+                    <AskYourGm ask={ask} />
+                  </>
+                }
+                detail={
+                  b.legacy
+                    ? `Any three abilities · an origin feat · ${b.skills.join(', ')}`
+                    : `${b.abilities.map(abbr).join(', ')} · ${b.feat} · ${b.skills.join(', ')}`
+                }
+              />
             ))}
           </ul>
           {background?.option.legacy && (
@@ -447,35 +360,33 @@ function BuilderSteps({
           <h3>Species</h3>
           <ul className="builder-choices" aria-label="Species">
             {speciesList.map(({ option: s, ask }) => (
-              <li key={pickKey(s)}>
-                <label className={`builder-choice${speciesKey === pickKey(s) ? ' on' : ''}`}>
-                  <input
-                    type="radio"
-                    name="builder-species"
-                    checked={speciesKey === pickKey(s)}
-                    onChange={() => {
-                      setSpeciesKey(pickKey(s));
-                      setSize(s.sizes.includes('Medium') ? 'Medium' : s.sizes[0]!);
-                    }}
-                  />
-                  <span>
-                    <strong>
-                      {s.name}
-                      {s.legacy && (
-                        <>
-                          {' '}
-                          <span className="badge">legacy</span>
-                        </>
-                      )}
-                      <AskYourGm ask={ask} />
-                    </strong>
-                    <span className="muted small">
-                      {s.sizes.join(' or ')} · speed {s.speed} ·{' '}
-                      {s.traits.map((t) => t.name).join(', ')}
-                    </span>
-                  </span>
-                </label>
-              </li>
+              <BuilderChoice
+                key={pickKey(s)}
+                group="builder-species"
+                checked={speciesKey === pickKey(s)}
+                onPick={() => {
+                  setSpeciesKey(pickKey(s));
+                  setSize(s.sizes.includes('Medium') ? 'Medium' : s.sizes[0]!);
+                }}
+                title={
+                  <>
+                    {s.name}
+                    {s.legacy && (
+                      <>
+                        {' '}
+                        <span className="badge">legacy</span>
+                      </>
+                    )}
+                    <AskYourGm ask={ask} />
+                  </>
+                }
+                detail={
+                  <>
+                    {s.sizes.join(' or ')} · speed {s.speed} ·{' '}
+                    {s.traits.map((t) => t.name).join(', ')}
+                  </>
+                }
+              />
             ))}
           </ul>
           {species && species.option.sizes.length > 1 && (
@@ -509,96 +420,7 @@ function BuilderSteps({
 
       {step === 'abilities' && (
         <div className="builder-step" data-testid="builder-abilities">
-          <fieldset className="row builder-methods">
-            <legend className="sr-only">How to set ability scores</legend>
-            {(
-              [
-                ['standard', 'Standard array'],
-                ['pointBuy', 'Point buy'],
-                ['rolled', 'Roll'],
-              ] as const
-            ).map(([id, label]) => (
-              <label key={id} className="field inline">
-                <input
-                  type="radio"
-                  name="builder-method"
-                  checked={method === id}
-                  onChange={() => {
-                    setMethod(id);
-                    setAssigned({});
-                  }}
-                />
-                {label}
-              </label>
-            ))}
-          </fieldset>
-          {method === 'rolled' && (
-            <div className="row">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setRolled(ABILITIES.map(() => rollAbilityScore(d6)));
-                  setAssigned({});
-                }}
-              >
-                {rolled ? 'Roll again' : 'Roll six scores'}
-              </button>
-              {rolled && (
-                <span className="muted small" data-testid="rolled-scores">
-                  {rolled.map((r) => `${r.score} (${r.dice.join(', ')})`).join(' · ')}
-                </span>
-              )}
-            </div>
-          )}
-          {method === 'pointBuy' && (
-            <p className="small" role="status">
-              {POINT_BUY_BUDGET - spent} of {POINT_BUY_BUDGET} points left
-            </p>
-          )}
-          <ul className="builder-scores">
-            {ABILITIES.map((a) => (
-              <li key={a} className="row">
-                <span className="grow">{ABILITY_NAMES[a]}</span>
-                {method === 'pointBuy' ? (
-                  <select
-                    aria-label={ABILITY_NAMES[a]}
-                    value={bought[a]}
-                    onChange={(e) => setBought({ ...bought, [a]: Number(e.target.value) })}
-                  >
-                    {Object.keys(POINT_BUY_COST).map((v) => (
-                      <option key={v} value={v}>
-                        {v} ({POINT_BUY_COST[Number(v)]})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <select
-                    aria-label={ABILITY_NAMES[a]}
-                    value={assigned[a] ?? ''}
-                    disabled={pool.length === 0}
-                    onChange={(e) => {
-                      const next = { ...assigned };
-                      if (e.target.value === '') delete next[a];
-                      else next[a] = Number(e.target.value);
-                      setAssigned(next);
-                    }}
-                  >
-                    <option value="">—</option>
-                    {pool.map((v, i) => (
-                      <option
-                        key={i}
-                        value={i}
-                        disabled={ABILITIES.some((b) => b !== a && assigned[b] === i)}
-                      >
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </li>
-            ))}
-          </ul>
+          <AbilityScoreFields scores={abilityScores} />
           {background && (
             <fieldset className="builder-increase">
               <legend>
@@ -691,12 +513,12 @@ function BuilderSteps({
       )}
 
       {step === 'features' && cls && (
-        <div className="builder-step" data-testid="builder-features">
-          <p className="muted small">
-            {cls.option.name} asks you to choose at 1st level. Each choice is written on your sheet.
-          </p>
-          <ClassChoices choices={choices} picks={choicePicks} onChange={setChoicePicks} />
-        </div>
+        <FeaturesStep
+          className={cls.option.name}
+          choices={choices}
+          picks={choicePicks}
+          onChange={setChoicePicks}
+        />
       )}
 
       {step === 'equipment' && cls && background && (
@@ -722,133 +544,47 @@ function BuilderSteps({
               {kits.length === 0 ? (
                 <p className="muted small">No starting equipment listed.</p>
               ) : (
-                kits.map((k, i) => (
-                  <label key={k} className="field inline builder-kit">
-                    <input
-                      type="radio"
-                      name={`builder-kit-${kind}`}
-                      checked={(picked || kits[0]) === k}
-                      onChange={() => setPicked(k)}
-                    />
-                    <span>
-                      <strong>Option {String.fromCharCode(65 + i)}</strong>{' '}
-                      <span className="muted small">{k.replace(/^[A-Z]:\s*/, '')}</span>
-                    </span>
-                  </label>
-                ))
+                <KitOptions kind={kind} kits={kits} picked={picked} onPick={setPicked} />
               )}
             </fieldset>
           ))}
-          {built && (
-            <p className="small" data-testid="kit-summary">
-              AC {deriveSheet(built.sheet).ac.value} · {built.sheet.attacks.length}{' '}
-              {built.sheet.attacks.length === 1 ? 'attack' : 'attacks'} · {built.sheet.gp} GP
-            </p>
-          )}
+          {built && <KitSummary sheet={built.sheet} />}
         </div>
       )}
 
       {step === 'spells' && cls && (
-        <div className="builder-step" data-testid="builder-spells">
-          <p className="muted small">
-            From the {cls.option.name} spell list. You can change them later on the sheet.
-          </p>
-          <input
-            type="search"
-            aria-label="Filter spells"
-            placeholder="Filter spells"
-            className="wide-input"
-            value={spellFilter}
-            onChange={(e) => setSpellFilter(e.target.value)}
-          />
-          {(
-            [
-              [
-                'cantrips',
-                'Cantrips',
-                counts.cantrips,
-                classSpells.filter((s) => s.data.level === 0),
-              ],
-              [
-                'prepared',
-                'Prepared spells',
-                counts.prepared,
-                classSpells.filter((s) => s.data.level > 0),
-              ],
-            ] as const
-          )
-            .filter(([, , n]) => n > 0)
-            .map(([id, label, n, list]) => {
-              const picked = list.filter((s) => spellKeys.includes(s.key)).length;
-              const shownList = list.filter((s) =>
-                s.displayName.toLowerCase().includes(spellFilter.trim().toLowerCase()),
-              );
-              return (
-                <fieldset key={id} className="builder-skills builder-spells">
-                  <legend>
-                    {label}: choose {n} ({picked} chosen)
-                  </legend>
-                  {shownList.map((s) => {
-                    const on = spellKeys.includes(s.key);
-                    return (
-                      <label key={s.key} className="field inline">
-                        <input
-                          type="checkbox"
-                          checked={on}
-                          disabled={!on && picked >= n}
-                          onChange={(e) =>
-                            setSpellKeys((keys) =>
-                              e.target.checked ? [...keys, s.key] : keys.filter((k) => k !== s.key),
-                            )
-                          }
-                        />
-                        {s.displayName}
-                      </label>
-                    );
-                  })}
-                </fieldset>
-              );
-            })}
-        </div>
+        <SpellsStep
+          filter={spellFilter}
+          onFilter={setSpellFilter}
+          groups={[
+            {
+              id: 'cantrips',
+              label: 'Cantrips',
+              count: counts.cantrips,
+              spells: classSpells.filter((s) => s.data.level === 0),
+            },
+            {
+              id: 'prepared',
+              label: 'Prepared spells',
+              count: counts.prepared,
+              spells: classSpells.filter((s) => s.data.level > 0),
+            },
+          ]}
+          picked={spellKeys}
+          onChange={setSpellKeys}
+        >
+          From the {cls.option.name} spell list. You can change them later on the sheet.
+        </SpellsStep>
       )}
 
       {step === 'review' && built && (
-        <div className="builder-step" data-testid="builder-review">
-          <p className="muted small">Your sheet as it will be.</p>
-          <SheetView
-            character={previewCharacter(name, built.sheet, '2024')}
-            onEdit={() => setStep('class')}
-          />
-        </div>
+        <ReviewStep
+          name={name}
+          sheet={built.sheet}
+          edition="2024"
+          onEdit={() => setStep('class')}
+        />
       )}
-
-      <div className="row builder-nav">
-        {prev && (
-          <button type="button" className="btn" onClick={() => setStep(prev)}>
-            Back
-          </button>
-        )}
-        <span className="spacer" />
-        {next ? (
-          <button
-            type="button"
-            className="btn primary"
-            disabled={!ready[step]}
-            onClick={() => setStep(next)}
-          >
-            Next
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="btn primary"
-            disabled={!built}
-            onClick={() => built && onFinish(built.sheet, built.build)}
-          >
-            Finish
-          </button>
-        )}
-      </div>
-    </section>
+    </BuilderFrame>
   );
 }

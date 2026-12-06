@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { useTableRollStore } from '../../stores/tableRollStore';
-import { d20, damageDice, rollFromSheet } from './sheetRolls';
+import { d20, rollFromSheet } from './sheetRolls';
 
 /** Rolling from the sheet (ADR 0075). */
 
@@ -11,13 +11,10 @@ beforeEach(() => {
 });
 
 describe('sheet roll expressions', () => {
-  it('writes a d20 test and finds the dice in a damage line', () => {
+  it('writes a d20 test', () => {
     expect(d20(5)).toBe('1d20+5');
     expect(d20(-1)).toBe('1d20-1');
     expect(d20(0)).toBe('1d20');
-    expect(damageDice('1d8+3 slashing')).toBe('1d8+3');
-    expect(damageDice('2d6 + 2 fire')).toBe('2d6+2');
-    expect(damageDice('special')).toBeNull();
   });
 });
 
