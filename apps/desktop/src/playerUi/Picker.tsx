@@ -14,6 +14,7 @@ export function Picker({
   view,
   conn,
   deviceName,
+  host = 'page',
 }: {
   view: ClientView;
   conn: Connection;
@@ -22,7 +23,15 @@ export function Picker({
    * PLAYER-MODE.md). Absent, the page asks for one and remembers it in the browser.
    */
   deviceName?: string;
+  /**
+   * Where the picker is shown. On its own page (the phone) it is the page's `main` under an
+   * `h1`; in a console panel it is a plain block under an `h2`, because a panel sits inside the
+   * console's own `main` and has no page-level heading (UI-GUIDELINES §11).
+   */
+  host?: 'page' | 'panel';
 }) {
+  const Wrap = host === 'panel' ? 'div' : 'main';
+  const Heading = host === 'panel' ? 'h2' : 'h1';
   const [typed, setLabel] = useState(readLabel);
   const label = deviceName ?? typed;
   const [busy, setBusy] = useState(false);
@@ -71,7 +80,7 @@ export function Picker({
 
   if (conn.waiting) {
     return (
-      <main className="pc-center">
+      <Wrap className="pc-center fill">
         <p className="pc-lead">Asked the GM for {conn.waiting}…</p>
         <p className="pc-hint">This page moves on as soon as the GM says yes.</p>
         <button
@@ -84,14 +93,14 @@ export function Picker({
         >
           Cancel
         </button>
-      </main>
+      </Wrap>
     );
   }
 
   if (asking?.step === 'takeover') {
     const { entry } = asking;
     return (
-      <main className="pc-center">
+      <Wrap className="pc-center fill">
         <p className="pc-lead">{entry.name} is in use on another device. Take over?</p>
         <div className="pc-row">
           <button type="button" className="pc-btn" onClick={() => setAsking(null)}>
@@ -110,7 +119,7 @@ export function Picker({
             Take over
           </button>
         </div>
-      </main>
+      </Wrap>
     );
   }
 
@@ -118,7 +127,7 @@ export function Picker({
     const { entry } = asking;
     const setting = !entry.inUse;
     return (
-      <main className="pc-center">
+      <Wrap className="pc-center fill">
         <form
           className="pc-pin"
           onSubmit={(e) => {
@@ -155,13 +164,13 @@ export function Picker({
             </button>
           </div>
         </form>
-      </main>
+      </Wrap>
     );
   }
 
   return (
-    <main className="pc-scroll">
-      <h1 className="pc-title">Pick your character</h1>
+    <Wrap className="pc-scroll">
+      <Heading className="pc-title">Pick your character</Heading>
       {view.picker.length === 0 ? (
         <p className="pc-hint">The GM hasn’t opened any characters to players yet.</p>
       ) : (
@@ -193,6 +202,6 @@ export function Picker({
           />
         </label>
       )}
-    </main>
+    </Wrap>
   );
 }
