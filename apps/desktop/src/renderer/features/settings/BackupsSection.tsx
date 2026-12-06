@@ -45,9 +45,9 @@ function contents(file: BackupFileInfo): string {
 function CopyStatusLine({ status }: { status: BackupCopyStatus }) {
   if (status.lastError) {
     return (
-      <p className="warn-text small" data-testid="backup-copy-status">
-        The last copy failed: {status.lastError}
-      </p>
+      <div className="banner error" role="alert" data-testid="backup-copy-status">
+        <span>The last copy failed: {status.lastError}</span>
+      </div>
     );
   }
   if (!status.lastCopyAt) {
@@ -335,19 +335,18 @@ export function BackupsSection() {
         hint="Replaces the Library with a backup; the current state is saved first."
         below={
           <>
-            {picked && (
-              <div className="row" data-testid="backup-file-picked">
-                {picked.problem ? (
-                  <>
-                    <span className="warn-text">
-                      {picked.name}: {picked.problem}
-                    </span>
-                    <span className="spacer" />
-                    <button type="button" className="btn small" onClick={() => setPicked(null)}>
-                      Dismiss
-                    </button>
-                  </>
-                ) : (
+            {picked &&
+              (picked.problem ? (
+                <div className="banner error wraps" role="alert" data-testid="backup-file-picked">
+                  <span>
+                    {picked.name}: {picked.problem}
+                  </span>
+                  <button type="button" className="btn small" onClick={() => setPicked(null)}>
+                    Dismiss
+                  </button>
+                </div>
+              ) : (
+                <div className="row" data-testid="backup-file-picked">
                   <InlineConfirm
                     name={picked.name}
                     verb="Restore"
@@ -355,9 +354,8 @@ export function BackupsSection() {
                     onConfirm={() => void restoreFile(picked)}
                     onKeep={() => setPicked(null)}
                   />
-                )}
-              </div>
-            )}
+                </div>
+              ))}
             {backups.length > 0 && (
               <details className="settings-fold">
                 <summary>Backups in this Library ({backups.length})</summary>

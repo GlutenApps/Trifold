@@ -18,6 +18,7 @@ interface UpdateState {
   /** Restart to update (ADR 0045); the app closes and relaunches when the installer starts. */
   restartToUpdate(): Promise<void>;
   receive(status: UpdateStatus): void;
+  clearError(): void;
 }
 
 export const useUpdateStore = create<UpdateState>((set) => {
@@ -51,5 +52,6 @@ export const useUpdateStore = create<UpdateState>((set) => {
       }
     },
     receive: (status) => set({ status }),
+    clearError: () => set({ error: null }),
   };
 });

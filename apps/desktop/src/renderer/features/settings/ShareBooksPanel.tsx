@@ -129,9 +129,12 @@ export function ShareBooksPanel({
         </p>
       )}
       {error && (
-        <p className="small join-problem" role="alert">
-          {error}
-        </p>
+        <div className="banner error wraps" role="alert">
+          <span>{error}</span>
+          <button type="button" className="btn small" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </div>
       )}
       {campaigns.length === 0 ? (
         <p className="muted">No campaigns yet.</p>

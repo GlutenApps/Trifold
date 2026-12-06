@@ -76,6 +76,18 @@ describe('PhoneAudio on Windows', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 
+  it('shows a failure as an error banner until it is dismissed', async () => {
+    vi.mocked(window.trifold.phoneAudio.listDevices).mockRejectedValue(
+      new Error('Bluetooth is off'),
+    );
+    await renderOn(false);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Bluetooth is off');
+    expect(alert).toHaveClass('banner', 'error');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('keeps a remembered phone that is no longer paired, but cannot connect it', async () => {
     vi.mocked(window.trifold.phoneAudio.status).mockResolvedValue(
       status({ remembered: [{ ...pixel, lastConnectedAt: '2026-11-06T00:00:00.000Z' }] }),

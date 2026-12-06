@@ -354,6 +354,7 @@ describe('ChangeAddress', () => {
     await user.type(field, '192.168.1.40:8130{Enter}');
     expect(change).toHaveBeenLastCalledWith('c1', '192.168.1.40:8130');
     expect(await screen.findByRole('alert')).toHaveTextContent('running another campaign');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
 
     change.mockResolvedValueOnce({ ok: false, reason: 'address' });
     await user.click(screen.getByRole('button', { name: 'Connect' }));

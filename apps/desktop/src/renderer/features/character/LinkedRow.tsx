@@ -150,9 +150,9 @@ export function LinkedText({
   if (!record) {
     if (error) {
       return (
-        <p className="muted small" data-testid="linked-missing">
-          The compendium could not be read: {error}
-        </p>
+        <div className="banner error" role="alert" data-testid="linked-missing">
+          <span>The compendium could not be read: {error}</span>
+        </div>
       );
     }
     const why = missingText(sheetRef, campaign);

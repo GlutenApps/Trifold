@@ -331,9 +331,12 @@ export function NewCharacterPanel({
             </button>
           </div>
           {problem && (
-            <p className="warn-text small" role="alert">
-              {problem}
-            </p>
+            <div className="banner error wraps" role="alert">
+              <span>{problem}</span>
+              <button type="button" className="btn small" onClick={() => setProblem(null)}>
+                Dismiss
+              </button>
+            </div>
           )}
           {way === 'file' && file && (
             <p className="create-picked small" data-testid="character-file-picked">

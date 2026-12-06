@@ -99,6 +99,7 @@ describe('Join a campaign', () => {
     expect(await screen.findByTestId('join-update')).toHaveTextContent(
       'This table runs a newer Trifold (9.0.0). Update yours to join.',
     );
+    expect(screen.getByTestId('join-update')).toHaveClass('warn-text');
     expect(screen.queryByRole('button', { name: 'Join The Lantern at Greyford' })).toBeNull();
     act(() => tablesFound([{ ...greyford, update: 'gm' }]));
     expect(await screen.findByTestId('join-update')).toHaveTextContent(
@@ -120,6 +121,7 @@ describe('Join a campaign', () => {
 
     await user.type(field, 'example.com{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('not an address on your local');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
     await user.clear(field);
     await user.type(field, 'trifold.local{Enter}');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Nothing answered'));

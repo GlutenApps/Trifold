@@ -81,6 +81,7 @@ describe('CreatureEditor', () => {
     await userEvent.click(within(step).getByRole('radio', { name: /All campaigns/ }));
     const warning = await within(step).findByRole('alert');
     expect(warning).toHaveTextContent('is already in');
+    expect(warning).toHaveClass('banner', 'error');
     expect(within(step).getByRole('button', { name: 'Confirm' })).toBeDisabled();
 
     await userEvent.click(within(warning).getByRole('button', { name: /Use “Goblin Warrior 2”/ }));
@@ -97,8 +98,10 @@ describe('CreatureEditor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const step = screen.getByLabelText('Save');
     await userEvent.click(within(step).getByRole('radio', { name: /All campaigns/ }));
-    expect(await within(step).findByRole('alert')).toHaveTextContent(
-      'Could not check the name: index closed',
-    );
+    const alert = await within(step).findByRole('alert');
+    expect(alert).toHaveTextContent('Could not check the name: index closed');
+    expect(alert).toHaveClass('banner', 'error');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(within(step).queryByRole('alert')).toBeNull();
   });
 });

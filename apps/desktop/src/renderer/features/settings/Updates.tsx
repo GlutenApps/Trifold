@@ -66,6 +66,7 @@ export function UpdatesSection() {
   const dismiss = useUpdateStore((s) => s.dismiss);
   const openDownload = useUpdateStore((s) => s.openDownload);
   const restartToUpdate = useUpdateStore((s) => s.restartToUpdate);
+  const clearError = useUpdateStore((s) => s.clearError);
   if (!status) return null;
   const { available, download } = status;
   const installs = status.mode === 'install';
@@ -107,14 +108,17 @@ export function UpdatesSection() {
               </p>
             )}
             {status.lastError && !status.checking && (
-              <p className="muted small" role="status">
-                The last check did not work: {status.lastError}.
-              </p>
+              <div className="banner error" role="alert">
+                <span>The last check did not work: {status.lastError}.</span>
+              </div>
             )}
             {error && (
-              <p className="muted small" role="alert">
-                {error}
-              </p>
+              <div className="banner error wraps" role="alert">
+                <span>{error}</span>
+                <button type="button" className="btn small" onClick={clearError}>
+                  Dismiss
+                </button>
+              </div>
             )}
           </>
         }

@@ -1898,10 +1898,6 @@ body.resizing {
   white-space: nowrap;
 }
 
-.join-problem {
-  color: var(--danger);
-}
-
 .campaign-card-name {
   font-size: 16px;
 }

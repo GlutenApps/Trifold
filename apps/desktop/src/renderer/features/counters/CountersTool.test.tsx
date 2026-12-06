@@ -93,6 +93,7 @@ describe('CountersTool', () => {
     await user.type(screen.getByLabelText('Maximum'), '2');
     await user.click(screen.getByRole('button', { name: 'Create counter' }));
     expect(screen.getByRole('alert')).toHaveTextContent('At least the minimum');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
     expect(window.trifold.counters.save).not.toHaveBeenCalled();
   });
 

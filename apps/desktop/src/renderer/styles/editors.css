@@ -296,6 +296,7 @@
 
 .roll-warning {
   grid-column: 1 / -1;
+  margin: 0;
 }
 
 /* Sub-tabs inside a panel (Campaign: Party, NPCs, Notes; Compendium: record kinds): the music

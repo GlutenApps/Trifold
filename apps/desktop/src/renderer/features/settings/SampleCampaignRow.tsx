@@ -73,11 +73,19 @@ export function SampleCampaignRow() {
                   ? `${name} is in this Library.`
                   : `${name} is not in this Library.`}
           </p>
-          {message && (
-            <p className={message.warn ? 'warn-text small' : 'muted small'} role="status">
-              {message.text}
-            </p>
-          )}
+          {message &&
+            (message.warn ? (
+              <div className="banner error wraps" role="alert">
+                <span>{message.text}</span>
+                <button type="button" className="btn small" onClick={() => setMessage(null)}>
+                  Dismiss
+                </button>
+              </div>
+            ) : (
+              <p className="muted small" role="status">
+                {message.text}
+              </p>
+            ))}
         </>
       }
     >

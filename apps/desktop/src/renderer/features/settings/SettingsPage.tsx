@@ -267,17 +267,18 @@ function LibrarySection({ hasLibrary }: { hasLibrary: boolean }) {
 /** Rebuild index: throws the search index away and builds it again from the source files. */
 function RebuildIndex({ disabled }: { disabled: boolean }) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const run = async () => {
     setBusy(true);
     setMessage(null);
     try {
       const stats = await window.trifold.sources.rebuildIndex();
-      setMessage(
-        `Rebuilt: ${stats.records} records from ${stats.sources} sources in ${(stats.tookMs / 1000).toFixed(1)} s.`,
-      );
+      setMessage({
+        text: `Rebuilt: ${stats.records} records from ${stats.sources} sources in ${(stats.tookMs / 1000).toFixed(1)} s.`,
+        failed: false,
+      });
     } catch (err) {
-      setMessage(`Could not rebuild the index: ${errorMessage(err)}`);
+      setMessage({ text: `Could not rebuild the index: ${errorMessage(err)}`, failed: true });
     } finally {
       setBusy(false);
     }
@@ -294,11 +295,19 @@ function RebuildIndex({ disabled }: { disabled: boolean }) {
               ? 'Index: ok'
               : `Index: unavailable (${library?.index.error ?? 'not open'})`}
           </p>
-          {message && (
-            <p className="muted small" role="status" data-testid="rebuild-status">
-              {message}
-            </p>
-          )}
+          {message &&
+            (message.failed ? (
+              <div className="banner error wraps" role="alert" data-testid="rebuild-status">
+                <span>{message.text}</span>
+                <button type="button" className="btn small" onClick={() => setMessage(null)}>
+                  Dismiss
+                </button>
+              </div>
+            ) : (
+              <p className="muted small" role="status" data-testid="rebuild-status">
+                {message.text}
+              </p>
+            ))}
         </>
       }
     >
@@ -321,9 +330,12 @@ function TroubleshootingSection() {
         hint="One file a day; attach the newest to a bug report."
         status={
           error ? (
-            <p className="warn-text small" role="status">
-              Could not open the logs folder: {error}
-            </p>
+            <div className="banner error wraps" role="alert">
+              <span>Could not open the logs folder: {error}</span>
+              <button type="button" className="btn small" onClick={() => setError(null)}>
+                Dismiss
+              </button>
+            </div>
           ) : null
         }
       >

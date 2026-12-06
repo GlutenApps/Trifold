@@ -110,6 +110,13 @@ describe('DiceRoller: pinned rolls', () => {
     expect(screen.queryByRole('list', { name: 'Pinned rolls' })).not.toBeInTheDocument();
   });
 
+  it('shows a typed roll it cannot read as an error banner under the field', async () => {
+    render(<DiceRoller />);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Dice expression' }), 'lots{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Cannot read "lots".');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
+  });
+
   it('needs an open campaign to pin', () => {
     useCampaignStore.setState({ current: null });
     log('1d6', 4);

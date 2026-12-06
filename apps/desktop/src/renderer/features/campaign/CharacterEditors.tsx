@@ -256,9 +256,9 @@ export function PcEditor({
           onChange={(v) => patch({ sheetUrl: v })}
         />
         {!sheetUrlOk && (
-          <p className="small join-problem span-all" role="alert">
-            A character sheet link is a web address starting with http:// or https://.
-          </p>
+          <div className="banner error span-all" role="alert">
+            <span>A character sheet link is a web address starting with http:// or https://.</span>
+          </div>
         )}
         <PlayerAccess
           kind="pc"

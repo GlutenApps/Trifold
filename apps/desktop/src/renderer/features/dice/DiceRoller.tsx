@@ -75,8 +75,12 @@ export function DiceRoller() {
         <button type="submit" className="btn" disabled={!input.trim()}>
           Roll typed
         </button>
-        {error && <span className="muted small">{error}</span>}
       </form>
+      {error && (
+        <div className="banner error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
       <PinnedRolls />
       <div className="row roll-log-head">
         <h2 className="mt">Roll log</h2>

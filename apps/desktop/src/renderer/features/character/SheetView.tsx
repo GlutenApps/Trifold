@@ -1718,9 +1718,12 @@ export function SheetView({
             )}
             {away && recent && <RecentRolls actor={rolls?.actor ?? character.name} />}
             {problem && (
-              <p className="small join-problem tb-problem" role="alert">
-                {problem}
-              </p>
+              <div className="banner error wraps tb-problem" role="alert">
+                <span>{problem}</span>
+                <button type="button" className="btn small" onClick={() => setProblem(null)}>
+                  Dismiss
+                </button>
+              </div>
             )}
           </div>
         )}

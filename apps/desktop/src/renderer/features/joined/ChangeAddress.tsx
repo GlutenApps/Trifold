@@ -87,12 +87,13 @@ export function ChangeAddress() {
           Cancel
         </button>
       </div>
-      <p
-        className={problem ? 'warn-text small' : 'muted small'}
-        role={problem ? 'alert' : undefined}
-      >
-        {problem ?? 'The address your GM’s Trifold shows under Let players join.'}
-      </p>
+      {problem ? (
+        <div className="banner error" role="alert">
+          <span>{problem}</span>
+        </div>
+      ) : (
+        <p className="muted small">The address your GM’s Trifold shows under Let players join.</p>
+      )}
     </form>
   );
 }

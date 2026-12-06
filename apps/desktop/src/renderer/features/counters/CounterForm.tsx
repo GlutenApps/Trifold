@@ -54,9 +54,9 @@ export function CounterForm({
         }}
       />
       {errors[key] && (
-        <span id={`${id}-${key}-error`} className="counter-error" role="alert">
-          {errors[key]}
-        </span>
+        <div className="banner error" role="alert">
+          <span id={`${id}-${key}-error`}>{errors[key]}</span>
+        </div>
       )}
     </div>
   );

@@ -281,11 +281,10 @@ export function useCampaignPackageImport(): {
     picked || message ? (
       <div className="card campaign-panel" data-testid="campaign-package" role="status">
         {picked?.problem && (
-          <div className="row">
-            <span className="warn-text">
+          <div className="banner error wraps" role="alert">
+            <span>
               {picked.name}: {picked.problem}
             </span>
-            <span className="spacer" />
             <button type="button" className="btn small" onClick={() => setPicked(null)}>
               Dismiss
             </button>

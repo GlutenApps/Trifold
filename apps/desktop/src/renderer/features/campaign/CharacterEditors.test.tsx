@@ -83,6 +83,7 @@ describe('PcEditor sheet link (ADR 0070)', () => {
     const link = screen.getByRole('textbox', { name: 'Character sheet link' });
     await user.type(link, 'ftp://x');
     expect(screen.getByRole('alert')).toHaveTextContent('starting with http:// or https://');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     await user.clear(link);
     await user.type(link, '  https://example.test/thora  ');
