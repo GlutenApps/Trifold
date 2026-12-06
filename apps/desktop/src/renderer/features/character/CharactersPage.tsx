@@ -16,9 +16,7 @@ import { ChoiceRows, ChoiceTiles, Step, type Tile } from '../shell/Steps';
 import { LibraryCard } from '../library/LibraryCard';
 import { CharacterEditor, DeleteCharacterConfirm } from './CharacterEditor';
 import { CharacterPicture } from './CharacterPicture';
-import { GuidedBuilder } from './builder/GuidedBuilder';
-import { GuidedBuilder2014 } from './builder/GuidedBuilder2014';
-import { PdfImport } from './PdfImport';
+import { BuildingCharacter } from './BuildingCharacter';
 import { CharacterSaveError } from './CharacterSaveError';
 
 /**
@@ -478,9 +476,6 @@ export function CharactersPage() {
   const load = useCharacterStore((s) => s.load);
   const open = useCharacterStore((s) => s.open);
   const building = useCharacterStore((s) => s.building);
-  const cancelBuilding = useCharacterStore((s) => s.cancelBuilding);
-  const createBuilt = useCharacterStore((s) => s.createBuilt);
-  const createImported = useCharacterStore((s) => s.createImported);
   const exportFile = useCharacterStore((s) => s.exportFile);
   const duplicate = useCharacterStore((s) => s.duplicate);
   const remove = useCharacterStore((s) => s.remove);
@@ -494,36 +489,8 @@ export function CharactersPage() {
   }, [load]);
 
   const current = characters.find((c) => c.id === openId) ?? null;
-  if (building && !building.forJoined && building.way === 'pdf') {
-    return (
-      <>
-        <CharacterSaveError />
-        <PdfImport
-          name={building.name}
-          initial={building.preview}
-          onCancel={cancelBuilding}
-          onDone={(preview, name, edition) =>
-            void createImported(name, preview, edition).then((made) => made && open(made.id))
-          }
-        />
-      </>
-    );
-  }
   if (building && !building.forJoined) {
-    const Builder = building.edition === '2014' ? GuidedBuilder2014 : GuidedBuilder;
-    return (
-      <>
-        <CharacterSaveError />
-        <Builder
-          name={building.name}
-          builtFor={building.builtFor}
-          onCancel={cancelBuilding}
-          onFinish={(sheet, build) =>
-            void createBuilt(building.name, sheet, build).then((made) => made && open(made.id))
-          }
-        />
-      </>
-    );
+    return <BuildingCharacter building={building} onMade={(made) => open(made.id)} />;
   }
   if (current) return <CharacterEditor character={current} onBack={() => open(null)} />;
 

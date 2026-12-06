@@ -25,6 +25,7 @@ import {
   type CharacterBuild,
   type Skill,
 } from '@trifold/schema';
+import { previewCharacter } from '../previewCharacter';
 import { SheetView } from '../SheetView';
 import { signed } from '../fields';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
@@ -815,27 +816,7 @@ function BuilderSteps({
         <div className="builder-step" data-testid="builder-review">
           <p className="muted small">Your sheet as it will be.</p>
           <SheetView
-            character={{
-              schemaVersion: 1,
-              id: 'preview',
-              name,
-              kind: 'trifold',
-              edition: '2024',
-              numbers: {
-                classText: '',
-                level: 1,
-                maxHp: 10,
-                ac: 10,
-                initiativeBonus: 0,
-                speed: 30,
-                passives: { perception: 10, insight: 10, investigation: 10 },
-                saves: {},
-              },
-              sheet: built.sheet,
-              notes: '',
-              createdAt: '',
-              updatedAt: '',
-            }}
+            character={previewCharacter(name, built.sheet, '2024')}
             onEdit={() => setStep('class')}
           />
         </div>

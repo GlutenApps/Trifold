@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   armourWorn,
   characterLevel,
@@ -25,8 +18,8 @@ import { useClassDefinitions, useContentFor } from './classDefinitions';
 import { NumField, signed } from './fields';
 import { SheetCampaign } from './LinkedRow';
 import { PdfImport } from './PdfImport';
-import { scrollParent } from './SheetView';
 import { AddBar, AddButton, Chip, EditPanel, Stepper } from './editorParts';
+import { SheetTabPanel, useSheetLayout, useSheetTabs } from './useSheetLayout';
 import {
   EdAbilities,
   EdAttacks,
@@ -47,7 +40,6 @@ import {
  */
 
 type Group = 'actions' | 'spells' | 'abilities' | 'features' | 'equipment' | 'notes' | 'forms';
-const PIN_FROM = 640;
 const HISTORY = 50;
 /** Changes with the same name this close together (typing in one field) are one step. */
 const COALESCE_MS = 1500;
@@ -306,38 +298,13 @@ export function SheetEditor({
     : 'Reading the class rules…';
   const [updating, setUpdating] = useState(false);
   const [tile, setTile] = useState<'ac' | 'maxHp' | 'initiative' | null>(null);
-  const [group, setGroup] = useState<Group>('actions');
   const [adding, setAdding] = useState<'defence' | 'attack' | 'item' | 'spell' | null>(null);
-  const [width, setWidth] = useState(0);
-  const [barHeight, setBarHeight] = useState(0);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const anchorRef = useRef<HTMLSpanElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const speciesRef = useRef<HTMLInputElement>(null);
   const backgroundRef = useRef<HTMLInputElement>(null);
   const castRef = useRef<HTMLSelectElement>(null);
-  const switched = useRef(false);
 
-  // Measured before the first paint, so a wide panel never shows the narrow layout's tabs first.
-  useLayoutEffect(() => {
-    const el = rootRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
-  useEffect(() => {
-    const el = barRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setBarHeight(el.offsetHeight));
-    ro.observe(el);
-    setBarHeight(el.offsetHeight);
-    return () => ro.disconnect();
-  }, []);
-
-  const pinned = width >= PIN_FROM;
+  const { rootRef, barRef, pinned, barHeight, style: layoutStyle } = useSheetLayout();
   const groups: SubTab<Group>[] = [
     { id: 'actions', label: 'Actions' },
     { id: 'spells', label: 'Spells' },
@@ -347,20 +314,7 @@ export function SheetEditor({
     { id: 'notes', label: 'Notes' },
     { id: 'forms', label: 'Forms' },
   ];
-  const shown: Group = groups.some((g) => g.id === group) ? group : 'actions';
-  const select = (g: Group) => {
-    switched.current = true;
-    setGroup(g);
-  };
-  useLayoutEffect(() => {
-    if (!switched.current) return;
-    switched.current = false;
-    const anchor = anchorRef.current;
-    const scroller = scrollParent(anchor);
-    if (!anchor || !scroller) return;
-    const top = anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    if (top < barHeight) scroller.scrollTop += top - barHeight;
-  }, [shown, barHeight]);
+  const { shown, select, anchorRef } = useSheetTabs(groups, 'actions', barHeight);
 
   /** Focus a field once what holds it has opened. */
   const focusSoon = (ref: React.RefObject<HTMLElement | null>) =>
@@ -400,13 +354,9 @@ export function SheetEditor({
     ed.set({ classes: classes.map((c, j) => (j === i ? { ...c, ...patch } : c)) }, label);
 
   const panel = (g: Group, body: ReactNode) => (
-    <div
-      className={`sh-grp sh-grp-${g}${shown === g ? ' on' : ''}`}
-      role="tabpanel"
-      aria-label={groups.find((x) => x.id === g)?.label ?? 'Abilities'}
-    >
-      <div className="sh-grp-in">{body}</div>
-    </div>
+    <SheetTabPanel id={g} shown={shown} groups={groups}>
+      {body}
+    </SheetTabPanel>
   );
 
   const bar = (
@@ -473,7 +423,7 @@ export function SheetEditor({
         ref={rootRef}
         className={`sh editing${pinned ? ' pinned' : ''}`}
         data-testid="sheet-editor"
-        style={{ '--tb-h': `${barHeight}px` } as CSSProperties}
+        style={layoutStyle}
       >
         {bar}
         {updating ? (

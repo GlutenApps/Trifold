@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CompendiumRow } from '@trifold/api';
 import { clampQuantity, MAX_QUANTITY, type NPC, type PCCard } from '@trifold/schema';
+import { useCompendiumSearch } from '../compendium/useCompendiumSearch';
 import { Icon } from '../shell/icons';
 import { editionLabel } from '../../format';
 
@@ -30,7 +31,6 @@ export function AddPanel({
   autoFocus?: boolean;
 }) {
   const [query, setQuery] = useState('');
-  const [rows, setRows] = useState<CompendiumRow[]>([]);
   const [quantity, setQuantity] = useState(1);
   const input = useRef<HTMLInputElement>(null);
 
@@ -38,28 +38,11 @@ export function AddPanel({
     if (autoFocus) input.current?.focus({ preventScroll: true });
   }, [autoFocus]);
 
-  useEffect(() => {
-    if (!query.trim()) {
-      setRows([]);
-      return;
-    }
-    // An answer for an earlier query, or one that arrives after the box is cleared, is dropped.
-    let stale = false;
-    const timer = window.setTimeout(() => {
-      window.trifold.compendium
-        .search({ kind: 'monster', text: query, limit: 12, collapse: false })
-        .then((r) => {
-          if (!stale) setRows(r.rows);
-        })
-        .catch(() => {
-          if (!stale) setRows([]);
-        });
-    }, 150);
-    return () => {
-      stale = true;
-      window.clearTimeout(timer);
-    };
-  }, [query]);
+  const rows = useCompendiumSearch('monster', query, {
+    limit: 12,
+    collapse: false,
+    asTyped: true,
+  });
 
   return (
     <div className="add-panel">

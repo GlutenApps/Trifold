@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CreatureView, TableIntent } from '@trifold/api';
-import type { ConditionInstance } from '@trifold/schema';
 import { AddCompanion } from '../../../playerUi/AddCompanion';
-import { HeldConditions } from '../campaign/HeldConditions';
-import { HpChip, HpEditor, type HpChange } from '../campaign/HpBetweenFights';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { CharacterLink, openSheet } from './CharacterLink';
+import { CreatureStatus, TurnBadge } from './CreatureStatus';
 import {
   creatureKeyOf,
   lastSeenText,
@@ -25,44 +23,7 @@ import '../../../playerUi/web.css';
  * says back.
  */
 
-/** What the HP editor's change is as a request to the table (PLAYER-CONNECTOR.md, intents). */
-export function hpIntent(creature: CreatureView, change: HpChange, amount: number): TableIntent {
-  switch (change) {
-    case 'damage':
-      return { kind: 'hp', delta: -amount };
-    case 'heal':
-      return { kind: 'hp', delta: amount };
-    case 'temp':
-      return { kind: 'setTemp', value: amount };
-    case 'set': {
-      // Current HP travels as a change, so a GM's damage at the same moment is not undone.
-      const hp = creature.hp;
-      return { kind: 'hp', delta: hp ? Math.min(hp.max, amount) - hp.current : 0 };
-    }
-  }
-}
-
-/** The requests that turn one list of conditions into another: what the row's badges changed. */
-export function conditionIntents(
-  before: readonly { id: string; name: string }[],
-  after: readonly { id: string; name: string; level?: number }[],
-): TableIntent[] {
-  const had = new Set(before.map((c) => c.id));
-  const kept = new Set(after.map((c) => c.id));
-  const added = after.filter((c) => !had.has(c.id));
-  // Adding Exhaustion replaces the level there was: the table does that itself.
-  const replaced = new Set(added.map((c) => c.name));
-  return [
-    ...before
-      .filter((c) => !kept.has(c.id) && !replaced.has(c.name))
-      .map((c): TableIntent => ({ kind: 'removeCondition', id: c.id })),
-    ...added.map((c): TableIntent => ({
-      kind: 'addCondition',
-      name: c.name,
-      ...(c.level ? { level: c.level } : {}),
-    })),
-  ];
-}
+export { conditionIntents, hpIntent } from './CreatureStatus';
 
 export function MyCharactersTool() {
   const { conn, selected, select, last } = usePlayerTable();
@@ -135,17 +96,7 @@ export function MyCharactersTool() {
                   {c.summon ? `${c.summon.type} · ` : ''}AC {c.ac ?? '—'}
                 </span>
               </div>
-              <div className="status-line">
-                <span className="muted small">
-                  {c.hp ? `HP ${c.hp.current}/${c.hp.max}` : 'HP not tracked'}
-                </span>
-                {c.conditions.map((x) => (
-                  <span key={x.id} className="badge warn">
-                    {x.name}
-                    {x.level ? ` ${x.level}` : ''}
-                  </span>
-                ))}
-              </div>
+              <CreatureStatus creature={c} />
             </li>
           ))}
         </ul>
@@ -204,10 +155,6 @@ export function MyCharactersTool() {
         {ordered.map((c) => {
           const key = creatureKeyOf(c);
           const companion = c !== me && (c.kind === 'summon' || !!c.companionOf);
-          const conditions: ConditionInstance[] = c.conditions.map((x) => ({
-            ...x,
-            appliedRound: 0,
-          }));
           return (
             <li
               key={key}
@@ -228,11 +175,7 @@ export function MyCharactersTool() {
                 >
                   {c.name}
                 </button>
-                {c.turn && (
-                  <span className={`badge${c.turn === 'now' ? ' on' : ''}`} role="status">
-                    {c.turn === 'now' ? 'Your turn' : 'You’re next'}
-                  </span>
-                )}
+                {c.turn && <TurnBadge turn={c.turn} />}
                 <span className="muted small">
                   {c.summon ? `${c.summon.type} · ` : ''}AC {c.ac ?? '—'}
                   {c.movementLocked ? ' · movement locked' : ''}
@@ -296,44 +239,15 @@ export function MyCharactersTool() {
                     </span>
                   ))}
               </div>
-              <div className="status-line">
-                {c.hp && c.editable.hp ? (
-                  <HpChip
-                    name={c.name}
-                    hp={c.hp}
-                    open={hpOpen === key}
-                    onToggle={() => setHpOpen((k) => (k === key ? null : key))}
-                  />
-                ) : (
-                  <span className="muted small">
-                    {c.hp ? `HP ${c.hp.current}/${c.hp.max}` : 'HP not tracked'}
-                  </span>
-                )}
-                {c.editable.conditions ? (
-                  <HeldConditions
-                    name={c.name}
-                    conditions={conditions}
-                    onChange={(next) => {
-                      for (const intent of conditionIntents(c.conditions, next)) send(c, intent);
-                    }}
-                  />
-                ) : (
-                  c.conditions.map((x) => (
-                    <span key={x.id} className="badge warn">
-                      {x.name}
-                      {x.level ? ` ${x.level}` : ''}
-                    </span>
-                  ))
-                )}
-              </div>
-              {hpOpen === key && c.hp && (
-                <HpEditor
-                  name={c.name}
-                  hp={c.hp}
-                  onChange={(change, amount) => send(c, hpIntent(c, change, amount))}
-                  onClose={() => setHpOpen(null)}
-                />
-              )}
+              <CreatureStatus
+                creature={c}
+                live={{
+                  hpOpen: hpOpen === key,
+                  onToggleHp: () => setHpOpen((k) => (k === key ? null : key)),
+                  onCloseHp: () => setHpOpen(null),
+                  send: (intent) => send(c, intent),
+                }}
+              />
               {c.summon?.concentrationLost && (
                 <div className="banner warn" role="alert">
                   <span>Your concentration broke. Take {c.name} out of play?</span>

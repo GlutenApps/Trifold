@@ -1,9 +1,8 @@
 import { create } from 'zustand';
 import { ulid } from 'ulid';
-import { blankSheet, sheetFromNumbers, withWorkedOutMaxHp } from '@trifold/rules';
+import { blankCharacter, blankSheet, sheetFromNumbers, withWorkedOutMaxHp } from '@trifold/rules';
 import type { PdfSheetPreview } from '@trifold/api';
 import {
-  CHARACTER_SCHEMA_VERSION,
   errorMessage,
   nowIso,
   type Character,
@@ -30,29 +29,14 @@ function draftCharacter(
   name: string,
   builtFor: Character['builtFor'] | null,
 ): Character {
-  const at = nowIso();
-  return {
-    schemaVersion: CHARACTER_SCHEMA_VERSION,
+  return blankCharacter({
     id: ulid(),
     name: name.trim() || 'Unnamed character',
     kind,
-    edition: '2024',
-    numbers: {
-      classText: '',
-      level: 1,
-      maxHp: 10,
-      ac: 10,
-      initiativeBonus: 0,
-      speed: 30,
-      passives: { perception: 10, insight: 10, investigation: 10 },
-      saves: {},
-    },
+    at: nowIso(),
     ...(kind === 'trifold' ? { sheet: blankSheet() } : {}),
-    ...(builtFor ? { builtFor } : {}),
-    notes: '',
-    createdAt: at,
-    updatedAt: at,
-  };
+    builtFor,
+  });
 }
 
 interface CharacterState {

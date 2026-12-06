@@ -8,6 +8,7 @@ import {
   type CharacterEdition,
   type Sheet,
 } from '@trifold/schema';
+import { previewCharacter } from './previewCharacter';
 import { SheetView } from './SheetView';
 
 /**
@@ -70,27 +71,7 @@ export function PdfImport({
     preview && replacing ? levelsReplaced(replacing.sheet, replacing.build, preview.sheet) : [];
   const lostCount = lost.reduce((n, l) => n + l.levels.length, 0);
   const shown: Character | null = preview
-    ? {
-        schemaVersion: 1,
-        id: 'preview',
-        name: finalName,
-        kind: 'trifold',
-        edition,
-        numbers: {
-          classText: '',
-          level: 1,
-          maxHp: 10,
-          ac: 10,
-          initiativeBonus: 0,
-          speed: 30,
-          passives: { perception: 10, insight: 10, investigation: 10 },
-          saves: {},
-        },
-        sheet: preview.sheet,
-        notes: preview.notes,
-        createdAt: '1970-01-01T00:00:00.000Z',
-        updatedAt: '1970-01-01T00:00:00.000Z',
-      }
+    ? previewCharacter(finalName, preview.sheet, edition, preview.notes, '1970-01-01T00:00:00.000Z')
     : null;
 
   return (

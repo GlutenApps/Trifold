@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { itemArmor } from '@trifold/rules';
 import type { ItemArmor, Sheet, SheetItem, SheetRef } from '@trifold/schema';
+import { recordFacts, useFactsById } from './recordFacts';
 
 /**
  * What a sheet needs to know about a linked item from its compendium record
@@ -12,32 +13,25 @@ export interface ItemFacts {
   attunement: boolean;
 }
 
-const cache = new Map<string, Promise<ItemFacts | null>>();
+const cached = recordFacts(
+  'item',
+  (ref) => `${ref.kind}:${ref.key}`,
+  (record): ItemFacts => {
+    const armor = itemArmor(record.displayName, record.data);
+    return {
+      ...(armor ? { armor } : {}),
+      attunement: !!record.data.requiresAttunement,
+    };
+  },
+);
 
 export function itemFacts(ref: SheetRef): Promise<ItemFacts | null> {
-  const key = `${ref.kind}:${ref.key}`;
-  let found = cache.get(key);
-  if (!found) {
-    found = window.trifold.compendium
-      .findByKey('item', ref.key)
-      .then((records) => {
-        const record = records.find((r) => r.kind === 'item');
-        if (!record || record.kind !== 'item') return null;
-        const armor = itemArmor(record.displayName, record.data);
-        return {
-          ...(armor ? { armor } : {}),
-          attunement: !!record.data.requiresAttunement,
-        };
-      })
-      .catch(() => null);
-    cache.set(key, found);
-  }
-  return found;
+  return cached.read(ref);
 }
 
 /** Forgets what was read, for tests. */
 export function clearItemFacts(): void {
-  cache.clear();
+  cached.clear();
 }
 
 /**
@@ -45,24 +39,15 @@ export function clearItemFacts(): void {
  * kept it for yet. By item id.
  */
 export function useAttunementNeeded(items: readonly SheetItem[]): ReadonlySet<string> {
-  const [needed, setNeeded] = useState<ReadonlySet<string>>(new Set());
-  const unknown = items.filter((i) => i.ref && i.attunement === undefined);
-  const keys = unknown.map((i) => `${i.id}:${i.ref!.key}`).join('|');
-  useEffect(() => {
-    if (!keys) return;
-    let live = true;
-    void Promise.all(
-      unknown.map(async (i) => ((await itemFacts(i.ref!))?.attunement ? i.id : null)),
-    ).then((ids) => {
-      if (live) setNeeded(new Set(ids.filter((x): x is string => !!x)));
-    });
-    return () => {
-      live = false;
-    };
-    // `keys` stands for the items read.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keys]);
-  return needed;
+  const facts = useFactsById(
+    items.filter((i) => i.ref && i.attunement === undefined),
+    itemFacts,
+    false,
+  );
+  return useMemo(
+    () => new Set([...facts].filter(([, f]) => f.attunement).map(([id]) => id)),
+    [facts],
+  );
 }
 
 /**

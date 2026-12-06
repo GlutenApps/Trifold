@@ -6,11 +6,16 @@ import {
   attackBonus,
   attunedCount,
   formatProficiencies,
-  normalizeKey,
+  holdItem,
+  itemFromAdded,
+  itemPlace,
+  itemPlaces,
   parseProficiencies,
   PROFICIENCY_GROUPS,
+  renameDropsLink,
   SKILL_ABILITY,
   SKILL_NAMES,
+  spellFromAdded,
   type ProficiencyGroup,
   type SheetNumbers,
 } from '@trifold/rules';
@@ -30,6 +35,7 @@ import { Icon } from '../shell/icons';
 import { NumField, signed } from './fields';
 import { FormsSection } from './Forms';
 import { toggleItem, useAttunementNeeded } from './itemFacts';
+import { AttuneButton, AttunedCount, EquipButton, PrepareButton } from './rowActions';
 import { damageDice } from './sheetRolls';
 import { SheetRow } from './LinkedRow';
 import { spellColumnSplit } from './spellColumns';
@@ -122,7 +128,7 @@ function useRename() {
       row: T,
       name: string,
     ): Partial<T> {
-      if (row.ref && normalizeKey(name) !== normalizeKey(row.ref.name)) {
+      if (row.ref && renameDropsLink(row, name)) {
         setDropped({ id: row.id, was: row.ref.name });
         return {
           name,
@@ -590,16 +596,7 @@ export function EdSpells({
   );
   const levels = Array.from({ length: top + 1 }, (_, l) => l);
   const addSpell = (added: Added) => {
-    const spell =
-      'row' in added
-        ? {
-            id: ulid(),
-            name: added.row.displayName,
-            level: Math.min(9, Math.max(0, added.row.level ?? 0)),
-            prepared: true,
-            ref: { kind: 'spell' as const, key: added.row.key, name: added.row.displayName },
-          }
-        : { id: ulid(), name: added.name, level: added.level, prepared: true };
+    const spell = spellFromAdded(ulid(), added);
     ops.add(spell, `added ${spell.name}`);
   };
   return (
@@ -725,22 +722,17 @@ export function EdSpells({
                             level === 0 ? (
                               <span className="row-slot" aria-hidden="true" />
                             ) : (
-                              <button
-                                type="button"
-                                className="chrome-btn xs"
-                                aria-pressed={s.prepared}
-                                aria-label={`Prepare ${name}`}
-                                title={s.prepared ? 'Prepared: press to unprepare' : 'Prepare'}
-                                onClick={() =>
+                              <PrepareButton
+                                name={name}
+                                prepared={s.prepared}
+                                onToggle={() =>
                                   ops.patch(
                                     s.id,
                                     { prepared: !s.prepared },
                                     `${s.prepared ? 'unprepared' : 'prepared'} ${name}`,
                                   )
                                 }
-                              >
-                                <Icon name="checklist" />
-                              </button>
+                              />
                             )
                           }
                         />
@@ -988,23 +980,11 @@ export function EdEquipment({
   const needAttune = useAttunementNeeded(sheet.equipment);
   const coins = sheet.coins ?? { cp: 0, sp: 0, ep: 0, pp: 0 };
   // An item being changed keeps its group until Done, so typing a place does not move it.
-  const placeOf = (i: SheetItem) => (open?.id === i.id ? open.place : (i.place?.trim() ?? ''));
-  const places = [...new Set(sheet.equipment.map(placeOf))].sort((a, b) =>
-    a === '' ? -1 : b === '' ? 1 : a.localeCompare(b),
-  );
-  if (!places.includes('')) places.unshift('');
-  const suggestions = [...new Set([...places.filter(Boolean), 'Backpack', 'Mount', 'Home'])];
+  const placeOf = (i: SheetItem) => itemPlace(i, open);
+  const { places, suggestions } = itemPlaces(sheet.equipment, open, true);
   const attuned = attunedCount(sheet);
   const addItem = (added: Added) => {
-    const item: SheetItem =
-      'row' in added
-        ? {
-            id: ulid(),
-            name: added.row.displayName,
-            quantity: 1,
-            ref: { kind: 'item', key: added.row.key, name: added.row.displayName },
-          }
-        : { id: ulid(), name: added.name, quantity: 1 };
+    const item = itemFromAdded(ulid(), added);
     ops.add(item, `added ${item.name}`);
   };
   return (
@@ -1047,10 +1027,7 @@ export function EdEquipment({
           <>
             <AddButton label="Add an item" open={adding} onClick={() => setAdding(!adding)} />
             {sheet.equipment.some((i) => i.attunement || i.attuned || needAttune.has(i.id)) && (
-              <span className={`sh-kv${attuned > 3 ? ' over' : ''}`}>
-                <span className="k">Attuned</span>
-                <span className="num">{attuned} of 3</span>
-              </span>
+              <AttunedCount attuned={attuned} />
             )}
           </>
         }
@@ -1085,23 +1062,14 @@ export function EdEquipment({
                         <ChangeRemove
                           name={name}
                           open={open?.id === item.id}
-                          onChange={() =>
-                            setOpen(
-                              open?.id === item.id
-                                ? null
-                                : { id: item.id, place: item.place?.trim() ?? '' },
-                            )
-                          }
+                          onChange={() => setOpen(open?.id === item.id ? null : holdItem(item))}
                           onRemove={() => ops.remove(item.id, `removed ${name}`)}
                           before={
                             <>
-                              <button
-                                type="button"
-                                className="chrome-btn xs"
-                                aria-pressed={!!item.equipped}
-                                aria-label={`Equip ${name}`}
-                                title={item.equipped ? 'Equipped: press to take it off' : 'Equip'}
-                                onClick={() =>
+                              <EquipButton
+                                name={name}
+                                equipped={!!item.equipped}
+                                onToggle={() =>
                                   void toggleItem(
                                     ed.latest,
                                     (s) =>
@@ -1113,23 +1081,12 @@ export function EdEquipment({
                                     'equipped',
                                   )
                                 }
-                              >
-                                <Icon name="hand" />
-                              </button>
-                              <button
-                                type="button"
-                                className="chrome-btn xs"
-                                aria-pressed={!!item.attuned}
-                                disabled={!canAttune}
-                                aria-label={`Attune to ${name}`}
-                                title={
-                                  !canAttune
-                                    ? 'It does not need attunement'
-                                    : item.attuned
-                                      ? 'Attuned: press to end it'
-                                      : 'Attune'
-                                }
-                                onClick={() =>
+                              />
+                              <AttuneButton
+                                name={name}
+                                attuned={!!item.attuned}
+                                canAttune={canAttune}
+                                onToggle={() =>
                                   void toggleItem(
                                     ed.latest,
                                     (s) =>
@@ -1141,9 +1098,7 @@ export function EdEquipment({
                                     'attuned',
                                   )
                                 }
-                              >
-                                <Icon name="gem" />
-                              </button>
+                              />
                             </>
                           }
                         />

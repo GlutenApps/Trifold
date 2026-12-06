@@ -2,9 +2,11 @@ import { clamp, clampLevel } from '../numbers';
 import { trailingGroup } from './brackets';
 import {
   ABILITIES,
+  CHARACTER_SCHEMA_VERSION,
   SKILLS,
   type Ability,
   type Character,
+  type CharacterEdition,
   type DerivedKey,
   type Sheet,
   type SheetAttack,
@@ -422,19 +424,55 @@ export function sheetFromNumbers(numbers: TableNumbers): Sheet {
   };
 }
 
+/** The table numbers a character has before any are entered or worked out. */
+export function defaultTableNumbers(): TableNumbers {
+  return {
+    classText: '',
+    level: 1,
+    maxHp: 10,
+    ac: 10,
+    initiativeBonus: 0,
+    speed: 30,
+    passives: { perception: 10, insight: 10, investigation: 10 },
+    saves: {},
+  };
+}
+
 /** A blank sheet for a new Trifold character. */
 export function blankSheet(): Sheet {
   return {
-    ...sheetFromNumbers({
-      classText: '',
-      level: 1,
-      maxHp: 10,
-      ac: 10,
-      initiativeBonus: 0,
-      speed: 30,
-      passives: { perception: 10, insight: 10, investigation: 10 },
-      saves: {},
-    }),
+    ...sheetFromNumbers(defaultTableNumbers()),
     overrides: {},
+  };
+}
+
+/**
+ * A character with nothing filled in: the default numbers, no notes, and only what is handed
+ * in. A new character starts from it, and so does the stand-in a sheet preview is shown as.
+ * `at` is both of its dates.
+ */
+export function blankCharacter(init: {
+  id: string;
+  name: string;
+  kind: Character['kind'];
+  at: string;
+  /** The 2024 rules when left out. */
+  edition?: CharacterEdition;
+  sheet?: Sheet;
+  builtFor?: Character['builtFor'] | null;
+  notes?: string;
+}): Character {
+  return {
+    schemaVersion: CHARACTER_SCHEMA_VERSION,
+    id: init.id,
+    name: init.name,
+    kind: init.kind,
+    edition: init.edition ?? '2024',
+    numbers: defaultTableNumbers(),
+    ...(init.sheet ? { sheet: init.sheet } : {}),
+    ...(init.builtFor ? { builtFor: init.builtFor } : {}),
+    notes: init.notes ?? '',
+    createdAt: init.at,
+    updatedAt: init.at,
   };
 }

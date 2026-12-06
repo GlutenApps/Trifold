@@ -1,17 +1,8 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ABILITY_NAMES,
   ABILITY_SHORT,
   armourWorn,
-  normalizeKey,
   normalizeProficiencyText,
   attackBonus,
   attunedCount,
@@ -20,6 +11,12 @@ import {
   castSpell,
   endConcentration,
   findClass,
+  holdItem,
+  itemFromAdded,
+  itemPlace,
+  itemPlaces,
+  renameDropsLink,
+  spellFromAdded,
   setSlotsUsed,
   slotChoices,
   spellRollDice,
@@ -62,7 +59,9 @@ import { AddPanel, ItemEditor, type Added } from './SheetEdit';
 import { spellColumnSplit } from './spellColumns';
 import { spellFacts, useSpellFacts } from './spellFacts';
 import { useClassCheck } from './classCheck';
+import { AttuneButton, AttunedCount, EquipButton, PrepareButton } from './rowActions';
 import { useClassDefinitions, useContentFor } from './classDefinitions';
+import { SheetTabPanel, useSheetLayout, useSheetTabs } from './useSheetLayout';
 
 /**
  * A character's sheet to read and use at the table (docs/PLAYER-MODE.md, "My characters and
@@ -80,8 +79,6 @@ import { useClassDefinitions, useContentFor } from './classDefinitions';
 
 /** The sheet's sub-tabs. Abilities is one only while the sheet is too narrow to pin them. */
 type Group = 'actions' | 'spells' | 'abilities' | 'features' | 'equipment' | 'notes';
-/** From this width abilities and skills are pinned on the left (UI guidelines §10). */
-const PIN_FROM = 640;
 
 /** Rolling from the sheet (ADR 0075): who rolls, and at the table, whose initiative it is. */
 export type SheetRolls = Pick<
@@ -551,14 +548,6 @@ function proficiencyLines(text: string): { label: string | null; value: string }
     });
 }
 
-/** The nearest ancestor that scrolls: the panel the sheet sits in. */
-export function scrollParent(el: HTMLElement | null): HTMLElement | null {
-  for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
-  }
-  return null;
-}
-
 /**
  * The last thing rolled or done, in one line that never changes shape: the total in a fixed cell,
  * the roll's name, then the dice. A rest, a hit die or a cast says itself here too, with Undo.
@@ -714,40 +703,14 @@ export function SheetView({
   const [mode, setMode] = useState<RollMode>('normal');
   const [problem, setProblem] = useState<string | null>(null);
   const [event, setEvent] = useState<(SheetEvent & { at: number }) | null>(null);
-  const [group, setGroup] = useState<Group>('actions');
   // Prepared spells only, at first: what a player looks for in play.
   const [prepOnly, setPrepOnly] = useState(true);
   // Damage while concentrating, away from a table (ADR 0090): the save's DC until it is rolled.
   const [concDc, setConcDc] = useState<number | null>(null);
   const [recent, setRecent] = useState(false);
-  const [width, setWidth] = useState(0);
-  const [barHeight, setBarHeight] = useState(0);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const anchorRef = useRef<HTMLSpanElement>(null);
-  const switched = useRef(false);
   const hasBar = !!live || !!away || !!rolls || !!(resources && sheet);
 
-  // The sheet's own width decides whether abilities are pinned or a tab, as the CSS does. It is
-  // measured before the first paint, so a wide panel never shows the narrow layout's tabs first.
-  useLayoutEffect(() => {
-    const el = rootRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
-
-  // The tabs stick right under the turn bar, so they need its height.
-  useEffect(() => {
-    const el = barRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setBarHeight(el.offsetHeight));
-    ro.observe(el);
-    setBarHeight(el.offsetHeight);
-    return () => ro.disconnect();
-  }, [hasBar]);
+  const { rootRef, barRef, pinned, barHeight, style: layoutStyle } = useSheetLayout(hasBar);
 
   const roll = rolls
     ? (
@@ -858,38 +821,20 @@ export function SheetView({
   const editingItem = editing?.id ?? null;
   const setEditingItem = (id: string | null) => {
     const item = id ? latest.current?.equipment.find((i) => i.id === id) : undefined;
-    setEditing(item ? { id: item.id, place: item.place?.trim() ?? '' } : null);
+    setEditing(item ? holdItem(item) : null);
   };
-  const placeOf = (i: SheetItem) =>
-    editing?.id === i.id ? editing.place : (i.place?.trim() ?? '');
+  const placeOf = (i: SheetItem) => itemPlace(i, editing);
   const addSpell = (added: Added) => {
     const now = latest.current;
     if (!now || !save) return;
-    const spell =
-      'row' in added
-        ? {
-            id: ulid(),
-            name: added.row.displayName,
-            level: Math.min(9, Math.max(0, added.row.level ?? 0)),
-            prepared: true,
-            ref: { kind: 'spell' as const, key: added.row.key, name: added.row.displayName },
-          }
-        : { id: ulid(), name: added.name, level: added.level, prepared: true };
+    const spell = spellFromAdded(ulid(), added);
     save({ ...now, spells: [...now.spells, spell] });
     say({ label: spell.name, detail: 'added to your spells', undo: now });
   };
   const addItem = (added: Added) => {
     const now = latest.current;
     if (!now || !save) return;
-    const item: SheetItem =
-      'row' in added
-        ? {
-            id: ulid(),
-            name: added.row.displayName,
-            quantity: 1,
-            ref: { kind: 'item', key: added.row.key, name: added.row.displayName },
-          }
-        : { id: ulid(), name: added.name, quantity: 1 };
+    const item = itemFromAdded(ulid(), added);
     save({ ...now, equipment: [...now.equipment, item] });
     say({ label: item.name, detail: 'added to your equipment', undo: now });
   };
@@ -902,11 +847,7 @@ export function SheetView({
       equipment: now.equipment.map((i) => {
         if (i.id !== id) return i;
         const next = { ...i, ...patch };
-        if (
-          patch.name !== undefined &&
-          i.ref &&
-          normalizeKey(patch.name) !== normalizeKey(i.ref.name)
-        ) {
+        if (patch.name !== undefined && renameDropsLink(i, patch.name)) {
           delete next.ref;
           delete next.armor;
           delete next.attunement;
@@ -972,7 +913,6 @@ export function SheetView({
       </button>
     );
 
-  const pinned = width >= PIN_FROM;
   const groups: SubTab<Group>[] = [{ id: 'actions', label: 'Actions' }];
   const editable = !!sheet && !!resources;
   if (
@@ -989,23 +929,7 @@ export function SheetView({
     groups.push({ id: 'equipment', label: 'Equipment' });
   }
   if (character.notes.trim()) groups.push({ id: 'notes', label: 'Notes' });
-  const shown: Group = groups.some((g) => g.id === group) ? group : 'actions';
-
-  const select = (g: Group) => {
-    switched.current = true;
-    setGroup(g);
-  };
-  // Switching while the tabs are stuck starts the new tab right under them; otherwise the
-  // panel stays where it is.
-  useLayoutEffect(() => {
-    if (!switched.current) return;
-    switched.current = false;
-    const anchor = anchorRef.current;
-    const scroller = scrollParent(anchor);
-    if (!anchor || !scroller) return;
-    const top = anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    if (top < barHeight) scroller.scrollTop += top - barHeight;
-  }, [shown, barHeight]);
+  const { shown, select, anchorRef } = useSheetTabs(groups, 'actions', barHeight);
 
   const sub = [
     sheet ? classLine(sheet) || `Level ${t.level}` : t.classText || `Level ${t.level}`,
@@ -1414,18 +1338,11 @@ export function SheetView({
                                   {level === 0 ? (
                                     <span className="row-slot" aria-hidden="true" />
                                   ) : (
-                                    <button
-                                      type="button"
-                                      className="chrome-btn xs"
-                                      aria-pressed={s.prepared}
-                                      aria-label={`Prepare ${name}`}
-                                      title={
-                                        s.prepared ? 'Prepared: press to unprepare' : 'Prepare'
-                                      }
-                                      onClick={() => togglePrepared(s.id)}
-                                    >
-                                      <Icon name="checklist" />
-                                    </button>
+                                    <PrepareButton
+                                      name={name}
+                                      prepared={s.prepared}
+                                      onToggle={() => togglePrepared(s.id)}
+                                    />
                                   )}
                                   <button
                                     type="button"
@@ -1526,10 +1443,7 @@ export function SheetView({
     (editable || sheet.equipment.length > 0 || coinsText(sheet)) &&
     (() => {
       // Grouped by where each item is kept: on the character first, then each place by name.
-      const places = [...new Set(sheet.equipment.map(placeOf))].sort((a, b) =>
-        a === '' ? -1 : b === '' ? 1 : a.localeCompare(b),
-      );
-      const allPlaces = [...new Set([...places.filter(Boolean), 'Backpack', 'Mount', 'Home'])];
+      const { places, suggestions: allPlaces } = itemPlaces(sheet.equipment, editing);
       const attuned = attunedCount(sheet);
       const attunable = sheet.equipment.some(
         (i) => i.attunement || i.attuned || needAttune.has(i.id),
@@ -1570,33 +1484,17 @@ export function SheetView({
             actions={
               save && (
                 <>
-                  <button
-                    type="button"
-                    className="chrome-btn xs"
-                    aria-pressed={!!item.equipped}
-                    aria-label={`Equip ${name}`}
-                    title={item.equipped ? 'Equipped: press to take it off' : 'Equip'}
-                    onClick={() => toggle(item.id, 'equipped')}
-                  >
-                    <Icon name="hand" />
-                  </button>
-                  <button
-                    type="button"
-                    className="chrome-btn xs"
-                    aria-pressed={!!item.attuned}
-                    disabled={!canAttune}
-                    aria-label={`Attune to ${name}`}
-                    title={
-                      !canAttune
-                        ? 'It does not need attunement'
-                        : item.attuned
-                          ? 'Attuned: press to end it'
-                          : 'Attune'
-                    }
-                    onClick={() => toggle(item.id, 'attuned')}
-                  >
-                    <Icon name="gem" />
-                  </button>
+                  <EquipButton
+                    name={name}
+                    equipped={!!item.equipped}
+                    onToggle={() => toggle(item.id, 'equipped')}
+                  />
+                  <AttuneButton
+                    name={name}
+                    attuned={!!item.attuned}
+                    canAttune={canAttune}
+                    onToggle={() => toggle(item.id, 'attuned')}
+                  />
                   <button
                     type="button"
                     className="chrome-btn xs"
@@ -1647,15 +1545,7 @@ export function SheetView({
                   <span className="num">{coinsText(sheet)}</span>
                 </span>
               )}
-              {attunable && (
-                <span
-                  className={`sh-kv${attuned > 3 ? ' over' : ''}`}
-                  title={attuned > 3 ? 'A character attunes to at most three items' : undefined}
-                >
-                  <span className="k">Attuned</span>
-                  <span className="num">{attuned} of 3</span>
-                </span>
-              )}
+              {attunable && <AttunedCount attuned={attuned} explain />}
             </>
           }
         >
@@ -1689,13 +1579,9 @@ export function SheetView({
   );
 
   const panel = (id: Group, body: ReactNode) => (
-    <div
-      className={`sh-grp sh-grp-${id}${shown === id ? ' on' : ''}`}
-      role="tabpanel"
-      aria-label={groups.find((g) => g.id === id)?.label ?? 'Abilities'}
-    >
-      <div className="sh-grp-in">{body}</div>
-    </div>
+    <SheetTabPanel id={id} shown={shown} groups={groups}>
+      {body}
+    </SheetTabPanel>
   );
 
   return (
@@ -1704,7 +1590,7 @@ export function SheetView({
         ref={rootRef}
         className={`sh${pinned ? ' pinned' : ''}`}
         data-testid="sheet-view"
-        style={{ '--tb-h': `${barHeight}px` } as CSSProperties}
+        style={layoutStyle}
       >
         <header className="sh-head">
           {picture}
