@@ -359,7 +359,12 @@ export function RecordBody({
       return (
         <article className="statblock">
           <h2>{record.displayName}</h2>
-          <Rows rows={[['Prerequisite', d.prerequisite]]} />
+          <Rows
+            rows={[
+              ['Prerequisite', d.prerequisite],
+              ['Proficiencies', d.proficiency],
+            ]}
+          />
           <RollPills actor={record.displayName} rolls={d.rolls} />
           <Text text={d.text} />
         </article>
@@ -393,8 +398,18 @@ export function RecordBody({
               rows={[
                 ['Size', record.data.size],
                 ['Speed', record.data.speed],
-                ['Ability', record.data.ability],
+                ['Other speeds', record.data.speedOther],
+                ['Ability scores', record.data.ability],
                 ['Languages', record.data.languages],
+                ['Skills', record.data.proficiency],
+                ['Weapons', record.data.weapons],
+                ['Armor', record.data.armor],
+                ['Tools', record.data.tools],
+                ['Damage resistances', record.data.resist],
+                ['Damage vulnerabilities', record.data.vulnerable],
+                ['Condition resistances', record.data.conditionResist],
+                ['Condition immunities', record.data.conditionImmune],
+                ['Spellcasting', record.data.spellAbility],
               ]}
             />
           )}
@@ -419,11 +434,12 @@ export function RecordBody({
           <Rows
             rows={[
               ['Hit die', d.hd ? `d${d.hd}` : undefined],
-              ['Proficiencies', d.proficiency],
+              ['Saving throws and skills', d.proficiency],
               ['Skills', d.numSkills ? `Choose ${d.numSkills}` : undefined],
               ['Armor', d.armor],
               ['Weapons', d.weapons],
               ['Tools', d.tools],
+              ['Starting wealth', d.wealth],
               ['Starting equipment', d.extra['equipment']?.join('; ')],
               ['Spellcasting', d.spellAbility],
             ]}
