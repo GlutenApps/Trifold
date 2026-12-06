@@ -16,7 +16,7 @@ function record(name: string): CompendiumRecord {
 
 function renderDetail(current: CompendiumRecord, editions: CompendiumRecord[] = [current]) {
   const onSwitchEdition = vi.fn();
-  render(
+  const view = render(
     <RecordDetail
       record={current}
       editions={editions}
@@ -26,7 +26,7 @@ function renderDetail(current: CompendiumRecord, editions: CompendiumRecord[] = 
       onOpenSpell={() => undefined}
     />,
   );
-  return { onSwitchEdition };
+  return { onSwitchEdition, unmount: view.unmount };
 }
 
 describe('RecordDetail', () => {
@@ -61,6 +61,76 @@ describe('RecordDetail', () => {
     expect(screen.getByText('While you have the condition, these apply.')).toBeInTheDocument();
     const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual(['First. One thing.', 'Second. Another.']);
+  });
+
+  it('shows every field the homebrew editors edit (species, feat, class)', () => {
+    const base = {
+      schemaVersion: 1,
+      sourceId: 'homebrew',
+      edition: '2024',
+      tags: [],
+    } as const;
+    const row = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling;
+
+    const species: CompendiumRecord = {
+      ...base,
+      id: 'homebrew:species:marshfolk',
+      kind: 'species',
+      key: 'marshfolk',
+      name: 'Marshfolk',
+      displayName: 'Marshfolk',
+      data: {
+        size: 'M',
+        speed: '30',
+        languages: 'Common',
+        proficiency: 'Stealth',
+        weapons: 'Spear',
+        armor: 'Light armor',
+        tools: 'Herbalism kit',
+        resist: 'poison',
+        conditionImmune: 'poisoned',
+        spellAbility: 'Wisdom',
+        spells: [],
+        traits: [],
+        extra: {},
+      },
+    };
+    const first = renderDetail(species);
+    expect(row('Skills')).toHaveTextContent('Stealth');
+    expect(row('Weapons')).toHaveTextContent('Spear');
+    expect(row('Armor')).toHaveTextContent('Light armor');
+    expect(row('Tools')).toHaveTextContent('Herbalism kit');
+    expect(row('Damage resistances')).toHaveTextContent('poison');
+    expect(row('Condition immunities')).toHaveTextContent('poisoned');
+    expect(row('Spellcasting')).toHaveTextContent('Wisdom');
+    // A field left empty has no row.
+    expect(screen.queryByText('Damage vulnerabilities')).not.toBeInTheDocument();
+    first.unmount();
+
+    const feat: CompendiumRecord = {
+      ...base,
+      id: 'homebrew:feat:reed-walker',
+      kind: 'feat',
+      key: 'reed walker',
+      name: 'Reed Walker',
+      displayName: 'Reed Walker',
+      data: { text: 'You move through reeds.', proficiency: 'Survival', rolls: [], extra: {} },
+    } as CompendiumRecord;
+    const second = renderDetail(feat);
+    expect(row('Proficiencies')).toHaveTextContent('Survival');
+    second.unmount();
+
+    const cls: CompendiumRecord = {
+      ...base,
+      id: 'homebrew:class:warden',
+      kind: 'class',
+      key: 'warden',
+      name: 'Warden',
+      displayName: 'Warden',
+      data: { hd: 8, wealth: '4d4 x 10', levels: [], extra: {} },
+    } as CompendiumRecord;
+    renderDetail(cls);
+    expect(row('Starting wealth')).toHaveTextContent('4d4 x 10');
   });
 
   it('shows a rule as formatted text under its section, with no Edit (ADR 0041)', async () => {
