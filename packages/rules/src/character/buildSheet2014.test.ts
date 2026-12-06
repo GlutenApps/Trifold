@@ -69,34 +69,50 @@ const ref = (kind: 'class' | 'species' | 'background', key: string, name: string
   name,
 });
 
-const built = () =>
-  buildSheet2014({
-    cls: wizard,
-    classRef: ref('class', 'wizard', 'Wizard'),
-    race: elf,
-    raceRef: ref('species', 'elf', 'Elf'),
-    subrace: elf.subraces[0]!,
-    subraceRef: ref('species', 'high elf', 'High Elf'),
-    chosen: [],
-    background: acolyte,
-    backgroundRef: ref('background', 'acolyte', 'Acolyte'),
-    abilityMethod: 'standard',
-    baseScores: { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 },
-    classSkills: ['arcana', 'history'],
-    languages: 'Common, Elvish',
-    classPicks: [1, 0, 0],
-    spells: [
-      { ref: { kind: 'spell', key: 'fire bolt', name: 'Fire Bolt' }, level: 0 },
-      { ref: { kind: 'spell', key: 'magic missile', name: 'Magic Missile' }, level: 1 },
-      {
-        ref: { kind: 'spell', key: 'shield', name: 'Shield' },
-        level: 1,
-        prepared: false,
-      },
-    ],
-  });
+const choices = (): Parameters<typeof buildSheet2014>[0] => ({
+  cls: wizard,
+  classRef: ref('class', 'wizard', 'Wizard'),
+  race: elf,
+  raceRef: ref('species', 'elf', 'Elf'),
+  subrace: elf.subraces[0]!,
+  subraceRef: ref('species', 'high elf', 'High Elf'),
+  chosen: [],
+  background: acolyte,
+  backgroundRef: ref('background', 'acolyte', 'Acolyte'),
+  abilityMethod: 'standard',
+  baseScores: { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 },
+  classSkills: ['arcana', 'history'],
+  languages: 'Common, Elvish',
+  classPicks: [1, 0, 0],
+  spells: [
+    { ref: { kind: 'spell', key: 'fire bolt', name: 'Fire Bolt' }, level: 0 },
+    { ref: { kind: 'spell', key: 'magic missile', name: 'Magic Missile' }, level: 1 },
+    {
+      ref: { kind: 'spell', key: 'shield', name: 'Shield' },
+      level: 1,
+      prepared: false,
+    },
+  ],
+});
+const built = () => buildSheet2014(choices());
 
 describe('buildSheet2014', () => {
+  it('leaves out the heading that says to pick a subclass at 1st level', () => {
+    const { sheet } = buildSheet2014({
+      ...choices(),
+      cls: {
+        ...wizard,
+        features: () => [
+          { name: 'Sorcerous Origin', text: 'Choose an origin.' },
+          { name: 'Arcane Recovery', text: 'You regain some spell slots.' },
+        ],
+      },
+    });
+    const names = sheet.features.map((f) => f.name);
+    expect(names).toContain('Arcane Recovery');
+    expect(names).not.toContain('Sorcerous Origin');
+  });
+
   it('raises scores by race and subrace, and takes the background’s skills, no increase', () => {
     const { sheet } = built();
     expect(sheet.abilities).toEqual({ str: 8, dex: 16, con: 13, int: 16, wis: 12, cha: 10 });

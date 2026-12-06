@@ -124,6 +124,11 @@ describe('class definitions from an imported book (ADR 0085, DATA-FORMATS.md §2
     expect(cleric.equipment).toEqual(['A: Mace, Shield, and 7 GP', 'B: 110 GP']);
     expect(cleric.primaryAbility).toBe('Wisdom');
     expect(sub('Life Domain (Test)').book).toBe('Test Book');
+    // The Source line is read as every record's is (§2.9): "pg." and ", page" are the page, and
+    // a tag after the page belongs to the book.
+    expect(sub('Life Domain').book).toBe('Field Guide');
+    expect(sub('Spellblade (Test)').book).toBe('Test Book');
+    expect(sub('Champion').book).toBe('Field Guide (Homebrew)');
     expect(sub('Life Domain (Test)').sourceId).toBe('src-test');
   });
 

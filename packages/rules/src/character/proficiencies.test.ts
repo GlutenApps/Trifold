@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatProficiencies, normalizeProficiencyText, parseProficiencies } from './proficiencies';
+import {
+  formatProficiencies,
+  normalizeProficiencyText,
+  parseProficiencies,
+  PROFICIENCY_GROUPS,
+  PROFICIENCY_LABEL,
+  proficiencyLines,
+} from './proficiencies';
 
 describe('other proficiencies and languages', () => {
   it('reads groups from sentences, whichever way the sheet wrote them', () => {
@@ -26,6 +33,33 @@ describe('other proficiencies and languages', () => {
       'Vehicles (water)',
       'Gaming set: dice',
     ]);
+  });
+
+  it('lists the sentences for the sheet under the labels the editor uses', () => {
+    expect(PROFICIENCY_GROUPS.map((g) => PROFICIENCY_LABEL[g])).toEqual([
+      'Armor',
+      'Weapons',
+      'Tools',
+      'Languages',
+      'Other',
+    ]);
+    // A label Trifold knows reads as its group's, however it was spelled; another is shown as
+    // written, and a sentence with no label has none. One line a sentence, in the order written.
+    expect(
+      proficiencyLines(
+        'Languages: Common. Armour: light, shields. weapon: simple\nGaming set: dice. Vehicles (water).',
+      ),
+    ).toEqual([
+      { label: 'Languages', value: 'Common' },
+      { label: 'Armor', value: 'light, shields' },
+      { label: 'Weapons', value: 'simple' },
+      { label: 'Gaming set', value: 'dice' },
+      { label: null, value: 'Vehicles (water)' },
+    ]);
+    expect(proficiencyLines('=== ARMOR ===\nLight Armor, Shields')).toEqual([
+      { label: 'Armor', value: 'Light Armor, Shields' },
+    ]);
+    expect(proficiencyLines('')).toEqual([]);
   });
 
   it('writes the groups back in order, Other last', () => {

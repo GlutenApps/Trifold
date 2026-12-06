@@ -2,7 +2,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sheet, type Character, type CharacterBuild, type CompendiumRecord } from '@trifold/schema';
+import { useRollLogStore } from '../../../stores/rollLogStore';
 import { useSourcesStore } from '../../../stores/sourcesStore';
+import { useTableRollStore } from '../../../stores/tableRollStore';
 import {
   bookFighter,
   levelUpRecords as records,
@@ -139,6 +141,45 @@ describe('Level up (docs/BUILDER.md)', () => {
     expect(screen.queryByTestId('levelup-hp')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Roll' }));
     expect(screen.getByTestId('levelup-hp')).toHaveTextContent(/^\+\d+ HP/);
+  });
+
+  it('rolls the level’s hit points with the app’s dice and logs it here for the character', async () => {
+    useRollLogStore.setState({ entries: [] });
+    // Table rolls on, with a table to ask: the roll is still made and logged here.
+    const send = vi.fn();
+    useTableRollStore.setState({ mode: 'table', send });
+    // Half way up a d10 is a 6; Con 15 adds 2.
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      const user = userEvent.setup();
+      render(
+        <LevelUpPanel
+          character={character(3)}
+          onApply={() => undefined}
+          onClose={() => undefined}
+        />,
+      );
+      await screen.findByText('Level up to Fighter 4');
+      await user.click(screen.getByRole('radio', { name: /Roll d10/ }));
+      await user.click(screen.getByRole('button', { name: 'Roll' }));
+      expect(screen.getByRole('button', { name: 'Rolled 6: roll again' })).toBeInTheDocument();
+      expect(screen.getByTestId('levelup-hp')).toHaveTextContent('+8 HP');
+      expect(send).not.toHaveBeenCalled();
+      const entries = useRollLogStore.getState().entries;
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        kind: 'dice',
+        label: 'Hit points, Fighter level 4: 1d10',
+        expression: '1d10',
+        total: 6,
+        faces: '1d10: 6',
+        source: 'pool',
+        actor: 'Tamsin',
+      });
+    } finally {
+      random.mockRestore();
+      useTableRollStore.setState({ mode: 'table', send: null });
+    }
   });
 
   it('asks for an SRD class’s choice: one more weapon mastery, not one taken (ADR 0085)', async () => {

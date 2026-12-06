@@ -2,6 +2,7 @@ import {
   d20Outcome,
   facesText,
   parseRollRequest,
+  roll,
   rollRequest,
   tableRollProblem,
   type RollMode,
@@ -74,4 +75,27 @@ export function rollFromSheet(
   o.onInitiative?.(result.total);
   o.onRolled?.(result);
   return null;
+}
+
+/**
+ * A roll whose number the sheet needs at once (a spent hit die, a level's hit points): always
+ * made here and logged here under the character's name, and never asked of the table, even with
+ * Table rolls on. With `atLeast`, the logged total is no lower than it. Returns the roll.
+ */
+export function rollOnSheet(
+  label: string,
+  expression: string,
+  o: { actor: string; atLeast?: number },
+): RollResult {
+  const result = roll(expression);
+  useRollLogStore.getState().add({
+    kind: 'dice',
+    label: `${label}: ${expression}`,
+    expression,
+    total: o.atLeast === undefined ? result.total : Math.max(o.atLeast, result.total),
+    faces: facesText(result),
+    source: 'pool',
+    actor: o.actor,
+  });
+  return result;
 }

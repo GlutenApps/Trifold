@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ABILITY_NAMES,
   ABILITY_SHORT,
-  normalizeProficiencyText,
+  proficiencyLines,
   attackBonus,
   attunedCount,
   classLine,
@@ -483,21 +483,6 @@ function SheetLink({ character }: { character: Character }) {
       Open character sheet
     </button>
   );
-}
-
-/** "Armor: light, heavy. Languages: Common." as label and value pairs, one per sentence. */
-function proficiencyLines(text: string): { label: string | null; value: string }[] {
-  // An exported sheet's "=== ARMOR ===" headings, imported before they were rewritten.
-  return normalizeProficiencyText(text)
-    .split(/\.\s+|\.$|\n+/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => {
-      const at = p.indexOf(':');
-      return at > 0
-        ? { label: p.slice(0, at).trim(), value: p.slice(at + 1).trim() }
-        : { label: null, value: p };
-    });
 }
 
 /**
@@ -1064,6 +1049,7 @@ export function SheetView({
           // Away from a table, a hit die and a long rest change the sheet's own HP (ADR 0090).
           {...(away && !away.heldAt ? { hpAway: t.maxHp } : {})}
           onSaid={say}
+          actor={rolls?.actor ?? character.name}
           {...(dieOf ? { dieOf } : {})}
         />
       )}

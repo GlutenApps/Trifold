@@ -3,7 +3,7 @@ import type { SpeciesRecord } from '@trifold/schema';
 /**
  * What the two readers of an SRD 5.1 race share (`readRaces2014` for the 2014 builder,
  * `readLegacySpecies` for one used the 2024 way): a trait's text by name, the traits kept on a
- * sheet, and the speed.
+ * sheet, the speed and the size.
  */
 
 /** Traits the builders read into numbers or leave out. */
@@ -29,3 +29,20 @@ export const raceSpeed = (r: SpeciesRecord): number =>
       /^\s*(\d+)/.exec(r.data.speed ?? '')?.[1] ??
       0,
   );
+
+/**
+ * The sizes a race or species can be, from the first text that names one: "Small or Medium" in
+ * words, or a book's size code ("S", "M"). Medium when none does.
+ */
+export function raceSizes(...texts: string[]): Array<'Small' | 'Medium'> {
+  for (const text of texts) {
+    const sizes = (['Small', 'Medium'] as const).filter((s) =>
+      new RegExp(`\\b${s}\\b`, 'i').test(text),
+    );
+    if (sizes.length) return [...sizes];
+    const code = text.trim().toUpperCase();
+    if (code === 'S') return ['Small'];
+    if (code === 'M') return ['Medium'];
+  }
+  return ['Medium'];
+}
