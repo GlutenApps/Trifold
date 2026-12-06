@@ -18,6 +18,7 @@ import { Icon } from '../shell/icons';
 import { NotePane } from './CampaignNotes';
 import { NoteEditor, type Highlight } from './NoteEditor';
 import { useNotesSource, type NotesSource } from './notesSource';
+import { formatTime, isToday } from '../../format';
 
 /**
  * The Quick notes dock tool (ADR 0018): a capture form on top (a required title, the formatted
@@ -32,9 +33,8 @@ import { useNotesSource, type NotesSource } from './notesSource';
 
 function timeLabel(iso: string): string {
   const at = new Date(iso);
-  const today = new Date().toDateString() === at.toDateString();
-  return today
-    ? at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  return isToday(at)
+    ? formatTime(at)
     : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campaignLabel, editionLabel, plural } from './format';
+import { campaignLabel, editionLabel, formatDate, formatTime, isToday, plural } from './format';
 
 describe('format', () => {
   it('counts with the right word', () => {
@@ -17,5 +17,24 @@ describe('format', () => {
   it('gives a campaign with no name a line', () => {
     expect(campaignLabel('')).toBe('Unnamed campaign');
     expect(campaignLabel('Greyford')).toBe('Greyford');
+  });
+
+  it('shows a time of day without its seconds', () => {
+    const at = new Date(2026, 11, 5, 19, 40, 53);
+    expect(formatTime(at)).toMatch(/40/);
+    expect(formatTime(at)).not.toMatch(/53/);
+    expect(formatTime(at.toISOString())).toBe(formatTime(at));
+    expect(formatTime(at.getTime())).toBe(formatTime(at));
+  });
+
+  it('shows a date with its year and no time of day', () => {
+    const label = formatDate(new Date(2026, 11, 5, 19, 40, 53).toISOString());
+    expect(label).toMatch(/2026/);
+    expect(label).not.toMatch(/40/);
+  });
+
+  it('knows today from another day', () => {
+    expect(isToday(new Date())).toBe(true);
+    expect(isToday(Date.now() - 48 * 3_600_000)).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import type { CampaignSummary } from '@trifold/api';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useShellStore } from '../../stores/shellStore';
 import { CampaignsPage } from './CampaignsPage';
+import { formatDate } from '../../format';
 
 const summary: CampaignSummary = {
   id: 'c1',
@@ -226,9 +227,7 @@ describe('CampaignsPage order and filter', () => {
     });
     render(<CampaignsPage />);
     expect(screen.getByText('opened 3 days ago')).toBeInTheDocument();
-    expect(
-      screen.getByText(`updated ${new Date(summary.updatedAt).toLocaleDateString()}`),
-    ).toBeInTheDocument();
+    expect(screen.getByText(`updated ${formatDate(summary.updatedAt)}`)).toBeInTheDocument();
   });
 
   it('offers no filter for a short list', () => {
