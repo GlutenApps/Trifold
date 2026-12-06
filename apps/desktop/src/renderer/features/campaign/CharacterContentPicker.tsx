@@ -74,11 +74,12 @@ function useSrdCounts(on: boolean): Record<string, Counts> {
         KINDS.map(async ([kind]) => {
           const edition = srd.key === 'srd-2014' ? '2014' : '2024';
           if (kind === 'class') {
-            const defs = await classDefinitions(edition);
+            // Not read counts as none, as for the searches below.
+            const defs = await classDefinitions(edition).catch(() => null);
             return [
               srd.key,
               kind,
-              defs.classes.filter((c) => c.sourceId === srd.key).length,
+              defs ? defs.classes.filter((c) => c.sourceId === srd.key).length : 0,
             ] as const;
           }
           const found = await window.trifold.compendium

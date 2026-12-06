@@ -118,6 +118,17 @@ describe('SharedTab', () => {
     });
   });
 
+  it('says so when the books could not be read, and does not say there are none', async () => {
+    vi.mocked(window.trifold.books.list).mockRejectedValueOnce(new Error('index closed'));
+    open();
+    render(<SharedTab />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not read your books: index closed',
+    );
+    expect(screen.queryByText('No other book has anything for players')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Share a book with players' })).toBeNull();
+  });
+
   it('lists shared books and files shared before books, and stops sharing either', async () => {
     open({ bookKeys: ['tome'], sourceIds: ['S2'] });
     render(<SharedTab />);

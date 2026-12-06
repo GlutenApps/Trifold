@@ -239,6 +239,15 @@ export function AppShell() {
       () => {
         if (shell().role === 'gm') run();
       };
+    /**
+     * A hotkey that changes the console itself (a tab brought forward, a dock tool opened): it
+     * does nothing while the Library is showing, where the change would be made unseen.
+     */
+    const inConsole =
+      (run: () => void): (() => void) =>
+      () => {
+        if (shell().space === 'console') run();
+      };
     const cleanups = [
       registerHotkey({
         id: 'presenter.blackout',
@@ -268,13 +277,13 @@ export function AppShell() {
         id: 'scene.selectPrevious',
         combo: 'Ctrl+Alt+ArrowUp',
         description: 'Select the previous scene on the TV tab (does not set it active)',
-        run: gm(() => stepScene(-1)),
+        run: gm(inConsole(() => stepScene(-1))),
       }),
       registerHotkey({
         id: 'scene.selectNext',
         combo: 'Ctrl+Alt+ArrowDown',
         description: 'Select the next scene on the TV tab (does not set it active)',
-        run: gm(() => stepScene(1)),
+        run: gm(inConsole(() => stepScene(1))),
       }),
       registerHotkey({
         id: 'nav.compendium',
@@ -389,17 +398,18 @@ export function AppShell() {
         id: 'tool.music',
         combo: 'Ctrl+M',
         description: 'Music: transport, playlists, tracks',
-        run: gm(() => shell().openTool('music')),
+        run: gm(inConsole(() => shell().openTool('music'))),
       }),
       registerHotkey({
         id: 'tool.tv',
         combo: 'Ctrl+T',
         description: 'VTT: the scene on the TV',
         // The same key brings each console's own VTT tab forward.
-        run: () =>
+        run: inConsole(() =>
           shell().role === 'player'
-            ? shell().space === 'console' && shell().openMajor('table')
+            ? shell().openMajor('table')
             : shell().openMajor('map', { avoid: 'encounters' }),
+        ),
       }),
       registerHotkey({
         id: 'tool.keys',

@@ -3,7 +3,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import { parseFile } from 'music-metadata';
 import { ulid } from 'ulid';
 import type { MusicLibraryView, MusicScanProgress, TrackView } from '@trifold/api';
-import { MusicLibrary, Playlist, Track, emptyMusicLibrary, nowIso } from '@trifold/schema';
+import { MusicLibrary, Playlist, SafeId, Track, emptyMusicLibrary, nowIso } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
 import { errorMessage, type Logger } from '../log';
 
@@ -253,14 +253,22 @@ export class MusicRepository {
       id: playlist.id || ulid(),
       updatedAt: nowIso(),
     });
-    await this.store.writeJson(`${PLAYLISTS_DIR}/${saved.id}.json`, saved);
+    await this.store.writeJson(playlistFile(saved.id), saved);
     return saved;
   }
 
   async removePlaylist(playlistId: string): Promise<void> {
-    if (!/^[A-Za-z0-9]+$/.test(playlistId)) return;
-    await this.store.removeFile(`${PLAYLISTS_DIR}/${playlistId}.json`);
+    await this.store.removeFile(playlistFile(playlistId));
   }
+}
+
+/**
+ * A playlist's file. The id names a path and reaches here from the renderer, so it is held to a
+ * plain name first, as a joined campaign's ids are; every id Trifold gives a playlist is a ULID.
+ */
+function playlistFile(id: string): string {
+  if (!SafeId.safeParse(id).success) throw new Error('That is not a playlist id.');
+  return `${PLAYLISTS_DIR}/${id}.json`;
 }
 
 async function exists(path: string): Promise<boolean> {

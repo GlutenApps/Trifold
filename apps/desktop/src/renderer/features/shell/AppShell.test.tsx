@@ -5,6 +5,7 @@ import type { CampaignBundle } from '@trifold/api';
 import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { usePresenterStore } from '../../stores/presenterStore';
+import { useSceneStore } from '../../stores/sceneStore';
 import { useTimersStore } from '../../stores/timersStore';
 import { useShellStore } from '../../stores/shellStore';
 import { defaultLayout } from '../../stores/shellLayout';
@@ -358,6 +359,46 @@ describe('AppShell', () => {
     expect(screen.getByTestId('live-strip')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Back to Sunken Keep/ }));
     expect(group(1).getByRole('tab', { name: 'VTT' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('leaves the console as it was when its hotkeys are pressed in the Library', async () => {
+    render(<AppShell />);
+    openCampaign();
+    await waitFor(() => expect(useShellStore.getState().hydratedFor).not.toBeNull());
+    const scene = { id: 's1', kind: 'image', title: 'Gate', parentId: null, order: 0 };
+    const withScene = { ...bundle(), scenes: [scene as never] };
+    window.trifold.campaigns.current = vi.fn(async () => withScene);
+    act(() => {
+      useCampaignStore.setState({ current: withScene });
+      useSceneStore.setState({ selectedId: null });
+      // The VTT tab closed and Music folded, so each key has something to change.
+      useShellStore.getState().closeTab('map');
+      useShellStore.getState().enterLibrary('settings');
+    });
+    expect(screen.getByTestId('library')).toBeInTheDocument();
+    const before = useShellStore.getState().layout;
+    expect(before.dock.sections.find((x) => x.tool === 'music')?.open).toBe(false);
+
+    await userEvent.keyboard('{Control>}t{/Control}');
+    await userEvent.keyboard('{Control>}m{/Control}');
+    await userEvent.keyboard('{Control>}{Alt>}{ArrowDown}{/Alt}{/Control}');
+    expect(useShellStore.getState().layout).toBe(before);
+    expect(useSceneStore.getState().selectedId).toBeNull();
+
+    // With the dock at icons, the Music key would open a flyout over the Library.
+    act(() => useShellStore.getState().setDockMode('icons'));
+    await userEvent.keyboard('{Control>}m{/Control}');
+    expect(useShellStore.getState().flyout).toBeNull();
+
+    // Back in the console the same keys work.
+    await userEvent.click(screen.getByRole('button', { name: /Back to Sunken Keep/ }));
+    await userEvent.keyboard('{Control>}t{/Control}');
+    expect(screen.getAllByRole('tab', { name: 'VTT' })[0]).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Control>}{Alt>}{ArrowDown}{/Alt}{/Control}');
+    expect(useSceneStore.getState().selectedId).toBe('s1');
+    await userEvent.keyboard('{Control>}m{/Control}');
+    expect(useShellStore.getState().flyout).toBe('music');
+    act(() => useSceneStore.setState({ selectedId: null }));
   });
 
   it('toggles blackout from the hotkey and pushes to main', async () => {

@@ -77,6 +77,18 @@ describe('Campaign › Companions', () => {
     ]);
   });
 
+  it('says so when the compendium search fails', async () => {
+    vi.mocked(window.trifold.compendium.suggest).mockRejectedValue(new Error('index closed'));
+    render(<SummonsTab />);
+    fireEvent.change(screen.getByLabelText('Add a companion from the compendium'), {
+      target: { value: 'wol' },
+    });
+    await act(async () => new Promise((r) => setTimeout(r, 200)));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not search the compendium: index closed',
+    );
+  });
+
   it('customises a stock creature as this campaign’s copy, in the same place on the list', async () => {
     summonable = [
       {

@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useCampaignStore } from '../../stores/campaignStore';
 import type { CompendiumRow } from '@trifold/api';
 import { AddNpcPanel } from './AddNpcPanel';
 import { CampaignPage, statBlockHome } from './CampaignPage';
@@ -178,5 +179,87 @@ describe('Cancel on an NPC just added from the compendium (ADR 0037)', () => {
       await screen.findByRole('heading', { name: 'Copy an NPC from the compendium' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Find a creature' })).toHaveValue('Ahmed');
+  });
+});
+
+describe('A stat block that could not be deleted with its NPC', () => {
+  const npc = {
+    schemaVersion: 1,
+    id: 'npc-2',
+    name: 'Captain Vey',
+    role: '',
+    location: '',
+    notes: '',
+    isAlive: true,
+    recordRef: {
+      recordId: 'creature:monster:2',
+      sourceId: 'campaign:here',
+      key: 'captain vey',
+      edition: '2024',
+    },
+    createdAt: '',
+    updatedAt: '',
+  };
+  const bundle = (npcs: unknown[]) => ({
+    campaign: { id: 'here', name: 'Silt Springs', slug: 'here', settings: {} },
+    pcs: [],
+    encounters: [],
+    adventures: [],
+    notes: [],
+    npcs,
+    scenes: [],
+    counters: [],
+    timers: [],
+    pinnedRolls: [],
+    sessions: [],
+  });
+
+  beforeEach(() => {
+    useCampaignStore.setState({ error: null });
+    vi.mocked(window.trifold.campaigns.bundles).mockResolvedValue([]);
+    vi.mocked(window.trifold.npcs.remove).mockResolvedValue(undefined);
+    vi.mocked(window.trifold.homebrew.remove).mockRejectedValue(new Error('disk full'));
+  });
+  afterEach(() => {
+    vi.mocked(window.trifold.homebrew.remove).mockReset();
+    useCampaignStore.setState({ error: null });
+  });
+
+  it('is said in the campaign’s banner when the NPC is deleted from the list', async () => {
+    vi.mocked(window.trifold.campaigns.current).mockResolvedValue(bundle([npc]) as never);
+    useCampaignStore.setState({ current: bundle([npc]) as never });
+    render(<CampaignPage />);
+    await userEvent.click(await screen.findByRole('tab', { name: /^NPCs/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Captain Vey' }));
+    const ask = screen.getByRole('group', { name: 'Delete Captain Vey?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(window.trifold.homebrew.remove).toHaveBeenCalledWith('creature:monster:2'),
+    );
+    expect(await screen.findByTestId('campaign-error')).toHaveTextContent('disk full');
+  });
+
+  it('is said in the campaign’s banner when an NPC just added is cancelled', async () => {
+    vi.mocked(window.trifold.campaigns.current).mockResolvedValue(bundle([]) as never);
+    vi.mocked(window.trifold.compendium.search).mockResolvedValue({
+      rows: [row('r3', 'Captain Vey', true, 'Silt')],
+      total: 1,
+      tookMs: 1,
+    });
+    vi.mocked(window.trifold.npcs.fromRecord).mockResolvedValue(npc as never);
+    render(<CampaignPage />);
+    await userEvent.click(await screen.findByRole('tab', { name: /^NPCs/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add NPC' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Copy from the compendium…' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Find a creature' }), 'Vey');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Captain Vey as an NPC' }));
+    const form = await screen.findByRole('form', { name: 'Edit Captain Vey' });
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByTestId('campaign-error')).toHaveTextContent('disk full');
+    // The NPC is gone all the same, and the search is back.
+    expect(window.trifold.npcs.remove).toHaveBeenCalledWith('npc-2');
+    expect(
+      await screen.findByRole('heading', { name: 'Copy an NPC from the compendium' }),
+    ).toBeInTheDocument();
   });
 });

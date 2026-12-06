@@ -129,7 +129,7 @@ export function ExportForPlayers({
         </p>
       )}
       {error && (
-        <p className="small join-problem" role="alert">
+        <p className="banner error" role="alert">
           {error}
         </p>
       )}

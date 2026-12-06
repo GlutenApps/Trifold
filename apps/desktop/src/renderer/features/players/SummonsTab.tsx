@@ -44,7 +44,9 @@ export function SummonsTab() {
         .then((rows) => {
           if (!stale) setResults(rows.filter((r) => r.kind === 'monster'));
         })
-        .catch(() => undefined);
+        .catch((err: unknown) => {
+          if (!stale) setError(`Could not search the compendium: ${errorMessage(err)}`);
+        });
     }, 150);
     return () => {
       stale = true;

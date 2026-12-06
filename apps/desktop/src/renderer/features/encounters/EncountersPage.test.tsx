@@ -372,3 +372,39 @@ describe('EncountersPage: saves that fail, and what could make one fail', () => 
     expect(screen.getByRole('button', { name: 'Remove Captain Vey' })).toBeInTheDocument();
   });
 });
+
+describe('EncountersPage: adding a creature whose record cannot be read', () => {
+  beforeEach(() => {
+    useCampaignStore.setState({ current: bundle(), error: null });
+    useCombatStore.setState({ encounterId: null, state: null, finished: null });
+  });
+
+  it('adds the row from what the search showed', async () => {
+    vi.mocked(window.trifold.compendium.search).mockResolvedValue({
+      rows: [
+        {
+          id: 'r1',
+          kind: 'monster',
+          key: 'wolf',
+          name: 'Wolf',
+          displayName: 'Wolf',
+          edition: '2024',
+          sourceId: 'srd-2024',
+          sourceName: 'SRD',
+          cr: '1/4',
+          type: 'beast',
+        },
+      ],
+      total: 1,
+    } as never);
+    vi.mocked(window.trifold.compendium.get).mockRejectedValue(new Error('index closed'));
+    render(<EncountersPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Bridge ambush' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Add creature' }), 'wol');
+    await userEvent.click(await screen.findByRole('option', { name: /Wolf/ }));
+    await waitFor(() => expect(screen.getAllByTestId('template-row')).toHaveLength(2));
+    expect(screen.getAllByTestId('template-row')[1]).toHaveTextContent('Wolf');
+    vi.mocked(window.trifold.compendium.search).mockReset();
+    vi.mocked(window.trifold.compendium.get).mockReset();
+  });
+});

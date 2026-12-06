@@ -118,6 +118,18 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
       return null;
     }
   };
+  /** The id of the open campaign, read before a wait and handed to `stillOpen` after it. */
+  const openId = () => get().current?.campaign.id;
+
+  /**
+   * The open campaign's bundle, if campaign `id` is still the one open after a wait. An answer
+   * that comes back after another campaign was opened belongs to no bundle on screen.
+   */
+  const stillOpen = (id: string | undefined) => {
+    const current = get().current;
+    return current && current.campaign.id === id ? current : null;
+  };
+
   /** Puts a saved or copied PC card into the open bundle, sorted by name. */
   const putPc = (pc: PCCard | null) => {
     const current = get().current;
@@ -159,10 +171,11 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     put: (item: T) => void,
     write: (item: T) => Promise<T>,
   ): Promise<T | null> => {
+    const id = openId();
     const was = next.id ? held() : undefined;
     if (!was) {
       const saved = await guard(() => write(next));
-      if (saved) put(saved);
+      if (saved && stillOpen(id)) put(saved);
       return saved;
     }
     const key = laneKey(kind, next.id);
@@ -180,19 +193,13 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     if (lane.out === 0) {
       if (lanes.get(key) === lane) lanes.delete(key);
       // Deleted meanwhile, or another campaign is open: nothing to put back.
-      if (held()) put(lane.confirmed as T);
+      if (stillOpen(id) && held()) put(lane.confirmed as T);
     }
     return saved;
   };
 
   /** Lets a card's or scene's writes that are still out finish, so a delete is the last word. */
   const settled = (kind: 'pc' | 'npc' | 'scene', id: string) => lanes.get(laneKey(kind, id))?.tail;
-
-  /** The open campaign's bundle, if campaign `id` is still the one open after a wait. */
-  const stillOpen = (id: string) => {
-    const current = get().current;
-    return current?.campaign.id === id ? current : null;
-  };
 
   const refreshList = async () => set({ campaigns: await window.trifold.campaigns.list() });
 
@@ -234,8 +241,9 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async saveSession(session) {
+      const id = openId();
       const saved = await guard(() => window.trifold.sessions.save(session));
-      const current = get().current;
+      const current = stillOpen(id);
       if (saved && current) {
         const sessions = [...current.sessions.filter((x) => x.id !== saved.id), saved].sort(
           (a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id),
@@ -253,11 +261,12 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async removeSession(sessionId) {
+      const id = openId();
       const ok = await guard(async () => {
         await window.trifold.sessions.remove(sessionId);
         return true;
       });
-      const current = get().current;
+      const current = stillOpen(id);
       if (ok && current) {
         set({
           current: { ...current, sessions: current.sessions.filter((s) => s.id !== sessionId) },
@@ -272,10 +281,11 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     async removeScene(sceneId) {
       // A draft edit still waiting would write the scene back.
       cancelSave(sceneSlot(sceneId));
+      const id = openId();
       await settled('scene', sceneId);
       await guard(async () => {
         await window.trifold.scenes.remove(sceneId);
-        const current = get().current;
+        const current = stillOpen(id);
         if (current) {
           // Children move up to the removed folder's parent, as main does on disk.
           const parentId = current.scenes.find((x) => x.id === sceneId)?.parentId ?? null;
@@ -296,8 +306,9 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async saveNote(note) {
+      const id = openId();
       const saved = await guard(() => window.trifold.notes.save(note));
-      const current = get().current;
+      const current = stillOpen(id);
       if (saved && current) {
         const i = current.notes.findIndex((n) => n.id === saved.id);
         const notes =
@@ -310,8 +321,9 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async captureNote(title, body) {
+      const id = openId();
       const saved = await guard(() => window.trifold.notes.capture({ title, body }));
-      const current = get().current;
+      const current = stillOpen(id);
       if (!saved || !current) return saved?.note ?? null;
       const byId = new Map(current.notes.map((n) => [n.id, n]));
       byId.set(saved.folder.id, saved.folder);
@@ -336,9 +348,10 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async removeNote(noteId, contents = 'lift') {
+      const id = openId();
       await guard(async () => {
         await window.trifold.notes.remove(noteId, contents);
-        const current = get().current;
+        const current = stillOpen(id);
         if (!current) return;
         const target = current.notes.find((n) => n.id === noteId);
         const gone = new Set([noteId]);
@@ -372,22 +385,25 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async copyNpc(campaignId, npcId) {
+      const id = openId();
       const copied = await guard(() => window.trifold.npcs.copyFrom(campaignId, npcId));
-      putNpc(copied);
+      if (stillOpen(id)) putNpc(copied);
       return copied;
     },
 
     async npcFromRecord(recordId) {
+      const id = openId();
       const made = await guard(() => window.trifold.npcs.fromRecord(recordId));
-      putNpc(made);
+      if (stillOpen(id)) putNpc(made);
       return made;
     },
 
     async removeNpc(npcId) {
+      const id = openId();
       await settled('npc', npcId);
       await guard(async () => {
         await window.trifold.npcs.remove(npcId);
-        const current = get().current;
+        const current = stillOpen(id);
         if (current)
           set({ current: { ...current, npcs: current.npcs.filter((n) => n.id !== npcId) } });
       });
@@ -462,9 +478,10 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async update(patch) {
+      const id = openId();
       await guard(async () => {
         const campaign = await window.trifold.campaigns.update(patch);
-        const current = get().current;
+        const current = stillOpen(id);
         if (current) set({ current: { ...current, campaign } });
       });
     },
@@ -480,33 +497,37 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async copyPc(campaignId, pcId) {
+      const id = openId();
       const copied = await guard(() => window.trifold.pcs.copyFrom(campaignId, pcId));
-      putPc(copied);
+      if (stillOpen(id)) putPc(copied);
       return copied;
     },
 
     async removePc(pcId) {
+      const id = openId();
       await settled('pc', pcId);
       await guard(async () => {
         await window.trifold.pcs.remove(pcId);
-        const current = get().current;
+        const current = stillOpen(id);
         if (current)
           set({ current: { ...current, pcs: current.pcs.filter((p) => p.id !== pcId) } });
       });
     },
 
     async saveEncounter(encounter) {
+      const id = openId();
       const saved = await guard(() => window.trifold.encounters.save(encounter));
-      if (saved) get().putEncounter(saved);
+      if (saved && stillOpen(id)) get().putEncounter(saved);
       return saved;
     },
 
     async removeEncounter(encounterId) {
       // A builder edit still waiting would write the encounter back.
       cancelSave(encounterSlot(encounterId));
+      const id = openId();
       await guard(async () => {
         await window.trifold.encounters.remove(encounterId);
-        const current = get().current;
+        const current = stillOpen(id);
         if (current) {
           set({
             current: {

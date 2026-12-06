@@ -208,4 +208,27 @@ describe('MusicRepository', () => {
     await repo.removePlaylist(saved.id);
     expect(await repo.listPlaylists()).toEqual([]);
   });
+
+  it('refuses a playlist id that is not a plain name, on save and on remove', async () => {
+    const repo = new MusicRepository(store, logger);
+    // A file elsewhere in the Library that such an id would reach.
+    await store.writeJson('music/other.json', { keep: true });
+    const playlist = {
+      schemaVersion: 1 as const,
+      name: 'Travel',
+      trackIds: [],
+      shuffle: false,
+      loop: true,
+      createdAt: '2026-09-28T00:00:00.000Z',
+      updatedAt: '2026-09-28T00:00:00.000Z',
+    };
+    for (const id of ['../other', 'a/b', 'a\b', '..', 'a.b']) {
+      await expect(repo.savePlaylist({ ...playlist, id })).rejects.toThrow(/not a playlist id/);
+      await expect(repo.removePlaylist(id)).rejects.toThrow(/not a playlist id/);
+    }
+    expect(JSON.parse(await readFile(store.resolvePath('music/other.json'), 'utf8'))).toEqual({
+      keep: true,
+    });
+    expect(await repo.listPlaylists()).toEqual([]);
+  });
 });

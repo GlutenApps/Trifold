@@ -31,6 +31,14 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Imported species and backgrounds** no longer show the Source line inside a trait; it is on the record's header, as for other kinds. Imported sources read again once to pick this up.
 - **A campaign import** says what a repeated stat block lacks once, not once for every combatant.
 - **What a GM unshares** leaves a player's Library even when the GM unshares several things in quick succession; before, an empty Shared source could stay behind.
+- **The VTT, Music and scene-stepping keys** do nothing while the Library is showing; before, they changed the console's tabs and dock behind it, or opened Music over the Library.
+- **A failure that said nothing now says so in its panel**: a stat block left behind when its NPC is deleted or its add is cancelled, a companion or map creature search that fails, Start combat and Place encounter on a map when a creature cannot be read, Changes from original when the original cannot be read, and the name check when saving a creature.
+- **Shared sources** says when your books could not be read; before, it said no other book had anything for players.
+- **Problems in Player devices and Export for players** are shown as the red error banner the other panels use.
+- **Adding a creature to an encounter** still adds it when its record cannot be read, with the numbers the search showed, as Add to the fight does.
+- **Only these books** still counts the SRD's species, backgrounds, feats and spells when its classes could not be read.
+- **A save that answers after another campaign was opened** is no longer put into the campaign now on screen.
+- **A playlist or note template with an id that is not a plain name** is refused before any file is touched.
 
 ## [0.5.0-beta.5] - 2026-12-05
 

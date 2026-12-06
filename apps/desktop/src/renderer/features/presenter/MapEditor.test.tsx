@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignBundle } from '@trifold/api';
 import type { Combatant, Encounter, NPC, PCCard, Scene, Token } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -155,6 +155,62 @@ describe('MapEditor: place encounter', () => {
       .state!.combatants.filter((c) => c.ref.kind === 'pc')
       .map((c) => [c.name, c.tokenId]);
     expect(pcs).toEqual([['Thora', 'tok-thora']]);
+  });
+});
+
+describe('MapEditor: a compendium that cannot be read', () => {
+  const ref = {
+    kind: 'record' as const,
+    ref: { recordId: 'r1', sourceId: 'srd-2024', key: 'wolf', edition: '2024' as const },
+    name: 'Wolf',
+  };
+  const withRecordToken: Scene = { ...blank, tokens: [{ ...wolf, ref }] };
+  const wolves: Encounter = {
+    ...ambush,
+    combatants: [{ ...ambush.combatants[0]!, ref, quantity: 1 }],
+  };
+
+  beforeEach(() => {
+    latest = withRecordToken;
+    useCampaignStore.setState({
+      current: {
+        campaign: { settings: { initiativeMode: 'perGroup' } },
+        pcs: [],
+        encounters: [wolves],
+        scenes: [withRecordToken],
+      } as unknown as CampaignBundle,
+    });
+    useCombatStore.setState({ encounterId: null, state: null });
+    vi.mocked(window.trifold.compendium.get).mockRejectedValue(new Error('index closed'));
+  });
+  afterEach(() => {
+    vi.mocked(window.trifold.compendium.get).mockReset();
+    vi.mocked(window.trifold.compendium.search).mockReset();
+  });
+
+  it('says so when Start combat cannot read a token’s creature', async () => {
+    render(<Harness initial={withRecordToken} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Start combat from tokens' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('index closed');
+    expect(useCombatStore.getState().encounterId).toBeNull();
+  });
+
+  it('says so when Place encounter cannot read a creature', async () => {
+    render(<Harness initial={withRecordToken} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Place encounter…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Place Bridge ambush' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('index closed');
+    expect(latest.encounterId).toBeUndefined();
+  });
+
+  it('says so when the creature search fails', async () => {
+    vi.mocked(window.trifold.compendium.search).mockRejectedValue(new Error('index closed'));
+    render(<Harness initial={withRecordToken} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add creature or marker' }));
+    await userEvent.type(screen.getByLabelText('Find creature to place'), 'wol');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not search the compendium: index closed',
+    );
   });
 });
 

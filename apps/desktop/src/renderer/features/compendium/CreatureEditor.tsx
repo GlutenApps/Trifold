@@ -99,7 +99,9 @@ export function CreatureEditor({
         }
       }
       if (live) setConflict({ where: clash[0]!.sourceBook || clash[0]!.sourceId, suggestion });
-    })();
+    })().catch((err: unknown) => {
+      if (live) setError(`Could not check the name: ${errorMessage(err)}`);
+    });
     return () => {
       live = false;
     };

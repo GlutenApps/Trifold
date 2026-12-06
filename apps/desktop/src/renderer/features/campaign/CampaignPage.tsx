@@ -517,6 +517,8 @@ function NpcsTab() {
   }, [hasSources, loadSources]);
   const sourceNames = new Map(sources.map((s) => [s.id, s.name]));
   if (!current) return null;
+  /** A failure outside the form goes to the campaign's banner at the top of the page. */
+  const showError = (err: unknown) => useCampaignStore.setState({ error: errorMessage(err) });
   const toList = (landId?: string) => {
     setSaveError(null);
     setView({ kind: 'list' });
@@ -535,7 +537,7 @@ function NpcsTab() {
           void (async () => {
             await removeNpc(view.item.id);
             if (added.creatureId) {
-              await window.trifold.homebrew.remove(added.creatureId).catch(() => undefined);
+              await window.trifold.homebrew.remove(added.creatureId).catch(showError);
             }
             setView({ kind: 'copy', mode: 'compendium', query: added.query });
           })();
@@ -669,7 +671,8 @@ function NpcsTab() {
                 question={deleteNpcQuestion(n)}
                 onConfirm={() => {
                   setConfirmId(null);
-                  void removeNpcEverywhere(n);
+                  // The NPC may be gone and its stat block left: said in the page's banner.
+                  void removeNpcEverywhere(n).catch(showError);
                 }}
                 onKeep={() => setConfirmId(null)}
               />
