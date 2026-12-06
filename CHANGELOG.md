@@ -6,6 +6,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- **The Books list at the larger text sizes** drops a book's file and rules columns when the list itself is narrow, so the name keeps its room; before, it waited on the window's width, which the minimum window size rarely let it reach.
 - **Row buttons in the Players tool, the Companions tab and Shared sources** brighten when their row is under the pointer or holds focus, like every other list; before, some lit up only when the button itself was pointed at. A creature's movement lock stays bright while it is on.
 - **Dates and times are written one way.** A date reads like "Dec 5, 2026" in your computer's own format, where the campaign cards, pinned rolls and the note saying when a sheet was shared showed all-number dates. Times show hours and minutes: the roll log and a source's Imported line no longer show seconds.
 - **The Campaign tab's sub-tabs** (Party, NPCs, Companions, Shared sources, Notes, Sessions) fold into **More** in a narrow panel, as the compendium's do; before, the row ran past the panel's edge. The tabs of Library › Compendium › Sources sit on the same bar line as every other row of sub-tabs.

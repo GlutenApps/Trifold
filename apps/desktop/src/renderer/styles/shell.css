@@ -3051,6 +3051,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 }
 
 .books-view {
+  container: books / inline-size;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3130,8 +3131,10 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   fill: currentColor;
 }
 
-/* Below 640 px a book's file and rules give way to its name. */
-@media (max-width: 640px) {
+/* When the list itself is under 640 px, a book's file and rules give way to its name. The list
+   asks its own width, not the window's: at the window's 760 px minimum it is still about 650 px,
+   so this is for the larger text sizes. */
+@container books (width < 640px) {
   .book-row {
     grid-template-columns: auto auto minmax(0, 1fr) 4.5em auto auto;
   }
