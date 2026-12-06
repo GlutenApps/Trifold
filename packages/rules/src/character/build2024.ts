@@ -1,37 +1,21 @@
-import {
-  ABILITIES,
-  type Ability,
-  type BackgroundRecord,
-  type CharacterEdition,
-  type ClassRecord,
-  type FeatRecord,
-  type Sheet,
-  type SheetRef,
-  type SpeciesRecord,
-  type SpellRecord,
+import type {
+  Ability,
+  BackgroundRecord,
+  FeatRecord,
+  SpeciesRecord,
+  SpellRecord,
 } from '@trifold/schema';
 import { ABILITY_BY_NAME } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
-import { clampLevel } from '../numbers';
-import { SUBCLASS_FEATURE_2014, spellSlots2014 } from './build2014';
+import { splitList, type ClassOption } from './definitions';
 import { raceSpeed, raceTrait, raceTraitsKept } from './raceTraits';
-import { srdChoices, type ChoiceContext } from './srdChoices';
-import { srdUses } from './srdUses';
 
 /**
  * The character builder's rules layer, 2024 (docs/BUILDER.md): typed readings of the bundled
  * SRD 5.2.1 records, and the rules arithmetic the builder needs. Game text stays in the records;
- * a record this cannot read gives null, and the builder leaves that step to the sheet. Keyed by
- * edition: the 2014 builder adds its own readers beside these.
+ * a record this cannot read gives null, and the builder leaves that step to the sheet. Classes
+ * are read in `definitions`, for both editions; the 2014 builder's own readers are in `build2014`.
  */
-
-/** "Insight and Religion", "A, B, and C" → ["Insight", "Religion"], ["A", "B", "C"]. */
-export function splitList(text: string): string[] {
-  return text
-    .split(/,|\band\b/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
 
 /**
  * Starting equipment options, as the SRD writes them for classes and backgrounds:
@@ -45,145 +29,6 @@ export function equipmentOptions(text: string): string[] {
   }
   const plain = text.replace(/^\*?choose [^:]*:\*?\s*/i, '').trim();
   return out.length ? out : plain ? [plain] : [];
-}
-
-export type CasterType = 'FULL' | 'HALF' | 'PACT' | 'NONE';
-
-/** A feature's limited uses at a level, from a book's counters (ADR 0085): Rage, 3, long rest. */
-export interface LimitedUse {
-  name: string;
-  max: number;
-  reset: 'short' | 'long';
-}
-
-/** One option of a choice feature: its name and text, and the feat it is, for a Fighting Style feat. */
-export interface ChoiceOptionItem {
-  name: string;
-  text: string;
-  ref?: SheetRef;
-}
-
-/** A choice a class feature asks for, with its options (ADR 0085): Divine Order, Protector or Thaumaturge. */
-export interface ChoiceFeature {
-  feature: string;
-  options: ChoiceOptionItem[];
-  /** How many options to pick; 1 when absent. */
-  choose?: number;
-  /**
-   * What a pick does: `expertise` marks a skill, `weapon` names a weapon on the feature; absent,
-   * it adds a feature "<Feature>: <Option>".
-   */
-  of?: 'expertise' | 'weapon';
-}
-
-export interface ClassOption {
-  key: string;
-  name: string;
-  hitDie: number;
-  saves: Ability[];
-  /** How many skills to choose, and from which; `any` is any skill. */
-  skills: { choose: number; from: string[] | 'any' };
-  armor: string;
-  weapons: string;
-  tools: string;
-  /** Starting equipment options ("A: …"). */
-  equipment: string[];
-  /** An SRD 5.1 class's equipment lines, each a choice ("(a) … or (b) …") or a fixed item. */
-  equipmentLines?: string[];
-  primaryAbility: string;
-  casterType: CasterType;
-  /**
-   * The ability its record says it casts with (a book's `<spellAbility>`). A class that casts
-   * nothing itself may still carry one for a casting subclass: read it through
-   * `castingAbilityOf`, which asks whether the class casts.
-   */
-  castingAbility?: Ability;
-  /** The level the class's subclass is chosen at, read from its "<Class> Subclass" feature. */
-  subclassLevel: number | null;
-  /** Levels that grant an ability score improvement or a feat. */
-  asiLevels: number[];
-  /** A class table column's value at a level ("Cantrips", "Prepared Spells"), or ''. */
-  column(name: string, level: number): string;
-  /** The class's own features gained at a level. */
-  features(level: number): Array<{ name: string; text: string }>;
-  /**
-   * Its own slot table, by slot level (1st first), from a book that writes one (ADR 0085): it
-   * wins over the caster type's table. Absent for the SRD's classes.
-   */
-  slots?(level: number): number[];
-  /** The book it comes from, as the record names it, for Level up and the builder to show. */
-  book?: string;
-  /** The compendium source of its record. */
-  sourceId?: string;
-  /**
-   * Limited uses at a level (ADR 0085): from a book's counters, or for the SRD's classes from
-   * `srdUses`. Some counts follow an ability (Bardic Inspiration): `abilities` gives the scores.
-   */
-  uses?(level: number, abilities?: Sheet['abilities']): LimitedUse[];
-  /**
-   * Choice features a level asks for (ADR 0085): from a book that writes their options, or for
-   * the SRD's classes from `srdChoices`, whose options can come from `context`.
-   */
-  choices?(level: number, context?: ChoiceContext): ChoiceFeature[];
-}
-
-/** A class record as the builder reads it; null when it has no core traits (manual entry). */
-export function readClass(record: ClassRecord): ClassOption | null {
-  const d = record.data;
-  if (!d.hd || d.numSkills === undefined || d.extra['subclassOf']) return null;
-  const parts = splitList(d.proficiency ?? '').flatMap((p) => p.split(/\s*,\s*/));
-  const saves = parts.map((p) => ABILITY_BY_NAME[p.toLowerCase()]).filter((a): a is Ability => !!a);
-  const skillsFrom = parts.filter((p) => !ABILITY_BY_NAME[p.toLowerCase()]);
-  const caster = (d.extra['casterType']?.[0] ?? 'NONE').toUpperCase();
-  // "Wisdom" or "wis", as books write it.
-  const said = (d.spellAbility ?? '').trim().toLowerCase();
-  const castingAbility = ABILITY_BY_NAME[said] ?? ABILITIES.find((a) => a === said);
-  const column = (name: string, level: number) => d.extra[`table:${name}`]?.[level - 1] ?? '';
-  const edition = record.edition === '2014' ? '2014' : '2024';
-  const uses = srdUses(record.key, edition, column);
-  const choices = srdChoices(record.key, edition, column, (name) => {
-    const key = normalizeKey(name);
-    for (const l of d.levels) {
-      const f = l.features.find((x) => normalizeKey(x.name) === key);
-      if (f) return f.text;
-    }
-    return '';
-  });
-  // Every 2024 class picks its subclass at 3rd level; a record that does not say so (the
-  // snapshot's Bard has no 3rd-level features) still gets it there.
-  const subclassLevel =
-    d.levels.find((l) =>
-      l.features.some(
-        (f) => /\bsubclass(es)?$/i.test(f.name) || SUBCLASS_FEATURE_2014.test(f.name),
-      ),
-    )?.level ?? (record.edition === '2024' ? 3 : null);
-  return {
-    key: record.key,
-    name: record.displayName,
-    hitDie: d.hd,
-    saves,
-    skills: { choose: d.numSkills, from: d.extra['anySkills'] ? 'any' : skillsFrom },
-    armor: d.armor ?? '',
-    weapons: d.weapons ?? '',
-    tools: d.tools ?? '',
-    equipment: d.extra['equipment'] ?? [],
-    equipmentLines: d.extra['equipmentChoices'] ?? [],
-    primaryAbility: d.extra['primaryAbility']?.[0] ?? '',
-    casterType: (['FULL', 'HALF', 'PACT'].includes(caster) ? caster : 'NONE') as CasterType,
-    ...(castingAbility ? { castingAbility } : {}),
-    subclassLevel,
-    asiLevels: d.levels.filter((l) => l.scoreImprovement).map((l) => l.level),
-    column,
-    ...(uses ? { uses } : {}),
-    ...(choices ? { choices } : {}),
-    features: (level) =>
-      (d.levels.find((l) => l.level === level)?.features ?? []).map((f) => ({
-        name: f.name,
-        text: f.text,
-      })),
-    ...(record.sourceBook ? { book: record.sourceBook } : {}),
-    sourceId: record.sourceId,
-  };
 }
 
 export interface BackgroundOption {
@@ -412,77 +257,6 @@ export function fixedHitPointsPerLevel(hitDie: number, conMod: number): number {
   return Math.max(1, hitDie / 2 + 1 + conMod);
 }
 
-/** Spell slots by slot level (index 0 is 1st level) for full casters, by class level. */
-const FULL_CASTER: readonly (readonly number[])[] = [
-  [2],
-  [3],
-  [4, 2],
-  [4, 3],
-  [4, 3, 2],
-  [4, 3, 3],
-  [4, 3, 3, 1],
-  [4, 3, 3, 2],
-  [4, 3, 3, 3, 1],
-  [4, 3, 3, 3, 2],
-  [4, 3, 3, 3, 2, 1],
-  [4, 3, 3, 3, 2, 1],
-  [4, 3, 3, 3, 2, 1, 1],
-  [4, 3, 3, 3, 2, 1, 1],
-  [4, 3, 3, 3, 2, 1, 1, 1],
-  [4, 3, 3, 3, 2, 1, 1, 1],
-  [4, 3, 3, 3, 2, 1, 1, 1, 1],
-  [4, 3, 3, 3, 3, 1, 1, 1, 1],
-  [4, 3, 3, 3, 3, 2, 1, 1, 1],
-  [4, 3, 3, 3, 3, 2, 2, 1, 1],
-];
-
-/** The same for half casters (2024: slots from 1st level). */
-const HALF_CASTER: readonly (readonly number[])[] = [
-  [2],
-  [2],
-  [3],
-  [3],
-  [4, 2],
-  [4, 2],
-  [4, 3],
-  [4, 3],
-  [4, 3, 2],
-  [4, 3, 2],
-  [4, 3, 3],
-  [4, 3, 3],
-  [4, 3, 3, 1],
-  [4, 3, 3, 1],
-  [4, 3, 3, 2],
-  [4, 3, 3, 2],
-  [4, 3, 3, 3, 1],
-  [4, 3, 3, 3, 1],
-  [4, 3, 3, 3, 2],
-  [4, 3, 3, 3, 2],
-];
-
-/**
- * A class's spell slots at a level, by slot level (index 0 is 1st). A Pact Magic class's come
- * from its own table columns ("Spell Slots" of "Slot Level"); a non-caster has none.
- */
-export function spellSlots(
-  option: Pick<ClassOption, 'casterType' | 'column' | 'slots'>,
-  level: number,
-): number[] {
-  const l = clampLevel(level);
-  if (option.slots) return option.slots(l);
-  if (option.casterType === 'FULL') return [...FULL_CASTER[l - 1]!];
-  if (option.casterType === 'HALF') return [...HALF_CASTER[l - 1]!];
-  if (option.casterType === 'PACT') {
-    const count = Number(option.column('Spell Slots', l)) || 0;
-    const slotLevel = Number(/(\d+)/.exec(option.column('Slot Level', l))?.[1] ?? 0);
-    if (!count || !slotLevel) return [];
-    const out = Array<number>(slotLevel).fill(0);
-    out[slotLevel - 1] = count;
-    return out;
-  }
-  return [];
-}
-
 /** How many cantrips and prepared spells a class has at a level, from its table; 0 for none. */
 export function spellCounts(
   option: Pick<ClassOption, 'column'>,
@@ -492,28 +266,6 @@ export function spellCounts(
     cantrips: Number(option.column('Cantrips', level)) || 0,
     prepared: Number(option.column('Prepared Spells', level)) || 0,
   };
-}
-
-/**
- * A class's own slots at a level under an edition's rules, as a single-classed character has
- * them: `spellSlots`, or for 2014 what `spellSlots2014` makes of them.
- */
-export function classSlots(
-  option: Pick<ClassOption, 'casterType' | 'column' | 'slots'>,
-  level: number,
-  edition: CharacterEdition,
-): number[] {
-  const slots = spellSlots(option, level);
-  return edition === '2014' ? spellSlots2014(option, level, slots) : slots;
-}
-
-/** The highest spell level a class can prepare at a level: its highest slot, or 0. */
-export function maxSpellLevel(
-  option: Pick<ClassOption, 'casterType' | 'column' | 'slots'>,
-  level: number,
-  edition: CharacterEdition = '2024',
-): number {
-  return classSlots(option, level, edition).length;
 }
 
 /**

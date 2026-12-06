@@ -1,14 +1,11 @@
 import type { Ability, CharacterBuild, ItemRecord, Sheet, SheetRef, Skill } from '@trifold/schema';
 import {
   hitPointsAtFirstLevel,
-  spellSlots,
   withBackgroundIncrease,
   type BackgroundOption,
-  type ClassOption,
   type SpeciesOption,
 } from './build2024';
-import { castingAbility2014 } from './build2014';
-import { ABILITY_BY_NAME } from '../abilities';
+import { castingAbilityOf, spellSlots, type ClassOption } from './definitions';
 import {
   applyFirstLevel,
   featureRow,
@@ -25,34 +22,6 @@ import { equipmentToSheet, optionItems } from './equipment';
  * The guided builder's last step (docs/BUILDER.md): its choices made into a 1st-level sheet and
  * the build record Level up follows. Pure: the screens hold the choices, this writes the sheet.
  */
-
-/**
- * The ability a caster casts with: the last ability its primary ability names ("Strength and
- * Charisma" → Charisma for a Paladin, "Wisdom" for a Cleric). Null for a class that casts none.
- */
-export function spellcastingAbilityOf(
-  option: Pick<ClassOption, 'casterType' | 'primaryAbility'>,
-): Ability | null {
-  if (option.casterType === 'NONE') return null;
-  const named = option.primaryAbility
-    .split(/,|\band\b|\bor\b/)
-    .map((s) => ABILITY_BY_NAME[s.trim().toLowerCase()])
-    .filter((a): a is Ability => !!a);
-  return named.at(-1) ?? null;
-}
-
-/**
- * The ability a class casts with, for either edition. A record that names one is believed when
- * the class casts (a book's class by any name); otherwise the edition's own reading stands:
- * the primary ability for 2024, the SRD 5.1 class's by name for 2014.
- */
-export function castingAbilityOf(
-  option: Pick<ClassOption, 'name' | 'casterType' | 'primaryAbility' | 'castingAbility'>,
-  edition: '2024' | '2014',
-): Ability | null {
-  if (option.casterType !== 'NONE' && option.castingAbility) return option.castingAbility;
-  return edition === '2014' ? castingAbility2014(option.name) : spellcastingAbilityOf(option);
-}
 
 export interface BuildChoices {
   edition: '2024';

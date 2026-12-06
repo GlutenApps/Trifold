@@ -3356,8 +3356,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   width: 100%;
 }
 
-.sheet-section .field .num-field,
-.sheet-section .field .derived-field {
+.sheet-section .field .num-field {
   align-self: flex-start;
 }
 
@@ -3376,50 +3375,6 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   width: 6em;
 }
 
-.derived-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.derived-field.overridden .num-field {
-  border-color: var(--warn);
-}
-
-.sheet-mod {
-  min-width: 2.5em;
-  text-align: center;
-}
-
-.sheet-abilities {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 8px 12px;
-}
-
-.sheet-ability {
-  display: grid;
-  gap: 4px;
-}
-
-.sheet-skills {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 4px 16px;
-}
-
-.sheet-skill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .sheet-rows {
   list-style: none;
   margin: 0;
@@ -3435,22 +3390,8 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   gap: 6px;
 }
 
-.sheet-row.stacked {
-  display: grid;
-}
-
 .sheet-row .grow {
   min-width: min(160px, 100%);
-}
-
-/* An item's second line in the editor: where it is kept, equipped, attuned, charges. */
-.sheet-row-more {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  padding-left: 12px;
 }
 
 /* The player console's Sheets tab (ADR 0069): a sheet to read at the table. */
@@ -3521,12 +3462,6 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 .first-run-choice:hover,
 .first-run-choice:focus-visible {
   border-color: var(--accent);
-}
-
-.sheet-row-record {
-  flex-basis: 100%;
-  padding-left: 12px;
-  border-left: 2px solid var(--border);
 }
 
 .sheet-view-record {
@@ -5023,14 +4958,6 @@ button.sh-vital.rolls:hover .sh-v-label {
   align-items: flex-start;
 }
 
-.sheet-slots {
-  gap: 4px 10px;
-}
-
-.sheet-slots .num-field {
-  width: 4em;
-}
-
 /* Setting up a character at the table (ADR 0078): above the map, under the picker, or on the
    Sheets tab's empty page. It never takes the map's height for good: it scrolls on its own. */
 .sheet-setup {
@@ -5364,10 +5291,6 @@ button.sh-vital.rolls[aria-expanded='true'] {
 
 .ed-chip .k {
   color: var(--text-muted);
-}
-
-.ed-chip.nox {
-  padding-right: 10px;
 }
 
 .ed-addbar {

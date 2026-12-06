@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { classDefinitionsFrom, type CheckDefinitions } from '@trifold/rules';
+import { classDefinitionsFrom, type ClassDefinitions } from '@trifold/rules';
 import type { JoinedSummary } from '@trifold/api';
 import type { Character, CharacterEdition, ClassRecord, CompendiumRecord } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -18,9 +18,9 @@ import { useSourcesStore } from '../../stores/sourcesStore';
  * Library, and undefined keeps the open campaign's scope, as any compendium search does.
  */
 
-const loaded = new Map<string, Promise<CheckDefinitions>>();
-const NONE: CheckDefinitions = { classes: [], subclasses: [] };
-export const SRD_IDS: ReadonlySet<string> = new Set(['srd-2024', 'srd-2014']);
+const loaded = new Map<string, Promise<ClassDefinitions>>();
+const NONE: ClassDefinitions = { classes: [], subclasses: [] };
+const SRD_IDS: ReadonlySet<string> = new Set(['srd-2024', 'srd-2014']);
 
 useSourcesStore.subscribe((now, before) => {
   if (now.sources !== before.sources) loaded.clear();
@@ -66,7 +66,7 @@ async function classRecords(
 async function load(
   edition: CharacterEdition,
   contentFor: string | null | undefined,
-): Promise<CheckDefinitions> {
+): Promise<ClassDefinitions> {
   const { books, srd } = await classRecords(edition, contentFor);
   return classDefinitionsFrom(books, srd);
 }
@@ -84,7 +84,7 @@ const setKey = (
 export function classDefinitions(
   edition: CharacterEdition,
   contentFor?: string | null,
-): Promise<CheckDefinitions> {
+): Promise<ClassDefinitions> {
   const key = `${edition}|${setKey(contentFor)}`;
   let p = loaded.get(key);
   if (!p) {
@@ -113,14 +113,14 @@ export const currentCampaignId = () => useCampaignStore.getState().current?.camp
 export function useClassDefinitions(
   edition: CharacterEdition,
   contentFor?: string | null,
-): CheckDefinitions | null {
+): ClassDefinitions | null {
   const campaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
   const sources = useSourcesStore((s) => s.sources);
   // Read again when what cleared the cache above changes, not only when the sheet remounts.
   const settings = useCampaignStore((s) => s.current?.campaign.settings);
   const joined = useJoinedStore((s) => s.joined);
   const key = `${edition}|${setKey(contentFor, campaignId)}`;
-  const [defs, setDefs] = useState<{ key: string; d: CheckDefinitions } | null>(null);
+  const [defs, setDefs] = useState<{ key: string; d: ClassDefinitions } | null>(null);
   useEffect(() => {
     let live = true;
     void classDefinitions(edition, contentFor).then((d) => live && setDefs({ key, d }));

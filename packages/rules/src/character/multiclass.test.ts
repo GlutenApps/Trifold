@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ClassOption } from './build2024';
+import type { ClassOption } from './definitions';
 import {
   classPrerequisite,
   multiclassSlots,

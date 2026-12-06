@@ -1,5 +1,6 @@
 import type { CharacterBuild, Sheet, SheetRef, Skill } from '@trifold/schema';
-import type { BackgroundOption, ClassOption } from './build2024';
+import type { BackgroundOption } from './build2024';
+import type { ClassOption } from './definitions';
 import { skillKey } from './derive';
 import { rowId } from './rowId';
 import { applyPicks, type ChoicePick } from './srdChoices';
@@ -7,7 +8,7 @@ import { applyUses } from './srdUses';
 
 /**
  * What the two builders' last steps share (docs/BUILDER.md): the parts of a 1st-level sheet
- * that both editions write the same way. Each edition's own rules stay in `buildSheet` (2024)
+ * that both editions write the same way. Each edition's own rules stay in `buildSheet2024` (2024)
  * and `buildSheet2014`.
  */
 

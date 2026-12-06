@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet, type CharacterBuild, type SheetRef, type SpellRecord } from '@trifold/schema';
-import type { ClassOption } from './build2024';
-import type { SubclassOption } from './levelUp';
+import type { ClassOption, SubclassOption } from './definitions';
 import {
   chosenImprovement,
   featAbilityChoice,

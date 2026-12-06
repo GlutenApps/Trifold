@@ -9,16 +9,15 @@ import type {
 } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import { spellCounts2014 } from './build2014';
+import { featCategory, fixedHitPointsPerLevel, spellCounts, spellOnClassList } from './build2024';
 import {
-  featCategory,
-  fixedHitPointsPerLevel,
+  castingAbilityOf,
+  findClass,
+  findSubclass,
   maxSpellLevel,
-  spellCounts,
-  spellOnClassList,
   type ClassOption,
-} from './build2024';
-import { castingAbilityOf } from './buildSheet';
-import { findClass, findSubclass } from './check';
+  type SubclassOption,
+} from './definitions';
 import { characterLevel, featureHitPoints, scoreModifier } from './derive';
 import {
   CHOICE_FEATURE,
@@ -28,7 +27,6 @@ import {
   featuresBelow,
   improvedAbilities,
   type Improvement,
-  type SubclassOption,
 } from './levelUp';
 import { multiclassUnmet } from './multiclass';
 

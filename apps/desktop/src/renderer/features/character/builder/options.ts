@@ -7,7 +7,7 @@ import {
   readRaces2014,
   readSpecies,
   refOrigin,
-  type CheckDefinitions,
+  type ClassDefinitions,
   type Race2014,
   type SubclassOption,
   type BackgroundOption,
@@ -52,15 +52,15 @@ export interface BuilderOptions {
   subclasses: Array<Offered<SubclassOption>>;
   backgrounds: Array<Offered<BackgroundOption>>;
   species: Array<Offered<SpeciesOption>>;
-  /** SRD 5.1 backgrounds and species, used the 2024 way (Legacy options). */
+  /** The set's 2014 backgrounds and species, used the 2024 way (Legacy options). */
   legacyBackgrounds: Array<Offered<BackgroundOption>>;
   legacySpecies: Array<Offered<SpeciesOption>>;
   feats: FeatRecord[];
-  /** The SRD's items by lowercased name, for starting equipment. */
+  /** The set's items by lowercased name, for starting equipment. */
   items: Map<string, ItemRecord>;
-  /** The SRD's spells, each with the classes whose lists hold it. */
+  /** The set's spells, each with the classes whose lists hold it. */
   spells: SpellRecord[];
-  /** The 2014 builder's lists, from the bundled SRD 5.1 (docs/BUILDER.md, phase 8). */
+  /** The 2014 builder's lists, from the set's 2014 records (docs/BUILDER.md, phase 8). */
   srd2014: Srd2014Options;
 }
 
@@ -80,7 +80,7 @@ export interface Srd2014Options {
  * A content set's records of one kind and edition, one per key: the highest-priority copy, as
  * the compendium lists it (ADR 0027).
  */
-export async function recordsIn(
+async function recordsIn(
   kind: RecordKind,
   edition: '2024' | '2014',
   contentFor: string | null,
@@ -115,7 +115,7 @@ const classRef = (o: {
 });
 
 /** Definitions as the builder offers them, by name. */
-function offeredClasses(defs: CheckDefinitions): {
+function offeredClasses(defs: ClassDefinitions): {
   classes: Array<Offered<ClassOption>>;
   subclasses: Array<Offered<SubclassOption>>;
 } {
@@ -134,10 +134,7 @@ function offeredClasses(defs: CheckDefinitions): {
  * does not give follow the set's own, marked to ask the GM about. Feats, spells and items are the
  * set's only.
  */
-export async function loadBuilderOptions(
-  contentFor: string | null,
-  ask = false,
-): Promise<BuilderOptions> {
+async function loadBuilderOptions(contentFor: string | null, ask = false): Promise<BuilderOptions> {
   if (!ask || contentFor === null) return loadSet(contentFor);
   const [set, all] = await Promise.all([loadSet(contentFor), loadSet(null)]);
   const more = <T, O extends Offered<T>>(mine: O[], whole: O[]): O[] => {

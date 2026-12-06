@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterBuild } from '@trifold/schema';
 import type { Race2014 } from './build2014';
-import type { BackgroundOption, ClassOption } from './build2024';
+import type { BackgroundOption } from './build2024';
+import type { ClassOption } from './definitions';
 import { buildSheet2014 } from './buildSheet2014';
 import { blankSheet } from './derive';
 import { levelUpSheet } from './levelUp';

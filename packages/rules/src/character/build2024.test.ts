@@ -1,26 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { BackgroundRecord, ClassRecord, FeatRecord, SpeciesRecord } from '@trifold/schema';
 import {
-  classSlots,
   equipmentOptions,
   featCategory,
   fixedHitPointsPerLevel,
   hitPointsAtFirstLevel,
   pointBuySpent,
   readBackground,
-  readClass,
   readLegacyBackground,
   readLegacySpecies,
   readSpecies,
   rollAbilityScore,
-  maxSpellLevel,
   spellCounts,
-  spellSlots,
   spellOnClassList,
-  splitList,
   STANDARD_ARRAY,
   withBackgroundIncrease,
 } from './build2024';
+import { classSlots, maxSpellLevel, readClass, spellSlots, splitList } from './definitions';
 
 const header = { schemaVersion: 1, id: 'x', sourceId: 'srd-2024', edition: '2024', tags: [] };
 

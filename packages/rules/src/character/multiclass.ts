@@ -1,7 +1,7 @@
 import type { Ability } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import { ABILITY_NAMES, abilitiesInText } from '../abilities';
-import { classSlots, spellSlots, type ClassOption } from './build2024';
+import { classSlots, spellSlots, type ClassOption } from './definitions';
 
 /**
  * Multiclassing (ADR 0085 item 6): the ability scores a new class needs, and the spell slots of

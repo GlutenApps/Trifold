@@ -188,23 +188,21 @@ export function Chip({
 }: {
   kind?: string;
   value: string;
-  onRemove?(): void;
+  onRemove(): void;
 }) {
   return (
-    <span className={`ed-chip${onRemove ? '' : ' nox'}`}>
+    <span className="ed-chip">
       {kind && <span className="k">{kind}</span>}
       <span>{value}</span>
-      {onRemove && (
-        <button
-          type="button"
-          className="chrome-btn xs"
-          aria-label={`Remove ${kind ? `${kind} ` : ''}${value}`}
-          title="Remove"
-          onClick={onRemove}
-        >
-          <Icon name="close" />
-        </button>
-      )}
+      <button
+        type="button"
+        className="chrome-btn xs"
+        aria-label={`Remove ${kind ? `${kind} ` : ''}${value}`}
+        title="Remove"
+        onClick={onRemove}
+      >
+        <Icon name="close" />
+      </button>
     </span>
   );
 }

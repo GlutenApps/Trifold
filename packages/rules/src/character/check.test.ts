@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet, type CharacterBuild } from '@trifold/schema';
-import type { ClassOption } from './build2024';
 import {
   autoApprove,
   checkSheet,
   reviewFindings,
   withAnswer,
   MAX_APPROVALS,
-  type CheckDefinitions,
   type Finding,
 } from './check';
+import type { ClassDefinitions, ClassOption, SubclassOption } from './definitions';
 import { deriveSheet } from './derive';
-import type { SubclassOption } from './levelUp';
 
 /** Class definitions as the SRD 5.2.1 writes them (feature names only; one SRD typo kept). */
 const byLevel =
@@ -66,7 +64,7 @@ const champion: SubclassOption = {
   of: 'Fighter',
   features: byLevel({ 3: ['Improved Critical', 'Remarkable Athlete'] }),
 };
-const defs: CheckDefinitions = { classes: [fighter, wizard, paladin], subclasses: [champion] };
+const defs: ClassDefinitions = { classes: [fighter, wizard, paladin], subclasses: [champion] };
 
 const feature = (name: string, text = '') => ({ name, text });
 const FIGHTER_3 = [

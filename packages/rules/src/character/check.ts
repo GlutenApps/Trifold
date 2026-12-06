@@ -9,10 +9,15 @@ import {
 import { ABILITY_NAMES, abilitiesInText } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { signedProse as signed } from '../numbers';
-import { classSlots, type ClassOption } from './build2024';
 import { SUBCLASS_FEATURE_2014 } from './build2014';
+import {
+  classSlots,
+  findClass,
+  findSubclass,
+  type ClassDefinitions,
+  type ClassOption,
+} from './definitions';
 import { characterLevel, classLine, deriveSheet, featureHitPoints, scoreModifier } from './derive';
-import type { SubclassOption } from './levelUp';
 import { multiclassSlots } from './multiclass';
 
 /**
@@ -21,11 +26,6 @@ import { multiclassSlots } from './multiclass';
  * finding in red as Outside of class rules, and the player (or, later, the GM) keeps it as it is.
  * A class with no definition is a note, not a finding: its checks are skipped.
  */
-
-export interface CheckDefinitions {
-  classes: readonly ClassOption[];
-  subclasses: readonly SubclassOption[];
-}
 
 export type FindingKind =
   | 'hitPoints'
@@ -105,28 +105,6 @@ function listed(sheetKeys: readonly string[], name: string): boolean {
   });
 }
 
-/** A sheet's class row's definition, by its record's key or its name (Level up uses it too). */
-export function findClass(
-  c: Pick<Sheet['classes'][number], 'name' | 'ref'>,
-  defs: Pick<CheckDefinitions, 'classes'>,
-): ClassOption | undefined {
-  const keys = [c.ref?.key, normalizeKey(c.name)].filter((k): k is string => !!k);
-  return defs.classes.find((o) => keys.includes(o.key) || keys.includes(normalizeKey(o.name)));
-}
-
-/** A class's subclass by the name a sheet gives it; a name in brackets may be left off. */
-export function findSubclass(
-  cls: Pick<ClassOption, 'name'>,
-  name: string,
-  defs: Pick<CheckDefinitions, 'subclasses'>,
-): SubclassOption | undefined {
-  const key = normalizeKey(name);
-  if (!key) return undefined;
-  return defs.subclasses.find(
-    (s) => normalizeKey(s.of) === normalizeKey(cls.name) && normalizeKey(s.name) === key,
-  );
-}
-
 /**
  * Hit points a sheet's features add on top of the classes (the most they can): +2 a level for
  * a feature whose text says twice the level, +1 a level and a little more for Dwarven Toughness or Draconic Resilience.
@@ -189,7 +167,7 @@ const trimmed = (slots: readonly number[]) => {
  */
 export function checkSheet(
   sheet: Sheet,
-  defs: CheckDefinitions,
+  defs: ClassDefinitions,
   edition: CharacterEdition,
   /** The build log, for the count of ability score improvements or feats (ADR 0085 item 4c). */
   build?: CharacterBuild,

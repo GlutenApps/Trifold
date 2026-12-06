@@ -4,12 +4,14 @@ import { clampLevel } from '../numbers';
 import { trailingGroup } from './brackets';
 import {
   readClass,
+  readSubclass,
   type CasterType,
   type ChoiceFeature,
+  type ClassDefinitions,
   type ClassOption,
   type LimitedUse,
-} from './build2024';
-import { readSubclass, type SubclassOption } from './levelUp';
+  type SubclassOption,
+} from './definitions';
 
 /**
  * Class definitions from an imported XML book (ADR 0085, DATA-FORMATS.md §2.12). The XML writes a
@@ -19,11 +21,6 @@ import { readSubclass, type SubclassOption } from './levelUp';
  * (`Level 3: Improved Critical (Champion (Legacy))`). This reads them into the same options the
  * SRD's records give. Pure and lenient: what it cannot place is left out, never thrown.
  */
-
-export interface ClassDefinitions {
-  classes: ClassOption[];
-  subclasses: SubclassOption[];
-}
 
 type Feature = { name: string; text: string };
 
@@ -39,7 +36,7 @@ const NOT_USES = /\b(known|prepared)$/i;
  * The record is written the XML way: a level in more than one block, a level prefix on a feature,
  * or an optional feature. The SRD snapshot writes one block a level and no optional features.
  */
-export function isImportedClass(record: ClassRecord): boolean {
+function isImportedClass(record: ClassRecord): boolean {
   const levels = record.data.levels;
   return (
     new Set(levels.map((l) => l.level)).size < levels.length ||
@@ -145,7 +142,7 @@ function casterTypeOf(rows: Map<number, number[]>): CasterType {
  * An XML-shaped class record as a class and its subclasses; null when it lacks the core traits
  * (hit die and skill count) a class needs.
  */
-export function readImportedClass(record: ClassRecord): ClassDefinitions | null {
+function readImportedClass(record: ClassRecord): ClassDefinitions | null {
   const read = readClass(record);
   if (!read) return null;
   // A book's class counts its uses and offers its choices from its own record, never the SRD
