@@ -1134,7 +1134,7 @@ export function MapEditor({
         : `Click one corner of ${block}`
       : mode === 'ruler'
         ? ruler && ruler.squares > 0
-          ? `${rulerLabel(ruler.squares)}. Drag again to measure from elsewhere; Escape clears.`
+          ? `${rulerLabel(ruler.squares)}. Drag again to measure from elsewhere; ${hk('Escape')} clears.`
           : 'Drag from one square to another to measure (5 ft a square, diagonals too). Right-drag pans.'
         : mode === 'party'
           ? 'Click the map to place the party'
@@ -1143,7 +1143,7 @@ export function MapEditor({
               ? `Click to place ${pending.pc.name}`
               : pending?.kind === 'npc'
                 ? `Click to place ${pending.npc.name}`
-                : `Click to place ${pending?.kind === 'creature' ? pending.row.displayName : 'a marker'} (Shift keeps placing)`
+                : `Click to place ${pending?.kind === 'creature' ? pending.row.displayName : 'a marker'} (${hk('Shift')} keeps placing)`
             : null;
 
   const cancelMode = () => {
@@ -2307,7 +2307,7 @@ export function MapEditor({
             </label>
             <p className="muted small fog-hint" role="status" data-testid="area-hint">
               {areaDrawn
-                ? `${areaDrawn.label}: ${areaDrawn.squares.length} square${areaDrawn.squares.length === 1 ? '' : 's'}. Drag again to move it; Escape clears.`
+                ? `${areaDrawn.label}: ${areaDrawn.squares.length} square${areaDrawn.squares.length === 1 ? '' : 's'}. Drag again to move it; ${hk('Escape')} clears.`
                 : areaTool.kind === 'sphere'
                   ? 'Click where it centres (it snaps to a grid corner). Right-drag pans.'
                   : 'Drag from the point of origin to aim it. Right-drag pans.'}
@@ -2390,9 +2390,9 @@ export function MapEditor({
             </button>
             <p className="muted small fog-hint" role="status">
               {fogTool.shape === 'rect'
-                ? `Drag to ${fogTool.mode}${fogGrid ? ' whole cells (Alt draws freely)' : ''}. Right-drag pans.`
+                ? `Drag to ${fogTool.mode}${fogGrid ? ` whole cells (${hk('Alt')} draws freely)` : ''}. Right-drag pans.`
                 : fogPoints.length
-                  ? 'Click the first corner, double-click or press Enter to finish; Backspace undoes a corner.'
+                  ? `Click the first corner, double-click or press ${hk('Enter')} to finish; ${hk('Backspace')} undoes a corner.`
                   : `Click the corners of the area to ${fogTool.mode}. Right-drag pans.`}
             </p>
             <button type="button" className="btn small" onClick={cancelMode}>
@@ -2616,7 +2616,7 @@ export function MapEditor({
                 type="button"
                 className="chrome-btn"
                 aria-label="Remove token"
-                title="Remove token from the map (Delete)"
+                title={`Remove token from the map (${hk('Delete')})`}
                 onClick={() => removeToken(selectedToken.id)}
               >
                 <Icon name="close" />
@@ -2661,8 +2661,8 @@ export function MapEditor({
           </div>
         ) : (
           <p className="muted small">
-            Select a token to edit it. Drag tokens (Alt for free placement), drag the map to pan,
-            wheel to zoom.
+            Select a token to edit it. Drag tokens ({hk('Alt')} for free placement), drag the map to
+            pan, wheel to zoom.
           </p>
         )}
       </div>

@@ -239,7 +239,7 @@ function CombatSection() {
         aria-label="Back a turn"
         disabled={!started}
         onClick={previous}
-        title="Previous turn (P)"
+        title={`Previous turn (${hk('P')})`}
       >
         <Icon name="prev" />
       </button>
@@ -249,7 +249,7 @@ function CombatSection() {
         aria-label="Advance turn"
         disabled={!started}
         onClick={next}
-        title="Next turn (N)"
+        title={`Next turn (${hk('N')})`}
       >
         <Icon name="next" />
       </button>
@@ -366,7 +366,7 @@ function PlayerSection() {
         aria-label="Previous track"
         disabled={!hasQueue}
         onClick={() => void previous()}
-        title={`Previous track (${hk('Ctrl+Alt+Left')})`}
+        title={`Previous track (${hk('Ctrl+Alt+ArrowLeft')})`}
       >
         <Icon name="prev" />
       </button>
@@ -386,7 +386,7 @@ function PlayerSection() {
         aria-label="Next track"
         disabled={!hasQueue}
         onClick={() => void next()}
-        title={`Next track (${hk('Ctrl+Alt+Right')})`}
+        title={`Next track (${hk('Ctrl+Alt+ArrowRight')})`}
       >
         <Icon name="next" />
       </button>

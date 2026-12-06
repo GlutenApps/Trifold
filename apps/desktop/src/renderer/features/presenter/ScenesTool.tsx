@@ -261,7 +261,7 @@ export function ScenesTool() {
                       type="button"
                       className="chrome-btn xs"
                       aria-label={`Set ${scene.title} as the active scene`}
-                      title="Set active scene (Enter)"
+                      title={`Set active scene (${hk('Enter')})`}
                       onClick={(e) => {
                         e.stopPropagation();
                         send(scene);
@@ -351,7 +351,7 @@ export function ScenesTool() {
           {hovered.kind === 'blankGrid' && <div className="preview-title backdrop-parchment" />}
           <p className="muted small">
             {hovered.kind} · {folders.find((f) => f.id === hovered.parentId)?.title ?? 'top level'}{' '}
-            · Enter sends
+            · {hk('Enter')} sends
           </p>
         </div>
       )}

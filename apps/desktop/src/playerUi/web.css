@@ -705,7 +705,7 @@ main.pc-center {
 }
 
 .pc-ac span {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-muted);
   line-height: 1;
 }

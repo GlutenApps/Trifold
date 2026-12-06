@@ -4,6 +4,7 @@ import { useArtStore } from '../../stores/artStore';
 import { ArtThumb } from '../shell/ArtThumb';
 import type { Attack, Feature, MonsterRecord, RollButton, SaveCall } from '@trifold/schema';
 import type React from 'react';
+import { hk } from '../../platform';
 import {
   capitalize,
   crText,
@@ -54,7 +55,7 @@ function modeFromClick(e: React.MouseEvent): RollMode {
   return 'normal';
 }
 
-const MODE_HINT = 'Shift-click: advantage · Ctrl-click: disadvantage';
+const MODE_HINT = `${hk('Shift')}-click: advantage · ${hk('Ctrl')}-click: disadvantage`;
 
 /**
  * A d20 roll badge with its own advantage and disadvantage buttons, so the mode is chosen per
@@ -86,7 +87,7 @@ function D20Roll({
           type="button"
           className="badge roll-mode clickable"
           aria-label={`Roll ${name} with advantage`}
-          title="Roll with advantage (Shift-click)"
+          title={`Roll with advantage (${hk('Shift')}-click)`}
           onClick={() => onRoll('advantage')}
         >
           Adv
@@ -95,7 +96,7 @@ function D20Roll({
           type="button"
           className="badge roll-mode clickable"
           aria-label={`Roll ${name} with disadvantage`}
-          title="Roll with disadvantage (Ctrl-click)"
+          title={`Roll with disadvantage (${hk('Ctrl')}-click)`}
           onClick={() => onRoll('disadvantage')}
         >
           Dis

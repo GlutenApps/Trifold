@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { applyDamage, applyHealing, type HitPoints } from '@trifold/rules';
 import { Icon } from '../shell/icons';
+import { hk } from '../../platform';
 
 /**
  * HP between fights (ADR 0055): what a PC card or an NPC carries out of the last fight, changed
@@ -155,7 +156,7 @@ export function HpEditor({
         type="button"
         className="chrome-btn xs"
         aria-label={`Close ${name}'s HP`}
-        title="Close (Escape)"
+        title={`Close (${hk('Escape')})`}
         onClick={onClose}
       >
         <Icon name="close" />

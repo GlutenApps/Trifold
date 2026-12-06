@@ -10,6 +10,7 @@ import { useTreeDnd } from '../../treeDnd';
 import { Icon } from '../shell/icons';
 import { AUTOSAVE_MS } from './autosave';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { hk } from '../../platform';
 import { useMenuAnchor } from '../shell/useDismiss';
 import { NoteEditor, type Highlight } from './NoteEditor';
 import { useNotesSource } from './notesSource';
@@ -260,40 +261,28 @@ function FolderPane({
       </p>
       <div className="row">
         {contents.length === 0 ? (
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => void removeNote(folder.id, 'lift')}
-          >
+          <button type="button" className="btn" onClick={() => void removeNote(folder.id, 'lift')}>
             Remove folder
           </button>
+        ) : confirmDelete ? (
+          <InlineConfirm
+            name={draft.title}
+            question={`Delete ${summary} for good?`}
+            onConfirm={() => void removeNote(folder.id, 'delete')}
+            onKeep={() => setConfirmDelete(false)}
+          />
         ) : (
           <>
             <button
               type="button"
-              className="btn small"
+              className="btn"
               onClick={() => void removeNote(folder.id, 'lift')}
             >
               Remove folder, keep contents
             </button>
-            {confirmDelete ? (
-              <>
-                <button
-                  type="button"
-                  className="btn small danger"
-                  onClick={() => void removeNote(folder.id, 'delete')}
-                >
-                  Delete {summary} for good
-                </button>
-                <button type="button" className="btn small" onClick={() => setConfirmDelete(false)}>
-                  Keep them
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn small" onClick={() => setConfirmDelete(true)}>
-                Remove folder and contents…
-              </button>
-            )}
+            <button type="button" className="btn" onClick={() => setConfirmDelete(true)}>
+              Remove folder and contents…
+            </button>
           </>
         )}
       </div>
@@ -572,7 +561,7 @@ export function CampaignNotes({ notes }: { notes: readonly Note[] }) {
                 type="button"
                 className="chrome-btn"
                 aria-label="Previous match"
-                title="Previous match (Shift+Enter)"
+                title={`Previous match (${hk('Shift+Enter')})`}
                 disabled={!landings.length}
                 onClick={() => step(-1)}
               >
@@ -582,7 +571,7 @@ export function CampaignNotes({ notes }: { notes: readonly Note[] }) {
                 type="button"
                 className="chrome-btn"
                 aria-label="Next match"
-                title="Next match (Enter)"
+                title={`Next match (${hk('Enter')})`}
                 disabled={!landings.length}
                 onClick={() => step(1)}
               >

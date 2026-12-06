@@ -4,8 +4,16 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Changed
+
+- **Key hints in tooltips and help lines** are written for the keyboard in front of you: on a Mac they show ⌘, ⌥, ⇧, ↩ and Esc (the roll hint said Ctrl-click where the key is ⌘), and on Windows the search box's footer and three Close tooltips say Escape in full, as the hotkey list does.
+- **Deleting a folder with its contents** asks the way every other delete does: "Delete 2 notes for good?" with **Delete** and **Keep**, Keep focused and Escape cancelling. The folder's buttons are the regular size.
+- **A Delete button under the pointer** in the dark theme has dark text on its red, which is easier to read than the white it had.
+- **The AC label on the phone page and the player console, and the name under a token a player is moving**, are 12 px text, up from 10 and 11.
+
 ### Fixed
 
+- **An error in the combat tracker** has a Dismiss button and is announced to screen readers, like the other error banners.
 - **A resize drag the system cancels** (a touch taken over, the window losing the pointer) ends like any other; before, text in the window could stay unselectable until the next resize.
 - **Deleting a homebrew record while editing it** puts the whole edit away, not only part of it.
 - **A character sheet link over 2,000 characters** is marked in the PC card's form and holds Save; before, the form took it and the save failed.

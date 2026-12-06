@@ -282,8 +282,8 @@ function TvControls({ shown }: { shown: Scene | null }) {
               !canSend
                 ? 'Select a scene first'
                 : live.live
-                  ? 'Show the selected scene on the TV and phones (Enter in Scenes)'
-                  : 'Make the selected scene the one that shows when you go live (Enter in Scenes)'
+                  ? `Show the selected scene on the TV and phones (${hk('Enter')} in Scenes)`
+                  : `Make the selected scene the one that shows when you go live (${hk('Enter')} in Scenes)`
             }
             onClick={() => shown && send(shown)}
           >
