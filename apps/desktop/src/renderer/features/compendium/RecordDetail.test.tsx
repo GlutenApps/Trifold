@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { CompendiumRecord } from '@trifold/schema';
+import { CompendiumRecord } from '@trifold/schema';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleRecords } from '../../test/fixtures';
 import { useRollLogStore } from '../../stores/rollLogStore';
@@ -64,15 +64,10 @@ describe('RecordDetail', () => {
   });
 
   it('shows every field the homebrew editors edit (species, feat, class)', () => {
-    const base = {
-      schemaVersion: 1,
-      sourceId: 'homebrew',
-      edition: '2024',
-      tags: [],
-    } as const;
+    const base = { schemaVersion: 1, sourceId: 'homebrew', edition: '2024', tags: [] };
     const row = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling;
 
-    const species: CompendiumRecord = {
+    const species = CompendiumRecord.parse({
       ...base,
       id: 'homebrew:species:marshfolk',
       kind: 'species',
@@ -94,7 +89,7 @@ describe('RecordDetail', () => {
         traits: [],
         extra: {},
       },
-    };
+    });
     const first = renderDetail(species);
     expect(row('Skills')).toHaveTextContent('Stealth');
     expect(row('Weapons')).toHaveTextContent('Spear');
@@ -107,7 +102,7 @@ describe('RecordDetail', () => {
     expect(screen.queryByText('Damage vulnerabilities')).not.toBeInTheDocument();
     first.unmount();
 
-    const feat: CompendiumRecord = {
+    const feat = CompendiumRecord.parse({
       ...base,
       id: 'homebrew:feat:reed-walker',
       kind: 'feat',
@@ -115,12 +110,12 @@ describe('RecordDetail', () => {
       name: 'Reed Walker',
       displayName: 'Reed Walker',
       data: { text: 'You move through reeds.', proficiency: 'Survival', rolls: [], extra: {} },
-    } as CompendiumRecord;
+    });
     const second = renderDetail(feat);
     expect(row('Proficiencies')).toHaveTextContent('Survival');
     second.unmount();
 
-    const cls: CompendiumRecord = {
+    const cls = CompendiumRecord.parse({
       ...base,
       id: 'homebrew:class:warden',
       kind: 'class',
@@ -128,7 +123,7 @@ describe('RecordDetail', () => {
       name: 'Warden',
       displayName: 'Warden',
       data: { hd: 8, wealth: '4d4 x 10', levels: [], extra: {} },
-    } as CompendiumRecord;
+    });
     renderDetail(cls);
     expect(row('Starting wealth')).toHaveTextContent('4d4 x 10');
   });
