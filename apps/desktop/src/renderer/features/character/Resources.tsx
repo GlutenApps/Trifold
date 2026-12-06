@@ -4,7 +4,6 @@ import {
   hitDice,
   longRest,
   restStatus,
-  setSlotsUsed,
   sheetHp,
   shortRest,
   spendHitDie,
@@ -15,8 +14,9 @@ import {
 import type { CharacterEdition, Sheet } from '@trifold/schema';
 
 /**
- * Resources on a Trifold sheet (ADR 0074; their look, ADR 0080): limited-use features, hit dice,
- * Heroic Inspiration and spell slots as rows of pips, and the Short rest and Long rest buttons.
+ * Resources on a Trifold sheet (ADR 0074; their look, ADR 0080): limited-use features, items'
+ * charges, hit dice and Heroic Inspiration as rows of pips, and the Short rest and Long rest
+ * buttons. Spell slots are not rows here: the sheet draws them on each spell level, with `Pips`.
  * At a table HP and death saves stay the table's: spending a hit die sends its healing there
  * (`onHeal`). On the Library sheet away from a table (`hpAway`, ADR 0090) it heals the sheet's
  * own HP, and a long rest restores it; otherwise it only says the total.
@@ -110,10 +110,9 @@ function ResourceRow({ name, sub, pips }: { name: string; sub: string; pips: Rea
 export function ResourcesSection({
   sheet,
   edition,
-  onChange: save,
+  onChange,
   onHeal,
   hpAway,
-  slots = true,
   onSaid,
   dieOf,
 }: {
@@ -127,27 +126,14 @@ export function ResourcesSection({
    * long rest restores it, with temporary HP, death saves and a level of exhaustion.
    */
   hpAway?: number;
-  /** Show spell slots here; the sheet view shows them on each spell level instead. */
-  slots?: boolean;
-  /** Where to say what a rest or a hit die did; without it, a line under the buttons says it. */
-  onSaid?(event: SheetEvent): void;
+  /** Where to say what a rest or a hit die did. */
+  onSaid(event: SheetEvent): void;
   /** Each class's hit die from its definition; without it, the class's name decides. */
   dieOf?: HitDieLookup;
 }) {
-  const [said, setSaid] = useState<SheetEvent | null>(null);
   const [confirmLong, setConfirmLong] = useState(false);
-  const slotLevels = slots
-    ? sheet.slots.map((n, i) => ({ level: i + 1, max: n })).filter((s) => s.max > 0)
-    : [];
   const limited = sheet.features.filter((f) => f.uses);
   const pools = hitDice(sheet, dieOf);
-  const say = (event: SheetEvent) => (onSaid ? onSaid(event) : setSaid(event));
-  // Every change but Undo's own: what was said before can no longer be undone as a whole sheet.
-  // A rest or a hit die says its own event straight after, with its own undo.
-  const onChange = (next: Sheet) => {
-    setSaid((e) => e && withoutUndo(e));
-    save(next);
-  };
 
   const rest = (kind: 'short' | 'long') => {
     const out: RestResult = kind === 'short' ? shortRest(sheet) : longRest(sheet, edition, dieOf);
@@ -159,7 +145,7 @@ export function ResourcesSection({
       if (hurt) restored.unshift('HP');
     }
     onChange(next);
-    say({
+    onSaid({
       label: kind === 'short' ? 'Short rest' : 'Long rest',
       detail: restored.length ? `${restored.join(', ')} back` : 'nothing was spent',
       undo: sheet,
@@ -175,7 +161,7 @@ export function ResourcesSection({
         : null;
     onChange(healed ? healed.sheet : out.sheet);
     onHeal?.(out.healed);
-    say({
+    onSaid({
       label: 'Hit die',
       total: out.healed,
       detail: `rolled ${out.rolled} on a d${die}, ${out.healed} HP${
@@ -204,24 +190,6 @@ export function ResourcesSection({
             />
           }
         />
-        {slotLevels.map(({ level, max }) => {
-          const used = Math.min(max, sheet.slotsUsed?.[level - 1] ?? 0);
-          return (
-            <ResourceRow
-              key={`slot${level}`}
-              name={`Level ${level} slots`}
-              sub={`${max - used} of ${max} left`}
-              pips={
-                <Pips
-                  label={`Level ${level} slot`}
-                  max={max}
-                  used={used}
-                  onChange={(n) => onChange(setSlotsUsed(sheet, level, n))}
-                />
-              }
-            />
-          );
-        })}
         {limited.map((f) => {
           const uses = f.uses!;
           const used = Math.min(uses.max, uses.used);
@@ -356,23 +324,6 @@ export function ResourcesSection({
             Long rest
           </button>
         </div>
-      )}
-      {!onSaid && said && (
-        <p className="small" role="status" data-testid="resources-said">
-          {said.label}: {said.detail}.{' '}
-          {said.undo && (
-            <button
-              type="button"
-              className="btn small"
-              onClick={() => {
-                save(said.undo!);
-                setSaid(null);
-              }}
-            >
-              Undo
-            </button>
-          )}
-        </p>
       )}
     </section>
   );

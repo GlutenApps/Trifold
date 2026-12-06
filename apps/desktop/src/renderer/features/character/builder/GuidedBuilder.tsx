@@ -39,9 +39,9 @@ import {
 
 /**
  * The guided builder (docs/BUILDER.md): a 2024-rules character by choosing, in the SRD's order:
- * class, origin, ability scores, then a review of the sheet it will write. Nothing is saved
- * before Finish. Equipment and spells are the next steps to come; until then they are added on
- * the sheet. The frame and the steps the 2014 builder has too are in `builderParts`.
+ * class, origin, ability scores, the class's choices, equipment and spells, then a review of the
+ * sheet it will write. Nothing is saved before Finish. The frame and the steps the 2014 builder
+ * has too are in `builderParts`.
  */
 
 type Step = 'class' | 'origin' | 'abilities' | 'features' | 'equipment' | 'spells' | 'review';

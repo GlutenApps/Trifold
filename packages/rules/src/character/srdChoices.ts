@@ -1,6 +1,6 @@
 import type { Sheet, SheetRef } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
-import type { ChoiceFeature, ChoiceOptionItem } from './build2024';
+import type { ChoiceFeature, ChoiceOptionItem } from './definitions';
 import { skillKey } from './derive';
 
 /**

@@ -19,7 +19,7 @@ export type AddedToSheet =
 export const MAX_ATTUNED = 3;
 
 /** Places always offered for an item, besides the ones the sheet already uses. */
-export const PLACE_SUGGESTIONS: readonly string[] = ['Backpack', 'Mount', 'Home'];
+const PLACE_SUGGESTIONS: readonly string[] = ['Backpack', 'Mount', 'Home'];
 
 /** A new spell row: prepared, linked to the record when one was picked. */
 export function spellFromAdded(id: string, added: AddedToSheet): SheetSpell {

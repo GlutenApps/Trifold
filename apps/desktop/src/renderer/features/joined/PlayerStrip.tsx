@@ -11,8 +11,9 @@ import { linkText, usePlayerTable } from './PlayerTable';
  * The player console's strip (docs/PLAYER-MODE.md, "Its own composition"): table state only, and
  * fixed, where the GM's is chosen. The link to the GM's table, the round when the TV shows it,
  * and whether one of the player's creatures is acting or is next (ADR 0057); then Dice at the
- * right end, as on the GM's strip: the compact pool and the button for the Dice pop-up. A
- * player's rolls stay on this computer.
+ * right end, as on the GM's strip: the compact pool and the button for the Dice pop-up, with
+ * Table or Private beside them: whether the pool's roll is made on the GM's computer for the
+ * table to see, or here for nobody else (ADR 0059).
  */
 export function PlayerStrip() {
   const { conn } = usePlayerTable();

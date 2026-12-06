@@ -1063,7 +1063,6 @@ export function SheetView({
           {...(resources.onHeal ? { onHeal: resources.onHeal } : {})}
           // Away from a table, a hit die and a long rest change the sheet's own HP (ADR 0090).
           {...(away && !away.heldAt ? { hpAway: t.maxHp } : {})}
-          slots={false}
           onSaid={say}
           {...(dieOf ? { dieOf } : {})}
         />

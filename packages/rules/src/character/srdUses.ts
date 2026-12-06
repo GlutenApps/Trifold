@@ -1,6 +1,6 @@
 import type { Sheet } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
-import type { LimitedUse } from './build2024';
+import type { LimitedUse } from './definitions';
 import { scoreModifier } from './derive';
 
 /**

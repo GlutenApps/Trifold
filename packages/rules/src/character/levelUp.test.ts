@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet, type CharacterBuild, type ClassRecord } from '@trifold/schema';
-import type { ClassOption } from './build2024';
+import { readSubclass, type ClassOption } from './definitions';
 import {
   currentLog,
   featIncrease,
@@ -8,7 +8,6 @@ import {
   levelUpBlocked,
   levelUpSheet,
   logFromSheet,
-  readSubclass,
   rebuildLog,
 } from './levelUp';
 

@@ -6,13 +6,8 @@ import {
   type Race2014,
   type Subrace2014,
 } from './build2014';
-import {
-  classSlots,
-  hitPointsAtFirstLevel,
-  type BackgroundOption,
-  type ClassOption,
-} from './build2024';
-import { castingAbilityOf } from './buildSheet';
+import { hitPointsAtFirstLevel, type BackgroundOption } from './build2024';
+import { castingAbilityOf, classSlots, type ClassOption, type SubclassOption } from './definitions';
 import {
   applyFirstLevel,
   featureRow as feature,
@@ -25,7 +20,6 @@ import type { ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 import { blankSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
 import { equipmentToSheet, optionItems, type EquipmentLine } from './equipment';
-import type { SubclassOption } from './levelUp';
 
 /**
  * The 2014 builder's last step (docs/BUILDER.md, phase 8): its choices made into a 1st-level

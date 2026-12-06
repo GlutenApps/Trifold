@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { blankSheet } from '@trifold/rules';
+import { blankSheet, setSlotsUsed } from '@trifold/rules';
 import type { Sheet } from '@trifold/schema';
-import { Pips, ResourcesSection } from './Resources';
+import { Pips, ResourcesSection, type SheetEvent } from './Resources';
 
 /** Resources on a Trifold sheet (ADR 0074), drawn as pips (ADR 0080). */
 
@@ -24,21 +24,63 @@ const start: Sheet = {
   ],
 };
 
-/** The section with the sheet kept in state, as the character store keeps it. */
-function Harness({ onHeal, seen }: { onHeal?(n: number): void; seen(s: Sheet): void }) {
+/**
+ * The section with the sheet kept in state, as the character store keeps it, and what the sheet
+ * puts around it: a level's slots as pips, and Undo for the last thing said that has one.
+ */
+function Harness({
+  onHeal,
+  seen,
+  said,
+}: {
+  onHeal?(n: number): void;
+  seen(s: Sheet): void;
+  said?(event: SheetEvent): void;
+}) {
   const [sheet, setSheet] = useState(start);
+  const [last, setLast] = useState<SheetEvent | null>(null);
+  const change = (next: Sheet) => {
+    setSheet(next);
+    seen(next);
+  };
   return (
-    <ResourcesSection
-      sheet={sheet}
-      edition="2024"
-      onChange={(next) => {
-        setSheet(next);
-        seen(next);
-      }}
-      {...(onHeal ? { onHeal } : {})}
-    />
+    <>
+      <Pips
+        label="Level 1 slot"
+        max={sheet.slots[0]!}
+        used={sheet.slotsUsed?.[0] ?? 0}
+        onChange={(used) => change(setSlotsUsed(sheet, 1, used))}
+      />
+      <ResourcesSection
+        sheet={sheet}
+        edition="2024"
+        onChange={change}
+        onSaid={(event) => {
+          setLast(event);
+          said?.(event);
+        }}
+        {...(onHeal ? { onHeal } : {})}
+      />
+      {last?.undo && (
+        <button
+          type="button"
+          onClick={() => {
+            change(last.undo!);
+            setLast(null);
+          }}
+        >
+          Undo
+        </button>
+      )}
+    </>
   );
 }
+
+/** What was last said, as the sheet's readout words it. */
+const line = (said: ReturnType<typeof vi.fn>) => {
+  const event = said.mock.lastCall![0] as SheetEvent;
+  return `${event.label}: ${event.detail}.`;
+};
 
 describe('Resources', () => {
   it('spends slots and uses with their pips, and gives one back', async () => {
@@ -65,14 +107,13 @@ describe('Resources', () => {
 
   it('rests, says what came back, and undoes it; a long rest asks first', async () => {
     const seen = vi.fn();
+    const said = vi.fn();
     const user = userEvent.setup();
-    render(<Harness seen={seen} />);
+    render(<Harness seen={seen} said={said} />);
     await user.click(screen.getByRole('button', { name: 'Channel Divinity use 1, available' }));
     await user.click(screen.getByRole('button', { name: 'Level 1 slot 1, available' }));
     await user.click(screen.getByRole('button', { name: 'Short rest' }));
-    expect(screen.getByTestId('resources-said')).toHaveTextContent(
-      'Short rest: Channel Divinity back.',
-    );
+    expect(line(said)).toBe('Short rest: Channel Divinity back.');
     // Slots are not Pact Magic here: they wait for a long rest.
     expect(seen.mock.lastCall![0].slotsUsed).toEqual([1]);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
@@ -92,17 +133,16 @@ describe('Resources', () => {
         name: 'Long rest',
       }),
     );
-    expect(screen.getByTestId('resources-said')).toHaveTextContent(
-      'Long rest: Channel Divinity, spell slots back.',
-    );
+    expect(line(said)).toBe('Long rest: Channel Divinity, spell slots back.');
     expect(seen.mock.lastCall![0].slotsUsed).toEqual([]);
   });
 
   it('spends a hit die: sends the healing at the table, or says the total away from it', async () => {
     const onHeal = vi.fn();
     const seen = vi.fn();
+    const said = vi.fn();
     const user = userEvent.setup();
-    const { unmount } = render(<Harness seen={seen} onHeal={onHeal} />);
+    const { unmount } = render(<Harness seen={seen} said={said} onHeal={onHeal} />);
     expect(screen.getByText('3 of 3 d8 left')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Spend a d8' }));
     expect(screen.getByText('2 of 3 d8 left')).toBeInTheDocument();
@@ -110,11 +150,11 @@ describe('Resources', () => {
     // A d8 plus Con +2.
     expect(healed).toBeGreaterThanOrEqual(3);
     expect(healed).toBeLessThanOrEqual(10);
-    expect(screen.getByTestId('resources-said')).toHaveTextContent('sent to the table');
+    expect(line(said)).toContain('sent to the table');
     unmount();
-    render(<Harness seen={seen} />);
+    render(<Harness seen={seen} said={said} />);
     await user.click(screen.getByRole('button', { name: 'Spend a d8' }));
-    expect(screen.getByTestId('resources-said')).toHaveTextContent('add it to your hit points');
+    expect(line(said)).toContain('add it to your hit points');
   });
 
   it('draws inert pips for a sheet that only reads', () => {

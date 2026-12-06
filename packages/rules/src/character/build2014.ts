@@ -2,7 +2,7 @@ import { ABILITIES, type Ability, type SpeciesRecord } from '@trifold/schema';
 import { ABILITY_BY_NAME } from '../abilities';
 import { clampLevel } from '../numbers';
 import { splitOutsideBrackets } from './brackets';
-import type { ClassOption } from './build2024';
+import type { ClassOption } from './definitions';
 import { scoreModifier } from './derive';
 import type { EquipmentLine } from './equipment';
 import { raceSpeed, raceTrait as trait, raceTraitsKept as traitsOf } from './raceTraits';

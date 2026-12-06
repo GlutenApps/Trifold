@@ -3,16 +3,14 @@ import {
   type Ability,
   type CharacterBuild,
   type CharacterEdition,
-  type ClassRecord,
   type Sheet,
   type SheetRef,
 } from '@trifold/schema';
 import { abilitiesInText } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { clamp } from '../numbers';
-import { classSlots, type ClassOption, type LimitedUse } from './build2024';
 import { featureRow, spellRow } from './buildShared';
-import { findClass } from './check';
+import { classSlots, findClass, type ClassOption, type SubclassOption } from './definitions';
 import { characterLevel, hpLogFromSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
 import { multiclassSlots } from './multiclass';
 import { rowId as id } from './rowId';
@@ -25,40 +23,6 @@ import { applyUses } from './srdUses';
  * improvement or a feat at ASI levels, and the spells picked; spell slots follow the class.
  * Pure: the screens gather the choices, this writes the sheet and the build record.
  */
-
-export interface SubclassOption {
-  key: string;
-  name: string;
-  /** The class it belongs to, by name. */
-  of: string;
-  features(level: number): Array<{ name: string; text: string }>;
-  /** A casting subclass's slot table, from a book that writes one (ADR 0085). */
-  slots?(level: number): number[];
-  /** The book it comes from, as the record or its declaration names it. */
-  book?: string;
-  /** The compendium source of its record. */
-  sourceId?: string;
-  /** Its own limited uses at a level, from a book's counters (ADR 0085). */
-  uses?(level: number, abilities?: Sheet['abilities']): LimitedUse[];
-}
-
-/** A subclass record (a class record with `subclassOf`) as Level up reads it. */
-export function readSubclass(record: ClassRecord): SubclassOption | null {
-  const of = record.data.extra['subclassOf']?.[0];
-  if (!of) return null;
-  return {
-    key: record.key,
-    name: record.displayName,
-    of,
-    features: (level) =>
-      (record.data.levels.find((l) => l.level === level)?.features ?? []).map((f) => ({
-        name: f.name,
-        text: f.text,
-      })),
-    ...(record.sourceBook ? { book: record.sourceBook } : {}),
-    sourceId: record.sourceId,
-  };
-}
 
 /**
  * An ability score improvement: +2 to one, or +1 to two; or a feat instead, with the ability
