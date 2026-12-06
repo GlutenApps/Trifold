@@ -6,7 +6,7 @@ What Trifold is, how it is built, and why it works the way it does. A feature th
 
 ## 1. What Trifold is
 
-Trifold is a local desktop app for Windows and macOS for a Dungeon Master running 5e campaigns and one-shots at a physical table, with the 2024 rules as its native edition. It covers the DM's compendium, campaign notes and combat tracker, reads the files of Lion's Den's *Game Master 5th Edition* and *Fight Club 5th Edition* apps, and adds a presenter for a second screen and a music player.
+Trifold is a local desktop app for Windows and macOS for a game master running 5e campaigns and one-shots at a physical table, with the 2024 rules as its native edition. It covers the DM's compendium, campaign notes and combat tracker, reads the files of Lion's Den's *Game Master 5th Edition* and *Fight Club 5th Edition* apps, and adds a presenter for a second screen and a music player.
 
 The app is first a **DM console**. Players can keep their characters wherever they like (another app or paper) and hand the DM a few numbers, and at the table they can, if the DM allows it, open a page on their phones to run their own character (§1.1, item 7). With **player mode** (§1.1, item 8; behind a flag until it is released), a player can also run Trifold themselves: keep characters in their own Library, build or import them, and join the DM's table on the local network. The DM's Trifold stays the authority for everything at the table.
 
@@ -594,6 +594,7 @@ Built from the beta list: the opt-in update check and in-app updates on Windows,
 54. **The full sheet on a phone**, at the phone page's width (`CHARACTER-SHEET.md` 31). L
 55. **The phone's audio inside Trifold's mixer**, so levels and panic mute reach it. It needs native code on each platform (ADR 0007). L
 56. **Remote play** (`PLAYER-MODE.md` Part 4, paused): off-site players over peer-to-peer connections, with its own ADR and the open questions there settled first. XL
+57. **The combat tracker's main component split up.** `CombatView.tsx` is about 1,450 lines; the December 2026 code audit asked for it to be divided, and it waits behind the character sheet and the map editor, which are larger. No change in behaviour. M
 
 Ambience and effects layers, stingers and ducking, `[[links]]` between notes, drag-and-drop art on records, pre-filling PCs from an online character service, uploading backups to a cloud service, and a cloud or account affordance in the shell are out of scope (ADR 0029, ground rule 1). Importing a player's exported PDF sheet, once in Later, is built with player characters (ADR 0073).
 
