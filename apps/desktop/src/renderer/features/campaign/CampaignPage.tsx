@@ -27,6 +27,7 @@ import { SessionsTab } from './SessionsTab';
 import { SharedTab, sharedCount } from '../players/SharedTab';
 import { SummonsTab } from '../players/SummonsTab';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { SubTabs, type SubTab } from '../shell/SubTabs';
 import { useSourcesStore } from '../../stores/sourcesStore';
 import { AddMenu } from './AddMenu';
 import { HeldConditions } from './HeldConditions';
@@ -789,14 +790,20 @@ export function CampaignPage() {
     return false;
   });
 
-  const tabs: [CampaignTab, string][] = current
+  const tabs: SubTab<CampaignTab>[] = current
     ? [
-        ['party', `Party (${current.pcs.length})`],
-        ['npcs', `NPCs (${current.npcs.length})`],
-        ['summons', `Companions (${(current.campaign.settings.summonable ?? []).length})`],
-        ['shared', `Shared sources (${sharedCount(current.campaign.settings)})`],
-        ['notes', `Notes (${current.notes.filter((n) => n.kind !== 'folder').length})`],
-        ['sessions', `Sessions (${current.sessions.length})`],
+        { id: 'party', label: `Party (${current.pcs.length})` },
+        { id: 'npcs', label: `NPCs (${current.npcs.length})` },
+        {
+          id: 'summons',
+          label: `Companions (${(current.campaign.settings.summonable ?? []).length})`,
+        },
+        { id: 'shared', label: `Shared sources (${sharedCount(current.campaign.settings)})` },
+        {
+          id: 'notes',
+          label: `Notes (${current.notes.filter((n) => n.kind !== 'folder').length})`,
+        },
+        { id: 'sessions', label: `Sessions (${current.sessions.length})` },
       ]
     : [];
 
@@ -858,22 +865,7 @@ export function CampaignPage() {
             />
           )}
 
-          <div className="subtabbar">
-            <div className="subtablist" role="tablist" aria-label="Campaign view">
-              {tabs.map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  className={`subtab${tab === id ? ' active' : ''}`}
-                  aria-selected={tab === id}
-                  onClick={() => setTab(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <SubTabs label="Campaign view" tabs={tabs} active={tab} onSelect={(id) => setTab(id)} />
 
           {tab === 'party' && <PartyTab />}
           {tab === 'npcs' && <NpcsTab />}

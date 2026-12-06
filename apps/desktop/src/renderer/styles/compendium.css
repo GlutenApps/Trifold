@@ -10,31 +10,6 @@
   margin-top: 0;
 }
 
-/* Seven kinds do not fit a narrow panel: the tabs scroll sideways inside their strip (wheel or
-   keyboard; the active one is scrolled into view) instead of pushing the panel wider. The strip
-   overlaps the bar's bottom line by a pixel so the active tab still covers it while clipped. */
-.compendium > .subtabbar > .subtablist {
-  position: relative;
-  flex-shrink: 1;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  margin-bottom: -1px;
-}
-
-.compendium > .subtabbar > .subtablist::-webkit-scrollbar {
-  display: none;
-}
-
-.compendium > .subtabbar .subtab {
-  margin-bottom: 1px;
-}
-
-.compendium > .subtabbar .subtab.active {
-  margin-bottom: 0;
-}
-
 /* Spell, item, feat and trait rolls as a row of pills above the text. */
 .roll-pills {
   display: flex;

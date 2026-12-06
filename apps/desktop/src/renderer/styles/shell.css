@@ -3050,11 +3050,6 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   color: var(--text-muted);
 }
 
-/* The Books tab of Library › Compendium › Sources (ADR 0061). */
-.sources-tabs {
-  margin: 8px 0;
-}
-
 .books-view {
   display: flex;
   flex-direction: column;

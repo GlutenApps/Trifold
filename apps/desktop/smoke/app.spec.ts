@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import type { TrifoldBridge } from '@trifold/api';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster } from './firstRun';
-import { collectRendererErrors, launchTrifold, tempDir } from './launch';
+import { collectRendererErrors, launchTrifold, tempDir, openCampaignTab } from './launch';
 import { tvOnPrimary } from './tv';
 
 // Page-side callbacks in `evaluate` run in the renderer, where the preload exposes window.trifold.
@@ -429,7 +429,7 @@ test('console, Library, import, search, stat block and player window all work en
     );
 
     // NPCs: a name is all a new NPC needs.
-    await console_.getByRole('tab', { name: /^NPCs/ }).click();
+    await openCampaignTab(console_, 'NPCs');
     // One Add NPC (ADR 0037): blank, another campaign's NPC or a compendium creature.
     await console_.getByRole('button', { name: 'Add NPC' }).click();
     await console_.getByRole('menuitem', { name: 'Start blank' }).click();
@@ -461,7 +461,7 @@ test('console, Library, import, search, stat block and player window all work en
     await pell.getByRole('button', { name: 'Stat block for Pell Marsh' }).click();
     await expect(console_.getByTestId('scaled-tag')).toBeVisible();
     await pell.getByRole('button', { name: 'Stat block for Pell Marsh' }).click();
-    await console_.getByRole('tab', { name: /^Party/ }).click();
+    await openCampaignTab(console_, 'Party');
     await expect(
       stat(join(library, 'campaigns', 'smoke-campaign', 'campaign.json')),
     ).resolves.toBeTruthy();
@@ -622,7 +622,7 @@ test('console, Library, import, search, stat block and player window all work en
       })
       .toEqual({ folder: 'Quick Notes', body: expect.stringContaining('owes the party') });
     await tab('Campaign').click();
-    await console_.getByRole('tab', { name: /^Notes/ }).click();
+    await openCampaignTab(console_, 'Notes');
     // Folders start open, so the note shows under it. (Clicking the folder would select it, and
     // a Campaign panel under 640 px, as on CI screens, then shows the folder instead of the tree.)
     await expect(console_.getByRole('treeitem', { name: 'Quick Notes' })).toBeVisible();
@@ -750,7 +750,7 @@ test('console, Library, import, search, stat block and player window all work en
     // Session log (ADR 0040): the fight that ended and the scenes sent to the TV filled one
     // session on their own; the recap is the DM's, saved to the session's file.
     await tab('Campaign').click();
-    await console_.getByRole('tab', { name: /^Sessions/ }).click();
+    await openCampaignTab(console_, 'Sessions');
     const sessionCard = console_.getByTestId('session-card');
     await expect(sessionCard).toHaveCount(1);
     await expect(sessionCard).toContainText('Session 1');

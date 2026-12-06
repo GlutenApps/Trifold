@@ -85,3 +85,25 @@ export async function openTool(page: Page, tool: string, marker: Locator): Promi
     await expect(marker).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
 }
+
+/**
+ * Opens one of the Campaign tab's sub-tabs by the start of its label ("Notes" for "Notes (3)").
+ * On a narrow (CI) screen the row folds its last tabs into More (ADR 0042), where a tab is a
+ * menu item.
+ */
+export async function openCampaignTab(page: Page, label: string): Promise<void> {
+  const name = new RegExp(`^${label}`);
+  const bar = page
+    .locator('.subtabbar')
+    .filter({ has: page.getByRole('tablist', { name: 'Campaign view' }) });
+  const tab = bar.getByRole('tab', { name });
+  await expect(async () => {
+    if (await tab.isVisible()) await tab.click();
+    else {
+      const item = bar.getByRole('menuitem', { name });
+      if (!(await item.isVisible())) await bar.getByRole('button', { name: /^More: / }).click();
+      await item.click({ timeout: 1_000 });
+    }
+    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}

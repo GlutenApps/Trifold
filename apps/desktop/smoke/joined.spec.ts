@@ -4,7 +4,7 @@ import { keepLogs } from './keepLogs';
 import { expect, test, type Page } from '@playwright/test';
 import { fieldPdf } from './fieldPdf';
 import { chooseGameMaster } from './firstRun';
-import { launchTrifold as launch, tempDir } from './launch';
+import { launchTrifold as launch, tempDir, openCampaignTab } from './launch';
 
 /**
  * Join a campaign (docs/PLAYER-MODE.md) with two real copies of the app on one machine: a GM's
@@ -428,7 +428,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(table.getByTestId('sheet-setup')).toHaveCount(0);
     await gmPage.keyboard.press('Escape');
     await gmPage.getByRole('tab', { name: 'Campaign', exact: true }).click();
-    await gmPage.getByRole('tab', { name: /^Party/ }).click();
+    await openCampaignTab(gmPage, 'Party');
     await gmPage.getByRole('button', { name: 'Read Brannoc Hale’s sheet' }).click({
       timeout: 15_000,
     });
@@ -594,7 +594,10 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       }),
     ).toBeAttached();
     await gmPage.getByRole('tab', { name: 'Campaign', exact: true }).first().click();
-    await gmPage.getByRole('tab', { name: /^Shared sources \(1\)/ }).click();
+    await openCampaignTab(gmPage, 'Shared sources');
+    await expect(gmPage.getByRole('tab', { name: /^Shared sources/ })).toHaveText(
+      'Shared sources (1)',
+    );
     await expect(gmPage.getByTestId('shared-now')).toContainText(
       'Players at your table have 1 record from you now.',
     );
@@ -666,7 +669,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await page.getByRole('button', { name: 'Send to your GM' }).click();
     await expect(page.getByText('Sent to your GM')).toBeVisible();
     await gmPage.getByRole('tab', { name: 'Campaign', exact: true }).first().click();
-    await gmPage.getByRole('tab', { name: /^Shared sources/ }).click();
+    await openCampaignTab(gmPage, 'Shared sources');
     const sent = gmPage.getByTestId('sent-by-players');
     await expect(sent).toContainText('Wick of Sam', { timeout: 10_000 });
     await sent.getByRole('button', { name: 'Read Wick of Sam' }).click();
