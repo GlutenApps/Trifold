@@ -11,6 +11,7 @@ import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { CampaignErrorBanner } from '../campaign/CampaignErrorBanner';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { useShellStore } from '../../stores/shellStore';
 import {
   CharacterContentHelp,
   CharacterContentHelpButton,
@@ -103,10 +104,13 @@ const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
  * chosen and goes on to its own import panel, which carries the file's setting.
  */
 function CreateCampaignPanel({
+  start,
   onClose,
   importPackage,
   packageBusy,
 }: {
+  /** The way already picked when the campaign menu opened the panel. */
+  start: CampaignWay | null;
   onClose: () => void;
   importPackage: () => void;
   packageBusy: boolean;
@@ -114,7 +118,7 @@ function CreateCampaignPanel({
   const create = useCampaignStore((s) => s.create);
   const importXml = useCampaignStore((s) => s.importXml);
   const importing = useCampaignStore((s) => s.importing);
-  const [way, setWay] = useState<CampaignWay | null>(null);
+  const [way, setWay] = useState<CampaignWay | null>(start);
   const [name, setName] = useState('');
   const [xmlFile, setXmlFile] = useState<string | null>(null);
   const [gmHelp, setGmHelp] = useState(false);
@@ -315,6 +319,16 @@ export function CampaignsPage() {
   const duplicate = useCampaignStore((s) => s.duplicate);
   const lastImport = useCampaignStore((s) => s.lastImport);
   const [creating, setCreating] = useState(false);
+  // The campaign menu's New campaign and Import Game Master XML open Create campaign on that way.
+  const wantsCreate = useShellStore((s) => s.wantsCreate);
+  const [startWay, setStartWay] = useState<CampaignWay | null>(null);
+  useEffect(() => {
+    if (!wantsCreate) return;
+    useShellStore.setState({ wantsCreate: null });
+    setStartWay(wantsCreate);
+    setJoining(false);
+    setCreating(true);
+  }, [wantsCreate]);
   const joinedCount = useJoinedStore((s) => s.joined.length);
   const playing = joinedCount > 0;
   const [filter, setFilter] = useState('');
@@ -361,6 +375,7 @@ export function CampaignsPage() {
           aria-expanded={creating}
           onClick={() => {
             setJoining(false);
+            setStartWay(null);
             setCreating((v) => !v);
           }}
         >
@@ -371,6 +386,8 @@ export function CampaignsPage() {
       <UpdatePrompt />
       {creating && (
         <CreateCampaignPanel
+          key={startWay ?? 'none'}
+          start={startWay}
           onClose={() => setCreating(false)}
           importPackage={() => void packageImport.pick()}
           packageBusy={packageImport.busy}

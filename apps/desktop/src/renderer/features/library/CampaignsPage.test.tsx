@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignSummary } from '@trifold/api';
 import { useCampaignStore } from '../../stores/campaignStore';
+import { useShellStore } from '../../stores/shellStore';
 import { CampaignsPage } from './CampaignsPage';
 
 const summary: CampaignSummary = {
@@ -103,6 +104,28 @@ describe('CampaignsPage cards', () => {
 });
 
 describe('CampaignsPage create', () => {
+  it('opens on the way the campaign menu asked for, once', async () => {
+    const user = userEvent.setup();
+    useShellStore.setState({ wantsCreate: 'gm' });
+    const { unmount } = render(<CampaignsPage />);
+    // The Game Master way is picked, so its file step shows without a click.
+    expect(await screen.findByRole('radio', { name: 'Game Master XML' })).toBeChecked();
+    expect(useShellStore.getState().wantsCreate).toBeNull();
+    unmount();
+
+    // Asked while the page is already showing, with another way picked.
+    render(<CampaignsPage />);
+    expect(screen.queryByRole('radio', { name: 'Blank campaign' })).toBeNull();
+    useShellStore.getState().createCampaign('blank');
+    expect(await screen.findByRole('radio', { name: 'Blank campaign' })).toBeChecked();
+    expect(screen.getByRole('textbox', { name: 'New campaign name' })).toBeInTheDocument();
+
+    // Create campaign pressed by hand starts with nothing picked, as before.
+    await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    expect(screen.getByRole('radio', { name: 'Blank campaign' })).not.toBeChecked();
+  });
+
   it('opens one panel with a blank campaign, a Trifold file and a Game Master file', async () => {
     const user = userEvent.setup();
     window.trifold.campaigns.create = vi.fn(async () => {

@@ -13,6 +13,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **New campaign… and Import Game Master XML… in the top bar's campaign menu** open Create campaign in the Library on that choice, so an imported campaign is asked for its Player Character Content like one made there; before, the import started at once without asking.
 - **An error in the combat tracker** has a Dismiss button and is announced to screen readers, like the other error banners.
 - **A resize drag the system cancels** (a touch taken over, the window losing the pointer) ends like any other; before, text in the window could stay unselectable until the next resize.
 - **Deleting a homebrew record while editing it** puts the whole edit away, not only part of it.
