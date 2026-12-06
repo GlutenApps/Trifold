@@ -256,7 +256,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
     // A new target or a change from elsewhere resets the drafts.
   }, [creature.id, hp?.max, creature.ac]);
   const { pct, band } = hpBand(creature);
-  if (!hp) return <p className="pc-hint">Your DM keeps this creature’s HP.</p>;
+  if (!hp) return <p className="pc-hint">Your GM keeps this creature’s HP.</p>;
   const editable = creature.editable;
   return (
     <div className="pc-tool-health">
@@ -459,7 +459,7 @@ export function CompanionsTool({
             </div>
             {asking && (
               <div className="pc-comp-confirm">
-                <span>Take {c.name} out of play? Your DM keeps the creature.</span>
+                <span>Take {c.name} out of play? Your GM keeps the creature.</span>
                 <button type="button" className="pc-btn" onClick={() => setConfirming(null)}>
                   Keep
                 </button>
@@ -560,11 +560,11 @@ export function MoveTool({
       return (
         <div className="pc-tool-move">
           {modes}
-          <p className="pc-locked">Movement locked by the DM</p>
+          <p className="pc-locked">Movement locked by the GM</p>
         </div>
       );
     }
-    return <p className="pc-locked">Movement locked by the DM</p>;
+    return <p className="pc-locked">Movement locked by the GM</p>;
   }
   if (!creature.tokenId) {
     return (

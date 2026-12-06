@@ -55,7 +55,7 @@ describe('DragLocks', () => {
     expect(locks.grant('tb', 'd2', 3001)).toBe(true);
   });
 
-  it('ends a lock or all of a device’s, as the DM grab and a disconnect do', () => {
+  it('ends a lock or all of a device’s, as the GM grab and a disconnect do', () => {
     const locks = new DragLocks();
     locks.grant('tb', 'd1', 0);
     locks.grant('tw', 'd1', 0);

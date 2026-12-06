@@ -236,7 +236,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     // (The strip closes the pop-up.) End live hides the table on phones and Go live brings it back (ADR 0046).
     const liveStrip = page.getByTestId('live-strip');
     await liveStrip.getByRole('button', { name: 'End live (tray)' }).click();
-    await expect(phone.getByTestId('pc-waiting')).toHaveText('Waiting for the DM to go live.');
+    await expect(phone.getByTestId('pc-waiting')).toHaveText('Waiting for the GM to go live.');
     await liveStrip.getByRole('button', { name: 'Go live (tray)' }).click();
     await expect(phone.locator('.pc-map-art')).toBeVisible({ timeout: 15_000 });
 
@@ -398,7 +398,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await page.mouse.down();
     await page.mouse.move(dmBox.x + dmBox.width / 2, dmBox.y + dmBox.height * 1.6, { steps: 4 });
     await page.mouse.up();
-    await expect(phone.getByText('The DM moved Brannoc Hale.')).toBeVisible();
+    await expect(phone.getByText('The GM moved Brannoc Hale.')).toBeVisible();
     await phone.mouse.up();
     await phone.getByRole('button', { name: 'OK', exact: true }).click();
 
@@ -408,10 +408,10 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     const lockAll = pop.getByRole('checkbox', { name: 'Lock movement' });
     await lockAll.click();
     await expect(lockAll).toBeChecked();
-    await expect(phone.getByText('Movement locked by the DM')).toBeVisible();
+    await expect(phone.getByText('Movement locked by the GM')).toBeVisible();
     await lockAll.click();
     await expect(lockAll).not.toBeChecked();
-    await expect(phone.getByText('Movement locked by the DM')).toBeHidden();
+    await expect(phone.getByText('Movement locked by the GM')).toBeHidden();
 
     // The DM puts the Owl on the summon list from its compendium page.
     await page.getByRole('tab', { name: 'Compendium', exact: true }).click();
@@ -476,7 +476,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await phone.getByRole('button', { name: 'Fewer', exact: true }).click();
     await phone.getByRole('button', { name: 'Fewer', exact: true }).click();
     await phone.getByRole('button', { name: 'Summon Owl' }).click();
-    await expect(phone.getByText(/Asked the DM to summon Owl/)).toBeVisible();
+    await expect(phone.getByText(/Asked the GM to summon Owl/)).toBeVisible();
     await phone.getByRole('button', { name: 'OK', exact: true }).click();
     await expect(pop.getByText('Smoke phone wants to summon Owl for Brannoc Hale')).toBeVisible();
     await pop.getByRole('button', { name: 'Accept' }).click();
@@ -509,7 +509,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await tablet.getByLabel('This device’s name (optional)').fill('Smoke tablet');
     await tablet.getByRole('button', { name: /Brannoc Hale/ }).click();
     await tablet.getByRole('button', { name: 'Take over' }).click();
-    await expect(tablet.getByText('Asked the DM for Brannoc Hale…')).toBeVisible();
+    await expect(tablet.getByText('Asked the GM for Brannoc Hale…')).toBeVisible();
     await expect(page.getByTestId('players-waiting')).toBeVisible();
     await openPop();
     await expect(pop.getByText('Smoke tablet wants to take over Brannoc Hale')).toBeVisible();
@@ -545,8 +545,8 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
 
     // Stop: the pages say so.
     await pop.getByRole('button', { name: 'Stop' }).click();
-    await expect(phone.getByText('The DM stopped the table')).toBeVisible();
-    await expect(tablet.getByText('The DM stopped the table')).toBeVisible();
+    await expect(phone.getByText('The GM stopped the table')).toBeVisible();
+    await expect(tablet.getByText('The GM stopped the table')).toBeVisible();
 
     // The phone windows are the test's own; the app quits when its last window closes.
     await tablet.close();

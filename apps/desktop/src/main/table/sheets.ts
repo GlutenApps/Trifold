@@ -288,7 +288,7 @@ export class SheetDesk {
       } else if (client && isOpen(client)) {
         host.send(client, {
           type: 'error',
-          message: `The DM didn’t add ${request.offer.name} as a new character.`,
+          message: `The GM didn’t add ${request.offer.name} as a new character.`,
         });
       }
       host.logger.info(`table server: new PC ${accepted ? 'accepted' : 'dismissed'}`);

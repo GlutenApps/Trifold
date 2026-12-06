@@ -237,7 +237,7 @@ Player devices, then applies:
 | --- | --- | --- |
 | Open (default) | Open: just tap it | Granted at once |
 | PIN | PIN: set at the first pick | The PIN set at the first claim is asked for; five wrong tries lock that character's PIN for a minute. A claim with no PIN goes to the DM instead |
-| Approval | Ask me first | The page waits ("Asked the DM for …"); the request sits in Player devices with Accept and Deny |
+| Approval | Ask me first | The page waits ("Asked the GM for …"); the request sits in Player devices with Accept and Deny |
 
 PINs are stored on the claim as a salted scrypt hash. A successful reclaim moves the claim to
 the asking device (a new device gets a fresh token), and the old device drops to the picker with
@@ -307,7 +307,7 @@ chosen in their target chips: the character first, then each companion in play.
   asks in the row first; and **Add a companion** (see [Summoning](#summoning)).
 - **Move:** "Drag the token, or tap where it should go." With Move open, a tap on the map sends
   the chosen token there through the same grab and drop as a drag. On a phone in portrait, Move
-  sits under the map with Cancel and Done. "Movement locked by the DM" shows when it is.
+  sits under the map with Cancel and Done. "Movement locked by the GM" shows when it is.
   **Move | Measure** at the top switches to measuring: a one-finger drag on the map (from a token
   or any square) draws a ruler from the square it starts on, on that phone only. Nothing is sent,
   so the TV and the DM never see it; two fingers still zoom. It stays until the next drag,
@@ -390,7 +390,7 @@ Main owns the drag locks, in memory only; the console applies every move.
    under fog. Otherwise the drop snaps to whole cells and the console moves the token through the
    same path the tracker uses: the scene saves and the TV and every phone follow.
 4. **DM priority.** When the DM starts dragging a token a player is moving, main ends the
-   player's drag at once; the page snaps back and says "The DM moved Brannoc." The DM never waits.
+   player's drag at once; the page snaps back and says "The GM moved Brannoc." The DM never waits.
 
 Moving, placing or summoning never reveals fog: only the DM changes fog.
 
@@ -398,7 +398,7 @@ Moving, placing or summoning never reveals fog: only the DM changes fog.
 
 **Lock movement** in Player devices locks everyone; the lock button beside each claim in the
 device list locks one character (and its summons). Both are saved in `players.json`. Locking
-ends any drag already under way, and the page shows "Movement locked by the DM". Players can
+ends any drag already under way, and the page shows "Movement locked by the GM". Players can
 move whenever movement is not locked; there is no turn rule, as at a physical table where the DM
 keeps order.
 

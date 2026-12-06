@@ -79,7 +79,7 @@ function LinkDot({ link }: { link: Connection['link'] }) {
     link === 'open'
       ? 'Connected'
       : link === 'stopped'
-        ? 'The DM stopped the table'
+        ? 'The GM stopped the table'
         : link === 'connecting'
           ? 'Connecting…'
           : 'Reconnecting…';

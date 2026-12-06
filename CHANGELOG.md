@@ -6,6 +6,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **The phone page and the player console say GM throughout**; messages from the table, the character picker, companions and the movement lock said DM beside screens that said GM.
 - **Deleting a character, a source, a homebrew record, a playlist or a note template** now counts as a change for the backup made on closing, as does leaving a joined campaign; before, a session that only deleted something closed without one.
 - **Undo while editing a character** now knows forms: a form added or removed is its own step, and undoing another change no longer takes a form with it.
 - **Join a campaign** shows a problem with the address under the address, and a problem with a file under From a file, each once.

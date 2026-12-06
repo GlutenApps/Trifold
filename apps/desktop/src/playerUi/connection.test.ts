@@ -51,12 +51,12 @@ describe('useConnection', () => {
 
     fake.message({ type: 'waiting', creatureName: 'Brannoc' });
     expect(result.current.waiting).toBe('Brannoc');
-    fake.message({ type: 'error', message: 'The DM kept Brannoc where it is.' });
+    fake.message({ type: 'error', message: 'The GM kept Brannoc where it is.' });
     expect(result.current.waiting).toBeNull();
-    expect(result.current.error).toBe('The DM kept Brannoc where it is.');
+    expect(result.current.error).toBe('The GM kept Brannoc where it is.');
 
-    fake.message({ type: 'dragEnded', tokenId: 't1', reason: 'Movement locked by the DM.' });
-    fake.message({ type: 'dragEnded', tokenId: 't1', reason: 'Movement locked by the DM.' });
+    fake.message({ type: 'dragEnded', tokenId: 't1', reason: 'Movement locked by the GM.' });
+    fake.message({ type: 'dragEnded', tokenId: 't1', reason: 'Movement locked by the GM.' });
     expect(result.current.dragEnded).toEqual({ tokenId: 't1', n: 2 });
 
     fake.message({ type: 'closed' });
@@ -132,7 +132,7 @@ describe('createWebSocketClient', () => {
     expect(links).toEqual(['open']);
   });
 
-  it('reports a dropped link as reconnecting, and as stopped once the DM closed the table', () => {
+  it('reports a dropped link as reconnecting, and as stopped once the GM closed the table', () => {
     const client = createWebSocketClient();
     const links: string[] = [];
     const stop = client.start({ onLink: (l) => links.push(l), onMessage: () => undefined });

@@ -91,9 +91,9 @@ export function summonProblem(input: {
   cap: number;
 }): string | null {
   const { request } = input;
-  if (input.mode === 'off') return 'The DM has turned summoning off.';
+  if (input.mode === 'off') return 'The GM has turned summoning off.';
   if (!input.ownerHeld) return 'That character isn’t yours on this device.';
-  if (!input.optionExists) return 'That creature isn’t on the DM’s summon list.';
+  if (!input.optionExists) return 'That creature isn’t on the GM’s summon list.';
   if (!input.hasMap) return 'Summons need a map on the TV.';
   if (
     !Number.isInteger(request.count) ||
