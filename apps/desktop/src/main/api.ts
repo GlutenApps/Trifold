@@ -2,12 +2,10 @@ import { mkdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, dialog, shell } from 'electron';
 import { pickedPath } from './dialogs';
-import { reviewBooks, type BookReview } from '@trifold/rules';
-import { TEXT_SIZE_ZOOM, type Source } from '@trifold/schema';
+import { TEXT_SIZE_ZOOM } from '@trifold/schema';
 import { reopenLibrary, restoreThenReopen } from './libraryOpen';
-import type { LibraryInfo, SharingOverview } from '@trifold/api';
+import type { LibraryInfo, TrifoldApi } from '@trifold/api';
 import type { JoinedService } from './joined/service';
-import { EVENT_CHANNELS, type TrifoldApi } from '@trifold/api';
 import type { AppConfigStore } from './appConfig';
 import { copyStatus } from './backupCopy';
 import { createCampaignApi } from './campaignApi';
@@ -18,27 +16,17 @@ import { createCharactersApi } from './characters';
 import { createPhoneAudioApi } from './phoneAudio/phoneAudioApi';
 import type { PhoneAudioReceiver } from './phoneAudio/receiver';
 import type { IconResources } from './icons';
-import { markLibraryChoices, syncIndex } from './index/sync';
+import { syncIndex } from './index/sync';
 import type { LibrarySession } from './library/session';
-import { errorMessage, type Logger } from './log';
+import type { Logger } from './log';
 import type { PresenterHub } from './presenter';
 import type { TableHub } from './table/hub';
-import { canLimitToCampaigns } from './sources/campaignScope';
-import { importXmlSource, isStale, reimportSource, type ImportContext } from './sources/importXml';
-import { listBooks, with2024Books, withBookSettings } from './sources/books';
-import { deleteBooks, withoutDeletedChoices } from './sources/deleteBooks';
+import { createSourcesHelpers } from './sources/apiHelpers';
+import { createBooksApi } from './sources/booksApi';
+import { listBooks } from './sources/books';
+import { createSourcesApi } from './sources/sourcesApi';
 import { PLAYER_PACK_EXTENSION } from './table/playerPack';
-import {
-  booksInCollections,
-  campaignBooks,
-  characterContentOf,
-  contentScope,
-  HOMEBREW_SOURCE_ID,
-  isCampaignSource,
-  isSharedSource,
-  sharedSourceId,
-  type ContentClause,
-} from '@trifold/rules';
+import { HOMEBREW_SOURCE_ID, isCampaignSource, isSharedSource } from '@trifold/rules';
 import { listDuplicates } from './sources/duplicates';
 import { systemPageUrl } from './systemPages';
 import { isWebUrl } from './webTabs';
@@ -49,8 +37,8 @@ import { WindowManager } from './windows';
 /**
  * Where `TrifoldApi` (packages/api) is implemented for the main process. Each namespace maps
  * onto a repository or service held by `ApiContext`; the campaign, note-template, character,
- * music, art and phone-audio namespaces are built in their own modules and spread in.
- * `registerIpc` turns the result into IPC handlers. See `createApi` below.
+ * music, art, phone-audio, sources and books namespaces are built in their own modules and
+ * spread in. `registerIpc` turns the result into IPC handlers. See `createApi` below.
  */
 export interface ApiContext {
   config: AppConfigStore;
@@ -89,166 +77,9 @@ async function recentLibraries(ctx: ApiContext) {
 /** The main-process implementation of `TrifoldApi`. Registered by `registerIpc`. */
 export function createApi(ctx: ApiContext): TrifoldApi {
   const requireStore = () => ctx.session.requireStore();
-  /**
-   * The source the compendium is scoped to besides the ones every campaign sees: the open
-   * campaign's own creatures (ADR 0035), or the open joined campaign's shared content (ADR 0060).
-   */
-  const scopeSourceId = () => ctx.session.openCampaignSourceId() ?? ctx.joined.openSharedSourceId();
-  /** Shared sources and homebrew across every campaign (ADR 0060). */
-  const sharingOverview = async (): Promise<SharingOverview> => {
-    const bySource: Record<string, string[]> = {};
-    const byCollection: Record<string, string[]> = {};
-    const byBook: Record<string, string[]> = {};
-    const homebrewByCampaign: Record<string, number> = {};
-    for (const { campaign } of (await ctx.session.campaigns?.allCampaigns()) ?? []) {
-      for (const id of campaign.settings.shared.sourceIds) {
-        (bySource[id] ??= []).push(campaign.id);
-      }
-      for (const id of campaign.settings.shared.collectionIds) {
-        (byCollection[id] ??= []).push(campaign.id);
-      }
-      for (const key of campaign.settings.shared.bookKeys) {
-        (byBook[key] ??= []).push(campaign.id);
-      }
-      const homebrew = campaign.settings.shared.homebrewIds.length;
-      if (homebrew > 0) homebrewByCampaign[campaign.id] = homebrew;
-    }
-    return { bySource, byCollection, byBook, homebrewByCampaign };
-  };
-
-  /** Whether a source's original file is kept, so Re-parse has something to read. */
-  const canReparse = async (source: Source): Promise<boolean> => {
-    const sources = ctx.session.sources;
-    if (source.kind !== 'xml' || !sources) return false;
-    try {
-      await stat(join(sources.dirFor(source.id), source.filePath ?? 'original.xml'));
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  /** The open campaign's books from the Library's collections (ADR 0062); null for every book. */
-  const openCampaignBooks = () =>
-    campaignBooks(ctx.session.store?.getSettings().collections ?? [], ctx.session.openCampaignId());
-
-  /** A search's scope for a content set (ADR 0086), worked out from the campaign it is for. */
-  interface ContentSearchScope {
-    contentClauses: ContentClause[] | null;
-    campaignSourceId: string | null;
-    campaignId: string | null;
-    campaignBookKeys: string[] | null;
-  }
-  /** The whole Library: no campaign's sources, every book. */
-  const WHOLE_LIBRARY: ContentSearchScope = {
-    contentClauses: null,
-    campaignSourceId: null,
-    campaignId: null,
-    campaignBookKeys: null,
-  };
-  // The builder asks a dozen searches at once for one campaign: read its setting once for them.
-  const contentScopes = new Map<string, { at: number; scope: Promise<ContentSearchScope> }>();
-  const contentScopeFor = (campaignId: string | null): Promise<ContentSearchScope> => {
-    if (campaignId === null) return Promise.resolve(WHOLE_LIBRARY);
-    const held = contentScopes.get(campaignId);
-    if (held && Date.now() - held.at < 2000) return held.scope;
-    const scope = readContentScope(campaignId);
-    contentScopes.set(campaignId, { at: Date.now(), scope });
-    return scope;
-  };
-  const readContentScope = async (campaignId: string): Promise<ContentSearchScope> => {
-    const collections = ctx.session.store?.getSettings().collections ?? [];
-    const own = (await ctx.session.campaigns?.allCampaigns())?.find(
-      (c) => c.campaign.id === campaignId,
-    )?.campaign;
-    if (own) {
-      const shared = own.settings.shared;
-      return {
-        contentClauses: contentScope(characterContentOf(own.settings), {
-          role: 'gm',
-          edition: own.preferredEdition === '2014' ? '2014' : '2024',
-          allowLegacy: own.allowLegacy,
-          shared: {
-            sourceIds: shared.sourceIds,
-            bookKeys: [
-              ...new Set([
-                ...shared.bookKeys,
-                ...booksInCollections(collections, shared.collectionIds),
-              ]),
-            ],
-          },
-          homebrewIds: shared.homebrewIds,
-        }),
-        campaignSourceId: null,
-        campaignId,
-        campaignBookKeys: campaignBooks(collections, campaignId),
-      };
-    }
-    const joined = await ctx.joined.contentContext(campaignId);
-    if (joined) {
-      const j = joined.joined;
-      return {
-        contentClauses: contentScope(characterContentOf(j), {
-          role: 'player',
-          edition: j.preferredEdition === '2014' ? '2014' : '2024',
-          allowLegacy: j.allowLegacy ?? true,
-          sharedSourceId: sharedSourceId(campaignId),
-          homebrewIds: joined.homebrewIds,
-        }),
-        campaignSourceId: sharedSourceId(campaignId),
-        campaignId: null,
-        campaignBookKeys: null,
-      };
-    }
-    // A campaign this Library no longer has: its character reads the whole Library.
-    return WHOLE_LIBRARY;
-  };
-  let importing = false;
-  /**
-   * The start of every import: refuses a second one while one runs, then gives what an import
-   * works with. Call `holdImportLock` with nothing awaited in between.
-   */
-  const beginImport = () => {
-    if (importing) throw new Error('An import is already running');
-    const { store, sources, index } = ctx.session.require();
-    return {
-      store,
-      sources,
-      index,
-      logger: ctx.logger,
-      onProgress: (p) => ctx.windows.sendToConsole(EVENT_CHANNELS.importProgress, p),
-    } satisfies ImportContext;
-  };
-  /**
-   * Runs an import with the lock held and lets it go whatever happens. Unless `tellJoined` is
-   * false, a player's Trifold then hears that its own copies may now stand in for shared ones
-   * (ADR 0060).
-   */
-  const holdImportLock = async <T>(work: () => Promise<T>, tellJoined = true): Promise<T> => {
-    importing = true;
-    try {
-      return await work();
-    } finally {
-      importing = false;
-      if (tellJoined) void ctx.joined.ownSourcesChanged();
-    }
-  };
-  // An imported file's books and clashes (ADR 0028), read once per import of it.
-  const reviews = new Map<string, BookReview>();
-  const reviewSource = async (source: Source): Promise<BookReview | undefined> => {
-    const repo = ctx.session.sources;
-    if (!repo) return undefined;
-    const cacheKey = `${source.id}:${source.importedAt}`;
-    const cached = reviews.get(cacheKey);
-    if (cached) return cached;
-    try {
-      const review = reviewBooks(await repo.readAllRecords(source.id));
-      reviews.set(cacheKey, review);
-      return review;
-    } catch (err) {
-      ctx.logger.warn(`could not review the books in source ${source.id}: ${errorMessage(err)}`);
-      return undefined;
-    }
-  };
+  // One set for the sources, books and compendium namespaces: they share the import lock.
+  const helpers = createSourcesHelpers(ctx);
+  const { scopeSourceId, openCampaignBooks, contentScopeFor, sourcesChanged } = helpers;
   const requireHomebrew = () => {
     const homebrew = ctx.session.homebrew;
     if (!homebrew) throw new Error('No Library is open');
@@ -543,112 +374,9 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       },
     },
 
-    sources: {
-      async list() {
-        const catalog = ctx.session.catalog;
-        if (!catalog) return [];
-        const out = [];
-        for (const s of await catalog.list()) {
-          if (s.kind === 'campaign') continue;
-          // Shared content (ADR 0060) is listed only for the joined campaign that is open, so
-          // its compendium can filter by it. It is nobody's to manage: read-only, like the SRD.
-          if (s.kind === 'shared' && s.id !== ctx.joined.openSharedSourceId()) continue;
-          const bundled = s.kind === 'srd' || s.kind === 'homebrew' || s.kind === 'shared';
-          out.push({
-            ...s,
-            // Only a file whose original is kept can be parsed again; one that came in with a
-            // campaign has none, so it is not offered, however old its parser.
-            stale: !bundled && isStale(s) && (await canReparse(s)),
-            bundled,
-            ...(bundled ? {} : { review: await reviewSource(s) }),
-          });
-        }
-        return out;
-      },
-      async chooseFile() {
-        const result = await dialog.showOpenDialog({
-          title: 'Import a Game Master compendium XML file',
-          properties: ['openFile'],
-          filters: [
-            { name: 'Game Master compendium XML', extensions: ['xml'] },
-            { name: 'All files', extensions: ['*'] },
-          ],
-        });
-        return pickedPath(result);
-      },
-      async importFile(path) {
-        const context = beginImport();
-        return holdImportLock(() => importXmlSource(context, path));
-      },
-      async setEdition2024Books(sourceId, books) {
-        const context = beginImport();
-        return holdImportLock(() => reimportSource(context, sourceId, books));
-      },
-      async reimport(sourceId) {
-        const context = beginImport();
-        return holdImportLock(() => reimportSource(context, sourceId));
-      },
-      async setEnabled(sourceId, enabled) {
-        const { store, sources, bundled, index } = ctx.session.require();
-        if (bundled.has(sourceId)) {
-          // Read when its turn comes, so two switches flipped together both count.
-          await store.updateSettings((s) => {
-            const disabled = s.disabledSourceIds.filter((id) => id !== sourceId);
-            return { disabledSourceIds: enabled ? disabled : [...disabled, sourceId] };
-          });
-          index.setSourceEnabled(sourceId, enabled);
-          const updated = bundled
-            .sources(store.getSettings().disabledSourceIds)
-            .find((s) => s.id === sourceId);
-          if (!updated) throw new Error(`Bundled source ${sourceId} not found`);
-          return updated;
-        }
-        const source = await sources.get(sourceId);
-        if (!source) throw new Error(`Source ${sourceId} not found`);
-        const next = { ...source, enabled };
-        await sources.write(next);
-        index.setSourceEnabled(sourceId, enabled);
-        // A file switched off no longer stands in for shared copies, and one switched on does.
-        markLibraryChoices(index, store);
-        void ctx.joined.ownSourcesChanged();
-        return next;
-      },
-      async setCampaigns(sourceId, campaignIds) {
-        const { sources, bundled, index } = ctx.session.require();
-        const source = bundled.has(sourceId) ? null : await sources.get(sourceId);
-        if (!source || !canLimitToCampaigns(source, false)) {
-          throw new Error('Only an imported file can be limited to some campaigns');
-        }
-        if (campaignIds && campaignIds.length === 0) {
-          throw new Error('Choose at least one campaign, or every campaign');
-        }
-        const next = { ...source, campaignIds: campaignIds ? [...new Set(campaignIds)] : null };
-        await sources.write(next);
-        index.setSourceCampaigns(sourceId, next.campaignIds);
-        return next;
-      },
-      async sharing() {
-        return sharingOverview();
-      },
-      async remove(sourceId) {
-        const { sources, bundled, index } = ctx.session.require();
-        if (bundled.has(sourceId))
-          throw new Error('Bundled SRD content can be switched off but not removed');
-        await sources.remove(sourceId);
-        index.removeSource(sourceId);
-        void ctx.joined.ownSourcesChanged();
-        ctx.logger.info(`source ${sourceId} removed`);
-      },
-      async rebuildIndex() {
-        const { store, catalog, index } = ctx.session.require();
-        return syncIndex(index, catalog, store, ctx.logger, true);
-      },
-      async attribution() {
-        return ctx.session.bundled.attribution();
-      },
-    },
+    ...createSourcesApi(ctx, helpers),
 
-    ...createCampaignApi(ctx.session, ctx.logger),
+    ...createCampaignApi(ctx.session, ctx.logger, sourcesChanged),
     ...createNoteTemplatesApi(ctx.session, ctx.logger),
     ...createCharactersApi(ctx.session, ctx.logger, (id) => ctx.joined.characterChanged(id)),
     ...createMusicApi(ctx.session, ctx.windows),
@@ -708,121 +436,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
         );
       },
     },
-    books: {
-      async shareCollection(collectionId, campaignIds) {
-        const repo = ctx.session.requireCampaigns();
-        const wanted = new Set(campaignIds);
-        for (const { slug, campaign } of await repo.allCampaigns()) {
-          const has = campaign.settings.shared.collectionIds.includes(collectionId);
-          const want = wanted.has(campaign.id);
-          if (has === want) continue;
-          await repo.updateCampaignOf(slug, (c) => ({
-            settings: {
-              ...c.settings,
-              shared: {
-                ...c.settings.shared,
-                collectionIds: want
-                  ? [...c.settings.shared.collectionIds, collectionId]
-                  : c.settings.shared.collectionIds.filter((id) => id !== collectionId),
-              },
-            },
-          }));
-        }
-        ctx.table.sharedChanged();
-        return sharingOverview();
-      },
-      async share(keys, campaignId, share) {
-        const repo = ctx.session.requireCampaigns();
-        for (const { slug, campaign } of await repo.allCampaigns()) {
-          if (campaign.id !== campaignId) continue;
-          await repo.updateCampaignOf(slug, (c) => {
-            const current = c.settings.shared.bookKeys;
-            const bookKeys = share
-              ? [...new Set([...current, ...keys])]
-              : current.filter((k) => !keys.includes(k));
-            return { settings: { ...c.settings, shared: { ...c.settings.shared, bookKeys } } };
-          });
-        }
-        ctx.table.sharedChanged();
-        return sharingOverview();
-      },
-      async list() {
-        const { index, store } = ctx.session.require();
-        return listBooks(index, store.getSettings().books);
-      },
-      async update(keys, patch) {
-        const { index, store } = ctx.session.require();
-        // Read when its turn comes, so two books starred together both count.
-        const { books } = await store.updateSettings((s) => ({
-          books: withBookSettings(s.books, keys, patch),
-        }));
-        index.applyBookSettings(books);
-        void ctx.joined.ownSourcesChanged();
-        return listBooks(index, books);
-      },
-      async setRules(keys, use2024) {
-        const context = beginImport();
-        const { store, sources, index } = context;
-        const wanted = new Set(keys);
-        const affected = listBooks(index, store.getSettings().books).filter((b) =>
-          wanted.has(b.key),
-        );
-        // A file's unnamed records have no book to mark.
-        const named = affected.filter((b) => !b.unnamed);
-        const fileIds = [...new Set(named.flatMap((b) => b.files.map((f) => f.id)))];
-        await holdImportLock(async () => {
-          for (const id of fileIds) {
-            const source = await sources.get(id);
-            if (!source || !(await canReparse(source))) continue;
-            const names = named.filter((b) => b.files.some((f) => f.id === id)).map((b) => b.name);
-            const next = with2024Books(source.edition2024Books, names, use2024);
-            if (JSON.stringify(next) === JSON.stringify(source.edition2024Books)) continue;
-            await reimportSource(context, id, next);
-          }
-        });
-        index.applyBookSettings(store.getSettings().books);
-        return listBooks(index, store.getSettings().books);
-      },
-      async delete(keys) {
-        const { store, sources, index } = beginImport();
-        const wanted = new Set(keys);
-        const before = listBooks(index, store.getSettings().books).filter((b) => wanted.has(b.key));
-        const fileIds = [...new Set(before.flatMap((b) => b.files.map((f) => f.id)))];
-        // What follows a delete tells a player's Trifold itself, once the settings are written.
-        const result = await holdImportLock(
-          () => deleteBooks({ sources, index }, keys, fileIds),
-          false,
-        );
-        // A book still in another place (an opted-in document) keeps its settings.
-        const left = new Set(listBooks(index, store.getSettings().books).map((b) => b.key));
-        const gone = keys.filter((k) => !left.has(k));
-        await store.updateSettings((settings) => {
-          const books = { ...settings.books };
-          for (const k of gone) delete books[k];
-          return {
-            books,
-            collections: settings.collections.map((c) => ({
-              ...c,
-              bookKeys: c.bookKeys.filter((k) => !gone.includes(k)),
-            })),
-            duplicateChoices: withoutDeletedChoices(
-              settings.duplicateChoices,
-              keys,
-              result.files,
-              result.removedFiles,
-            ),
-          };
-        });
-        markLibraryChoices(index, store);
-        void ctx.joined.ownSourcesChanged();
-        // What a table shares may have held those books.
-        ctx.table.sharedChanged();
-        ctx.logger.info(
-          `deleted ${keys.length} book(s): ${result.records} records, ${result.removedFiles.length} file(s) emptied and removed`,
-        );
-        return listBooks(index, store.getSettings().books);
-      },
-    },
+    ...createBooksApi(ctx, helpers),
 
     backups: {
       async list() {

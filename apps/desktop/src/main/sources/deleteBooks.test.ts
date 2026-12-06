@@ -5,7 +5,12 @@ import { bookKey, unnamedBookKey } from '@trifold/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
 import { SAMPLE_XML, testLogger } from '../test/support';
-import { bookOfRecord, deleteBooks, withoutDeletedChoices } from './deleteBooks';
+import {
+  bookOfRecord,
+  deleteBooks,
+  settingsWithoutBooks,
+  withoutDeletedChoices,
+} from './deleteBooks';
 import { importXmlSource, reimportSource, type ImportContext } from './importXml';
 import { SourceRepository } from './repository';
 
@@ -100,5 +105,81 @@ describe('withoutDeletedChoices', () => {
       'spell|b': 'F1|other|2014',
       'spell|d': 'F2|tome|2014',
     });
+  });
+});
+
+describe('settingsWithoutBooks', () => {
+  const guide = bookKey('Field Guide');
+  const almanac = bookKey('Marsh Almanac');
+  const settings = {
+    books: {
+      [guide]: { starred: true, off: false },
+      [almanac]: { starred: false, off: true },
+    },
+    collections: [
+      { id: 'C1', name: 'Travel', bookKeys: [guide, almanac], campaignIds: ['K1'] },
+      { id: 'C2', name: 'Only the guide', bookKeys: [guide], campaignIds: [] },
+    ],
+    duplicateChoices: {
+      'spell|light': `F1|${guide}|2024`,
+      'spell|mending': `F1|${almanac}|2024`,
+      'spell|shield': `F2|${guide}|2024`,
+    },
+  };
+
+  it('takes a deleted book out of the book settings, the collections and the choices', () => {
+    const next = settingsWithoutBooks(settings, {
+      keys: [guide],
+      stillListed: new Set([almanac]),
+      files: ['F1'],
+      removedFiles: [],
+    });
+    expect(next.books).toEqual({ [almanac]: { starred: false, off: true } });
+    expect(next.collections).toEqual([
+      { id: 'C1', name: 'Travel', bookKeys: [almanac], campaignIds: ['K1'] },
+      { id: 'C2', name: 'Only the guide', bookKeys: [], campaignIds: [] },
+    ]);
+    // The other book's choice stays, and so does a choice of the same book in a file the delete
+    // did not touch.
+    expect(next.duplicateChoices).toEqual({
+      'spell|mending': `F1|${almanac}|2024`,
+      'spell|shield': `F2|${guide}|2024`,
+    });
+  });
+
+  it('keeps the settings of a book that is still listed from another place', () => {
+    const next = settingsWithoutBooks(settings, {
+      keys: [guide],
+      stillListed: new Set([guide, almanac]),
+      files: ['F1'],
+      removedFiles: [],
+    });
+    expect(next.books).toEqual(settings.books);
+    expect(next.collections).toEqual(settings.collections);
+    // The copy in the file it was deleted from is gone all the same.
+    expect(next.duplicateChoices).not.toHaveProperty('spell|light');
+    expect(next.duplicateChoices).toHaveProperty('spell|shield');
+  });
+
+  it('drops every choice of a file the delete emptied and removed', () => {
+    const next = settingsWithoutBooks(settings, {
+      keys: [guide, almanac],
+      stillListed: new Set(),
+      files: ['F1'],
+      removedFiles: ['F1'],
+    });
+    expect(next.books).toEqual({});
+    expect(next.duplicateChoices).toEqual({ 'spell|shield': `F2|${guide}|2024` });
+  });
+
+  it('leaves what it was given unchanged', () => {
+    const before = JSON.stringify(settings);
+    settingsWithoutBooks(settings, {
+      keys: [guide],
+      stillListed: new Set(),
+      files: ['F1'],
+      removedFiles: [],
+    });
+    expect(JSON.stringify(settings)).toBe(before);
   });
 });

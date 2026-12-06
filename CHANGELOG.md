@@ -18,6 +18,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **What connected players are shared keeps up with your sources.** The table looks again at what it shares after a source is removed, switched on or off, imported, re-parsed or limited to some campaigns, and after a book is starred, switched off or has its rules changed. Before, it looked only after a homebrew change, sharing a book or deleting one, so players could keep content that had gone until the table was restarted.
 - **Pick your character in the player console** is a section of its panel for screen readers, with a second-level heading; before, it announced a second main area and a page title inside the console.
 - **New campaign… and Import Game Master XML… in the top bar's campaign menu** open Create campaign in the Library on that choice, so an imported campaign is asked for its Player Character Content like one made there; before, the import started at once without asking.
 - **An error in the combat tracker** has a Dismiss button and is announced to screen readers, like the other error banners.
