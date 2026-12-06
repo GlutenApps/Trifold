@@ -113,7 +113,9 @@ describe('PlayersStore', () => {
 
   it('keeps a PIN only as a salted hash, and checks it', async () => {
     const stored = hashPin('0042');
-    expect(stored).not.toContain('0042');
+    // A salt and a hash in hex, and nothing else. (Not "does not contain 0042": random hex
+    // holds those four digits once in several hundred runs.)
+    expect(stored).toMatch(/^[0-9a-f]{32}:[0-9a-f]{64}$/);
     expect(hashPin('0042')).not.toBe(stored);
     expect(pinMatches('0042', stored)).toBe(true);
     expect(pinMatches('0043', stored)).toBe(false);

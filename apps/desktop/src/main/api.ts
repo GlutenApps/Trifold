@@ -4,7 +4,7 @@ import { app, dialog, shell } from 'electron';
 import { pickedPath } from './dialogs';
 import { reviewBooks, type BookReview } from '@trifold/rules';
 import { TEXT_SIZE_ZOOM, type Source } from '@trifold/schema';
-import { reopenLibrary } from './libraryOpen';
+import { reopenLibrary, restoreThenReopen } from './libraryOpen';
 import type { LibraryInfo, SharingOverview } from '@trifold/api';
 import type { JoinedService } from './joined/service';
 import { EVENT_CHANNELS, type TrifoldApi } from '@trifold/api';
@@ -21,7 +21,6 @@ import type { IconResources } from './icons';
 import { markLibraryChoices, syncIndex } from './index/sync';
 import type { LibrarySession } from './library/session';
 import { errorMessage, type Logger } from './log';
-import { RestoreInterrupted } from './backups';
 import type { PresenterHub } from './presenter';
 import type { TableHub } from './table/hub';
 import { canLimitToCampaigns } from './sources/campaignScope';
@@ -274,25 +273,8 @@ export function createApi(ctx: ApiContext): TrifoldApi {
     if (!backups) throw new Error('No Library is open');
     return backups;
   };
-  /**
-   * A restore replaces the files under the open session, so the Library is opened again after
-   * it: the index is rebuilt from the restored files. One that stopped part-way has changed
-   * them too, and the session must not carry on over a half-restored folder.
-   */
-  const restoreThenReopen = async (restore: () => Promise<unknown>): Promise<LibraryInfo> => {
-    const root = requireStore().root;
-    try {
-      await restore();
-    } catch (err) {
-      if (err instanceof RestoreInterrupted) {
-        await reopenLibrary(ctx, root).catch((reopenErr: unknown) =>
-          ctx.logger.error(`reopening after a failed restore: ${errorMessage(reopenErr)}`),
-        );
-      }
-      throw err;
-    }
-    return reopenLibrary(ctx, root);
-  };
+  const restoreAndReopen = (restore: () => Promise<unknown>): Promise<LibraryInfo> =>
+    restoreThenReopen(ctx, requireStore().root, restore);
 
   return {
     app: {
@@ -851,7 +833,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       },
       async restore(name) {
         const service = requireBackups();
-        return restoreThenReopen(() => service.restore(name));
+        return restoreAndReopen(() => service.restore(name));
       },
       async openFolder() {
         const error = await shell.openPath(requireBackups().dir);
@@ -869,7 +851,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       },
       async restoreFile(path) {
         const service = requireBackups();
-        return restoreThenReopen(() => service.restoreFile(path));
+        return restoreAndReopen(() => service.restoreFile(path));
       },
       async copyStatus() {
         return copyStatus(ctx.config, ctx.session);
