@@ -241,16 +241,31 @@ describe('useMovePlan', () => {
     expect(sent.at(-1)).toEqual({ type: 'hold', tokenId: 'b' });
   });
 
-  it('picks up another token without letting go of one grabbed but never put down', () => {
-    // This looks wrong: token a was grabbed and is not let go, so the GM's Trifold holds it for
-    // this device until the hold lapses there. Pinned as the code does it today.
-    const { result, sent, types } = setup();
+  it('lets go of a token grabbed but never put down when another is picked up', () => {
+    const { result, sent } = setup();
     act(() => result.current.drag.begin('a', { x: 2, y: 2 }));
+    // Dragged about, and never put down: the TV saw it, and no plan was made.
+    act(() => result.current.drag.dragging('a', { x: 3, y: 2 }, { x: 2, y: 2 }));
     act(() => result.current.drag.begin('b', { x: 5, y: 5 }));
-    expect(sent).toEqual([
+    // Letting go ends the first token's move where it started: nothing is dropped.
+    expect(sent.filter((m) => m.type !== 'preview')).toEqual([
       { type: 'grab', tokenId: 'a' },
+      { type: 'letGo', tokenId: 'a' },
       { type: 'grab', tokenId: 'b' },
     ]);
+    expect(result.current.plan).toBeNull();
+    // Only the second token is held from here on.
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(sent.at(-1)).toEqual({ type: 'hold', tokenId: 'b' });
+  });
+
+  it('does not let go of a token whose move was sent when another is picked up', () => {
+    const { result, sent, types } = setup();
+    act(() => result.current.drag.begin('a', { x: 2, y: 2 }));
+    act(() => result.current.drag.planned(plan({ x: 6, y: 4 })));
+    act(() => result.current.confirmMove());
+    act(() => result.current.drag.begin('b', { x: 5, y: 5 }));
     expect(types()).not.toContain('letGo');
+    expect(sent.at(-1)).toEqual({ type: 'grab', tokenId: 'b' });
   });
 });

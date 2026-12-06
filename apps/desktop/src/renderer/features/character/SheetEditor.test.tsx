@@ -363,6 +363,24 @@ describe('tabs', () => {
     );
   });
 
+  it('says which slots a short rest gives back, in place of the switch, on a sheet that knows', () => {
+    const view = render(
+      <SheetEditor
+        character={make({ slots: [4, 4], pactSlots: { level: 2, count: 2 } })}
+        onDone={onDone}
+      />,
+    );
+    expect(
+      screen.getByText('On a short rest, 2 level 2 slots come back (Pact Magic).'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Slots come back on a short rest/ })).toBeNull();
+    view.unmount();
+    // Without it, the switch is there.
+    render(<SheetEditor character={make({ slots: [4, 4] })} onDone={onDone} />);
+    expect(screen.getByRole('checkbox', { name: /Slots come back on a short rest/ })).toBeTruthy();
+    expect(screen.queryByText(/On a short rest, /)).toBeNull();
+  });
+
   it('adds a feature with uses that come back on a short rest', async () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Add a feature' }));

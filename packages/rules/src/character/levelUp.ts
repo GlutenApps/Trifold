@@ -13,7 +13,7 @@ import { SUBCLASS_FEATURE_2014 } from './build2014';
 import { featureRow, spellRow } from './buildShared';
 import { classSlots, findClass, type ClassOption, type SubclassOption } from './definitions';
 import { characterLevel, hpLogFromSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
-import { multiclassSlots } from './multiclass';
+import { multiclassSlotParts } from './multiclass';
 import { rowId as id } from './rowId';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
@@ -305,28 +305,49 @@ function rebuildMulticlass(
  * book). Several classes: the multiclass rules (ADR 0085 item 6), when every one of them has a
  * definition. Where the rules give no slots, or cannot say, the sheet's own stand: slots typed
  * by hand or read from a PDF are not Level up's to take away.
+ *
+ * With the slots goes what a short rest gives back (`slotsOnShortRest`, `pactSlots`), wherever
+ * the rules gave the slots: every slot when they are all Pact Magic's, the Pact Magic slots
+ * alone beside another class's, and on a sheet with no Pact Magic class no `pactSlots`, with
+ * `slotsOnShortRest` left as the player set it. Where the sheet's own slots stand, so do both.
  */
 function slotsAfter(
   c: LevelUpChoices,
   classes: Sheet['classes'],
   levelled: number,
   level: number,
-): number[] {
+): Pick<Sheet, 'slots' | 'slotsOnShortRest' | 'pactSlots'> {
   const any = (slots: readonly number[]) => slots.some((n) => n > 0);
+  const { slots: had, slotsOnShortRest, pactSlots } = c.sheet;
+  const asItIs = {
+    slots: had,
+    ...(slotsOnShortRest !== undefined ? { slotsOnShortRest } : {}),
+    ...(pactSlots ? { pactSlots } : {}),
+  };
+  const noPact = (slots: number[]) => ({
+    slots,
+    ...(slotsOnShortRest !== undefined ? { slotsOnShortRest } : {}),
+  });
   const named = classes.flatMap((r, i) => (normalizeKey(r.name) ? [{ r, i }] : []));
   if (named.length > 1) {
     const known = named.flatMap(({ r, i }) => {
       const cls = i === levelled ? c.cls : findClass(r, { classes: c.definitions?.classes ?? [] });
       return cls ? [{ cls, level: r.level }] : [];
     });
-    if (known.length < named.length) return c.sheet.slots;
-    const slots = multiclassSlots(known, c.build.edition);
-    return any(slots) ? slots : c.sheet.slots;
+    if (known.length < named.length) return asItIs;
+    const parts = multiclassSlotParts(known, c.build.edition);
+    if (!any(parts.slots)) return asItIs;
+    if (!known.some((k) => k.cls.casterType === 'PACT')) return noPact(parts.slots);
+    if (!parts.other) return { slots: parts.slots, slotsOnShortRest: true };
+    // Beside another class's slots, only the Pact Magic ones come back; when they cannot be
+    // told apart (a book's table with slots of several levels), none do.
+    return { slots: parts.slots, ...(parts.pact ? { pactSlots: parts.pact } : {}) };
   }
   const own = classSlots(c.cls, level, c.build.edition);
-  if (any(own)) return own;
+  if (any(own))
+    return c.cls.casterType === 'PACT' ? { slots: own, slotsOnShortRest: true } : noPact(own);
   const fromSubclass = c.subclass?.option.slots?.(level) ?? [];
-  return any(fromSubclass) ? fromSubclass : c.sheet.slots;
+  return any(fromSubclass) ? noPact(fromSubclass) : asItIs;
 }
 
 /**
@@ -413,8 +434,9 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     ? c.sheet.classes.map((r, i) => (i === rowIndex ? { ...r, level, ...subclassName } : r))
     : [...c.sheet.classes, { name: c.cls.name, ref, subclass: '', level: 1, ...subclassName }];
 
+  const { slotsOnShortRest: _rest, pactSlots: _pact, ...before } = c.sheet;
   const sheet: Sheet = {
-    ...c.sheet,
+    ...before,
     classes,
     abilities,
     skills,
@@ -426,7 +448,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       return { ...log, rolls: [...log.rolls, clamp(roll, 1, 20)] };
     })(),
     features,
-    slots: slotsAfter(c, classes, row ? rowIndex : classes.length - 1, level),
+    ...slotsAfter(c, classes, row ? rowIndex : classes.length - 1, level),
     spells: [...c.sheet.spells, ...(c.spells ?? []).map((s) => spellRow(s, s.level > 0))],
   };
   // The classes after the starting one, with this one added the first time (ADR 0085 item 6).

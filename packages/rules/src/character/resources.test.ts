@@ -9,6 +9,7 @@ import {
   endConcentration,
   hitDieOf,
   longRest,
+  pactSlotsText,
   setSlotsUsed,
   slotChoices,
   shortRest,
@@ -102,26 +103,76 @@ describe('rests', () => {
     expect(pact.restored).toEqual(['Channel Divinity', 'spell slots']);
   });
 
-  it('pins current behaviour: a short rest with Pact Magic on a multiclass sheet brings back every slot, the other class’s too', () => {
-    // Wizard 3 / Warlock 3: [4, 2] from the Wizard and two 2nd-level pact slots, kept as one
-    // list. The sheet does not say which slots are Pact Magic's, so a short rest clears them
-    // all, the Wizard's with them. By the rules only the pact slots come back; left as it is.
-    const both: Sheet = {
+  describe('a short rest on a sheet that says which slots are Pact Magic’s', () => {
+    // Wizard 3 / Warlock 3: [4, 2] from the Wizard and two 2nd-level pact slots, in one list.
+    const both = (slotsUsed: number[], extra: Partial<Sheet> = {}): Sheet => ({
       ...blankSheet(),
       classes: [
         { name: 'Wizard', subclass: '', level: 3 },
         { name: 'Warlock', subclass: '', level: 3 },
       ],
       slots: [4, 4],
-      slotsUsed: [3, 4],
-      slotsOnShortRest: true,
-    };
-    const { sheet: after, restored } = shortRest(both);
-    expect(after.slotsUsed).toEqual([]);
-    expect(after.slots).toEqual([4, 4]);
-    expect(restored).toEqual(['spell slots']);
-    // Nothing spent: nothing is said to come back.
-    expect(shortRest({ ...both, slotsUsed: [0, 0] }).restored).toEqual([]);
+      slotsUsed,
+      pactSlots: { level: 2, count: 2 },
+      ...extra,
+    });
+
+    it('gives back only the pact slots, and leaves the other levels spent', () => {
+      // Every 2nd-level slot spent: the two pact slots come back, the Wizard's two do not.
+      const all = shortRest(both([3, 4]));
+      expect(all.sheet.slotsUsed).toEqual([3, 2]);
+      expect(all.sheet.slots).toEqual([4, 4]);
+      expect(all.restored).toEqual(['spell slots']);
+      // One spent: one comes back.
+      const some = shortRest(both([4, 1]));
+      expect(some.sheet.slotsUsed).toEqual([4, 0]);
+      expect(some.restored).toEqual(['spell slots']);
+      // As many spent as there are pact slots.
+      expect(shortRest(both([0, 2])).sheet.slotsUsed).toEqual([0, 0]);
+    });
+
+    it('gives back nothing, and says nothing, when no slot of the pact level is spent', () => {
+      const none = shortRest(both([3, 0]));
+      expect(none.sheet.slotsUsed).toEqual([3, 0]);
+      expect(none.restored).toEqual([]);
+      expect(shortRest(both([])).restored).toEqual([]);
+      // A pact level past what has been spent so far.
+      const short = shortRest(both([2], { pactSlots: { level: 3, count: 2 } }));
+      expect(short.sheet.slotsUsed).toEqual([2]);
+      expect(short.restored).toEqual([]);
+    });
+
+    it('goes by `pactSlots` whatever the short rest switch says', () => {
+      expect(shortRest(both([3, 4], { slotsOnShortRest: true })).sheet.slotsUsed).toEqual([3, 2]);
+      expect(shortRest(both([3, 4], { slotsOnShortRest: false })).sheet.slotsUsed).toEqual([3, 2]);
+    });
+
+    it('never counts below none spent on a sheet whose slots were changed by hand', () => {
+      // The slots were cut to one 2nd-level slot by hand; `pactSlots` still says two.
+      const cut = shortRest(both([1, 1], { slots: [4, 1] }));
+      expect(cut.sheet.slotsUsed).toEqual([1, 0]);
+      // A count far over what is there or spent.
+      const over = shortRest(both([0, 3], { slots: [], pactSlots: { level: 2, count: 9 } }));
+      expect(over.sheet.slotsUsed).toEqual([0, 0]);
+      expect(over.sheet.slotsUsed!.every((n) => n >= 0)).toBe(true);
+    });
+
+    it('still gets every slot back on a long rest', () => {
+      const { sheet: after, restored } = longRest(both([3, 4]), '2024');
+      expect(after.slotsUsed).toEqual([]);
+      expect(after.pactSlots).toEqual({ level: 2, count: 2 });
+      expect(restored).toContain('spell slots');
+      expect(longRest(both([3, 4]), '2014').sheet.slotsUsed).toEqual([]);
+    });
+
+    it('says what comes back, in words', () => {
+      expect(pactSlotsText({ level: 3, count: 2 })).toBe(
+        'On a short rest, 2 level 3 slots come back (Pact Magic).',
+      );
+      expect(pactSlotsText({ level: 1, count: 1 })).toBe(
+        'On a short rest, 1 level 1 slot comes back (Pact Magic).',
+      );
+    });
   });
 
   it('a long rest brings back every use and slot, and every hit die under the 2024 rules', () => {

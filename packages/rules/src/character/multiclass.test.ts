@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClassOption } from './definitions';
 import {
   classPrerequisite,
+  multiclassSlotParts,
   multiclassSlots,
   multiclassUnmet,
   prerequisitesFromRule,
@@ -115,6 +116,65 @@ describe('multiclassing (ADR 0085 item 6)', () => {
     ).toEqual([2, 2]);
   });
 
+  it('tells the Pact Magic slots apart from the other classes’', () => {
+    const wizard = cls('wizard', 'Intelligence', 'FULL');
+    const paladin = cls('paladin', 'Strength and Charisma', 'HALF');
+    const fighter = cls('fighter', 'Strength', 'NONE');
+    const warlock = cls('warlock', 'Charisma', 'PACT');
+    // Wizard 3 has [4, 2]; Warlock 3 adds two 2nd-level slots.
+    const both = [
+      { cls: wizard, level: 3 },
+      { cls: warlock, level: 3 },
+    ];
+    for (const edition of ['2024', '2014'] as const) {
+      expect(multiclassSlotParts(both, edition)).toEqual({
+        slots: [4, 4],
+        pact: { level: 2, count: 2 },
+        other: true,
+      });
+      // Pact Magic alone, beside a class that casts nothing: every slot is its own.
+      expect(
+        multiclassSlotParts(
+          [
+            { cls: warlock, level: 1 },
+            { cls: fighter, level: 4 },
+          ],
+          edition,
+        ),
+      ).toEqual({ slots: [1], pact: { level: 1, count: 1 }, other: false });
+      // No Pact Magic class, or one with no levels yet.
+      expect(
+        multiclassSlotParts(
+          [
+            { cls: wizard, level: 3 },
+            { cls: warlock, level: 0 },
+          ],
+          edition,
+        ),
+      ).toEqual({ slots: [4, 2], pact: null, other: true });
+      expect(multiclassSlotParts([{ cls: fighter, level: 5 }], edition)).toEqual({
+        slots: [],
+        pact: null,
+        other: false,
+      });
+    }
+    // A Paladin 1 has two slots under the 2024 rules and none under the 2014 ones.
+    const half = [
+      { cls: paladin, level: 1 },
+      { cls: warlock, level: 3 },
+    ];
+    expect(multiclassSlotParts(half, '2024')).toEqual({
+      slots: [2, 2],
+      pact: { level: 2, count: 2 },
+      other: true,
+    });
+    expect(multiclassSlotParts(half, '2014')).toEqual({
+      slots: [0, 2],
+      pact: { level: 2, count: 2 },
+      other: false,
+    });
+  });
+
   describe('a casting subclass’s own slot table', () => {
     const fighter = cls('fighter', 'Strength', 'NONE');
     const rogue = cls('rogue', 'Dexterity', 'NONE');
@@ -155,7 +215,7 @@ describe('multiclassing (ADR 0085 item 6)', () => {
       ]);
     });
 
-    it('adds nothing beside another casting class: only full and half casters count', () => {
+    it('adds nothing beside a full or half caster: only they count', () => {
       // Wizard 3 / Fighter 7 with the table: the Wizard's three levels on the multiclass table,
       // and the Fighter's [4, 2] are not added.
       expect(
@@ -167,17 +227,74 @@ describe('multiclassing (ADR 0085 item 6)', () => {
           '2024',
         ),
       ).toEqual([4, 2]);
-      // Two classes that each cast only through a subclass table: no slots at all. This looks
-      // wrong (each alone would have slots), and is what the code does today.
+      // The same beside a half caster: Paladin 4 counts as two levels, [3].
       expect(
         multiclassSlots(
           [
+            { cls: cls('paladin', 'Strength and Charisma', 'HALF'), level: 4 },
             { cls: fighter, level: 7, subclassSlots: third },
-            { cls: rogue, level: 3, subclassSlots: third },
           ],
           '2024',
         ),
-      ).toEqual([]);
+      ).toEqual([3]);
+    });
+
+    it('gives several classes that cast only through their own tables the larger at each level', () => {
+      // A second table from a book: one 1st-level slot, and three 2nd-level ones from 3rd level.
+      const other = (level: number) => (level < 3 ? [1] : [1, 3]);
+      for (const edition of ['2024', '2014'] as const) {
+        // Fighter 7 alone has [4, 2] and Rogue 3 alone [2]: never fewer than either.
+        expect(
+          multiclassSlots(
+            [
+              { cls: fighter, level: 7, subclassSlots: third },
+              { cls: rogue, level: 3, subclassSlots: third },
+            ],
+            edition,
+          ),
+        ).toEqual([4, 2]);
+        // [4, 2] and [1, 3]: the larger at each slot level, not their sum.
+        expect(
+          multiclassSlots(
+            [
+              { cls: fighter, level: 7, subclassSlots: third },
+              { cls: rogue, level: 3, subclassSlots: other },
+            ],
+            edition,
+          ),
+        ).toEqual([4, 3]);
+        // A class with a slot table of its own counts the same way as a subclass's.
+        expect(
+          multiclassSlots(
+            [
+              { cls: { ...cls('lamplighter', ''), slots: other }, level: 2 },
+              { cls: rogue, level: 3, subclassSlots: third },
+            ],
+            edition,
+          ),
+        ).toEqual([2]);
+        // One of them not casting yet gives nothing, and takes nothing away.
+        expect(
+          multiclassSlots(
+            [
+              { cls: fighter, level: 2, subclassSlots: third },
+              { cls: rogue, level: 3, subclassSlots: other },
+            ],
+            edition,
+          ),
+        ).toEqual([1, 3]);
+      }
+      // Pact Magic's slots are still added on top, and told apart.
+      expect(
+        multiclassSlotParts(
+          [
+            { cls: fighter, level: 7, subclassSlots: third },
+            { cls: rogue, level: 3, subclassSlots: other },
+            { cls: warlock, level: 3 },
+          ],
+          '2024',
+        ),
+      ).toEqual({ slots: [4, 5], pact: { level: 2, count: 2 }, other: true });
     });
 
     it('is not read for a class with no levels, and replaces Pact Magic’s table on a Warlock', () => {

@@ -245,7 +245,18 @@ function refillItems(sheet: Sheet, long: boolean, restored: string[]): Sheet['eq
   });
 }
 
-/** A short rest: features and item charges that recharge on one, and Pact Magic slots. */
+/** What a short rest gives back on a sheet that says which slots are Pact Magic's, in words. */
+export function pactSlotsText(pact: NonNullable<Sheet['pactSlots']>): string {
+  const slots = pact.count === 1 ? 'slot comes' : 'slots come';
+  return `On a short rest, ${pact.count} level ${pact.level} ${slots} back (Pact Magic).`;
+}
+
+/**
+ * A short rest: features and item charges that recharge on one, and Pact Magic slots. On a sheet
+ * that says which of its slots are Pact Magic's (`pactSlots`), up to that many spent slots of
+ * that level come back and the rest stay spent; otherwise every slot comes back when
+ * `slotsOnShortRest` is set.
+ */
 export function shortRest(sheet: Sheet): RestResult {
   const restored: string[] = [];
   const features = sheet.features.map((f) => {
@@ -254,10 +265,17 @@ export function shortRest(sheet: Sheet): RestResult {
     return { ...f, uses: { ...f.uses, used: 0 } };
   });
   const equipment = refillItems(sheet, false, restored);
-  const slots = sheet.slotsOnShortRest && spentSlots(sheet);
-  if (slots) restored.push('spell slots');
+  let slotsUsed: number[] | null = null;
+  if (sheet.pactSlots) {
+    const at = sheet.pactSlots.level - 1;
+    const back = Math.min(sheet.slotsUsed?.[at] ?? 0, sheet.pactSlots.count);
+    if (back > 0) slotsUsed = (sheet.slotsUsed ?? []).map((n, i) => (i === at ? n - back : n));
+  } else if (sheet.slotsOnShortRest && spentSlots(sheet)) {
+    slotsUsed = [];
+  }
+  if (slotsUsed) restored.push('spell slots');
   return {
-    sheet: { ...sheet, features, equipment, ...(slots ? { slotsUsed: [] } : {}) },
+    sheet: { ...sheet, features, equipment, ...(slotsUsed ? { slotsUsed } : {}) },
     restored,
   };
 }

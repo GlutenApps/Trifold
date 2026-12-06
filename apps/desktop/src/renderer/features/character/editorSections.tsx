@@ -12,6 +12,7 @@ import {
   itemFromAdded,
   itemPlace,
   itemPlaces,
+  pactSlotsText,
   parseProficiencies,
   PROFICIENCY_GROUPS,
   PROFICIENCY_LABEL,
@@ -634,16 +635,23 @@ export function EdSpells({
               />
             </span>
           )}
-          <label className="field inline">
-            <input
-              type="checkbox"
-              checked={!!sheet.slotsOnShortRest}
-              onChange={(e) =>
-                ed.set({ slotsOnShortRest: e.target.checked }, 'changed when slots come back')
-              }
-            />
-            Slots come back on a short rest (Pact Magic)
-          </label>
+          {sheet.pactSlots ? (
+            // The sheet knows which slots are Pact Magic's: there is nothing to switch.
+            <span className="sh-kv">
+              <span className="k">{pactSlotsText(sheet.pactSlots)}</span>
+            </span>
+          ) : (
+            <label className="field inline">
+              <input
+                type="checkbox"
+                checked={!!sheet.slotsOnShortRest}
+                onChange={(e) =>
+                  ed.set({ slotsOnShortRest: e.target.checked }, 'changed when slots come back')
+                }
+              />
+              Slots come back on a short rest (Pact Magic)
+            </label>
+          )}
         </div>
       </EdSection>
       <EdSection

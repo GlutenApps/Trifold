@@ -11,6 +11,7 @@ import {
   logFromSheet,
   rebuildLog,
 } from './levelUp';
+import { shortRest } from './resources';
 
 const fighter: ClassOption = {
   key: 'fighter',
@@ -615,6 +616,166 @@ describe('Multiclassing (ADR 0085 item 6)', () => {
     ]);
     expect(levelsReplaced(multi(4, 2), log, multi(4, 1))).toEqual([
       { name: 'Wizard', levels: [2] },
+    ]);
+  });
+});
+
+describe('what a short rest gives back after a level (Pact Magic)', () => {
+  const warlock: ClassOption = {
+    ...fighter,
+    key: 'warlock',
+    name: 'Warlock',
+    hitDie: 8,
+    casterType: 'PACT',
+    // One slot at 1st level, two from 2nd; 2nd-level slots from 3rd.
+    column: (name, level) =>
+      name === 'Spell Slots'
+        ? level >= 2
+          ? '2'
+          : '1'
+        : name === 'Slot Level' && level >= 3
+          ? '2nd'
+          : '',
+  };
+  const paladin: ClassOption = { ...fighter, key: 'paladin', name: 'Paladin', casterType: 'HALF' };
+  const ref = (c: ClassOption) => ({ kind: 'class' as const, key: c.key, name: c.name });
+  const definitions = { classes: [fighter, wizard, warlock, paladin] };
+  const startedAs = (c: ClassOption, edition: '2024' | '2014' = '2024'): CharacterBuild => ({
+    ...build,
+    edition,
+    class: ref(c),
+  });
+  const of = (rows: Array<[ClassOption, number]>, extra: Record<string, unknown> = {}) =>
+    Sheet.parse({
+      classes: rows.map(([c, level]) => ({ name: c.name, subclass: '', level })),
+      abilities: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 13 },
+      maxHp: 20,
+      ...extra,
+    });
+  const level = (
+    sheet: Sheet,
+    cls: ClassOption,
+    log: CharacterBuild,
+    more: Partial<Parameters<typeof levelUpSheet>[0]> = {},
+  ) =>
+    levelUpSheet({ sheet, build: log, cls, classRef: ref(cls), hitPoints: 5, definitions, ...more })
+      .sheet;
+  const rest = (s: Sheet) => [s.slots, s.slotsOnShortRest, s.pactSlots];
+
+  it('started in a Pact Magic class, then another caster: only the pact slots', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const start = of([[warlock, 3]], { slots: [0, 2], slotsOnShortRest: true });
+      const out = level(start, wizard, startedAs(warlock, edition));
+      expect(rest(out)).toEqual([[2, 2], undefined, { level: 2, count: 2 }]);
+      // A short rest after it: the Wizard's slots stay spent.
+      expect(shortRest({ ...out, slotsUsed: [2, 1] }).sheet.slotsUsed).toEqual([2, 0]);
+      // The next Wizard level keeps it so.
+      expect(rest(level(out, wizard, startedAs(warlock, edition)))).toEqual([
+        [3, 2],
+        undefined,
+        { level: 2, count: 2 },
+      ]);
+    }
+  });
+
+  it('started as another caster, then a Pact Magic class: the pact slots at their level', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const log = startedAs(wizard, edition);
+      const one = level(of([[wizard, 3]], { slots: [4, 2] }), warlock, log);
+      expect(rest(one)).toEqual([[5, 2], undefined, { level: 1, count: 1 }]);
+      const two = level(one, warlock, log);
+      expect(rest(two)).toEqual([[6, 2], undefined, { level: 1, count: 2 }]);
+      const three = level(two, warlock, log);
+      expect(rest(three)).toEqual([[4, 4], undefined, { level: 2, count: 2 }]);
+      expect(shortRest({ ...three, slotsUsed: [4, 3] }).sheet.slotsUsed).toEqual([4, 1]);
+    }
+  });
+
+  it('a Pact Magic class as the only caster: every slot, and no pact part', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      // Alone, on a sheet made by hand that never had the switch set.
+      const alone = level(of([[warlock, 2]], { slots: [2] }), warlock, startedAs(warlock, edition));
+      expect(rest(alone)).toEqual([[0, 2], true, undefined]);
+      // Beside a class that casts nothing, whichever came first.
+      const added = level(of([[fighter, 3]]), warlock, startedAs(fighter, edition));
+      expect(rest(added)).toEqual([[1], true, undefined]);
+      const beside = level(
+        of(
+          [
+            [warlock, 3],
+            [fighter, 1],
+          ],
+          { slots: [0, 2], slotsOnShortRest: true },
+        ),
+        fighter,
+        startedAs(warlock, edition),
+      );
+      expect(rest(beside)).toEqual([[0, 2], true, undefined]);
+    }
+    // The other caster has no slots yet (a 2014 half caster at 1st level): still every slot.
+    const start = of([[warlock, 3]], { slots: [0, 2], slotsOnShortRest: true });
+    expect(rest(level(start, paladin, startedAs(warlock, '2014')))).toEqual([
+      [0, 2],
+      true,
+      undefined,
+    ]);
+    expect(rest(level(start, paladin, startedAs(warlock, '2024')))).toEqual([
+      [2, 2],
+      undefined,
+      { level: 2, count: 2 },
+    ]);
+    // Once the other caster is gone from the slots' reckoning there is no pact part to keep.
+    const stale = of([[warlock, 2]], { slots: [2], pactSlots: { level: 1, count: 2 } });
+    expect(rest(level(stale, warlock, startedAs(warlock)))).toEqual([[0, 2], true, undefined]);
+  });
+
+  it('no Pact Magic class: no pact part, and the switch stays as the player set it', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const log = startedAs(wizard, edition);
+      expect(rest(level(of([[wizard, 1]], { slots: [2] }), wizard, log))).toEqual([
+        [3],
+        undefined,
+        undefined,
+      ]);
+      // Ticked by hand, and a pact part left from classes the sheet no longer has.
+      const ticked = of([[wizard, 1]], {
+        slots: [2],
+        slotsOnShortRest: true,
+        pactSlots: { level: 1, count: 1 },
+      });
+      expect(rest(level(ticked, wizard, log))).toEqual([[3], true, undefined]);
+      const unticked = of(
+        [
+          [fighter, 2],
+          [wizard, 1],
+        ],
+        { slots: [2], slotsOnShortRest: false },
+      );
+      expect(rest(level(unticked, wizard, startedAs(fighter, edition)))).toEqual([
+        [3],
+        false,
+        undefined,
+      ]);
+    }
+  });
+
+  it('leaves both alone where it leaves the sheet’s slots alone', () => {
+    const byHand = { slots: [3, 1], slotsOnShortRest: true, pactSlots: { level: 2, count: 1 } };
+    // Slots the rules do not give: typed by hand on a Fighter.
+    const typed = level(of([[fighter, 3]], byHand), fighter, startedAs(fighter));
+    expect(rest(typed)).toEqual([[3, 1], true, { level: 2, count: 1 }]);
+    // One of several classes has no definition, though another is a Pact Magic class.
+    const unknown = Sheet.parse({
+      ...of([[warlock, 3]], byHand),
+      classes: [
+        { name: 'Warlock', subclass: '', level: 3 },
+        { name: 'Lamplighter', subclass: '', level: 2 },
+      ],
+    });
+    expect(rest(level(unknown, warlock, startedAs(warlock)))).toEqual([
+      [3, 1],
+      true,
+      { level: 2, count: 1 },
     ]);
   });
 });

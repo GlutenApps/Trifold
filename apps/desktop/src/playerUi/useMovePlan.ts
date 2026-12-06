@@ -49,8 +49,10 @@ export function useMovePlan({
     movable,
     plan,
     begin: (tokenId) => {
-      if (plan && plan.tokenId !== tokenId && !plan.sending) {
-        conn.send({ type: 'letGo', tokenId: plan.tokenId });
+      // Another token was held, put down or not: it is let go where it started, unless its
+      // move is already on its way.
+      if (holding && holding !== tokenId && !plan?.sending) {
+        conn.send({ type: 'letGo', tokenId: holding });
         setPlan(null);
       }
       // A new move starts clean: an old refusal no longer applies.

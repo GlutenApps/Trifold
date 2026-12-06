@@ -88,11 +88,32 @@ function ownSlots(c: ClassAtLevel, edition: '2024' | '2014'): number[] {
   return classSlots(c.cls, c.level, edition);
 }
 
-/** A character's spell slots by slot level, for one class or several (see above). */
-export function multiclassSlots(
+/** A character's spell slots, and which of them are Pact Magic's. */
+export interface SlotParts {
+  /** Every slot by slot level, 1st first: Spellcasting's with Pact Magic's added. */
+  slots: number[];
+  /**
+   * The Pact Magic slots inside `slots`, when a class with levels has Pact Magic and its slots
+   * are of one level (the SRD's are). Null with no such class, or one that has no slots yet.
+   */
+  pact: { level: number; count: number } | null;
+  /** Whether `slots` holds slots that are not Pact Magic's. */
+  other: boolean;
+}
+
+/**
+ * A character's spell slots by slot level, for one class or several (see above), with the Pact
+ * Magic part told apart: a short rest gives back only that part.
+ *
+ * Several casting classes of which none is a full or half caster (each casts through a book's
+ * own table) get, level by level, the larger of their own tables. That is a floor and not a
+ * rule from the SRD, which has none for them: the character never has fewer slots than one of
+ * its classes alone gives.
+ */
+export function multiclassSlotParts(
   classes: readonly ClassAtLevel[],
   edition: '2024' | '2014',
-): number[] {
+): SlotParts {
   const casting = classes.filter(
     (c) =>
       c.level > 0 &&
@@ -103,7 +124,7 @@ export function multiclassSlots(
   const pact = classes.filter((c) => c.level > 0 && c.cls.casterType === 'PACT');
   let slots: number[];
   if (casting.length <= 1) {
-    slots = casting[0] ? ownSlots(casting[0], edition) : [];
+    slots = casting[0] ? [...ownSlots(casting[0], edition)] : [];
   } else {
     // Only the SRD's full and half casters count; a book's own table has no multiclass rule.
     const level = casting.reduce((n, c) => {
@@ -112,14 +133,36 @@ export function multiclassSlots(
         return n + (edition === '2014' ? Math.floor(c.level / 2) : Math.ceil(c.level / 2));
       return n;
     }, 0);
-    slots =
-      level > 0 ? spellSlots({ casterType: 'FULL', column: () => '' }, Math.min(20, level)) : [];
+    if (level > 0) {
+      slots = spellSlots({ casterType: 'FULL', column: () => '' }, Math.min(20, level));
+    } else {
+      // No full or half caster among them: the larger of their own tables at each slot level.
+      slots = [];
+      for (const c of casting) {
+        ownSlots(c, edition).forEach((n, i) => {
+          while (slots.length <= i) slots.push(0);
+          slots[i] = Math.max(slots[i]!, n);
+        });
+      }
+    }
   }
+  const other = slots.some((n) => n > 0);
+  const added: number[] = [];
   for (const p of pact) {
     ownSlots(p, edition).forEach((n, i) => {
       while (slots.length <= i) slots.push(0);
       slots[i]! += n;
+      added[i] = (added[i] ?? 0) + n;
     });
   }
-  return slots;
+  const levels = added.flatMap((n, i) => (n > 0 ? [{ level: i + 1, count: n }] : []));
+  return { slots, pact: levels.length === 1 ? levels[0]! : null, other };
+}
+
+/** A character's spell slots by slot level, for one class or several (see above). */
+export function multiclassSlots(
+  classes: readonly ClassAtLevel[],
+  edition: '2024' | '2014',
+): number[] {
+  return multiclassSlotParts(classes, edition).slots;
 }
