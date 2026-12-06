@@ -1143,10 +1143,6 @@ main.pc-center,
   gap: 4px;
 }
 
-.pc-railtabs .pc-tooltab-label {
-  font-size: 11px;
-}
-
 .pc-pills {
   display: flex;
   align-items: center;

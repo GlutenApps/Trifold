@@ -5,6 +5,7 @@ import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useCompendiumSearch } from '../compendium/useCompendiumSearch';
 import { Icon } from '../shell/icons';
+import { Chip } from './editorParts';
 import { LinkedText } from './LinkedRow';
 
 /**
@@ -20,12 +21,22 @@ const formRef = (r: Pick<CompendiumRecord | CompendiumRow, 'key' | 'displayName'
   name: r.displayName,
 });
 
-/** The character's forms, with a search to add one: in the character's editor. */
+const FORMS_HINT =
+  'Stat blocks for a wild shape or another transformation, to read at the table. Your hit points and token stay your own.';
+
+/**
+ * The character's forms, with a search to add one: in the character's editor. A pinned form is a
+ * chip, taken off with its close button (UI guidelines §9, Remove): the creature stays in the
+ * compendium. `inSheet` gives it the heading of the sheet's editing state, whose sections it
+ * sits among; without it, the heading of an External character's sections.
+ */
 export function FormsSection({
   character,
+  inSheet = false,
   onChange,
 }: {
   character: Character;
+  inSheet?: boolean;
   /**
    * Takes the new list in place of the store, with what changed in words: the sheet's editing
    * state passes its own, so a form added or removed is a step Undo knows.
@@ -53,60 +64,65 @@ export function FormsSection({
   };
 
   return (
-    <section className="sheet-section" aria-label="Forms" data-testid="forms-section">
-      <h2>Forms</h2>
-      <p className="muted small">
-        Stat blocks for a wild shape or another transformation, to read at the table. Your hit
-        points and token stay your own.
-      </p>
-      {forms.length > 0 && (
-        <ul className="sheet-rows" aria-label="Forms">
-          {forms.map((f) => (
-            <li key={f.key} className="sheet-row">
-              <span className="grow">{f.name}</span>
-              <span className="row-actions">
-                <button
-                  type="button"
-                  className="chrome-btn xs danger"
-                  aria-label={`Remove ${f.name}`}
-                  title="Remove"
-                  onClick={() =>
-                    change(
-                      character.id,
-                      { forms: forms.filter((x) => x.key !== f.key) },
-                      `removed the form ${f.name}`,
-                    )
-                  }
-                >
-                  <Icon name="trash" />
+    <section
+      className={inSheet ? 'sh-sec' : 'sheet-section'}
+      aria-label="Forms"
+      data-testid="forms-section"
+    >
+      {inSheet ? (
+        <>
+          <div className="sh-sec-head">
+            <h3>Forms</h3>
+          </div>
+          <p className="ed-hint">{FORMS_HINT}</p>
+        </>
+      ) : (
+        <>
+          <h2>Forms</h2>
+          <p className="muted small">{FORMS_HINT}</p>
+        </>
+      )}
+      <div className="forms-body">
+        {forms.length > 0 && (
+          <div className="ed-chips">
+            {forms.map((f) => (
+              <Chip
+                key={f.key}
+                value={f.name}
+                onRemove={() =>
+                  change(
+                    character.id,
+                    { forms: forms.filter((x) => x.key !== f.key) },
+                    `removed the form ${f.name}`,
+                  )
+                }
+              />
+            ))}
+          </div>
+        )}
+        <input
+          type="search"
+          aria-label="Add a form"
+          placeholder="Add a form: search creatures"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        {found.length > 0 && (
+          <ul className="sheet-rows" aria-label="Creatures found">
+            {found.map((r) => (
+              <li key={r.id} className="sheet-row">
+                <button type="button" className="btn" onClick={() => add(r)}>
+                  <Icon name="plus" />
+                  {r.displayName}
                 </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <input
-        type="search"
-        aria-label="Add a form"
-        placeholder="Add a form: search creatures"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-      {found.length > 0 && (
-        <ul className="sheet-rows" aria-label="Creatures found">
-          {found.map((r) => (
-            <li key={r.id} className="sheet-row">
-              <button type="button" className="btn" onClick={() => add(r)}>
-                <Icon name="plus" />
-                {r.displayName}
-              </button>
-              <span className="muted small">
-                {r.cr ? `CR ${r.cr}` : ''} {r.sourceName}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+                <span className="muted small">
+                  {r.cr ? `CR ${r.cr}` : ''} {r.sourceName}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

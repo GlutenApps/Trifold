@@ -6,6 +6,7 @@ import { useJoinedStore } from '../../stores/joinedStore';
 import { usePlayerTableIfAny } from '../joined/PlayerTable';
 import { CharacterSaveError } from './CharacterSaveError';
 import { Icon } from '../shell/icons';
+import { TypedDeleteConfirm } from '../shell/TypedDeleteConfirm';
 import { CharacterPicture } from './CharacterPicture';
 import { ExternalEditor } from './ExternalEditor';
 import { SheetEditor } from './SheetEditor';
@@ -39,40 +40,16 @@ export function DeleteCharacterConfirm({
   onDelete(): void;
   onCancel(): void;
 }) {
-  const [typed, setTyped] = useState('');
-  const ready = typed === 'DELETE';
   return (
-    <form
-      className="campaign-delete"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (ready) onDelete();
-      }}
+    <TypedDeleteConfirm
+      name={character.name}
+      action="Delete character"
+      onDelete={onDelete}
+      onCancel={onCancel}
     >
-      <p className="small">
-        Delete <strong>{character.name}</strong> from this Library. Campaigns linked to it keep what
-        their GM accepted. Export it first to keep a copy. Type DELETE to confirm.
-      </p>
-      <div className="row">
-        <input
-          type="text"
-          aria-label={`Type DELETE to delete ${character.name}`}
-          placeholder="DELETE"
-          autoFocus
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') onCancel();
-          }}
-        />
-        <button type="submit" className="btn danger" disabled={!ready}>
-          Delete character
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
-          Keep
-        </button>
-      </div>
-    </form>
+      Delete <strong>{character.name}</strong> from this Library. Campaigns linked to it keep what
+      their GM accepted. Export it first to keep a copy. Type DELETE to confirm.
+    </TypedDeleteConfirm>
   );
 }
 

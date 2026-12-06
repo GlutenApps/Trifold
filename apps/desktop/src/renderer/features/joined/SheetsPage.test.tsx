@@ -323,7 +323,11 @@ describe('My characters and Sheets (ADR 0069)', () => {
     vi.mocked(window.trifold.characters.list).mockResolvedValue([]);
     const user = userEvent.setup();
     mount(<MyCharactersTool />, view([creature()]));
-    await user.click(await screen.findByRole('button', { name: 'New character' }));
+    // A regular button, the height of the list beside it.
+    const make = await screen.findByRole('button', { name: 'New character' });
+    expect(make).toHaveClass('btn');
+    expect(make).not.toHaveClass('small');
+    await user.click(make);
     await user.click(screen.getByRole('radio', { name: 'Trifold character' }));
     await user.click(screen.getByRole('radio', { name: 'Blank sheet' }));
     await user.type(screen.getByRole('textbox', { name: 'Character name' }), 'Wren');
@@ -482,7 +486,10 @@ describe('Forms', () => {
     expect(saved().forms).toEqual([
       { kind: 'monster', key: 'awakened shrub', name: 'Awakened Shrub' },
     ]);
-    await user.click(forms.getByRole('button', { name: 'Remove Awakened Shrub' }));
+    // Taken off the sheet at once, with the quiet close: the creature stays in the compendium.
+    const remove = forms.getByRole('button', { name: 'Remove Awakened Shrub' });
+    expect(remove).not.toHaveClass('danger');
+    await user.click(remove);
     expect(saved().forms).toEqual([]);
   });
 

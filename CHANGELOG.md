@@ -6,6 +6,10 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- **Make it a Trifold character** asks with the same inline confirm as everywhere else: Escape cancels, and **Keep it External** has the focus.
+- **The sheet editor's Forms tab** looks like its other tabs, and a pinned form is a chip taken off with the quiet close button; it was a red trash button.
+- **Dates in the player console** are written the app's usual way ("Nov 20, 2026"): the Playing list, the join-from-a-file step, and the line saying when you last saw the table, which now has the year on another day.
+- **Smaller things brought to the guidelines**: **New character** beside the Link a character list is the list's height, the tool tab labels on the phone page's landscape rail are 12 px, and when Level up cannot read the class rules it says so in a banner with **Close**.
 - **A token with a one-word name shows its first letter**: "W" for Wolf, where it showed "WO". A name of several words still gives the first and last words' letters, and a portrait without a picture now follows the same rule as a token.
 - **A timer that runs out pulses on the phone page and in the player console**, as it does on the TV.
 - **A spent hit die and a level's hit point roll are in the roll log**, under the character's name, rolled with the app's dice. They are always rolled on your own Trifold, even with Table rolls on, because the sheet needs the number at once.

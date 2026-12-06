@@ -14,6 +14,7 @@ import {
   type ClassOption,
   type SpeciesOption,
 } from '@trifold/rules';
+import { errorMessage } from '@trifold/schema';
 import type {
   CompendiumRecord,
   FeatRecord,
@@ -280,7 +281,7 @@ export function useBuilderOptions(contentFor: string | null): {
           setState({
             key,
             options: null,
-            error: err instanceof Error ? err.message : String(err),
+            error: errorMessage(err),
           }),
       );
     return () => {

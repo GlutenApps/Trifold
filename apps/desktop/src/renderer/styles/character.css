@@ -95,8 +95,22 @@
   gap: 6px;
 }
 
-.sheet-row .grow {
-  min-width: min(160px, 100%);
+/* A character's forms: the pinned ones as chips, the search and what it found under them. */
+.forms-body {
+  display: grid;
+  gap: 8px;
+}
+
+/* Make it a Trifold character's confirm: its question is two sentences, so it takes its own
+   line and wraps, with the two buttons under it. */
+.make-trifold .inline-confirm {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.make-trifold .inline-confirm-text {
+  flex: 1 1 100%;
+  white-space: normal;
 }
 
 /* The player console's Sheets tab (ADR 0069): a sheet to read at the table. */

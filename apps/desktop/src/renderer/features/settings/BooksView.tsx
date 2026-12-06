@@ -4,6 +4,7 @@ import { errorMessage } from '@trifold/schema';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
 import { Icon } from '../shell/icons';
+import { TypedDeleteConfirm } from '../shell/TypedDeleteConfirm';
 import { CollectionsSection, useCollections } from './CollectionsSection';
 import { bookSharedLine, ShareBooksPanel } from './ShareBooksPanel';
 
@@ -86,8 +87,6 @@ export function DeleteBooksConfirm({
   onDelete(): void;
   onCancel(): void;
 }) {
-  const [typed, setTyped] = useState('');
-  const ready = typed === 'DELETE';
   const label = books.length === 1 ? books[0]!.name : `${books.length} books`;
   const records = books.reduce(
     (n, b) => n + b.files.filter((f) => xmlIds.has(f.id)).reduce((m, f) => m + f.records, 0),
@@ -97,43 +96,19 @@ export function DeleteBooksConfirm({
     ...new Set(books.flatMap((b) => b.files.filter((f) => xmlIds.has(f.id)).map((f) => f.name))),
   ];
   return (
-    <form
-      className="campaign-delete book-delete"
-      data-testid="delete-books"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (ready) onDelete();
-      }}
+    <TypedDeleteConfirm
+      name={label}
+      action={books.length === 1 ? 'Delete book' : 'Delete books'}
+      className="book-delete"
+      testId="delete-books"
+      onDelete={onDelete}
+      onCancel={onCancel}
     >
-      <p className="small">
-        Delete <strong>{label}</strong>: {records.toLocaleString()}{' '}
-        {records === 1 ? 'record leaves' : 'records leave'} your Library, from {files.join(', ')}.
-        Campaigns that use them lose them, and Re-parse leaves them out; importing the file again
-        brings them back. Type DELETE to confirm.
-      </p>
-      <div className="row">
-        <input
-          type="text"
-          aria-label={`Type DELETE to delete ${label}`}
-          placeholder="DELETE"
-          autoFocus
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              onCancel();
-            }
-          }}
-        />
-        <button type="submit" className="btn danger" disabled={!ready}>
-          {books.length === 1 ? 'Delete book' : 'Delete books'}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
-          Keep
-        </button>
-      </div>
-    </form>
+      Delete <strong>{label}</strong>: {records.toLocaleString()}{' '}
+      {records === 1 ? 'record leaves' : 'records leave'} your Library, from {files.join(', ')}.
+      Campaigns that use them lose them, and Re-parse leaves them out; importing the file again
+      brings them back. Type DELETE to confirm.
+    </TypedDeleteConfirm>
   );
 }
 

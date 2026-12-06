@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayerPackInfo, SourceSummary } from '@trifold/api';
+import { formatDate } from '../../format';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { JoinCampaignPanel } from '../joined/JoinCampaignPanel';
 import { ExportForPlayers } from './ExportForPlayers';
@@ -104,7 +105,8 @@ describe('Join a campaign from a file', () => {
     await user.click(screen.getByRole('button', { name: 'Open a player pack…' }));
     const step = await screen.findByTestId('join-from-pack');
     expect(step).toHaveTextContent('Join Greyford from a file');
-    expect(step).toHaveTextContent('3 records your GM shares');
+    // The pack's date in the app's own form, the month as a word.
+    expect(step).toHaveTextContent(`3 records your GM shares, from ${formatDate(pack.createdAt)}.`);
     expect(screen.getByTestId('pack-not-included')).toHaveTextContent(
       'Not in the file: Big compendium.',
     );

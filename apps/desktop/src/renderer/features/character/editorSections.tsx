@@ -1139,6 +1139,7 @@ export function EdForms({ ed }: { ed: EditApi }) {
   return (
     <FormsSection
       character={ed.character}
+      inSheet
       onChange={(forms, label) => ed.setCharacter({ forms }, label)}
     />
   );

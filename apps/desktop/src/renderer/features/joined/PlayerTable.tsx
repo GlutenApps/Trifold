@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { JoinedSummary, LastTableView } from '@trifold/api';
+import { formatDate, formatTime, isToday } from '../../format';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useShellStore } from '../../stores/shellStore';
@@ -139,10 +140,7 @@ export function linkSentence(link: Connection['link']): string {
 
 /** When the table was last seen, as the offline view says it: a time today, else a date. */
 export function lastSeenText(at: string): string {
-  const when = new Date(at);
-  return new Date().toDateString() === when.toDateString()
-    ? `at ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
-    : `on ${when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  return isToday(at) ? `at ${formatTime(at)}` : `on ${formatDate(at)}`;
 }
 
 /** What the link is doing, in the player's words. */

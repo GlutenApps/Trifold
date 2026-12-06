@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { FoundTableSummary, PlayerPackInfo } from '@trifold/api';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { errorMessage } from '@trifold/schema';
+import { formatDate } from '../../format';
 
 /**
  * Join a campaign (docs/PLAYER-MODE.md, "Joining"): the tables on the local network, each with
@@ -115,7 +116,7 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
           </strong>
           <p className="muted small">
             {pack.records > 0
-              ? `${pack.records.toLocaleString()} ${pack.records === 1 ? 'record' : 'records'} your GM shares, from ${new Date(pack.createdAt).toLocaleDateString()}.`
+              ? `${pack.records.toLocaleString()} ${pack.records === 1 ? 'record' : 'records'} your GM shares, from ${formatDate(pack.createdAt)}.`
               : 'Your GM shares nothing in this file yet; it adds the campaign to your Playing list.'}{' '}
             You connect to the table at your first session.
           </p>
