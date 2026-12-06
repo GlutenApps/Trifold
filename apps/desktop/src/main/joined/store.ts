@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { ulid } from 'ulid';
 import type { ZodType } from 'zod';
 import {
@@ -33,8 +33,8 @@ const ADDRESSES_KEPT = 4;
 
 /**
  * The Library's joined campaigns (docs/PLAYER-MODE.md): one folder each under `joined/`, named
- * by the GM's campaign id, with `joined.json` inside. Every write goes through `LibraryStore`;
- * deletes remove the file or the folder directly. Nothing here touches the network.
+ * by the GM's campaign id, with `joined.json` inside. Every write and every delete goes through
+ * `LibraryStore`. Nothing here touches the network.
  */
 export class JoinedStore {
   constructor(
@@ -241,7 +241,7 @@ export class JoinedStore {
   }
 
   async removeNote(campaignId: string, id: string): Promise<void> {
-    await rm(this.store.resolvePath(this.own(campaignId, 'notes', id)), { force: true });
+    await this.store.removeFile(this.own(campaignId, 'notes', id));
   }
 
   /** The rolls the player pinned in a joined campaign, in the order they were pinned. */
@@ -267,7 +267,7 @@ export class JoinedStore {
   }
 
   async removePinnedRoll(campaignId: string, id: string): Promise<void> {
-    await rm(this.store.resolvePath(this.own(campaignId, 'pinnedRolls', id)), { force: true });
+    await this.store.removeFile(this.own(campaignId, 'pinnedRolls', id));
   }
 
   // ---------- shared content (ADR 0060) ----------
@@ -336,7 +336,6 @@ export class JoinedStore {
       importedAt: at,
       recordCounts: counts,
     });
-    await mkdir(this.store.resolvePath(dir), { recursive: true });
     const lines = content.records.map((r) => JSON.stringify(r));
     await this.store.writeText(`${dir}/records.jsonl`, `${lines.join('\n')}\n`);
     await this.store.writeJson(`${dir}/source.json`, source);
@@ -345,7 +344,7 @@ export class JoinedStore {
 
   /** The GM unshared everything: the source goes. */
   async removeShared(campaignId: string): Promise<void> {
-    await rm(this.store.resolvePath(this.sharedDir(campaignId)), { recursive: true, force: true });
+    await this.store.removeDir(this.sharedDir(campaignId));
   }
 
   /** Every joined campaign's shared source, for the index. */
@@ -389,8 +388,7 @@ export class JoinedStore {
 
   /** Leave campaign: the whole shell goes, the player's notes in it included. */
   async leave(campaignId: string): Promise<void> {
-    const dir = this.store.resolvePath(`joined/${JoinedCampaignId.parse(campaignId)}`);
-    await rm(dir, { recursive: true, force: true });
+    await this.store.removeDir(`joined/${JoinedCampaignId.parse(campaignId)}`);
   }
 }
 

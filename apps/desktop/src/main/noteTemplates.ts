@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { ulid } from 'ulid';
 import type { TrifoldApi } from '@trifold/api';
 import { NOTE_TEMPLATE_SCHEMA_VERSION, NoteTemplate, nowIso, errorMessage } from '@trifold/schema';
@@ -91,13 +91,12 @@ export class NoteTemplatesRepository {
       createdAt: input.createdAt || nowIso(),
       updatedAt: nowIso(),
     });
-    await mkdir(this.store.resolvePath(DIR), { recursive: true });
     await this.store.writeJson(`${DIR}/${template.id}.json`, template);
     return template;
   }
 
   async remove(id: string): Promise<void> {
-    await rm(this.store.resolvePath(`${DIR}/${id}.json`), { force: true });
+    await this.store.removeFile(`${DIR}/${id}.json`);
   }
 
   /** The folder's files, or null when there is no folder yet. */

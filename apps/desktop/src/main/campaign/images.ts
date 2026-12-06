@@ -1,5 +1,4 @@
-import { copyFile, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { extname } from 'node:path';
 import { nativeImage } from 'electron';
 import { ulid } from 'ulid';
 import type { SceneImage } from '@trifold/schema';
@@ -8,7 +7,7 @@ import type { LibraryStore } from '../library/LibraryStore';
 /**
  * Scene image import (DESIGN.md §6.5): the original is copied into the campaign folder so the
  * campaign stays portable, and a display-size copy is written beside it for the TV. Both files
- * go through a temp name and a rename so a half-written image never shows up in a scene.
+ * go through `LibraryStore`'s atomic write so a half-written image never shows up in a scene.
  */
 /** Long edge of the copy the player window shows (DESIGN.md §6.5). */
 export const DISPLAY_LONG_EDGE = 4096;
@@ -30,14 +29,11 @@ export async function importSceneImage(
   const { width, height } = image.getSize();
 
   const id = ulid();
-  const dir = store.resolvePath(`campaigns/${slug}/images`);
-  await mkdir(dir, { recursive: true });
+  const dir = `campaigns/${slug}/images`;
   const originalName = `${id}${ext === '.jpeg' ? '.jpg' : ext}`;
   const displayName = `${id}.display.jpg`;
 
-  const tmpOriginal = join(dir, `${originalName}.tmp`);
-  await copyFile(sourcePath, tmpOriginal);
-  await rename(tmpOriginal, join(dir, originalName));
+  await store.importFile(sourcePath, `${dir}/${originalName}`);
 
   const scale = Math.min(1, DISPLAY_LONG_EDGE / Math.max(width, height));
   const display =
@@ -48,13 +44,6 @@ export async function importSceneImage(
           quality: 'best',
         })
       : image;
-  const tmpDisplay = join(dir, `${displayName}.tmp`);
-  try {
-    await writeFile(tmpDisplay, display.toJPEG(88));
-    await rename(tmpDisplay, join(dir, displayName));
-  } catch (err) {
-    await unlink(tmpDisplay).catch(() => undefined);
-    throw err;
-  }
+  await store.writeBytes(`${dir}/${displayName}`, display.toJPEG(88));
   return { path: `images/${originalName}`, displayPath: `images/${displayName}`, width, height };
 }

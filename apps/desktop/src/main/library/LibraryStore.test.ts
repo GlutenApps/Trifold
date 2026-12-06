@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Source } from '@trifold/schema';
@@ -114,5 +114,86 @@ describe('LibraryStore paths and json', () => {
     expect(() => store.resolvePath('../outside.json')).toThrow(/escapes/);
     expect(() => store.resolvePath('sources/../../x')).toThrow(/escapes/);
     expect(store.resolvePath('.')).toBe(store.root);
+  });
+});
+
+describe('LibraryStore removes and imports', () => {
+  it('removes a folder and all in it, and marks the Library changed', async () => {
+    const store = await LibraryStore.open(join(dir, 'lib'));
+    await store.writeText('sources/s1/records.jsonl', '{}');
+    await store.writeText('sources/s1/deep/more.txt', 'more');
+    store.lastWriteAt = null;
+
+    await store.removeDir('sources/s1');
+    expect(await readdir(join(store.root, 'sources'))).toEqual([]);
+    expect(store.lastWriteAt).not.toBeNull();
+  });
+
+  it('does not mind a folder or a file that is already gone', async () => {
+    const store = await LibraryStore.open(join(dir, 'lib'));
+    await expect(store.removeDir('sources/never')).resolves.toBeUndefined();
+    await expect(store.removeFile('sources/never/source.json')).resolves.toBeUndefined();
+    expect(store.lastWriteAt).not.toBeNull();
+  });
+
+  it('refuses to remove the Library itself or anything outside it', async () => {
+    const store = await LibraryStore.open(join(dir, 'lib'));
+    await mkdir(join(dir, 'outside'));
+    await writeFile(join(dir, 'outside', 'keep.txt'), 'keep');
+    store.lastWriteAt = null;
+
+    await expect(store.removeDir('.')).rejects.toThrow(/not a folder inside the Library/);
+    await expect(store.removeDir('')).rejects.toThrow(/not a folder inside the Library/);
+    await expect(store.removeDir('sources/..')).rejects.toThrow(/not a folder inside the Library/);
+    await expect(store.removeDir('../outside')).rejects.toThrow(/escapes/);
+    await expect(store.removeFile('../outside/keep.txt')).rejects.toThrow(/escapes/);
+
+    expect(await readFile(join(dir, 'outside', 'keep.txt'), 'utf8')).toBe('keep');
+    expect((await stat(join(store.root, 'library.json'))).isFile()).toBe(true);
+    expect(store.lastWriteAt).toBeNull();
+  });
+
+  it('copies a file in from outside, creating the folders above it and leaving no temp file', async () => {
+    const store = await LibraryStore.open(join(dir, 'lib'));
+    // Larger than one stream chunk, so the copy is more than a single write.
+    const bytes = Buffer.alloc(300_000, 7);
+    bytes.write('start', 0);
+    bytes.write('end', bytes.length - 3);
+    const source = join(dir, 'picked.bin');
+    await writeFile(source, bytes);
+    store.lastWriteAt = null;
+
+    await store.importFile(source, 'campaigns/one/images/map.png');
+    const folder = join(store.root, 'campaigns', 'one', 'images');
+    expect(await readdir(folder)).toEqual(['map.png']);
+    expect((await readFile(join(folder, 'map.png'))).equals(bytes)).toBe(true);
+    expect(await readFile(source)).toHaveLength(bytes.length);
+    expect(store.lastWriteAt).not.toBeNull();
+  });
+
+  it('replaces the file already there when one is copied in', async () => {
+    const store = await LibraryStore.open(join(dir, 'lib'));
+    await store.writeText('sources/s1/original.xml', '<old/>');
+    const source = join(dir, 'new.xml');
+    await writeFile(source, '<new/>');
+
+    await store.importFile(source, 'sources/s1/original.xml');
+    expect(await readFile(join(store.root, 'sources', 's1', 'original.xml'), 'utf8')).toBe(
+      '<new/>',
+    );
+    expect(await readdir(join(store.root, 'sources', 's1'))).toEqual(['original.xml']);
+  });
+
+  it('leaves nothing behind when the file to copy in is missing or the target is outside', async () => {
+    const store = await LibraryStore.open(join(dir, 'lib'));
+    const source = join(dir, 'real.txt');
+    await writeFile(source, 'real');
+    store.lastWriteAt = null;
+
+    await expect(store.importFile(join(dir, 'gone.txt'), 'art/x/gone.txt')).rejects.toThrow();
+    expect(await readdir(join(store.root, 'art', 'x'))).toEqual([]);
+    await expect(store.importFile(source, '../escaped.txt')).rejects.toThrow(/escapes/);
+    expect(await readdir(dir)).not.toContain('escaped.txt');
+    expect(store.lastWriteAt).toBeNull();
   });
 });

@@ -54,7 +54,6 @@ import {
 } from '@trifold/schema';
 import { parseManifest, readZipSummary, type BackupService } from '../backups';
 import { ART_KEY, creatureArtPath } from '../artPaths';
-import { writeFileAtomic } from '../library/atomicWrite';
 import type { LibraryStore } from '../library/LibraryStore';
 import { errorMessage, type Logger } from '../log';
 import { fileName as homebrewFile, type HomebrewRepository } from '../sources/homebrew';
@@ -469,7 +468,7 @@ export class CampaignPackager {
       players = await this.deps.store
         .readJson(`campaigns/${slug}/${PLAYERS_FILE}`, PlayersFile, 'players')
         .catch(() => null);
-      await rm(this.deps.store.resolvePath(`campaigns/${slug}`), { recursive: true, force: true });
+      await this.deps.store.removeDir(`campaigns/${slug}`);
     } else {
       if (mode === 'copy') {
         parts = withNewIds(parts, ulid);
@@ -508,7 +507,7 @@ export class CampaignPackager {
       const media = MEDIA.find((m) => name.startsWith(`${ROOT}/${m}/`));
       if (!media || name.split('/').includes('..')) continue;
       // resolvePath refuses anything that would leave the Library.
-      await writeFileAtomic(store.resolvePath(`${dir}/${name.slice(ROOT.length + 1)}`), data);
+      await store.writeBytes(`${dir}/${name.slice(ROOT.length + 1)}`, data);
     }
     for (const record of creatures) {
       await store.writeJson(`${dir}/${CREATURES}/${homebrewFile(record.id)}`, {

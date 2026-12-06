@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { dialog } from 'electron';
 import { pickedPath, safeFileName } from './dialogs';
@@ -20,8 +20,8 @@ import { PdfLockedError, readPdfFields } from './pdfFields';
 
 /**
  * The player's characters (docs/PLAYER-MODE.md, Part 3; ADR 0068): one JSON file each under
- * `Library/characters/`, read and written through `LibraryStore`; deleting one removes its file
- * directly. A character can also be exported as a file of its own and imported into another
+ * `Library/characters/`, read, written and deleted through `LibraryStore`. A character can also
+ * be exported as a file of its own and imported into another
  * Library.
  */
 const DIR = 'characters';
@@ -84,7 +84,6 @@ export class CharactersRepository {
       throw new Error('A character’s picture must be one Trifold saved in this Library.');
     }
     const before = await this.read(character.id);
-    await mkdir(this.store.resolvePath(DIR), { recursive: true });
     await this.store.writeJson(`${DIR}/${character.id}.json`, character);
     // A picture replaced or taken off: its file goes.
     if (before?.portrait && before.portrait !== character.portrait) {
@@ -96,7 +95,7 @@ export class CharactersRepository {
   async remove(id: string): Promise<void> {
     Character.shape.id.parse(id);
     const before = await this.read(id);
-    await rm(this.store.resolvePath(`${DIR}/${id}.json`), { force: true });
+    await this.store.removeFile(`${DIR}/${id}.json`);
     if (before?.portrait) await this.dropPortrait(before.portrait);
   }
 

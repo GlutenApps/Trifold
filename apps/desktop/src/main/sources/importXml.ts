@@ -1,7 +1,7 @@
 import { markLibraryChoices } from '../index/sync';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, open, rename, stat, unlink } from 'node:fs/promises';
+import { open, stat } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import type { ImportProgress, ImportReport } from '@trifold/api';
@@ -140,7 +140,6 @@ export async function importXmlSource(
 
   const sourceId = existing?.id ?? ulid();
   const dir = ctx.sources.dirFor(sourceId);
-  await mkdir(dir, { recursive: true });
 
   // Keep ids stable across re-imports so campaign references survive (DESIGN.md §5.4).
   // Records are matched by kind, key and edition, then by occurrence order for duplicates.
@@ -158,14 +157,7 @@ export async function importXmlSource(
   const originalPath = join(dir, 'original.xml');
   if (resolve(filePath) !== resolve(originalPath)) {
     progress('copying');
-    const tmpCopy = join(dir, `original.xml.${process.pid}.tmp`);
-    try {
-      await copyFile(filePath, tmpCopy);
-      await rename(tmpCopy, originalPath);
-    } catch (err) {
-      await unlink(tmpCopy).catch(() => undefined);
-      throw err;
-    }
+    await ctx.store.importFile(filePath, `sources/${sourceId}/original.xml`);
   }
 
   progress('parsing');

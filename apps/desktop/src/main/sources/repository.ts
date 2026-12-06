@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { CompendiumRecord, Source, errorMessage } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
@@ -47,12 +47,10 @@ export class SourceRepository {
   }
 
   async write(source: Source): Promise<void> {
-    await mkdir(this.dirFor(source.id), { recursive: true });
     await this.store.writeJson(`sources/${source.id}/source.json`, source);
   }
 
   async writeRecords(sourceId: string, records: readonly CompendiumRecord[]): Promise<void> {
-    await mkdir(this.dirFor(sourceId), { recursive: true });
     const lines = records.map((r) => JSON.stringify(r));
     await this.store.writeText(`sources/${sourceId}/records.jsonl`, `${lines.join('\n')}\n`);
   }
@@ -94,6 +92,6 @@ export class SourceRepository {
   }
 
   async remove(sourceId: string): Promise<void> {
-    await rm(this.dirFor(sourceId), { recursive: true, force: true });
+    await this.store.removeDir(`sources/${sourceId}`);
   }
 }
