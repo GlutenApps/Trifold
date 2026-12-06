@@ -114,7 +114,8 @@ One pattern each. Reuse these; do not invent a variant.
 | **Edit** | `pencil` icon |
 | **Start / play / resume** | `play` icon in a row; `btn primary` with words in a header (Start combat, Set active scene), always the same tier for the same action |
 | **Reorder** | `up` / `down` icons at row tier (22 px each), or drag; never squeezed. Where a row is full of other controls, a `grip` handle (`chrome-btn xs drag-handle`) at its start carries the drag, and the arrow keys on the focused handle move it one place |
-| **Dismiss** an error banner | `btn small` **Dismiss** |
+| **Show an error** (something failed, or what was entered is wrong) | A `banner error` with `role="alert"` where the message belongs, under the field or button it is about. Amber `warn-text` is for notices and warnings that are not errors. No plain red error text |
+| **Dismiss** an error banner | `btn small` **Dismiss**, when the error stays until something clears it; none on a field's error that goes when the field changes or the action is tried again |
 
 ## 10. Panel widths and layouts
 

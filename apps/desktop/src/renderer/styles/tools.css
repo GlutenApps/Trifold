@@ -216,8 +216,12 @@
   gap: 6px;
 }
 
-.counter-error {
-  color: var(--danger);
+/* A counter's or timer's field error: a banner under its input, in the text colour rather than
+   the label's, with no gap below it. */
+.counter-form .field > .banner,
+.timer-form .field > .banner {
+  margin: 0;
+  color: var(--text);
 }
 
 .counter-form-actions {

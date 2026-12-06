@@ -6,6 +6,8 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- **Errors show as red banners where they happen**, under the field or button they are about, where many were small amber or red text that was easy to miss: reading a character file or PDF, sharing books, saving campaign details, joining by address or from a player pack, sheet links, counter and timer fields, dice that can't be read, a creature name already taken, phone audio, backups, the sample campaign, the logs folder, rebuilding the index, update checks and search. A banner for a failure that stays until something clears it has **Dismiss**.
+- **Notices that are not errors are amber**, not red: a player pack older than what you have, and a table that needs an update.
 - **Make it a Trifold character** asks with the same inline confirm as everywhere else: Escape cancels, and **Keep it External** has the focus.
 - **The sheet editor's Forms tab** looks like its other tabs, and a pinned form is a chip taken off with the quiet close button; it was a red trash button.
 - **Dates in the player console** are written the app's usual way ("Nov 20, 2026"): the Playing list, the join-from-a-file step, and the line saying when you last saw the table, which now has the year on another day.

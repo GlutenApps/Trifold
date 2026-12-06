@@ -66,6 +66,8 @@ describe('BackupsSection', () => {
     expect(await screen.findByTestId('backup-copy-status')).toHaveTextContent(
       "The last copy failed: E:\\ can't be reached",
     );
+    expect(screen.getByTestId('backup-copy-status')).toHaveClass('banner', 'error');
+    expect(screen.getByTestId('backup-copy-status')).toHaveAttribute('role', 'alert');
   });
 
   it('restores a picked file after an inline confirm that says what it holds', async () => {
@@ -88,6 +90,8 @@ describe('BackupsSection', () => {
     render(<BackupsSection />);
     await userEvent.click(screen.getByRole('button', { name: 'Restore from file…' }));
     expect(await screen.findByTestId('backup-file-picked')).toHaveTextContent('newer Trifold');
+    expect(screen.getByTestId('backup-file-picked')).toHaveClass('banner', 'error');
+    expect(screen.getByTestId('backup-file-picked')).toHaveAttribute('role', 'alert');
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
     expect(window.trifold.backups.restoreFile).not.toHaveBeenCalled();
   });

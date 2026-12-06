@@ -171,6 +171,7 @@ describe('CharactersPage (ADR 0068)', () => {
     await user.type(ac, '16');
     await user.type(screen.getByRole('textbox', { name: 'Character sheet link' }), 'ftp://x');
     expect(screen.getByRole('alert')).toHaveTextContent('starts with http:// or https://');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
     await user.clear(screen.getByRole('textbox', { name: 'Character sheet link' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Character sheet link' }),

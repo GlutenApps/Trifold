@@ -114,9 +114,9 @@ export function NewHomebrewPanel({ onClose }: { onClose(): void }) {
         />
       </div>
       {error && (
-        <p className="warn-text small" role="alert">
-          {error}
-        </p>
+        <div className="banner error" role="alert">
+          <span>{error}</span>
+        </div>
       )}
       {rows.length > 0 && (
         <ul className="new-homebrew-picks" aria-label={`${capital(noun)}s to copy`}>

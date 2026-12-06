@@ -101,6 +101,7 @@ describe('TimersTool', () => {
     fireEvent.change(screen.getByLabelText('Duration'), { target: { value: 'soon' } });
     press('Create timer');
     expect(screen.getByRole('alert')).toHaveTextContent('Like 90, 1:30 or 2m');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
     fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '2m 30s' } });
     fireEvent.click(screen.getByLabelText('Chime at zero'));
     press('Create timer');

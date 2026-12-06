@@ -153,7 +153,10 @@ describe('Import campaign (ADR 0015)', () => {
     await user.click(screen.getByRole('radio', { name: 'Trifold campaign file' }));
     await user.click(screen.getByRole('button', { name: 'Choose Trifold file…' }));
     expect(await screen.findByTestId('campaign-package')).toHaveTextContent('Library backup');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

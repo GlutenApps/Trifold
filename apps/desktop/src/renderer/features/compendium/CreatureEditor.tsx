@@ -163,13 +163,15 @@ export function CreatureEditor({
         />
       </label>
       {conflict && (
-        <p className="save-step-warn" role="alert">
-          “{name.trim()}” is already in {conflict.where}; records with one name share a row in the
-          compendium, so only one would show.{' '}
+        <div className="banner error wraps" role="alert">
+          <span>
+            “{name.trim()}” is already in {conflict.where}; records with one name share a row in the
+            compendium, so only one would show.
+          </span>
           <button type="button" className="btn small" onClick={() => setName(conflict.suggestion)}>
             Use “{conflict.suggestion}”
           </button>
-        </p>
+        </div>
       )}
       {homes.length > 1 && (
         <ChoiceGroup<Home>
@@ -188,9 +190,12 @@ export function CreatureEditor({
         />
       )}
       {error && (
-        <p className="save-step-warn" role="alert">
-          {error}
-        </p>
+        <div className="banner error wraps" role="alert">
+          <span>{error}</span>
+          <button type="button" className="btn small" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </div>
       )}
     </div>
   ) : undefined;

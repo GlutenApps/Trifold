@@ -83,12 +83,23 @@ describe('UpdatesSection', () => {
     expect(window.trifold.updates.setEnabled).toHaveBeenCalledWith(true);
   });
 
+  it('shows a failed action as an error banner until it is dismissed', async () => {
+    showing({ asked: true, enabled: true });
+    useUpdateStore.setState({ error: 'The release list could not be read' });
+    render(<UpdatesSection />);
+    expect(screen.getByRole('alert')).toHaveTextContent('The release list could not be read');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('shows why the last check failed', () => {
     showing({ asked: true, enabled: true, lastError: 'The release list answered 403' });
     render(<UpdatesSection />);
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(screen.getByRole('alert')).toHaveTextContent(
       'The last check did not work: The release list answered 403.',
     );
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
   });
 });
 

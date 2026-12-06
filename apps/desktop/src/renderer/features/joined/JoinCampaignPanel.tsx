@@ -127,7 +127,7 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
             </p>
           )}
           {pack.older && (
-            <p className="small join-problem" role="alert">
+            <p className="warn-text small" role="note">
               You already have newer content from your GM for this campaign, so this file would not
               be used.
             </p>
@@ -148,9 +148,12 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
             </>
           )}
           {packProblem && (
-            <p className="small join-problem" role="alert">
-              {packProblem}
-            </p>
+            <div className="banner error wraps" role="alert">
+              <span>{packProblem}</span>
+              <button type="button" className="btn small" onClick={() => setPackProblem(null)}>
+                Dismiss
+              </button>
+            </div>
           )}
           <div className="row">
             <button type="submit" className="btn primary" disabled={busy || pack.older}>
@@ -234,7 +237,7 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
                 <span className="muted small">{t.address}</span>
                 <span className="spacer" />
                 {t.update ? (
-                  <span className="small join-problem" data-testid="join-update">
+                  <span className="warn-text small" data-testid="join-update">
                     {updateText(t.update, t.appVersion)}
                   </span>
                 ) : (
@@ -279,9 +282,9 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
               </button>
             </div>
             {problem && (
-              <p className="small join-problem" role="alert">
-                {problem}
-              </p>
+              <div className="banner error" role="alert">
+                <span>{problem}</span>
+              </div>
             )}
           </form>
         ) : (
@@ -304,9 +307,12 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         {packProblem && (
-          <p className="small join-problem" role="alert">
-            {packProblem}
-          </p>
+          <div className="banner error wraps" role="alert">
+            <span>{packProblem}</span>
+            <button type="button" className="btn small" onClick={() => setPackProblem(null)}>
+              Dismiss
+            </button>
+          </div>
         )}
       </div>
     </div>

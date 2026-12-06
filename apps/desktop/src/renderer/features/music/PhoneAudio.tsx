@@ -108,6 +108,7 @@ function WindowsReceiver() {
   const searching = usePhoneAudioStore((s) => s.searching);
   const error = usePhoneAudioStore((s) => s.error);
   const refresh = usePhoneAudioStore((s) => s.refresh);
+  const clearError = usePhoneAudioStore((s) => s.clearError);
   const rows = mergePhones(status, paired);
   return (
     <>
@@ -128,9 +129,12 @@ function WindowsReceiver() {
         <SystemButton page="bluetooth">Pair a new phone…</SystemButton>
       </div>
       {error && (
-        <p className="warn-text small" role="alert">
-          {error}
-        </p>
+        <div className="banner error wraps" role="alert">
+          <span>{error}</span>
+          <button type="button" className="btn small" onClick={clearError}>
+            Dismiss
+          </button>
+        </div>
       )}
       {rows.length === 0 ? (
         <p className="muted">

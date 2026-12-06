@@ -190,7 +190,11 @@ function RollsSection({
               onMove={(step) => onChange(moved(rolls, i, step))}
               onRemove={() => onChange(rolls.filter((_, j) => j !== i))}
             />
-            {bad && <span className="warn-text small roll-warning">Not dice</span>}
+            {bad && (
+              <div className="banner error roll-warning" role="alert">
+                <span>Not dice</span>
+              </div>
+            )}
           </div>
         );
       })}

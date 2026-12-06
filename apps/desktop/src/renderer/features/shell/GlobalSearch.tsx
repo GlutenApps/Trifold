@@ -280,9 +280,11 @@ export function SearchResults({ withField }: { withField: boolean }) {
           </p>
         )}
         {error && (
-          <p className="muted small search-status" role="alert">
-            {library ? 'Could not read the campaigns' : 'Compendium search failed'}: {error}
-          </p>
+          <div className="banner error" role="alert">
+            <span>
+              {library ? 'Could not read the campaigns' : 'Compendium search failed'}: {error}
+            </span>
+          </div>
         )}
         {trimmed && !loading && groups.length === 0 && !error && (
           <p className="muted search-status">Nothing matches “{trimmed}”.</p>

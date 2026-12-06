@@ -64,9 +64,12 @@ export function CampaignDetails({
         </button>
       </div>
       {error && (
-        <p className="small join-problem" role="alert">
-          {error}
-        </p>
+        <div className="banner error wraps" role="alert">
+          <span>{error}</span>
+          <button type="button" className="btn small" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </div>
       )}
       <div className="row">
         <label className="field grow">

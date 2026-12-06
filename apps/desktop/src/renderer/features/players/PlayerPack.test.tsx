@@ -128,8 +128,23 @@ describe('Join a campaign from a file', () => {
     expect(await screen.findByTestId('join-from-pack')).toHaveTextContent(
       'Update Greyford from a file',
     );
-    expect(screen.getByRole('alert')).toHaveTextContent('You already have newer content');
+    // A notice, not an error: amber text, and the Update button is what stops it.
+    expect(screen.getByRole('note')).toHaveTextContent('You already have newer content');
+    expect(screen.getByRole('note')).toHaveClass('warn-text');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Update' })).toBeDisabled();
     expect(screen.queryByRole('textbox', { name: 'Your name at the table' })).toBeNull();
+  });
+
+  it('shows a pack that cannot be read as an error banner until it is dismissed', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.trifold.joined.choosePack).mockRejectedValue(new Error('Not a player pack'));
+    render(<JoinCampaignPanel onClose={() => undefined} />);
+    await user.click(screen.getByRole('button', { name: 'Open a player pack…' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Not a player pack');
+    expect(alert).toHaveClass('banner', 'error');
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

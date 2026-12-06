@@ -71,7 +71,8 @@ describe('HomebrewEditor', () => {
     const dice = screen.getByRole('textbox', { name: 'Roll dice' });
     await user.clear(dice);
     await user.type(dice, 'lots');
-    expect(screen.getByText('Not dice')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Not dice');
+    expect(screen.getByRole('alert')).toHaveClass('banner', 'error');
     expect(screen.getAllByRole('button', { name: 'Save' })[0]).toBeDisabled();
     await user.clear(dice);
     await user.type(dice, '3d8');

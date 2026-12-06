@@ -43,6 +43,7 @@ interface PhoneAudioState {
   connect(device: PhoneAudioDevice): Promise<void>;
   disconnect(): Promise<void>;
   forget(deviceId: string): Promise<void>;
+  clearError(): void;
 }
 
 const OFF: PhoneAudioStatus = {
@@ -63,6 +64,10 @@ export const usePhoneAudioStore = create<PhoneAudioState>((set, get) => {
     paired: [],
     searching: false,
     error: null,
+
+    clearError() {
+      set({ error: null });
+    },
 
     async load() {
       if (!listening && typeof window.trifold?.on === 'function') {

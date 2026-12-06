@@ -177,9 +177,9 @@ export function ExternalForm({ character }: { character: Character }) {
           }}
         />
         {!linkOk && (
-          <p className="small join-problem" role="alert">
-            A web address starts with http:// or https://.
-          </p>
+          <div className="banner error" role="alert">
+            <span>A web address starts with http:// or https://.</span>
+          </div>
         )}
       </section>
 

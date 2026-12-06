@@ -65,6 +65,22 @@ describe('SampleCampaignRow', () => {
     expect(await screen.findByText(/is back as it ships/)).toBeInTheDocument();
   });
 
+  it('shows a failed add as an error banner until it is dismissed', async () => {
+    vi.mocked(window.trifold.campaigns.sample).mockResolvedValue({
+      available: true,
+      present: false,
+      name: NAME,
+    });
+    vi.mocked(window.trifold.campaigns.addSample).mockRejectedValueOnce(new Error('disk full'));
+    render(<SampleCampaignRow />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add the sample campaign' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('disk full');
+    expect(alert).toHaveClass('banner', 'error');
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('says so when the build has no sample', async () => {
     vi.mocked(window.trifold.campaigns.sample).mockResolvedValueOnce({
       available: false,

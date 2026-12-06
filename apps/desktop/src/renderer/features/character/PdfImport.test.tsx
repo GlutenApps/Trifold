@@ -100,7 +100,10 @@ describe('Import from PDF', () => {
     const { user, panel } = await startImport();
     await user.click(panel.getByRole('button', { name: 'Choose PDF…' }));
     expect(panel.getByRole('alert')).toHaveTextContent('This PDF has no fields to read.');
+    expect(panel.getByRole('alert')).toHaveClass('banner', 'error');
     expect(panel.getByRole('button', { name: 'Check the sheet' })).toBeDisabled();
+    await user.click(within(panel.getByRole('alert')).getByRole('button', { name: 'Dismiss' }));
+    expect(panel.queryByRole('alert')).toBeNull();
     await user.click(panel.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByTestId('new-character')).toBeNull();
     expect(screen.getByText(/No characters yet/)).toBeInTheDocument();

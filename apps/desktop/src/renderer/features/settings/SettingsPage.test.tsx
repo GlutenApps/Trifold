@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultLibrarySettings } from '@trifold/schema';
@@ -127,5 +127,28 @@ describe('SettingsPage', () => {
     render(<SettingsPage />);
     await userEvent.click(screen.getByRole('button', { name: 'Open logs folder' }));
     expect(window.trifold.app.openLogsFolder).toHaveBeenCalledOnce();
+  });
+
+  it('shows a failed rebuild as an error banner until it is dismissed', async () => {
+    vi.mocked(window.trifold.sources.rebuildIndex).mockRejectedValue(new Error('disk full'));
+    render(<SettingsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rebuild index' }));
+    const banner = await screen.findByTestId('rebuild-status');
+    expect(banner).toHaveTextContent('Could not rebuild the index: disk full');
+    expect(banner).toHaveClass('banner', 'error');
+    expect(banner).toHaveAttribute('role', 'alert');
+    await userEvent.click(within(banner).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('rebuild-status')).toBeNull();
+  });
+
+  it('shows a logs folder that will not open as an error banner until it is dismissed', async () => {
+    vi.mocked(window.trifold.app.openLogsFolder).mockRejectedValue(new Error('no such folder'));
+    render(<SettingsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open logs folder' }));
+    const text = await screen.findByText('Could not open the logs folder: no such folder');
+    const banner = text.closest('[role="alert"]') as HTMLElement;
+    expect(banner).toHaveClass('banner', 'error');
+    await userEvent.click(within(banner).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(/Could not open the logs folder/)).toBeNull();
   });
 });

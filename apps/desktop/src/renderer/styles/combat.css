@@ -303,9 +303,9 @@ input.narrow {
   color: var(--text-muted);
 }
 
-.save-step-warn {
+/* The step's own gap spaces its banners. */
+.save-step > .banner {
   margin: 0;
-  color: var(--warn);
 }
 
 /* The editor in the Encounters panel, in place of the builder or tracker. */
