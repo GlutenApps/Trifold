@@ -459,7 +459,7 @@ function CombatantDrawer({
                   type="button"
                   className="btn primary"
                   disabled={!valid}
-                  title="Deal the damage (Enter in the amount)"
+                  title={`Deal the damage (${hk('Enter')} in the amount)`}
                   onClick={() => {
                     store.damage(c.id, n, type || undefined);
                     setAmount('');
@@ -652,7 +652,7 @@ function CombatantDrawer({
                 type="text"
                 className="lane-grow"
                 aria-label="Concentrating on"
-                placeholder="spell, then Enter"
+                placeholder={`spell, then ${hk('Enter')}`}
                 value={concentrationOn}
                 onChange={(e) => setConcentrationOn(e.target.value)}
                 onKeyDown={(e) => {
@@ -858,7 +858,7 @@ function DamagePopup({ request, queued }: { request: DamageRequest; queued: numb
           type="button"
           className="chrome-btn xs"
           aria-label="Dismiss damage"
-          title="Dismiss (Esc)"
+          title={`Dismiss (${hk('Escape')})`}
           onClick={request.dismiss}
         >
           <Icon name="close" />
@@ -1211,14 +1211,14 @@ export function CombatView() {
                 type="button"
                 className="chrome-btn"
                 aria-label="Previous"
-                title="Previous turn (P)"
+                title={`Previous turn (${hk('P')})`}
                 onClick={() => store.previous()}
               >
                 <Icon name="prev" />
               </button>
             </span>
             <button type="button" className="btn primary" onClick={() => store.next()}>
-              Next turn (N)
+              Next turn ({hk('N')})
             </button>
           </>
         )}
@@ -1245,7 +1245,14 @@ export function CombatView() {
       </div>
 
       {adding && <AddToFight onClose={() => setAdding(false)} />}
-      {error && <div className="banner error">{error}</div>}
+      {error && (
+        <div className="banner error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="btn small" onClick={() => store.clearError()}>
+            Dismiss
+          </button>
+        </div>
+      )}
       {missing.length > 0 && (
         <div className="banner warn">
           Records not found (cached values used): {missing.join(', ')}

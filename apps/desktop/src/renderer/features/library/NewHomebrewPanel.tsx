@@ -4,6 +4,7 @@ import { errorMessage, type RecordKind } from '@trifold/schema';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { KIND_NAMES } from '../compendium/homebrew';
 import { Icon } from '../shell/icons';
+import { hk } from '../../platform';
 import { editionLabel } from '../../format';
 
 /**
@@ -70,7 +71,7 @@ export function NewHomebrewPanel({ onClose }: { onClose(): void }) {
           type="button"
           className="chrome-btn xs"
           aria-label="Close new homebrew"
-          title="Close (Esc)"
+          title={`Close (${hk('Escape')})`}
           onClick={onClose}
         >
           <Icon name="close" />

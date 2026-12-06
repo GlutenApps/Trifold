@@ -22,8 +22,6 @@ const MAC_KEYS: Record<string, string> = {
   ArrowDown: '↓',
   ArrowLeft: '←',
   ArrowRight: '→',
-  Left: '←',
-  Right: '→',
 };
 
 const WIN_KEYS: Record<string, string> = {

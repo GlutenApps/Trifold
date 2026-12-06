@@ -147,6 +147,7 @@ interface CombatStoreState {
   pause(): Promise<boolean>;
   leave(): void;
   dismissFinished(): void;
+  clearError(): void;
   select(id: string | null): void;
   setInitiative(id: string, value: number | null): void;
   rollInitiativeFor(id: string): void;
@@ -620,6 +621,10 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
 
     dismissFinished() {
       set({ finished: null });
+    },
+
+    clearError() {
+      set({ error: null });
     },
 
     select(id) {

@@ -237,10 +237,9 @@ describe('CampaignNotes', () => {
     await userEvent.click(
       within(pane).getByRole('button', { name: 'Remove folder and contents…' }),
     );
-    expect(
-      within(pane).getByRole('button', { name: 'Delete 2 notes for good' }),
-    ).toBeInTheDocument();
-    await userEvent.click(within(pane).getByRole('button', { name: 'Keep them' }));
+    expect(within(pane).getByText('Delete 2 notes for good?')).toBeInTheDocument();
+    expect(within(pane).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    await userEvent.click(within(pane).getByRole('button', { name: 'Keep' }));
     expect(window.trifold.notes.remove).not.toHaveBeenCalled();
 
     await userEvent.click(

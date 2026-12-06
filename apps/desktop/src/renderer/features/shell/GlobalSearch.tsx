@@ -220,7 +220,7 @@ export function SearchResults({ withField }: { withField: boolean }) {
               type="button"
               className="chrome-btn xs"
               aria-label="Back to all results"
-              title="Back to all results (Esc)"
+              title={`Back to all results (${hk('Escape')})`}
               onMouseDown={keepFocus}
               onClick={() => setExpanded(null)}
             >
@@ -302,10 +302,10 @@ export function SearchResults({ withField }: { withField: boolean }) {
           <kbd className="kbd">↑</kbd> <kbd className="kbd">↓</kbd> move
         </span>
         <span>
-          <kbd className="kbd">Enter</kbd> open
+          <kbd className="kbd">{hk('Enter')}</kbd> open
         </span>
         <span>
-          <kbd className="kbd">Esc</kbd> clear
+          <kbd className="kbd">{hk('Escape')}</kbd> clear
         </span>
       </div>
     </>

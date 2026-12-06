@@ -52,7 +52,7 @@ export function MusicTransport() {
             aria-label="Previous"
             onClick={() => void music.previous()}
             disabled={!track}
-            title={`Previous (${hk('Ctrl+Alt+Left')})`}
+            title={`Previous (${hk('Ctrl+Alt+ArrowLeft')})`}
           >
             <Icon name="prev" />
           </button>
@@ -72,7 +72,7 @@ export function MusicTransport() {
             aria-label="Next"
             onClick={() => void music.next()}
             disabled={!track}
-            title={`Next (${hk('Ctrl+Alt+Right')})`}
+            title={`Next (${hk('Ctrl+Alt+ArrowRight')})`}
           >
             <Icon name="next" />
           </button>

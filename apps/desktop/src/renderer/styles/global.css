@@ -442,8 +442,8 @@ code {
 .player {
   position: fixed;
   inset: 0;
-  background: #000;
-  color: #fff;
+  background: var(--tv-black);
+  color: var(--tv-white);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -477,5 +477,5 @@ code {
 
 .btn.danger:hover:not(:disabled) {
   background: var(--danger);
-  color: #fff;
+  color: var(--danger-contrast);
 }

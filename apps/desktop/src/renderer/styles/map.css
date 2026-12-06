@@ -806,7 +806,7 @@
   border-radius: 999px;
   background: var(--tv-scrim-label);
   color: var(--tv-dark-ink);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
 }
