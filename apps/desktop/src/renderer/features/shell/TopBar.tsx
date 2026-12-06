@@ -44,7 +44,7 @@ export function TopBar() {
   const joinedList = useJoinedStore((s) => s.joined);
   const closeJoined = useJoinedStore((s) => s.closeCampaign);
   const campaigns = useCampaignStore((s) => s.campaigns);
-  const importXml = useCampaignStore((s) => s.importXml);
+  const createCampaign = useShellStore((s) => s.createCampaign);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   // The current layout is read through currentPresetIndex; subscribing re-renders on a change.
@@ -209,14 +209,14 @@ export function TopBar() {
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={pick(() => enterLibrary('campaigns'))}
+                      onClick={pick(() => createCampaign('blank'))}
                     >
                       New campaign…
                     </button>
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={pick(() => void importXml('new'))}
+                      onClick={pick(() => createCampaign('gm'))}
                     >
                       Import Game Master XML…
                     </button>

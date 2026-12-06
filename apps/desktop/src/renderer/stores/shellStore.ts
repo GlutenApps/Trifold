@@ -72,9 +72,14 @@ export type PopKind = 'dice' | 'hotkeys' | 'layouts' | 'search' | 'tray';
 export type LibraryPage =
   'campaigns' | 'characters' | 'compendium' | 'images' | 'music' | 'settings';
 
+/** A way into Create campaign that the campaign menu can ask for: blank, or a Game Master file. */
+export type CreateWay = 'blank' | 'gm';
+
 interface ShellState {
   space: Space;
   libraryPage: LibraryPage;
+  /** Set by the campaign menu: Campaigns opens Create campaign on this way, then clears it. */
+  wantsCreate: CreateWay | null;
   /** Slug of the campaign whose console is loaded; null in the Library with nothing open. */
   campaignSlug: string | null;
   /** Whose console is loaded. `gm` in the Library too, where no console is. */
@@ -124,6 +129,8 @@ interface ShellState {
   /** Loads the player console of a joined campaign. No GM campaign is open beside it. */
   enterPlayerConsole(joinedId: string): void;
   enterLibrary(page?: LibraryPage): void;
+  /** Goes to Library › Campaigns with Create campaign open on `way`. */
+  createCampaign(way: CreateWay): void;
   setLibraryPage(page: LibraryPage): void;
   leaveCampaign(): void;
   /** Drops the saved console layout of a deleted campaign. */
@@ -295,6 +302,7 @@ export const useShellStore = create<ShellState>((set, get) => {
   return {
     space: 'library',
     libraryPage: 'campaigns',
+    wantsCreate: null,
     campaignSlug: null,
     role: 'gm',
     joinedId: null,
@@ -422,6 +430,11 @@ export const useShellStore = create<ShellState>((set, get) => {
         ...withLoaded(get()),
         ...(page ? { libraryPage: page } : {}),
       });
+    },
+
+    createCampaign(way) {
+      get().enterLibrary('campaigns');
+      set({ wantsCreate: way });
     },
 
     setLibraryPage(page) {

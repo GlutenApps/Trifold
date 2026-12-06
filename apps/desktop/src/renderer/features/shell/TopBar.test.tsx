@@ -82,6 +82,30 @@ beforeEach(() => {
 });
 
 describe('TopBar campaign switcher', () => {
+  it('sends New campaign and Import Game Master XML to Create campaign in the Library', async () => {
+    const campaigns = running(1);
+    setLists(campaigns, []);
+    openRunning(campaigns[0]!);
+    const importXml = vi.fn();
+    window.trifold.campaigns.importXml = importXml;
+    render(<TopBar />);
+    await userEvent.click(screen.getByRole('button', { name: 'Campaign: Campaign 1' }));
+    await userEvent.click(menu().getByRole('menuitem', { name: 'Import Game Master XML…' }));
+    // The file and its Player Character Content are asked for there (ADR 0086), not skipped.
+    expect(importXml).not.toHaveBeenCalled();
+    expect(useShellStore.getState()).toMatchObject({
+      space: 'library',
+      libraryPage: 'campaigns',
+      wantsCreate: 'gm',
+    });
+
+    act(() => useShellStore.setState({ wantsCreate: null }));
+    openRunning(campaigns[0]!);
+    await userEvent.click(screen.getByRole('button', { name: 'Campaign: Campaign 1' }));
+    await userEvent.click(menu().getByRole('menuitem', { name: 'New campaign…' }));
+    expect(useShellStore.getState()).toMatchObject({ space: 'library', wantsCreate: 'blank' });
+  });
+
   it('lists running and playing campaigns under their own headings', async () => {
     const campaigns = running(2);
     setLists(campaigns, playing(2));
