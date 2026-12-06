@@ -51,6 +51,18 @@ describe('Export for players (ADR 0064)', () => {
     await waitFor(() => expect(window.trifold.campaigns.exportForPlayers).toHaveBeenCalled());
     expect(screen.queryByTestId('export-players-done')).toBeNull();
   });
+
+  it('shows a failed export as an error banner', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.trifold.campaigns.exportForPlayers).mockRejectedValue(new Error('disk full'));
+    render(<ExportForPlayers sources={[]} collections={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Export for players…' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('disk full');
+    expect(alert).toHaveClass('banner', 'error');
+    // The beforeEach above hands the mock back, so it is called once more as its cleanup.
+    vi.mocked(window.trifold.campaigns.exportForPlayers).mockResolvedValue(null);
+  });
 });
 
 describe('Join a campaign from a file', () => {

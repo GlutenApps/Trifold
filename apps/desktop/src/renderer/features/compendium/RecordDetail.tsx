@@ -1,6 +1,6 @@
 import { FormToggle } from '../character/Forms';
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import type { CompendiumRecord, Roll } from '@trifold/schema';
+import { errorMessage, type CompendiumRecord, type Roll } from '@trifold/schema';
 import { isCampaignSource, spellRollDice } from '@trifold/rules';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { InlineConfirm } from '../shell/InlineConfirm';
@@ -62,11 +62,13 @@ function HomebrewBar({
   const [confirm, setConfirm] = useState(false);
   // 'gone' when the record it was copied from is no longer in the compendium.
   const [diff, setDiff] = useState<DiffLine[] | 'gone' | null>(null);
+  const [diffError, setDiffError] = useState<string | null>(null);
   const own = isOwnRecord(record);
   const campaignCreature = isCampaignSource(record.sourceId);
   useEffect(() => {
     setConfirm(false);
     setDiff(null);
+    setDiffError(null);
   }, [record.id]);
   if (!own) return null;
   const showDiff = async () => {
@@ -74,10 +76,16 @@ function HomebrewBar({
       setDiff(null);
       return;
     }
-    const original = record.basedOn
-      ? await window.trifold.compendium.get(record.basedOn.recordId)
-      : null;
-    setDiff(original ? diffRecords(original, record) : 'gone');
+    setDiffError(null);
+    try {
+      const original = record.basedOn
+        ? await window.trifold.compendium.get(record.basedOn.recordId)
+        : null;
+      setDiff(original ? diffRecords(original, record) : 'gone');
+    } catch (err) {
+      // Not read is not the same as gone: say so rather than show nothing.
+      setDiffError(`Could not read the original: ${errorMessage(err)}`);
+    }
   };
   return (
     <div className="homebrew-bar" data-testid="homebrew-bar">
@@ -123,6 +131,11 @@ function HomebrewBar({
           </button>
         )}
       </div>
+      {diffError && (
+        <p className="banner error" role="alert">
+          {diffError}
+        </p>
+      )}
       {diff && (
         <div className="diff" data-testid="record-diff">
           {diff === 'gone' ? (

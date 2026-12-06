@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -62,5 +62,19 @@ describe('NoteTemplatesRepository', () => {
     await repo.remove(seeded!.id);
     expect(store.lastWriteAt).not.toBeNull();
     expect(await readdir(join(dir, 'Library', 'templates', 'notes'))).toEqual([]);
+  });
+
+  it('refuses a template id that is not a plain name, on save and on remove', async () => {
+    const [seeded] = await repo.list();
+    // A file elsewhere in the Library that such an id would reach.
+    await store.writeJson('templates/other.json', { keep: true });
+    for (const id of ['../other', 'a/b', 'a\b', '..', 'a.b']) {
+      await expect(repo.save({ ...seeded!, id })).rejects.toThrow(/not a note template id/);
+      await expect(repo.remove(id)).rejects.toThrow(/not a note template id/);
+    }
+    expect(JSON.parse(await readFile(store.resolvePath('templates/other.json'), 'utf8'))).toEqual({
+      keep: true,
+    });
+    expect(await readdir(join(dir, 'Library', 'templates', 'notes'))).toHaveLength(1);
   });
 });

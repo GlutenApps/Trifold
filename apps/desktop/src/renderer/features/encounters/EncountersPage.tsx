@@ -317,7 +317,8 @@ function Builder({
   };
 
   const addCreature = async (row: CompendiumRow) => {
-    const record = await window.trifold.compendium.get(row.id);
+    // The row's own numbers do when the record cannot be read, as in Add to the fight.
+    const record = await window.trifold.compendium.get(row.id).catch(() => null);
     const cache = searchRowCache(row, record);
     onEdit((templates) => [
       ...templates,

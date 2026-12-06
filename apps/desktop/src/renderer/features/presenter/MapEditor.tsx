@@ -371,8 +371,10 @@ export function MapEditor({
         .then((r) => {
           if (!stale) setRows(r.rows);
         })
-        .catch(() => {
-          if (!stale) setRows([]);
+        .catch((err: unknown) => {
+          if (stale) return;
+          setRows([]);
+          setArtError(`Could not search the compendium: ${errorMessage(err)}`);
         });
     }, 150);
     return () => {
@@ -2162,7 +2164,7 @@ export function MapEditor({
         <button
           type="button"
           className="btn primary"
-          onClick={() => void startCombat()}
+          onClick={() => void startCombat().catch(failed)}
           disabled={!linkedEncounter && scene.tokens.every((t) => t.kind !== 'creature')}
         >
           {linkedEncounter
@@ -2215,7 +2217,7 @@ export function MapEditor({
                   className="chrome-btn xs"
                   aria-label={`Place ${e.name}`}
                   title="Place it on the map, hidden from the players"
-                  onClick={() => void placeEncounter(e)}
+                  onClick={() => void placeEncounter(e).catch(failed)}
                 >
                   <Icon name="plus" />
                 </button>

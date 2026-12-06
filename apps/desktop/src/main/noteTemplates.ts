@@ -1,7 +1,13 @@
 import { readdir } from 'node:fs/promises';
 import { ulid } from 'ulid';
 import type { TrifoldApi } from '@trifold/api';
-import { NOTE_TEMPLATE_SCHEMA_VERSION, NoteTemplate, nowIso, errorMessage } from '@trifold/schema';
+import {
+  NOTE_TEMPLATE_SCHEMA_VERSION,
+  NoteTemplate,
+  SafeId,
+  nowIso,
+  errorMessage,
+} from '@trifold/schema';
 import type { LibraryStore } from './library/LibraryStore';
 import type { LibrarySession } from './library/session';
 import type { Logger } from './log';
@@ -52,6 +58,15 @@ export const SESSION_PREP_TEMPLATE = {
 };
 
 /**
+ * A template's file. The id names a path and reaches here from the renderer, so it is held to a
+ * plain name first, as a joined campaign's ids are; every id Trifold gives a template is a ULID.
+ */
+function fileOf(id: string): string {
+  if (!SafeId.safeParse(id).success) throw new Error('That is not a note template id.');
+  return `${DIR}/${id}.json`;
+}
+
+/**
  * Note templates (ADR 0010): one JSON file each under `Library/templates/notes/`. The folder is
  * seeded with the session-prep outline the first time it is missing; once it exists, deleting
  * every template leaves it empty for good.
@@ -91,12 +106,12 @@ export class NoteTemplatesRepository {
       createdAt: input.createdAt || nowIso(),
       updatedAt: nowIso(),
     });
-    await this.store.writeJson(`${DIR}/${template.id}.json`, template);
+    await this.store.writeJson(fileOf(template.id), template);
     return template;
   }
 
   async remove(id: string): Promise<void> {
-    await this.store.removeFile(`${DIR}/${id}.json`);
+    await this.store.removeFile(fileOf(id));
   }
 
   /** The folder's files, or null when there is no folder yet. */

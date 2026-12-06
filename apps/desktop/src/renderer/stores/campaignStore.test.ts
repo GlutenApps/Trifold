@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CampaignBundle } from '@trifold/api';
 import { useCampaignStore } from './campaignStore';
 
 const store = () => useCampaignStore.getState();
@@ -26,5 +27,157 @@ describe('campaignStore errors', () => {
     await store().load();
     expect(store().error).toBeNull();
     expect(store().loading).toBe(false);
+  });
+});
+
+/**
+ * An answer from main that arrives after another campaign was opened is not put into that
+ * campaign's bundle. The second campaign holds the same ids, as a duplicate of the first would.
+ */
+describe('campaignStore after a campaign switch', () => {
+  const bundle = (id: string) =>
+    ({
+      campaign: { id, slug: id, name: id },
+      pcs: [{ id: 'p1', name: 'Thora' }],
+      npcs: [{ id: 'n1', name: 'Mira' }],
+      scenes: [{ id: 's1', name: 'Gate', parentId: null }],
+      notes: [{ id: 't1', title: 'Rumours', parentId: null, order: 0 }],
+      sessions: [{ id: 'x1', startedAt: '2026-12-01T00:00:00.000Z' }],
+      encounters: [{ id: 'e1', name: 'Ambush', updatedAt: '2026-12-01T00:00:00.000Z' }],
+    }) as unknown as CampaignBundle;
+
+  type Fn = (...args: never[]) => unknown;
+  const api = () => window.trifold;
+  const cases: Array<[name: string, ipc: () => Fn, answer: unknown, act: () => Promise<unknown>]> =
+    [
+      [
+        'saveSession',
+        () => api().sessions.save,
+        { id: 'x2', startedAt: '2026-12-02T00:00:00.000Z' },
+        () => store().saveSession({ id: 'x2' } as never),
+      ],
+      ['removeSession', () => api().sessions.remove, undefined, () => store().removeSession('x1')],
+      [
+        'saveScene (new)',
+        () => api().scenes.save,
+        { id: 's2', name: 'Keep' },
+        () => store().saveScene({ id: '', name: 'Keep' } as never),
+      ],
+      [
+        'saveScene (held, failing)',
+        () => api().scenes.save,
+        new Error('disk full'),
+        () => store().saveScene({ id: 's1', name: 'Gate, night' } as never),
+      ],
+      ['removeScene', () => api().scenes.remove, undefined, () => store().removeScene('s1')],
+      [
+        'saveNote',
+        () => api().notes.save,
+        { id: 't2', title: 'Leads' },
+        () => store().saveNote({ id: 't2', title: 'Leads' } as never),
+      ],
+      [
+        'captureNote',
+        () => api().notes.capture,
+        { folder: { id: 'f1', title: 'Inbox' }, note: { id: 't3', title: 'Jot' } },
+        () => store().captureNote('Jot', ''),
+      ],
+      ['removeNote', () => api().notes.remove, undefined, () => store().removeNote('t1')],
+      [
+        'saveNpc (new)',
+        () => api().npcs.save,
+        { id: 'n2', name: 'Oswin' },
+        () => store().saveNpc({ id: '', name: 'Oswin' } as never),
+      ],
+      [
+        'saveNpc (held, failing)',
+        () => api().npcs.save,
+        new Error('disk full'),
+        () => store().saveNpc({ id: 'n1', name: 'Mira the elder' } as never),
+      ],
+      [
+        'copyNpc',
+        () => api().npcs.copyFrom,
+        { id: 'n3', name: 'Copy' },
+        () => store().copyNpc('other', 'n9'),
+      ],
+      [
+        'npcFromRecord',
+        () => api().npcs.fromRecord,
+        { id: 'n4', name: 'Goblin' },
+        () => store().npcFromRecord('r1'),
+      ],
+      ['removeNpc', () => api().npcs.remove, undefined, () => store().removeNpc('n1')],
+      [
+        'update',
+        () => api().campaigns.update,
+        { id: 'c1', slug: 'c1', name: 'Renamed' },
+        () => store().update({ name: 'Renamed' }),
+      ],
+      [
+        'savePc (new)',
+        () => api().pcs.save,
+        { id: 'p2', name: 'Bren' },
+        () => store().savePc({ id: '', name: 'Bren' } as never),
+      ],
+      [
+        'savePc (held, failing)',
+        () => api().pcs.save,
+        new Error('disk full'),
+        () => store().savePc({ id: 'p1', name: 'Thora II' } as never),
+      ],
+      [
+        'copyPc',
+        () => api().pcs.copyFrom,
+        { id: 'p3', name: 'Copy' },
+        () => store().copyPc('other', 'p9'),
+      ],
+      ['removePc', () => api().pcs.remove, undefined, () => store().removePc('p1')],
+      [
+        'saveEncounter',
+        () => api().encounters.save,
+        { id: 'e2', name: 'Bridge', updatedAt: '2026-12-02T00:00:00.000Z' },
+        () => store().saveEncounter({ id: 'e2' } as never),
+      ],
+      [
+        'removeEncounter',
+        () => api().encounters.remove,
+        undefined,
+        () => store().removeEncounter('e1'),
+      ],
+    ];
+
+  it.each(cases)(
+    '%s still calls main and leaves the other bundle alone',
+    async (_n, ipc, answer, act) => {
+      let settle = (): void => undefined;
+      const mock = vi.mocked(ipc() as (...args: unknown[]) => Promise<unknown>);
+      mock.mockReset();
+      mock.mockImplementationOnce(
+        () =>
+          new Promise((done, refuse) => {
+            settle = () => (answer instanceof Error ? refuse(answer) : done(answer));
+          }),
+      );
+      useCampaignStore.setState({ current: bundle('c1') });
+      const acting = act();
+      // Actions that let a card's earlier writes settle first reach main a moment later.
+      await vi.waitFor(() => expect(mock).toHaveBeenCalledTimes(1));
+      const other = bundle('c2');
+      useCampaignStore.setState({ current: other });
+      settle();
+      await acting;
+      expect(store().current).toBe(other);
+    },
+  );
+
+  it('still merges the answer when the same campaign is open', async () => {
+    vi.mocked(window.trifold.notes.save).mockResolvedValueOnce({
+      id: 't2',
+      title: 'Leads',
+    } as never);
+    useCampaignStore.setState({ current: bundle('c1') });
+    await store().saveNote({ id: 't2', title: 'Leads' } as never);
+    expect(store().current!.notes.map((n) => n.id)).toEqual(['t1', 't2']);
   });
 });

@@ -91,6 +91,7 @@ export function SharedTab() {
   const collections = useAppStore((s) => s.library?.settings?.collections ?? NO_COLLECTIONS);
   const [sources, setSources] = useState<SourceSummary[] | null>(null);
   const [books, setBooks] = useState<BookSummary[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [homebrew, setHomebrew] = useState<Array<{ id: string; name: string | null }>>([]);
   const campaignId = campaign?.id;
   // The ids as text: the effect below runs when the list changes, not on every render.
@@ -98,22 +99,23 @@ export function SharedTab() {
 
   useEffect(() => {
     let stale = false;
+    setLoadError(null);
+    // A list that could not be read stays unread: an empty one would say there are no books.
+    const failed = (err: unknown) => {
+      if (!stale) setLoadError(`Could not read your books: ${errorMessage(err)}`);
+    };
     void window.trifold.sources
       .list()
       .then((all) => {
         if (!stale) setSources(all);
       })
-      .catch(() => {
-        if (!stale) setSources([]);
-      });
+      .catch(failed);
     void window.trifold.books
       .list()
       .then((all) => {
         if (!stale) setBooks(all);
       })
-      .catch(() => {
-        if (!stale) setBooks([]);
-      });
+      .catch(failed);
     return () => {
       stale = true;
     };
@@ -190,6 +192,11 @@ export function SharedTab() {
         conditions and rules. Its creatures are never shared. Library › Compendium › Sources › Books
         can share many at once.
       </p>
+      {loadError && (
+        <div className="banner error" role="alert">
+          <span>{loadError}</span>
+        </div>
+      )}
       {sharedBooks.length === 0 && sharedFiles.length === 0 ? (
         <p className="muted">No books are shared.</p>
       ) : (

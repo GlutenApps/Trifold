@@ -65,6 +65,14 @@ describe('Player devices pop-up', () => {
     expect(window.trifold.table.start).toHaveBeenCalledWith('c1');
   });
 
+  it('shows a problem as an error banner, like the other panels', () => {
+    useTableStore.setState({ error: 'The table could not start' });
+    render(<Pop />);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('The table could not start');
+    expect(alert).toHaveClass('banner', 'error');
+  });
+
   it('shows the QR, the local name, the IP and the devices while on', () => {
     useTableStore.setState({ status: ON });
     render(<Pop />);

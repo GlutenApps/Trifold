@@ -90,4 +90,15 @@ describe('CreatureEditor', () => {
     const written = vi.mocked(window.trifold.homebrew.save).mock.calls[0]![0];
     expect(written).toMatchObject({ sourceId: 'homebrew', displayName: 'Goblin Warrior 2' });
   });
+
+  it('says so when the name could not be checked against the compendium', async () => {
+    vi.mocked(window.trifold.compendium.findByKey).mockRejectedValue(new Error('index closed'));
+    open();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const step = screen.getByLabelText('Save');
+    await userEvent.click(within(step).getByRole('radio', { name: /All campaigns/ }));
+    expect(await within(step).findByRole('alert')).toHaveTextContent(
+      'Could not check the name: index closed',
+    );
+  });
 });

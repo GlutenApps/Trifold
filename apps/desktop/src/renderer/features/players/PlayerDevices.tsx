@@ -118,7 +118,7 @@ function PlayerDevicesBody({ status, on }: { status: TableStatus | null; on: boo
     <div className="player-devices">
       <h3>Player devices</h3>
       {(error || status?.error) && (
-        <p className="banner warn" role="alert">
+        <p className="banner error" role="alert">
           {error ?? status?.error}
         </p>
       )}

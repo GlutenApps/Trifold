@@ -244,3 +244,37 @@ describe('RecordDetail', () => {
     );
   });
 });
+
+describe('RecordDetail: Changes from original', () => {
+  it('says so when the original could not be read, and not that it is gone', async () => {
+    const own = {
+      ...record('Fireball'),
+      id: 'homebrew:spell:x',
+      sourceId: 'homebrew',
+      basedOn: { recordId: record('Fireball').id, sourceId: 'src' },
+    } as CompendiumRecord;
+    vi.mocked(window.trifold.compendium.get).mockRejectedValue(new Error('index closed'));
+    render(
+      <RecordDetail
+        record={own}
+        editions={[own]}
+        canGoBack={false}
+        onBack={() => undefined}
+        onSwitchEdition={() => undefined}
+        onOpenSpell={() => undefined}
+        homebrew={{
+          onEdit: () => undefined,
+          onRemove: () => undefined,
+          onAddToLibrary: () => undefined,
+        }}
+      />,
+    );
+    const bar = within(screen.getByTestId('homebrew-bar'));
+    await userEvent.click(bar.getByRole('button', { name: 'Changes from original' }));
+    expect(await bar.findByRole('alert')).toHaveTextContent(
+      'Could not read the original: index closed',
+    );
+    expect(screen.queryByTestId('record-diff')).toBeNull();
+    vi.mocked(window.trifold.compendium.get).mockReset();
+  });
+});
