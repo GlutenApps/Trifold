@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet, type CharacterBuild, type ClassRecord } from '@trifold/schema';
-import { readSubclass, type ClassOption } from './definitions';
+import { readSubclass, spellSlots, type ClassOption, type SubclassOption } from './definitions';
 import {
   currentLog,
   featIncrease,
@@ -8,6 +8,7 @@ import {
   levelsReplaced,
   levelUpBlocked,
   levelUpSheet,
+  levelUpSlotsByHand,
   logFromSheet,
   rebuildLog,
 } from './levelUp';
@@ -777,6 +778,219 @@ describe('what a short rest gives back after a level (Pact Magic)', () => {
       true,
       { level: 2, count: 1 },
     ]);
+  });
+});
+
+describe('classes that cast outside the multiclass rules', () => {
+  const warlock: ClassOption = {
+    ...fighter,
+    key: 'warlock',
+    name: 'Warlock',
+    casterType: 'PACT',
+    column: (name, level) =>
+      name === 'Spell Slots'
+        ? level >= 2
+          ? '2'
+          : '1'
+        : name === 'Slot Level' && level >= 3
+          ? '2nd'
+          : '',
+  };
+  // A third caster's table from a book: nothing before 3rd level, then two 1st-level slots,
+  // three from 4th and a 2nd-level pair from 7th.
+  const third = (level: number) => (level < 3 ? [] : level < 4 ? [2] : level < 7 ? [3] : [4, 2]);
+  const copperWard: SubclassOption = {
+    key: 'copperward',
+    name: 'Copper Ward',
+    of: 'Fighter',
+    features: () => [],
+    slots: third,
+  };
+  // A book class whose own table casts at a third of the rate, read as a half caster.
+  const lamplighter: ClassOption = {
+    ...fighter,
+    key: 'lamplighter',
+    name: 'Lamplighter',
+    casterType: 'HALF',
+    slots: third,
+  };
+  // A book class whose own table is the SRD's full caster table.
+  const scholar: ClassOption = {
+    ...wizard,
+    key: 'scholar',
+    name: 'Scholar',
+    slots: (level) => spellSlots({ casterType: 'FULL', column: () => '' }, level),
+  };
+  const ref = (c: ClassOption) => ({ kind: 'class' as const, key: c.key, name: c.name });
+  const definitions = {
+    classes: [fighter, wizard, warlock, lamplighter, scholar],
+    subclasses: [copperWard],
+  };
+  const startedAs = (c: ClassOption, edition: '2024' | '2014'): CharacterBuild => ({
+    ...build,
+    edition,
+    class: ref(c),
+  });
+  const of = (rows: Array<[ClassOption, number, string?]>, extra: Record<string, unknown> = {}) =>
+    Sheet.parse({
+      classes: rows.map(([c, level, subclass]) => ({
+        name: c.name,
+        subclass: subclass ?? '',
+        level,
+      })),
+      abilities: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 13 },
+      maxHp: 20,
+      ...extra,
+    });
+  const choices = (sheet: Sheet, cls: ClassOption, log: CharacterBuild) => ({
+    sheet,
+    build: log,
+    cls,
+    classRef: ref(cls),
+    hitPoints: 5,
+    definitions,
+  });
+  const rest = (s: Sheet) => [s.slots, s.slotsOnShortRest, s.pactSlots];
+  const byHand = { slots: [3, 1], slotsOnShortRest: false, pactSlots: { level: 2, count: 1 } };
+
+  it('leaves the slots beside a subclass that casts from its own table, and says why', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const start = of(
+        [
+          [fighter, 3, 'Copper Ward'],
+          [wizard, 2],
+        ],
+        byHand,
+      );
+      const log = startedAs(fighter, edition);
+      expect(levelUpSlotsByHand(choices(start, wizard, log))).toEqual([
+        { name: 'Fighter', by: 'subclass' },
+      ]);
+      expect(rest(levelUpSheet(choices(start, wizard, log)).sheet)).toEqual([
+        [3, 1],
+        false,
+        { level: 2, count: 1 },
+      ]);
+      // Levelling the casting class itself, with its subclass passed in.
+      const fighterUp = {
+        ...choices(start, fighter, log),
+        subclass: {
+          option: copperWard,
+          ref: { kind: 'class' as const, key: 'copperward', name: 'Copper Ward' },
+        },
+      };
+      expect(levelUpSlotsByHand(fighterUp)).toEqual([{ name: 'Fighter', by: 'subclass' }]);
+      expect(levelUpSheet(fighterUp).sheet.slots).toEqual([3, 1]);
+    }
+    // Before the subclass's table gives a slot, the Wizard's slots are worked out as usual.
+    const early = of(
+      [
+        [fighter, 2, 'Copper Ward'],
+        [wizard, 2],
+      ],
+      { slots: [3] },
+    );
+    expect(levelUpSlotsByHand(choices(early, wizard, startedAs(fighter, '2024')))).toEqual([]);
+    expect(levelUpSheet(choices(early, wizard, startedAs(fighter, '2024'))).sheet.slots).toEqual([
+      4, 2,
+    ]);
+  });
+
+  it('leaves the slots beside a book class whose own table is not the SRD’s', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const start = of(
+        [
+          [lamplighter, 3],
+          [wizard, 2],
+        ],
+        byHand,
+      );
+      const log = startedAs(lamplighter, edition);
+      expect(levelUpSlotsByHand(choices(start, wizard, log))).toEqual([
+        { name: 'Lamplighter', by: 'book' },
+      ]);
+      expect(rest(levelUpSheet(choices(start, wizard, log)).sheet)).toEqual([
+        [3, 1],
+        false,
+        { level: 2, count: 1 },
+      ]);
+    }
+  });
+
+  it('counts a book class whose own table is the SRD’s as the SRD does', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      // Scholar 2 / Wizard 1, then Wizard 2: four full caster levels.
+      const start = of(
+        [
+          [scholar, 2],
+          [wizard, 1],
+        ],
+        { slots: [4, 2] },
+      );
+      const log = startedAs(scholar, edition);
+      expect(levelUpSlotsByHand(choices(start, wizard, log))).toEqual([]);
+      expect(levelUpSheet(choices(start, wizard, log)).sheet.slots).toEqual([4, 3]);
+    }
+  });
+
+  it('stands back beside a Pact Magic class too: slots, switch and pact part as they are', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const start = of(
+        [
+          [warlock, 3],
+          [fighter, 3, 'Copper Ward'],
+        ],
+        { slots: [2, 2], pactSlots: { level: 2, count: 2 } },
+      );
+      const log = startedAs(warlock, edition);
+      expect(levelUpSlotsByHand(choices(start, warlock, log))).toEqual([
+        { name: 'Fighter', by: 'subclass' },
+      ]);
+      expect(rest(levelUpSheet(choices(start, warlock, log)).sheet)).toEqual([
+        [2, 2],
+        undefined,
+        { level: 2, count: 2 },
+      ]);
+    }
+  });
+
+  it('works the slots out when that class is the only one that casts', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      // Lamplighter 3 / Fighter 3, then Lamplighter 4: the Lamplighter's own table.
+      const start = of(
+        [
+          [lamplighter, 3],
+          [fighter, 3],
+        ],
+        { slots: [2] },
+      );
+      const log = startedAs(lamplighter, edition);
+      expect(levelUpSlotsByHand(choices(start, lamplighter, log))).toEqual([]);
+      expect(levelUpSheet(choices(start, lamplighter, log)).sheet.slots).toEqual([3]);
+    }
+  });
+
+  it('says nothing for one class, or where a class has no definition', () => {
+    const alone = of([[fighter, 3, 'Copper Ward']], { slots: [2] });
+    const log = startedAs(fighter, '2024');
+    expect(levelUpSlotsByHand(choices(alone, fighter, log))).toEqual([]);
+    expect(
+      levelUpSheet({
+        ...choices(alone, fighter, log),
+        subclass: {
+          option: copperWard,
+          ref: { kind: 'class', key: 'copperward', name: 'Copper Ward' },
+        },
+      }).sheet.slots,
+    ).toEqual([3]);
+    const unknown = Sheet.parse({
+      ...of([[fighter, 3, 'Copper Ward']], { slots: [2] }),
+      classes: [
+        { name: 'Fighter', subclass: 'Copper Ward', level: 3 },
+        { name: 'Tinkerer', subclass: '', level: 2 },
+      ],
+    });
+    expect(levelUpSlotsByHand(choices(unknown, fighter, log))).toEqual([]);
   });
 });
 

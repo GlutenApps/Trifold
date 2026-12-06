@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { ClassOption } from './definitions';
+import { spellSlots, type ClassOption } from './definitions';
 import {
+  castsOutsideMulticlassRules,
   classPrerequisite,
   multiclassSlotParts,
   multiclassSlots,
   multiclassUnmet,
+  outsideCastersReason,
+  ownTableOutsideRules,
   prerequisitesFromRule,
 } from './multiclass';
 
@@ -239,21 +242,10 @@ describe('multiclassing (ADR 0085 item 6)', () => {
       ).toEqual([3]);
     });
 
-    it('gives several classes that cast only through their own tables the larger at each level', () => {
+    it('gives no slots but Pact Magic’s to several classes that cast only through their own tables', () => {
       // A second table from a book: one 1st-level slot, and three 2nd-level ones from 3rd level.
       const other = (level: number) => (level < 3 ? [1] : [1, 3]);
       for (const edition of ['2024', '2014'] as const) {
-        // Fighter 7 alone has [4, 2] and Rogue 3 alone [2]: never fewer than either.
-        expect(
-          multiclassSlots(
-            [
-              { cls: fighter, level: 7, subclassSlots: third },
-              { cls: rogue, level: 3, subclassSlots: third },
-            ],
-            edition,
-          ),
-        ).toEqual([4, 2]);
-        // [4, 2] and [1, 3]: the larger at each slot level, not their sum.
         expect(
           multiclassSlots(
             [
@@ -262,18 +254,8 @@ describe('multiclassing (ADR 0085 item 6)', () => {
             ],
             edition,
           ),
-        ).toEqual([4, 3]);
-        // A class with a slot table of its own counts the same way as a subclass's.
-        expect(
-          multiclassSlots(
-            [
-              { cls: { ...cls('lamplighter', ''), slots: other }, level: 2 },
-              { cls: rogue, level: 3, subclassSlots: third },
-            ],
-            edition,
-          ),
-        ).toEqual([2]);
-        // One of them not casting yet gives nothing, and takes nothing away.
+        ).toEqual([]);
+        // A table that has given no slot yet does not make its class a caster.
         expect(
           multiclassSlots(
             [
@@ -284,7 +266,6 @@ describe('multiclassing (ADR 0085 item 6)', () => {
           ),
         ).toEqual([1, 3]);
       }
-      // Pact Magic's slots are still added on top, and told apart.
       expect(
         multiclassSlotParts(
           [
@@ -294,7 +275,34 @@ describe('multiclassing (ADR 0085 item 6)', () => {
           ],
           '2024',
         ),
-      ).toEqual({ slots: [4, 5], pact: { level: 2, count: 2 }, other: true });
+      ).toEqual({ slots: [0, 2], pact: { level: 2, count: 2 }, other: false });
+    });
+
+    it('does not count a book class whose own table is not the SRD’s before it casts', () => {
+      // A third-rate table reads as a half caster, but adds nothing until it gives a slot:
+      // Lamplighter 2 / Wizard 3 has the Wizard's [4, 2], not four levels' [4, 3].
+      const lamplighter = { ...cls('lamplighter', 'Wisdom', 'HALF'), slots: third };
+      for (const edition of ['2024', '2014'] as const) {
+        expect(
+          multiclassSlots(
+            [
+              { cls: lamplighter, level: 2 },
+              { cls: wizard, level: 3 },
+            ],
+            edition,
+          ),
+        ).toEqual([4, 2]);
+      }
+      // A subclass table that gives nothing yet leaves a 2014 Paladin 3 its own [3].
+      expect(
+        multiclassSlots(
+          [
+            { cls: fighter, level: 2, subclassSlots: third },
+            { cls: cls('paladin', 'Strength and Charisma', 'HALF'), level: 3 },
+          ],
+          '2014',
+        ),
+      ).toEqual([3]);
     });
 
     it('is not read for a class with no levels, and replaces Pact Magic’s table on a Warlock', () => {
@@ -317,6 +325,185 @@ describe('multiclassing (ADR 0085 item 6)', () => {
           '2024',
         ),
       ).toEqual([4]);
+    });
+  });
+
+  describe('classes that cast outside the multiclass rules', () => {
+    const fighter = cls('fighter', 'Strength', 'NONE');
+    const rogue = cls('rogue', 'Dexterity', 'NONE');
+    const wizard = cls('wizard', 'Intelligence', 'FULL');
+    const paladin = cls('paladin', 'Strength and Charisma', 'HALF');
+    const warlock = cls('warlock', 'Charisma', 'PACT');
+    const third = (level: number) => (level < 3 ? [] : level < 4 ? [2] : level < 7 ? [3] : [4, 2]);
+    const full = (level: number) => spellSlots({ casterType: 'FULL', column: () => '' }, level);
+    const half = (level: number) => spellSlots({ casterType: 'HALF', column: () => '' }, level);
+    // The SRD's Pact Magic table, written as a book writes it.
+    const pactTable = (level: number) => {
+      const out = Array<number>(Math.min(5, Math.ceil(level / 2))).fill(0);
+      out[out.length - 1] = level < 2 ? 1 : level < 11 ? 2 : level < 17 ? 3 : 4;
+      return [...out, 0, 0];
+    };
+    const noColumns = { column: () => '' };
+
+    it('reads a book’s own table against the SRD table its caster type gives', () => {
+      for (const edition of ['2024', '2014'] as const) {
+        expect(
+          ownTableOutsideRules({ casterType: 'FULL', ...noColumns, slots: full }, edition),
+        ).toBe(false);
+        expect(
+          ownTableOutsideRules({ casterType: 'HALF', ...noColumns, slots: third }, edition),
+        ).toBe(true);
+        expect(
+          ownTableOutsideRules({ casterType: 'PACT', ...noColumns, slots: pactTable }, edition),
+        ).toBe(false);
+        expect(
+          ownTableOutsideRules(
+            { casterType: 'PACT', ...noColumns, slots: (l: number) => [l < 5 ? 1 : 2] },
+            edition,
+          ),
+        ).toBe(true);
+        // A class with no table of its own (the SRD's) is never outside.
+        expect(ownTableOutsideRules(wizard, edition)).toBe(false);
+      }
+      // A 2024 half caster's table has slots at 1st level, which the 2014 table does not.
+      expect(ownTableOutsideRules({ casterType: 'HALF', ...noColumns, slots: half }, '2024')).toBe(
+        false,
+      );
+      expect(ownTableOutsideRules({ casterType: 'HALF', ...noColumns, slots: half }, '2014')).toBe(
+        true,
+      );
+    });
+
+    it('lists a class whose subclass or book gives it slots, beside another class', () => {
+      const lamplighter = { ...cls('lamplighter', 'Wisdom', 'HALF'), slots: third };
+      const bookWizard = { ...cls('bookwizard', 'Intelligence', 'FULL'), slots: full };
+      for (const edition of ['2024', '2014'] as const) {
+        expect(
+          castsOutsideMulticlassRules(
+            [
+              { cls: fighter, level: 3, subclassSlots: third },
+              { cls: wizard, level: 1 },
+            ],
+            edition,
+          ),
+        ).toEqual([{ name: 'Fighter', by: 'subclass' }]);
+        expect(
+          castsOutsideMulticlassRules(
+            [
+              { cls: lamplighter, level: 3 },
+              { cls: wizard, level: 1 },
+            ],
+            edition,
+          ),
+        ).toEqual([{ name: 'Lamplighter', by: 'book' }]);
+        // Before its table gives a slot, a class is not listed.
+        expect(
+          castsOutsideMulticlassRules(
+            [
+              { cls: fighter, level: 2, subclassSlots: third },
+              { cls: lamplighter, level: 2 },
+              { cls: wizard, level: 1 },
+            ],
+            edition,
+          ),
+        ).toEqual([]);
+        // A book's table that is the SRD's is counted as the SRD counts it.
+        expect(
+          castsOutsideMulticlassRules(
+            [
+              { cls: bookWizard, level: 5 },
+              { cls: paladin, level: 2 },
+            ],
+            edition,
+          ),
+        ).toEqual([]);
+        expect(
+          multiclassSlots(
+            [
+              { cls: bookWizard, level: 3 },
+              { cls: wizard, level: 2 },
+            ],
+            edition,
+          ),
+        ).toEqual([4, 3, 2]);
+        // One class alone uses its own table: nothing to list.
+        expect(
+          castsOutsideMulticlassRules([{ cls: fighter, level: 7, subclassSlots: third }], edition),
+        ).toEqual([]);
+        expect(
+          castsOutsideMulticlassRules(
+            [
+              { cls: fighter, level: 7, subclassSlots: third },
+              { cls: rogue, level: 0 },
+            ],
+            edition,
+          ),
+        ).toEqual([]);
+        // Beside a class that casts nothing it is the only caster, and its table is its slots.
+        expect(
+          castsOutsideMulticlassRules(
+            [
+              { cls: fighter, level: 7, subclassSlots: third },
+              { cls: rogue, level: 3 },
+            ],
+            edition,
+          ),
+        ).toEqual([]);
+        expect(
+          castsOutsideMulticlassRules(
+            [
+              { cls: lamplighter, level: 4 },
+              { cls: rogue, level: 3 },
+            ],
+            edition,
+          ),
+        ).toEqual([]);
+        expect(
+          multiclassSlots(
+            [
+              { cls: lamplighter, level: 4 },
+              { cls: rogue, level: 3 },
+            ],
+            edition,
+          ),
+        ).toEqual([3]);
+        // Beside a Pact Magic class too, and both reasons together.
+        expect(
+          castsOutsideMulticlassRules(
+            [
+              { cls: fighter, level: 3, subclassSlots: third },
+              { cls: lamplighter, level: 4 },
+              { cls: warlock, level: 2 },
+            ],
+            edition,
+          ),
+        ).toEqual([
+          { name: 'Fighter', by: 'subclass' },
+          { name: 'Lamplighter', by: 'book' },
+        ]);
+      }
+    });
+
+    it('says why in words', () => {
+      expect(outsideCastersReason([{ name: 'Fighter', by: 'subclass' }])).toBe(
+        'Fighter’s spells come from its subclass’s own table',
+      );
+      expect(outsideCastersReason([{ name: 'Lamplighter', by: 'book' }])).toBe(
+        'Lamplighter’s spells follow its book’s own table',
+      );
+      expect(
+        outsideCastersReason([
+          { name: 'Fighter', by: 'subclass' },
+          { name: 'Rogue', by: 'subclass' },
+        ]),
+      ).toBe('Fighter’s and Rogue’s spells come from their subclasses’ own tables');
+      expect(
+        outsideCastersReason([
+          { name: 'Fighter', by: 'subclass' },
+          { name: 'Rogue', by: 'subclass' },
+          { name: 'Lamplighter', by: 'book' },
+        ]),
+      ).toBe('Fighter’s, Rogue’s and Lamplighter’s spells follow tables of their own');
     });
   });
 });

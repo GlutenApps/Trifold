@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sheet, type Character, type CharacterBuild, type CompendiumRecord } from '@trifold/schema';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
+import { bookLamplighter, plainClass, withExtra } from '../../test/builderFixtures';
 import { ReviewStep } from './builder/builderParts';
 import { classDefinitions, contentForCharacter } from './classDefinitions';
 import { previewCharacter } from './previewCharacter';
@@ -195,6 +196,54 @@ describe('the rules check on the sheet (ADR 0085)', () => {
       'Tinkerer Not among the classes Trifold checks against, so its class rules are not checked.',
     );
     expect(screen.queryAllByTitle('Outside of class rules')).toHaveLength(0);
+  });
+
+  it('notes that several classes’ slots are not checked when one casts by its book’s own table', async () => {
+    // The Fighter above, a Wizard, and a book class whose own table is not the SRD's.
+    const wizard = withExtra(plainClass('c4', 'wizard', 'Wizard', 6, 'Intelligence'), {
+      casterType: ['FULL'],
+    });
+    const shown = [records[0]!, bookLamplighter, wizard];
+    // A new list of sources forgets the class definitions read for the last test.
+    useSourcesStore.setState({ sources: [] });
+    vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
+      rows: shown
+        .filter((r) => r.kind === q.kind && (!q.sourceIds || q.sourceIds.includes(r.sourceId)))
+        .map((r) => ({ id: r.id }) as never),
+      total: 0,
+      tookMs: 0,
+    }));
+    vi.mocked(window.trifold.compendium.get).mockImplementation(
+      async (id) => shown.find((r) => r.id === id) ?? null,
+    );
+    const user = userEvent.setup();
+    render(
+      <SheetView
+        character={character({
+          classes: [
+            { name: 'Lamplighter', subclass: '', level: 3 },
+            { name: 'Wizard', subclass: '', level: 1 },
+          ],
+          maxHp: 30,
+          saves: ['wis', 'cha'],
+          slots: [7, 1],
+          features: [
+            { id: 'f1', name: 'Wick', from: '', text: '' },
+            { id: 'f2', name: 'Spellcasting', from: '', text: '' },
+          ],
+        })}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: /class rules/i }));
+    const list = screen.getByTestId('class-check');
+    expect(within(list).getByText('Not checked')).toBeInTheDocument();
+    expect(list).toHaveTextContent(
+      'Spell slots Not checked: Lamplighter’s spells follow its book’s own table, which the multiclass rules don’t cover. Set them from your book.',
+    );
+    // The slots are not marked as outside the rules.
+    expect(list).not.toHaveTextContent('the sheet has 7 1st');
+    // The next test reads its own records again.
+    useSourcesStore.setState({ sources: [] });
   });
 });
 

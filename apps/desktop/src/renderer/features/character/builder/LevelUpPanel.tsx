@@ -9,11 +9,13 @@ import {
   levelUpFeats,
   levelUpHitPoints,
   levelUpSheet,
+  levelUpSlotsByHand,
   levelUpSpells,
   levelUpSubclass,
   logFromSheet,
   newFeaturesAt,
   normalizeKey,
+  outsideCastersReason,
 } from '@trifold/rules';
 import {
   ABILITIES,
@@ -92,7 +94,10 @@ function LevelUpBody({
       };
   // The SRD 5.1's prerequisites table; the 2024 classes name their primary ability.
   const prerequisites = legacy ? options.srd2014.prerequisites : undefined;
-  const definitions = lists.classes.map((c) => c.option);
+  const definitions = {
+    classes: lists.classes.map((c) => c.option),
+    subclasses: lists.subclasses.map((s) => s.option),
+  };
   // The class the character started in (ADR 0085 item 6): the log's; asked once for a sheet
   // with several classes and no log; the only class otherwise.
   const [startAnswer, setStartAnswer] = useState<number | null>(null);
@@ -214,6 +219,26 @@ function LevelUpBody({
   // again, unless the class gives the name once more at this level with other text.
   const newFeatures = newFeaturesAt(sheet.features, option, subclass?.option, level);
   const book = bookOf(option);
+  // A character the builder did not make gets its log from the sheet (ADR 0085 §4).
+  const levelBuild =
+    build ??
+    logFromSheet(
+      sheet,
+      character.edition,
+      startRow ? rowRef(startRow) : cls.ref,
+      isStart && currentSub ? currentSub.ref : undefined,
+      named.filter((r) => r !== startRow).map((r) => ({ class: rowRef(r) })),
+    );
+  const levelSubclass = subclass && (atSubclass || currentSub) ? { subclass } : {};
+  // Classes that cast outside the multiclass rules: Level up leaves the slots as they are.
+  const byHand = levelUpSlotsByHand({
+    sheet,
+    build: levelBuild,
+    cls: option,
+    classRef: cls.ref,
+    definitions,
+    ...levelSubclass,
+  });
 
   const ready =
     hitPoints !== null &&
@@ -489,6 +514,15 @@ function LevelUpBody({
         </fieldset>
       )}
 
+      {byHand.length > 0 && (
+        <div className="banner warn" role="status" data-testid="levelup-slots-by-hand">
+          <span>
+            Spell slots stay as they are. {outsideCastersReason(byHand)}, and the multiclass rules
+            don’t say how that counts, so set the slots from your book.
+          </span>
+        </div>
+      )}
+
       <div className="row">
         <button
           type="button"
@@ -498,23 +532,14 @@ function LevelUpBody({
             if (hitPoints === null) return;
             const out = levelUpSheet({
               sheet,
-              // A character the builder did not make gets its log from the sheet (ADR 0085 §4).
-              build:
-                build ??
-                logFromSheet(
-                  sheet,
-                  character.edition,
-                  startRow ? rowRef(startRow) : cls.ref,
-                  isStart && currentSub ? currentSub.ref : undefined,
-                  named.filter((r) => r !== startRow).map((r) => ({ class: rowRef(r) })),
-                ),
+              build: levelBuild,
               cls: option,
               classRef: cls.ref,
-              definitions: { classes: definitions },
+              definitions,
               hitPoints,
               // The die before Constitution, for the worked-out max HP (ADR 0085 §3).
               roll: hpMode === 'fixed' || rolled === null ? option.hitDie / 2 + 1 : rolled,
-              ...(subclass && (atSubclass || currentSub) ? { subclass } : {}),
+              ...levelSubclass,
               ...(improvement ? { improvement } : {}),
               ...(picked?.length ? { picks: picked } : {}),
               spells: spellKeys.flatMap((k) => {

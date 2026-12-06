@@ -11,9 +11,20 @@ import { normalizeKey } from '../normalizeKey';
 import { clamp } from '../numbers';
 import { SUBCLASS_FEATURE_2014 } from './build2014';
 import { featureRow, spellRow } from './buildShared';
-import { classSlots, findClass, type ClassOption, type SubclassOption } from './definitions';
+import {
+  classSlots,
+  findClass,
+  findSubclass,
+  type ClassOption,
+  type SubclassOption,
+} from './definitions';
 import { characterLevel, hpLogFromSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
-import { multiclassSlotParts } from './multiclass';
+import {
+  castsOutsideMulticlassRules,
+  multiclassSlotParts,
+  type ClassAtLevel,
+  type OutsideCaster,
+} from './multiclass';
 import { rowId as id } from './rowId';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
@@ -84,10 +95,10 @@ export interface LevelUpChoices {
   /** That class's ref; the log's starting class when absent. */
   classRef?: SheetRef;
   /**
-   * The definitions of the character's other classes, for the spell slots of several classes;
-   * one with a single class needs none.
+   * The definitions of the character's other classes and their subclasses, for the spell slots
+   * of several classes; one with a single class needs none.
    */
-  definitions?: { classes: readonly ClassOption[] };
+  definitions?: { classes: readonly ClassOption[]; subclasses?: readonly SubclassOption[] };
   /** The subclass, picked at the class's subclass level (and kept after). */
   subclass?: { option: SubclassOption; ref: SheetRef };
   /** Hit points this level gives (fixed or rolled, Constitution included). */
@@ -298,13 +309,84 @@ function rebuildMulticlass(
   };
 }
 
+/** What Level up needs to know which classes a sheet has after the level. */
+type ClassesChoices = Pick<
+  LevelUpChoices,
+  'sheet' | 'cls' | 'classRef' | 'definitions' | 'subclass'
+> & {
+  build: Pick<CharacterBuild, 'edition' | 'class'>;
+};
+
+/**
+ * The sheet's class rows after the level: the levelled row one level up with its subclass, or
+ * the new class added at 1st level, with the index of the row levelled and its class's level.
+ */
+function classesAfterLevel(c: ClassesChoices): {
+  classes: Sheet['classes'];
+  levelled: number;
+  level: number;
+  ref: SheetRef;
+} {
+  const ref = c.classRef ?? c.build.class;
+  const found = c.sheet.classes.findIndex((r) => sameClass(r, ref));
+  // A builder's log names its one class; a sheet whose row was renamed still levels that row.
+  const rowIndex = found < 0 && !c.classRef ? 0 : found;
+  const row = c.sheet.classes[rowIndex];
+  /** The class's level after this one. */
+  const level = Math.min(20, (row?.level ?? 0) + 1);
+  const subclassName = c.subclass
+    ? { subclass: c.subclass.option.name, subclassRef: c.subclass.ref }
+    : {};
+  const classes: Sheet['classes'] = row
+    ? c.sheet.classes.map((r, i) => (i === rowIndex ? { ...r, level, ...subclassName } : r))
+    : [...c.sheet.classes, { name: c.cls.name, ref, subclass: '', level: 1, ...subclassName }];
+  return { classes, levelled: row ? rowIndex : classes.length - 1, level, ref };
+}
+
+/**
+ * The classes the multiclass slots are read from after the level, each with its subclass's own
+ * table when it has one: null for a character with one class, `unknown` when a class has no
+ * definition.
+ */
+function multiclassAfter(
+  c: ClassesChoices,
+  classes: Sheet['classes'],
+  levelled: number,
+): ClassAtLevel[] | 'unknown' | null {
+  const named = classes.flatMap((r, i) => (normalizeKey(r.name) ? [{ r, i }] : []));
+  if (named.length <= 1) return null;
+  const subclasses = c.definitions?.subclasses ?? [];
+  const known = named.flatMap(({ r, i }): ClassAtLevel[] => {
+    const cls = i === levelled ? c.cls : findClass(r, { classes: c.definitions?.classes ?? [] });
+    if (!cls) return [];
+    const sub =
+      (i === levelled ? c.subclass?.option : undefined) ??
+      findSubclass(cls, r.subclass.trim(), { subclasses });
+    const table = sub?.slots ? (l: number) => sub.slots!(l) : undefined;
+    return [{ cls, level: r.level, ...(table ? { subclassSlots: table } : {}) }];
+  });
+  return known.length < named.length ? 'unknown' : known;
+}
+
+/**
+ * The classes that make Level up leave a sheet's spell slots as they are: on a sheet with
+ * several classes after the level, all with definitions, those that cast outside the multiclass
+ * rules (`castsOutsideMulticlassRules`). Empty where Level up works the slots out, or leaves them
+ * for another reason. The Level up panel says so before the level is applied.
+ */
+export function levelUpSlotsByHand(c: ClassesChoices): OutsideCaster[] {
+  const { classes, levelled } = classesAfterLevel(c);
+  const known = multiclassAfter(c, classes, levelled);
+  return known && known !== 'unknown' ? castsOutsideMulticlassRules(known, c.build.edition) : [];
+}
+
 /**
  * The spell slots after the level, read the way the rules check reads them. One class: its own
  * table by edition (a 2014 build follows the 2014 slots: half casters from 2nd level, the
  * warlock's table), or its subclass's when the class has none (a casting subclass from a
  * book). Several classes: the multiclass rules (ADR 0085 item 6), when every one of them has a
- * definition. Where the rules give no slots, or cannot say, the sheet's own stand: slots typed
- * by hand or read from a PDF are not Level up's to take away.
+ * definition and none casts outside those rules. Where the rules give no slots, or cannot say,
+ * the sheet's own stand: slots typed by hand or read from a PDF are not Level up's to take away.
  *
  * With the slots goes what a short rest gives back (`slotsOnShortRest`, `pactSlots`), wherever
  * the rules gave the slots: every slot when they are all Pact Magic's, the Pact Magic slots
@@ -328,13 +410,12 @@ function slotsAfter(
     slots,
     ...(slotsOnShortRest !== undefined ? { slotsOnShortRest } : {}),
   });
-  const named = classes.flatMap((r, i) => (normalizeKey(r.name) ? [{ r, i }] : []));
-  if (named.length > 1) {
-    const known = named.flatMap(({ r, i }) => {
-      const cls = i === levelled ? c.cls : findClass(r, { classes: c.definitions?.classes ?? [] });
-      return cls ? [{ cls, level: r.level }] : [];
-    });
-    if (known.length < named.length) return asItIs;
+  const known = multiclassAfter(c, classes, levelled);
+  if (known === 'unknown') return asItIs;
+  if (known) {
+    // A class that casts outside the multiclass rules: the sheet's slots stand, with what a
+    // short rest gives back, even beside a Pact Magic class (`levelUpSlotsByHand` says so).
+    if (castsOutsideMulticlassRules(known, c.build.edition).length) return asItIs;
     const parts = multiclassSlotParts(known, c.build.edition);
     if (!any(parts.slots)) return asItIs;
     if (!known.some((k) => k.cls.casterType === 'PACT')) return noPact(parts.slots);
@@ -388,13 +469,8 @@ export function featuresBelow(
 }
 
 export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: CharacterBuild } {
-  const ref = c.classRef ?? c.build.class;
-  const found = c.sheet.classes.findIndex((r) => sameClass(r, ref));
-  // A builder's log names its one class; a sheet whose row was renamed still levels that row.
-  const rowIndex = found < 0 && !c.classRef ? 0 : found;
-  const row = c.sheet.classes[rowIndex];
-  /** The class's level after this one, and the character's. */
-  const level = Math.min(20, (row?.level ?? 0) + 1);
+  const { classes, levelled, level, ref } = classesAfterLevel(c);
+  /** The character's level after this one. */
   const total = Math.min(20, characterLevel(c.sheet) + (c.sheet.classes.length ? 1 : 0));
   const starting = sameRef(ref, c.build.class);
   const imp = c.improvement;
@@ -427,13 +503,6 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   applyUses(features, c.cls.uses?.(level, abilities) ?? []);
   if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
 
-  const subclassName = c.subclass
-    ? { subclass: c.subclass.option.name, subclassRef: c.subclass.ref }
-    : {};
-  const classes: Sheet['classes'] = row
-    ? c.sheet.classes.map((r, i) => (i === rowIndex ? { ...r, level, ...subclassName } : r))
-    : [...c.sheet.classes, { name: c.cls.name, ref, subclass: '', level: 1, ...subclassName }];
-
   const { slotsOnShortRest: _rest, pactSlots: _pact, ...before } = c.sheet;
   const sheet: Sheet = {
     ...before,
@@ -448,7 +517,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       return { ...log, rolls: [...log.rolls, clamp(roll, 1, 20)] };
     })(),
     features,
-    ...slotsAfter(c, classes, row ? rowIndex : classes.length - 1, level),
+    ...slotsAfter(c, classes, levelled, level),
     spells: [...c.sheet.spells, ...(c.spells ?? []).map((s) => spellRow(s, s.level > 0))],
   };
   // The classes after the starting one, with this one added the first time (ADR 0085 item 6).

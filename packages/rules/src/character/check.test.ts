@@ -8,7 +8,12 @@ import {
   MAX_APPROVALS,
   type Finding,
 } from './check';
-import type { ClassDefinitions, ClassOption, SubclassOption } from './definitions';
+import {
+  spellSlots,
+  type ClassDefinitions,
+  type ClassOption,
+  type SubclassOption,
+} from './definitions';
 import { deriveSheet } from './derive';
 
 /** Class definitions as the SRD 5.2.1 writes them (feature names only; one SRD typo kept). */
@@ -239,6 +244,93 @@ describe('the rules check (ADR 0085)', () => {
         rules: 'A Wizard 3 / Paladin 3 has 4 1st, 3 2nd, 2 3rd; the sheet has 4 1st, 3 2nd.',
       }),
     ]);
+  });
+
+  it('does not check several classes’ slots when one casts outside the multiclass rules', () => {
+    const third = (level: number) => (level < 3 ? [] : level < 4 ? [2] : level < 7 ? [3] : [4, 2]);
+    const copperWard: SubclassOption = {
+      key: 'copperward',
+      name: 'Copper Ward',
+      of: 'Fighter',
+      features: byLevel({}),
+      slots: third,
+    };
+    const lamplighter: ClassOption = {
+      ...fighter,
+      key: 'lamplighter',
+      name: 'Lamplighter',
+      casterType: 'HALF',
+      slots: third,
+    };
+    const scholar: ClassOption = {
+      ...wizard,
+      key: 'scholar',
+      name: 'Scholar',
+      slots: (level) => spellSlots({ casterType: 'FULL', column: () => '' }, level),
+    };
+    const more: ClassDefinitions = {
+      classes: [fighter, wizard, paladin, lamplighter, scholar],
+      subclasses: [champion, copperWard],
+    };
+    const slotFindings = (classes: unknown[], slots: number[], edition: '2024' | '2014') =>
+      checkSheet(sheet({ classes, slots }), more, edition).filter((f) => f.kind === 'slots');
+    const note = (rules: string) => [
+      { id: 'slots.byHand', kind: 'slots', about: 'Spell slots', rules, outside: false },
+    ];
+    for (const edition of ['2024', '2014'] as const) {
+      expect(
+        slotFindings(
+          [
+            { name: 'Fighter', subclass: 'Copper Ward', level: 3 },
+            { name: 'Wizard', level: 3 },
+          ],
+          [1],
+          edition,
+        ),
+      ).toEqual(
+        note(
+          'Not checked: Fighter’s spells come from its subclass’s own table, which the multiclass rules don’t cover. Set them from your book.',
+        ),
+      );
+      expect(
+        slotFindings(
+          [
+            { name: 'Lamplighter', level: 3 },
+            { name: 'Wizard', level: 3 },
+          ],
+          [9],
+          edition,
+        ),
+      ).toEqual(
+        note(
+          'Not checked: Lamplighter’s spells follow its book’s own table, which the multiclass rules don’t cover. Set them from your book.',
+        ),
+      );
+      // A book's table that is the SRD's is checked as the SRD's: Scholar 2 + Wizard 2 is [4, 3].
+      const scholarRows = [
+        { name: 'Scholar', level: 2 },
+        { name: 'Wizard', level: 2 },
+      ];
+      expect(slotFindings(scholarRows, [4, 3], edition)).toEqual([]);
+      expect(slotFindings(scholarRows, [4], edition)).toEqual([
+        expect.objectContaining({ outside: true, rules: expect.stringContaining('4 1st, 3 2nd') }),
+      ]);
+      // Beside a class that casts nothing yet, its table is checked by the rules.
+      const besideRows = [
+        { name: 'Fighter', subclass: 'Copper Ward', level: 4 },
+        { name: 'Lamplighter', level: 2 },
+      ];
+      expect(slotFindings(besideRows, [3], edition)).toEqual([]);
+      expect(slotFindings(besideRows, [2], edition)).toEqual([
+        expect.objectContaining({ outside: true, rules: expect.stringContaining('3 1st') }),
+      ]);
+      // One class: its subclass's own table, checked as before.
+      expect(
+        slotFindings([{ name: 'Fighter', subclass: 'Copper Ward', level: 4 }], [2], edition),
+      ).toEqual([
+        expect.objectContaining({ outside: true, rules: expect.stringContaining('Copper Ward') }),
+      ]);
+    }
   });
 
   it('finds a subclass taken before its level', () => {

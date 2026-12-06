@@ -18,13 +18,19 @@ import {
   type ClassOption,
 } from './definitions';
 import { characterLevel, classLine, deriveSheet, featureHitPoints, scoreModifier } from './derive';
-import { multiclassSlots } from './multiclass';
+import {
+  castsOutsideMulticlassRules,
+  multiclassSlots,
+  outsideCastersReason,
+  type ClassAtLevel,
+} from './multiclass';
 
 /**
  * The rules check (ADR 0085): a character's sheet compared with its classes' definitions, for
  * what the class rules do not give. Pure, and it never changes the sheet: the sheet shows each
  * finding in red as Outside of class rules, and the player (or, later, the GM) keeps it as it is.
- * A class with no definition is a note, not a finding: its checks are skipped.
+ * A class with no definition is a note, not a finding: its checks are skipped. So are the spell
+ * slots of several classes when one casts outside the multiclass rules.
  */
 
 export type FindingKind =
@@ -54,7 +60,10 @@ export interface Finding {
   about: string;
   /** What the class rules give, as a sentence. */
   rules: string;
-  /** False for a note (a class with no definition): unchecked, not outside the rules. */
+  /**
+   * False for a note (a class with no definition, slots the multiclass rules do not cover):
+   * unchecked, not outside the rules.
+   */
   outside: boolean;
   target?: FindingTarget;
 }
@@ -288,15 +297,27 @@ export function checkSheet(
       });
     }
   } else if (known.length > 1 && known.length === rows.length) {
-    // Several classes, all known (ADR 0085 item 6): the multiclass rules.
-    const expected = trimmed(
-      multiclassSlots(
-        known.map(({ row, cls }) => ({ cls, level: row.level })),
-        edition === '2014' ? '2014' : '2024',
-      ),
-    );
+    // Several classes, all known (ADR 0085 item 6): the multiclass rules, each class with its
+    // subclass's own table when it has one.
+    const classes = known.map(({ row, cls }): ClassAtLevel => {
+      const sub = findSubclass(cls, row.subclass.trim(), defs);
+      const table = sub?.slots ? (l: number) => sub.slots!(l) : undefined;
+      return { cls, level: row.level, ...(table ? { subclassSlots: table } : {}) };
+    });
+    const rulesEdition = edition === '2014' ? '2014' : '2024';
+    // A class that casts outside those rules: the slots are not compared, and a note says why.
+    const byHand = castsOutsideMulticlassRules(classes, rulesEdition);
+    const expected = byHand.length ? [] : trimmed(multiclassSlots(classes, rulesEdition));
     const have = trimmed(sheet.slots);
-    if (expected.length && expected.join(',') !== have.join(',')) {
+    if (byHand.length) {
+      out.push({
+        id: 'slots.byHand',
+        kind: 'slots',
+        about: 'Spell slots',
+        rules: `Not checked: ${outsideCastersReason(byHand)}, which the multiclass rules don’t cover. Set them from your book.`,
+        outside: false,
+      });
+    } else if (expected.length && expected.join(',') !== have.join(',')) {
       const who = known.map(({ row, cls }) => `${cls.name} ${row.level}`).join(' / ');
       out.push({
         id: `slots.${have.join('-')}`,
