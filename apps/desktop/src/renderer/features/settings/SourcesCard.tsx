@@ -5,6 +5,7 @@ import { sourceOrder } from '@trifold/rules';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
 import { Icon } from '../shell/icons';
+import { SubTabs } from '../shell/SubTabs';
 import { BooksView } from './BooksView';
 import { DuplicatesView } from './DuplicatesView';
 
@@ -316,35 +317,16 @@ export function SourcesCard({
           {reportLine}
         </p>
       )}
-      <div className="subtablist sources-tabs" role="tablist" aria-label="Sources">
-        <button
-          type="button"
-          role="tab"
-          className={`subtab${tab === 'books' ? ' active' : ''}`}
-          aria-selected={tab === 'books'}
-          onClick={() => setTab('books')}
-        >
-          Books
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className={`subtab${tab === 'files' ? ' active' : ''}`}
-          aria-selected={tab === 'files'}
-          onClick={() => setTab('files')}
-        >
-          Files ({ranked.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className={`subtab${tab === 'duplicates' ? ' active' : ''}`}
-          aria-selected={tab === 'duplicates'}
-          onClick={() => setTab('duplicates')}
-        >
-          Duplicates
-        </button>
-      </div>
+      <SubTabs
+        label="Sources"
+        tabs={[
+          { id: 'books', label: 'Books' },
+          { id: 'files', label: `Files (${ranked.length})` },
+          { id: 'duplicates', label: 'Duplicates' },
+        ]}
+        active={tab}
+        onSelect={(id) => setTab(id)}
+      />
       {tab === 'duplicates' ? (
         <DuplicatesView />
       ) : tab === 'books' ? (

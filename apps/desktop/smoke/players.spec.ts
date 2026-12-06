@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { keepLogs } from './keepLogs';
 import { expect, test } from '@playwright/test';
 import { chooseGameMaster } from './firstRun';
-import { launchTrifold, openTool, tempDir } from './launch';
+import { launchTrifold, openTool, tempDir, openCampaignTab } from './launch';
 
 /**
  * The player connector (ADR 0043, docs/PLAYER-CONNECTOR.md) inside real Electron: the
@@ -425,7 +425,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await expect(summonable).toHaveAttribute('aria-pressed', 'true');
     // Campaign › Summons lists it, and adds a Wolf from a compendium search.
     await page.getByRole('tab', { name: 'Campaign', exact: true }).click();
-    await page.getByRole('tab', { name: /^Companions/ }).click();
+    await openCampaignTab(page, 'Companions');
     await expect(page.getByRole('list', { name: 'Companions' })).toContainText('Owl');
     await page.getByLabel('Add a companion from the compendium').fill('wolf');
     await page

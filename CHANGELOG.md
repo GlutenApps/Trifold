@@ -6,6 +6,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- **The Campaign tab's sub-tabs** (Party, NPCs, Companions, Shared sources, Notes, Sessions) fold into **More** in a narrow panel, as the compendium's do; before, the row ran past the panel's edge. The tabs of Library › Compendium › Sources sit on the same bar line as every other row of sub-tabs.
 - **Key hints in tooltips and help lines** are written for the keyboard in front of you: on a Mac they show ⌘, ⌥, ⇧, ↩ and Esc (the roll hint said Ctrl-click where the key is ⌘), and on Windows the search box's footer and three Close tooltips say Escape in full, as the hotkey list does.
 - **Deleting a folder with its contents** asks the way every other delete does: "Delete 2 notes for good?" with **Delete** and **Keep**, Keep focused and Escape cancelling. The folder's buttons are the regular size.
 - **A Delete button under the pointer** in the dark theme has dark text on its red, which is easier to read than the white it had.
