@@ -83,7 +83,7 @@ export class TokenDrags {
     if (!held || held.deviceId !== client.deviceId) return { problem: 'That token isn’t yours.' };
     if (token.hidden) return { problem: 'That token is hidden.' };
     if (movementLocked(players!.movement, owner.kind, owner.id)) {
-      return { problem: 'Movement locked by the DM.' };
+      return { problem: 'Movement locked by the GM.' };
     }
     return { token };
   }
@@ -203,7 +203,7 @@ export class TokenDrags {
     const holder = this.locks.release(tokenId);
     if (!holder) return;
     const token = this.host.snapshot()?.scene?.tokens.find((t) => t.id === tokenId);
-    this.end(tokenId, holder, `The DM moved ${token?.label ?? 'it'}.`);
+    this.end(tokenId, holder, `The GM moved ${token?.label ?? 'it'}.`);
   }
 
   /** The DM locked movement: drags already going on for what is locked stop with it. */
@@ -219,7 +219,7 @@ export class TokenDrags {
       const c = found ? controller(found) : null;
       if (c && movementLocked(players.movement, c.kind, c.id)) {
         this.locks.release(tokenId);
-        this.end(tokenId, deviceId, 'Movement locked by the DM.');
+        this.end(tokenId, deviceId, 'Movement locked by the GM.');
       }
     }
   }

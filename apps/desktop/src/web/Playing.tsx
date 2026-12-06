@@ -141,7 +141,7 @@ export function Playing({
         companions={companions}
         footer={
           view.summoning?.mode === 'off' ? (
-            <p className="pc-hint small">Your DM has turned summoning off.</p>
+            <p className="pc-hint small">Your GM has turned summoning off.</p>
           ) : view.summoning ? (
             <button type="button" className="pc-add-comp" onClick={() => setAdding(true)}>
               <svg
@@ -236,7 +236,7 @@ export function Playing({
           ))}
         {me.movementLocked && me.tokenId && tool !== 'move' && (
           <div className="pc-movebanner locked" role="status">
-            Movement locked by the DM
+            Movement locked by the GM
           </div>
         )}
         {initiative.map((c) => (
@@ -290,7 +290,7 @@ export function Playing({
       <div className="pc-map pc-center">
         {overlay}
         <p className="pc-hint" data-testid="pc-waiting">
-          {view.live ? 'Nothing on the TV right now.' : 'Waiting for the DM to go live.'}
+          {view.live ? 'Nothing on the TV right now.' : 'Waiting for the GM to go live.'}
         </p>
       </div>
     );

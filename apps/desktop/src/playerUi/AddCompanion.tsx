@@ -163,12 +163,12 @@ export function AddCompanion({
           <p className="pc-hint center">
             {options.length
               ? 'No creatures match that search.'
-              : 'Your DM hasn’t added any companions yet.'}
+              : 'Your GM hasn’t added any companions yet.'}
           </p>
         )}
       </div>
       <p className="pc-hint small">
-        Don’t see it? Ask your DM to add the creature to the campaign.
+        Don’t see it? Ask your GM to add the creature to the campaign.
       </p>
     </div>
   );

@@ -72,8 +72,8 @@ export function Picker({
   if (conn.waiting) {
     return (
       <main className="pc-center">
-        <p className="pc-lead">Asked the DM for {conn.waiting}…</p>
-        <p className="pc-hint">This page moves on as soon as the DM says yes.</p>
+        <p className="pc-lead">Asked the GM for {conn.waiting}…</p>
+        <p className="pc-hint">This page moves on as soon as the GM says yes.</p>
         <button
           type="button"
           className="pc-btn"
@@ -163,7 +163,7 @@ export function Picker({
     <main className="pc-scroll">
       <h1 className="pc-title">Pick your character</h1>
       {view.picker.length === 0 ? (
-        <p className="pc-hint">The DM hasn’t opened any characters to players yet.</p>
+        <p className="pc-hint">The GM hasn’t opened any characters to players yet.</p>
       ) : (
         <ul className="pc-pick-list">
           {view.picker.map((e) => (

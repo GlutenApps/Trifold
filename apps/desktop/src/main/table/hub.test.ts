@@ -361,7 +361,7 @@ describe.skipIf(!LAN)('joining the table', () => {
     expect((await sam.take('error')).message).toContain('can’t be picked');
   });
 
-  it('in approval mode gives a free character at once, and asks the DM for one that is held', async () => {
+  it('in approval mode gives a free character at once, and asks the GM for one that is held', async () => {
     await hub.setReclaimMode('approval');
     const sam = await phone();
     const alex = await phone();
@@ -375,7 +375,7 @@ describe.skipIf(!LAN)('joining the table', () => {
     });
     expect(ask).toMatchObject({ label: 'Alex', creatureName: 'Brannoc Hale', takeover: true });
     await hub.answer(ask.requestId, false);
-    expect((await alex.take('error')).message).toBe('The DM kept Brannoc Hale where it is.');
+    expect((await alex.take('error')).message).toBe('The GM kept Brannoc Hale where it is.');
     expect(status.approvals).toHaveLength(0);
     expect(status.devices.map((d) => d.label)).toContain('Sam');
     expect(held()).toEqual(['brannoc']);
@@ -463,30 +463,30 @@ describe.skipIf(!LAN)('moving a token', () => {
     expect(tokens.some((t) => t.kind === 'move')).toBe(false);
   });
 
-  it('refuses a drag while the DM has movement locked', async () => {
+  it('refuses a drag while the GM has movement locked', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
     sam.send({ type: 'grab', tokenId: 't-brannoc' });
     await sam.take('grabbed');
     // A drag already going on stops with the lock, and no new one starts.
     await hub.setMovementLock('all', true);
-    expect((await sam.take('dragEnded')).reason).toBe('Movement locked by the DM.');
+    expect((await sam.take('dragEnded')).reason).toBe('Movement locked by the GM.');
     expect(previewEnds()).toEqual(['t-brannoc']);
     sam.send({ type: 'grab', tokenId: 't-brannoc' });
-    expect((await sam.take('dragEnded')).reason).toBe('Movement locked by the DM.');
+    expect((await sam.take('dragEnded')).reason).toBe('Movement locked by the GM.');
   });
 
-  it('ends the drag on the console when the DM grabs the token', async () => {
+  it('ends the drag on the console when the GM grabs the token', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
     await drag(sam, 't-brannoc');
     hub.dmGrab('t-brannoc');
-    expect((await sam.take('dragEnded')).reason).toBe('The DM moved t-brannoc.');
+    expect((await sam.take('dragEnded')).reason).toBe('The GM moved t-brannoc.');
     expect(previewEnds()).toEqual(['t-brannoc']);
   });
 
   // Each way a device loses its drag tells the console, so no move ghost stays on the map.
-  it('ends the drag on the console when the DM releases the character', async () => {
+  it('ends the drag on the console when the GM releases the character', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
     await drag(sam, 't-brannoc');
@@ -494,7 +494,7 @@ describe.skipIf(!LAN)('moving a token', () => {
     expect(previewEnds()).toEqual(['t-brannoc']);
   });
 
-  it('ends every drag on the console when the DM releases all', async () => {
+  it('ends every drag on the console when the GM releases all', async () => {
     const sam = await phone();
     const alex = await phone();
     await sam.join('brannoc', 'Sam');
@@ -558,11 +558,11 @@ describe.skipIf(!LAN)('summoning', () => {
       persistent: false,
     });
 
-  it('hands a checked summon to the console, and refuses one that is not on the DM’s list', async () => {
+  it('hands a checked summon to the console, and refuses one that is not on the GM’s list', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
     ask(sam, 'dragon');
-    expect((await sam.take('error')).message).toBe('That creature isn’t on the DM’s summon list.');
+    expect((await sam.take('error')).message).toBe('That creature isn’t on the GM’s summon list.');
     ask(sam, 'wolf', 2);
     await until(() => expect(summons).toHaveLength(1));
     expect(summons[0]).toMatchObject({
@@ -582,40 +582,40 @@ describe.skipIf(!LAN)('summoning', () => {
     expect((await alex.take('error')).message).toBe('That character isn’t yours on this device.');
     await hub.setSummoning({ mode: 'off', cap: 8 });
     ask(sam, 'wolf');
-    expect((await sam.take('error')).message).toBe('The DM has turned summoning off.');
+    expect((await sam.take('error')).message).toBe('The GM has turned summoning off.');
     expect(summons).toEqual([]);
   });
 
-  it('in approval mode asks the DM once for a repeated ask, and caps what one device has waiting', async () => {
+  it('in approval mode asks the GM once for a repeated ask, and caps what one device has waiting', async () => {
     await hub.setSummoning({ mode: 'approval', cap: 8 });
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
     ask(sam, 'wolf', 1);
-    await sam.take('error', (e) => e.message.startsWith('Asked the DM to summon Wolf'));
+    await sam.take('error', (e) => e.message.startsWith('Asked the GM to summon Wolf'));
     // The same creature again corrects the first ask; it does not stack.
     ask(sam, 'wolf', 3);
-    await sam.take('error', (e) => e.message.startsWith('Asked the DM to summon Wolf'));
+    await sam.take('error', (e) => e.message.startsWith('Asked the GM to summon Wolf'));
     expect(status.approvals).toHaveLength(1);
     expect(status.approvals[0]?.summon?.count).toBe(3);
     for (const key of ['boar', 'ape', 'cat', 'owl']) {
       ask(sam, key);
-      await sam.take('error', (e) => e.message.startsWith('Asked the DM'));
+      await sam.take('error', (e) => e.message.startsWith('Asked the GM'));
     }
     expect(status.approvals).toHaveLength(5);
     ask(sam, 'rat');
     expect((await sam.take('error')).message).toBe(
-      'The DM hasn’t answered your earlier summons yet.',
+      'The GM hasn’t answered your earlier summons yet.',
     );
     expect(status.approvals).toHaveLength(5);
     expect(summons).toEqual([]);
   });
 
-  it('keeps a summon waiting for the DM when the same phone cancels a claim', async () => {
+  it('keeps a summon waiting for the GM when the same phone cancels a claim', async () => {
     await hub.setSummoning({ mode: 'approval', cap: 8 });
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
     ask(sam, 'wolf');
-    await sam.take('error', (e) => e.message.startsWith('Asked the DM'));
+    await sam.take('error', (e) => e.message.startsWith('Asked the GM'));
     sam.send({ type: 'cancel' });
     sam.send({ type: 'hello', token: sam.deviceToken! });
     await sam.take('state');
@@ -703,7 +703,7 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     },
   });
 
-  it('offers new numbers to the DM, who accepts or dismisses; the same offer is answered as before', async () => {
+  it('offers new numbers to the GM, who accepts or dismisses; the same offer is answered as before', async () => {
     const sam = await phone();
     const alex = await phone();
     await sam.join('brannoc', 'Sam');
@@ -759,7 +759,7 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     expect(sheetAsks()).toEqual([]);
   });
 
-  it('asks the DM for a new character, always, and hands the new card to the asker', async () => {
+  it('asks the GM for a new character, always, and hands the new card to the asker', async () => {
     await hub.setSheetAutoAccept(true);
     const sam = await phone();
     sam.send({ type: 'hello' });
@@ -785,7 +785,7 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     expect(sheets).toHaveLength(1);
   });
 
-  it('tells the asker when the DM does not add the new character, and drops the ask with its page', async () => {
+  it('tells the asker when the GM does not add the new character, and drops the ask with its page', async () => {
     const sam = await phone();
     sam.send({ type: 'hello' });
     sam.send({ type: 'sheetOffer', offer: offer(17) });
@@ -795,7 +795,7 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     });
     await hub.answerSheet(ask.requestId, false);
     expect((await sam.take('error')).message).toBe(
-      'The DM didn’t add Brannoc Hale as a new character.',
+      'The GM didn’t add Brannoc Hale as a new character.',
     );
     sam.send({ type: 'sheetOffer', offer: offer(17) });
     await until(() => expect(sheetAsks()).toHaveLength(1));
@@ -831,7 +831,7 @@ describe.skipIf(!LAN)('homebrew sent to the GM', () => {
   const spell = records.find((r) => r.kind === 'spell')!;
   const monster = records.find((r) => r.kind === 'monster')!;
 
-  it('waits for the DM from a device at the table, replacing the same record sent again', async () => {
+  it('waits for the GM from a device at the table, replacing the same record sent again', async () => {
     const sam = await phone();
     sam.send({ type: 'hello' });
     sam.send({ type: 'homebrewOffer', record: spell });

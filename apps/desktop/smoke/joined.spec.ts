@@ -448,7 +448,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .click();
     await expect(table.getByRole('heading', { name: 'Pick your character' })).toBeVisible();
     await page.getByRole('button', { name: 'Ask your GM to add Brannoc Hale' }).click();
-    await expect(table.getByText('Asked the DM for Brannoc Hale…')).toBeVisible();
+    await expect(table.getByText('Asked the GM for Brannoc Hale…')).toBeVisible();
     await expect(offerRow).toContainText('asks to add Brannoc Hale as a new PC', {
       timeout: 15_000,
     });

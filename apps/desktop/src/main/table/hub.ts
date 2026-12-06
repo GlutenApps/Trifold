@@ -497,7 +497,7 @@ export class TableHub {
     if (request?.summon) {
       if (accept) this.spawn(request.client, request.summon, true);
       else if (request.client.socket.readyState === request.client.socket.OPEN) {
-        this.send(request.client, { type: 'error', message: 'The DM said no to that summon.' });
+        this.send(request.client, { type: 'error', message: 'The GM said no to that summon.' });
       }
     } else if (request && request.client.socket.readyState === request.client.socket.OPEN) {
       if (accept) {
@@ -505,7 +505,7 @@ export class TableHub {
       } else {
         this.send(request.client, {
           type: 'error',
-          message: `The DM kept ${request.creatureName} where it is.`,
+          message: `The GM kept ${request.creatureName} where it is.`,
         });
         this.opts.logger.info(`table server: DM denied ${request.kind} ${request.id}`);
       }
@@ -1095,7 +1095,7 @@ export class TableHub {
     const name = this.nameOf(target.kind, target.id);
     if (from && from !== deviceId) {
       for (const c of this.clientsOf(from)) {
-        this.send(c, { type: 'error', message: `The DM gave ${name} to another device.` });
+        this.send(c, { type: 'error', message: `The GM gave ${name} to another device.` });
       }
     }
     this.opts.logger.info(`table server: DM gave ${target.kind} ${target.id} to ${deviceId}`);
@@ -1164,7 +1164,7 @@ export class TableHub {
       const others = this.approvals.filter((r) => !same(r));
       const mine = others.filter((r) => r.client === client && r.summon);
       if (mine.length >= SUMMON_ASKS_PER_DEVICE) {
-        return this.reject(client, 'The DM hasn’t answered your earlier summons yet.');
+        return this.reject(client, 'The GM hasn’t answered your earlier summons yet.');
       }
       this.approvals = [
         ...others,
@@ -1181,7 +1181,7 @@ export class TableHub {
       ];
       this.send(client, {
         type: 'error',
-        message: `Asked the DM to summon ${option!.name}. It appears when they say yes.`,
+        message: `Asked the GM to summon ${option!.name}. It appears when they say yes.`,
       });
       this.emit();
       return;

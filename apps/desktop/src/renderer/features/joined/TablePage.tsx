@@ -173,7 +173,7 @@ function Table({ view, conn }: { view: ClientView; conn: Connection }) {
         {tv && <TvTop overlays={tv} />}
         {me.movementLocked && me.tokenId && !plan && (
           <div className="pc-movebanner locked" role="status">
-            Movement locked by the DM
+            Movement locked by the GM
           </div>
         )}
         {plan && (
@@ -226,7 +226,7 @@ function Table({ view, conn }: { view: ClientView; conn: Connection }) {
     <div className="pc-map pc-center">
       {overlay}
       <p className="pc-hint" data-testid="pc-waiting">
-        {view.live ? 'Nothing on the TV right now.' : 'Waiting for the DM to go live.'}
+        {view.live ? 'Nothing on the TV right now.' : 'Waiting for the GM to go live.'}
       </p>
     </div>
   );
