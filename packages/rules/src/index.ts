@@ -1,4 +1,6 @@
 export * from './normalizeKey';
+export * from './abilities';
+export * from './numbers';
 export * from './sourceIds';
 export * from './dice';
 export * from './tables';

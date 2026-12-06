@@ -1,17 +1,21 @@
-import type {
-  Ability,
-  CharacterBuild,
-  CharacterEdition,
-  ClassRecord,
-  Sheet,
-  SheetRef,
+import {
+  ABILITIES,
+  type Ability,
+  type CharacterBuild,
+  type CharacterEdition,
+  type ClassRecord,
+  type Sheet,
+  type SheetRef,
 } from '@trifold/schema';
+import { abilitiesInText } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
-import { spellSlots, type ClassOption, type LimitedUse } from './build2024';
-import { spellSlots2014 } from './build2014';
+import { clamp } from '../numbers';
+import { classSlots, type ClassOption, type LimitedUse } from './build2024';
+import { featureRow, spellRow } from './buildShared';
 import { findClass } from './check';
 import { characterLevel, hpLogFromSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
 import { multiclassSlots } from './multiclass';
+import { rowId as id } from './rowId';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 
@@ -65,15 +69,6 @@ export type Improvement =
   | { kind: 'plus1'; abilities: [Ability, Ability] }
   | { kind: 'feat'; feat: SheetRef; text: string; ability?: Ability; max?: number };
 
-const ABILITY_WORDS: ReadonlyArray<[string, Ability]> = [
-  ['strength', 'str'],
-  ['dexterity', 'dex'],
-  ['constitution', 'con'],
-  ['intelligence', 'int'],
-  ['wisdom', 'wis'],
-  ['charisma', 'cha'],
-];
-
 /**
  * A feat's own ability increase, read from its text (ADR 0085): "Increase your Strength or
  * Dexterity score by 1, to a maximum of 20" gives those two; "Increase one ability score of your
@@ -85,9 +80,7 @@ export function featIncrease(text: string): { abilities: Ability[]; max: number 
     /increase (your [a-z ,]+? scores?|one ability score of your choice) by 1\b([^.]*)/i.exec(text);
   if (!m) return null;
   const which = m[1]!.toLowerCase();
-  const abilities = which.startsWith('one ability')
-    ? ABILITY_WORDS.map(([, a]) => a)
-    : ABILITY_WORDS.filter(([w]) => which.includes(w)).map(([, a]) => a);
+  const abilities = which.startsWith('one ability') ? [...ABILITIES] : abilitiesInText(which);
   if (!abilities.length) return null;
   const max = Number(/maximum of (\d+)/i.exec(m[2] ?? '')?.[1] ?? 20);
   return { abilities, max };
@@ -152,14 +145,6 @@ export interface LevelUpChoices {
 /** Features a level lists that are not features to keep on a sheet: the choices made here. */
 const CHOICE_FEATURE = /^(ability score improvement|.* subclass(es)?)$/i;
 
-let nextId = 0;
-const id = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(nextId += 1)}`;
-
-/** The class level a sheet made by the builder is at. */
-export function builtLevel(sheet: Pick<Sheet, 'classes'>): number {
-  return sheet.classes[0]?.level ?? 1;
-}
-
 /**
  * The log Level up keeps, for a character that has none (ADR 0085 §4): the class and subclass
  * by ref, and the level and max HP the sheet has now as where it starts. Nothing on the sheet
@@ -178,8 +163,8 @@ export function logFromSheet(
     class: cls,
     size: 'Medium',
     asImported: {
-      level: Math.min(20, Math.max(1, characterLevel(sheet))),
-      maxHp: Math.min(999, Math.max(1, sheet.maxHp)),
+      level: characterLevel(sheet),
+      maxHp: clamp(sheet.maxHp, 1, 999),
     },
     classSkills: [],
     hitPoints: [],
@@ -301,7 +286,7 @@ export function rebuildLog(
   // Levels gained somewhere else, or a sheet below where the log starts: it starts again here.
   return {
     ...base,
-    asImported: { level, maxHp: Math.min(999, Math.max(1, newSheet.maxHp)) },
+    asImported: { level, maxHp: clamp(newSheet.maxHp, 1, 999) },
     hitPoints: [],
   };
 }
@@ -317,7 +302,7 @@ function rebuildMulticlass(
   newSheet: Pick<Sheet, 'classes' | 'maxHp'>,
   row: Sheet['classes'][number],
 ): CharacterBuild {
-  const level = Math.min(20, Math.max(1, characterLevel(newSheet)));
+  const level = characterLevel(newSheet);
   const same = (sub: SheetRef | undefined, name: string | undefined) =>
     sub && normalizeKey(name ?? '') === normalizeKey(sub.name) ? sub : undefined;
   const classes = (build.classes ?? []).flatMap((c) => {
@@ -336,7 +321,7 @@ function rebuildMulticlass(
     ...(classes.length ? { classes } : {}),
     improvements: upTo(build.improvements),
     ...(build.picks ? { picks: upTo(build.picks) } : {}),
-    asImported: { level, maxHp: Math.min(999, Math.max(1, newSheet.maxHp)) },
+    asImported: { level, maxHp: clamp(newSheet.maxHp, 1, 999) },
     hitPoints: [],
   };
 }
@@ -366,10 +351,7 @@ function slotsAfter(
     const slots = multiclassSlots(known, c.build.edition);
     return any(slots) ? slots : c.sheet.slots;
   }
-  const own =
-    c.build.edition === '2014'
-      ? spellSlots2014(c.cls, level, spellSlots(c.cls, level))
-      : spellSlots(c.cls, level);
+  const own = classSlots(c.cls, level, c.build.edition);
   if (any(own)) return own;
   const fromSubclass = c.subclass?.option.slots?.(level) ?? [];
   return any(fromSubclass) ? fromSubclass : c.sheet.slots;
@@ -432,30 +414,17 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   ) => featureIsNew(features, f, featuresBelow(from, level));
   for (const f of c.cls.features(level)) {
     if (CHOICE_FEATURE.test(f.name) || !fresh(f, c.cls.features)) continue;
-    features.push({
-      id: id('feature'),
-      name: f.name,
-      from: `${c.cls.name} ${level}`,
-      text: f.text,
-    });
+    features.push(featureRow(f.name, `${c.cls.name} ${level}`, f.text));
   }
   if (c.subclass) {
     for (const f of c.subclass.option.features(level)) {
       if (!fresh(f, c.subclass.option.features)) continue;
-      features.push({
-        id: id('feature'),
-        name: f.name,
-        from: `${c.subclass.option.name} ${level}`,
-        text: f.text,
-      });
+      features.push(featureRow(f.name, `${c.subclass.option.name} ${level}`, f.text));
     }
   }
   if (imp?.kind === 'feat') {
     features.push({
-      id: id('feature'),
-      name: imp.feat.name,
-      from: `${c.cls.name} ${level}`,
-      text: imp.text,
+      ...featureRow(imp.feat.name, `${c.cls.name} ${level}`, imp.text),
       ref: imp.feat,
     });
   }
@@ -477,30 +446,16 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     classes,
     abilities,
     skills,
-    maxHp: Math.min(
-      999,
-      c.sheet.maxHp +
-        Math.max(1, c.hitPoints) +
-        constitutionHitPoints(c.sheet.abilities, abilities, total),
-    ),
-    // Max HP worked out (ADR 0085 §3): a sheet without a log starts one at its max HP so far.
+    // Max HP worked out (ADR 0085 §3), by `withWorkedOutMaxHp` below, from the log: a sheet
+    // without one starts it at its max HP so far.
     hpLog: (() => {
       const log = c.sheet.hpLog ?? hpLogFromSheet(c.sheet);
       const roll = c.roll ?? c.hitPoints - scoreModifier(c.sheet.abilities.con);
-      return { ...log, rolls: [...log.rolls, Math.min(20, Math.max(1, roll))] };
+      return { ...log, rolls: [...log.rolls, clamp(roll, 1, 20)] };
     })(),
     features,
     slots: slotsAfter(c, classes, row ? rowIndex : classes.length - 1, level),
-    spells: [
-      ...c.sheet.spells,
-      ...(c.spells ?? []).map((s) => ({
-        id: id('spell'),
-        name: s.ref.name,
-        level: s.level,
-        prepared: s.level > 0,
-        ref: s.ref,
-      })),
-    ],
+    spells: [...c.sheet.spells, ...(c.spells ?? []).map((s) => spellRow(s, s.level > 0))],
   };
   // The classes after the starting one, with this one added the first time (ADR 0085 item 6).
   const others = c.build.classes ?? [];

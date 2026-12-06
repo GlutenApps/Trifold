@@ -1,7 +1,11 @@
-import type { Ability, SpeciesRecord } from '@trifold/schema';
+import { ABILITIES, type Ability, type SpeciesRecord } from '@trifold/schema';
+import { ABILITY_BY_NAME } from '../abilities';
+import { clampLevel } from '../numbers';
+import { splitOutsideBrackets } from './brackets';
 import type { ClassOption } from './build2024';
 import { scoreModifier } from './derive';
 import type { EquipmentLine } from './equipment';
+import { raceSpeed, raceTrait as trait, raceTraitsKept as traitsOf } from './raceTraits';
 
 /**
  * The 2014 character builder's rules (docs/BUILDER.md, phase 8): SRD 5.1 races and subraces
@@ -10,16 +14,6 @@ import type { EquipmentLine } from './equipment';
  * bundled SRD 5.1 records and hands them in. Class records are read by `readClass`, which the
  * snapshot's SRD 5.1 classes now satisfy.
  */
-
-const ABILITY_WORD: Readonly<Record<string, Ability>> = {
-  strength: 'str',
-  dexterity: 'dex',
-  constitution: 'con',
-  intelligence: 'int',
-  wisdom: 'wis',
-  charisma: 'cha',
-};
-const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 /** A race's increases from its Ability Score Increase text, and how many +1s are the player's. */
 export interface RaceIncrease {
@@ -40,7 +34,7 @@ export function readRaceIncrease(text: string): RaceIncrease {
     for (const a of ABILITIES) fixed[a] = n;
   }
   for (const m of text.matchAll(/your (\w+) score increases by (\d)/gi)) {
-    const a = ABILITY_WORD[m[1]!.toLowerCase()];
+    const a = ABILITY_BY_NAME[m[1]!.toLowerCase()];
     if (a) fixed[a] = (fixed[a] ?? 0) + Number(m[2]);
   }
   // A book's race writes them short (DATA-FORMATS.md §2.11): "Con +2, Wis +1".
@@ -75,17 +69,6 @@ export interface Race2014 {
   subraces: Subrace2014[];
 }
 
-/** Traits the builder reads into numbers or leaves out. */
-const SKIP = /^(description|ability score increase|age|alignment|size|speed|languages)$/i;
-
-const trait = (r: SpeciesRecord, name: string) =>
-  r.data.traits.find((t) => t.name.toLowerCase() === name)?.text ?? '';
-
-const traitsOf = (r: SpeciesRecord) =>
-  r.data.traits
-    .filter((t) => !SKIP.test(t.name) && t.category !== 'description')
-    .map((t) => ({ name: t.name, text: t.text }));
-
 /**
  * The SRD 5.1 races with their subraces under them: a subrace (a record with `subspeciesOf`)
  * adds its increase and traits to its parent's. A base race without a Speed trait is left out.
@@ -108,11 +91,7 @@ export function readRaces2014(records: readonly SpeciesRecord[]): Race2014[] {
   for (const r of records) {
     if (r.data.extra['subspeciesOf']) continue;
     // A book's race gives speed, size, increases and languages as fields (DATA-FORMATS.md §2.11).
-    const speed = Number(
-      /(\d+)\s*feet/i.exec(trait(r, 'speed'))?.[1] ??
-        /^\s*(\d+)/.exec(r.data.speed ?? '')?.[1] ??
-        0,
-    );
+    const speed = raceSpeed(r);
     if (!speed) continue;
     const size = trait(r, 'size') || r.data.size || '';
     out.push({
@@ -165,19 +144,7 @@ const NUMBER: Readonly<Record<string, number>> = {
 
 /** Splits on commas and "and" outside brackets: "leather armor, longbow, and 20 arrows" → 3. */
 function parts(text: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let cur = '';
-  for (const ch of text) {
-    if (ch === '(') depth += 1;
-    if (ch === ')') depth = Math.max(0, depth - 1);
-    if (ch === ',' && depth === 0) {
-      out.push(cur);
-      cur = '';
-    } else cur += ch;
-  }
-  out.push(cur);
-  return out
+  return splitOutsideBrackets(text)
     .flatMap((p) => p.split(/\s+and\s+(?![^(]*\))/i))
     .map((p) => p.trim().replace(/^and\s+/i, ''))
     .filter(Boolean);
@@ -257,7 +224,7 @@ export function spellCounts2014(
   level: number,
   castingScore: number,
 ): SpellCounts2014 {
-  const l = Math.min(20, Math.max(1, level));
+  const l = clampLevel(level);
   const name = cls.name.toLowerCase();
   const cantrips = Number(cls.column('Cantrips Known', l)) || 0;
   const wizard = name === 'wizard';
@@ -284,7 +251,7 @@ export function spellSlots2014(
   level: number,
   slots2024: readonly number[],
 ): number[] {
-  const l = Math.min(20, Math.max(1, level));
+  const l = clampLevel(level);
   if (cls.slots) return cls.slots(l);
   if (cls.casterType === 'HALF' && l === 1) return [];
   if (cls.casterType === 'PACT') {

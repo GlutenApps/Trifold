@@ -1,4 +1,5 @@
 import {
+  ABILITY_BY_NAME,
   ABILITY_NAMES,
   SKILL_NAMES,
   findAttacksInText,
@@ -8,7 +9,6 @@ import {
   xpForCr,
 } from '@trifold/rules';
 import type {
-  Ability,
   Attack,
   ClassLevel,
   CompendiumRecord,
@@ -82,15 +82,6 @@ function titleCase(snake: string): string {
     .map((w) => (w.length ? w[0]!.toUpperCase() + w.slice(1) : w))
     .join(' ');
 }
-
-const ABILITY_KEY: Record<string, Ability> = {
-  strength: 'str',
-  dexterity: 'dex',
-  constitution: 'con',
-  intelligence: 'int',
-  wisdom: 'wis',
-  charisma: 'cha',
-};
 
 const SIZE_KEY: Record<string, Size> = {
   tiny: 'T',
@@ -210,14 +201,14 @@ function sensesText(raw: O5eCreature): string {
  */
 export function normalizeCreature(raw: O5eCreature, ctx: Open5eContext): CompendiumRecord {
   const abilities = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
-  for (const [name, key] of Object.entries(ABILITY_KEY)) {
+  for (const [name, key] of Object.entries(ABILITY_BY_NAME)) {
     const value = raw.ability_scores?.[name];
     if (typeof value === 'number') abilities[key] = value;
     else ctx.warn(`${raw.name}: missing ${key}`);
   }
   const saves: Partial<Record<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', number>> = {};
   for (const [name, value] of Object.entries(raw.saving_throws ?? {})) {
-    const key = ABILITY_KEY[name];
+    const key = ABILITY_BY_NAME[name];
     if (key && typeof value === 'number') saves[key] = value;
   }
   const skills: Record<string, number> = {};

@@ -1,5 +1,6 @@
 import type { ClassRecord } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
+import { clampLevel } from '../numbers';
 import { trailingGroup } from './brackets';
 import {
   readClass,
@@ -62,18 +63,12 @@ function pushUnique(map: Map<number, Feature[]>, level: number, feature: Feature
 /** A slot table, by level: the latest level at or below the one asked, slots without cantrips. */
 function slotTable(rows: Map<number, number[]>): ((level: number) => number[]) | undefined {
   if (![...rows.values()].some((v) => v.slice(1).some((n) => n > 0))) return undefined;
-  return (level) => {
-    for (let l = Math.min(20, Math.max(1, level)); l >= 1; l -= 1) {
-      const row = rows.get(l);
-      if (row) return row.slice(1);
-    }
-    return [];
-  };
+  return (level) => latest(rows, level)?.slice(1) ?? [];
 }
 
 /** A table written at the levels it changes: the latest at or below a level. */
 function latest<T>(rows: Map<number, T>, level: number): T | undefined {
-  for (let l = Math.min(20, Math.max(1, level)); l >= 1; l -= 1) {
+  for (let l = clampLevel(level); l >= 1; l -= 1) {
     const row = rows.get(l);
     if (row !== undefined) return row;
   }

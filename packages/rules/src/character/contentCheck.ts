@@ -61,14 +61,8 @@ function allowsUnseen(content: CharacterContent, ref: SheetRef): boolean {
   return content.mode !== 'sharedOnly';
 }
 
-const LABEL: Record<ContentKind, string> = {
-  class: 'class',
-  subclass: 'subclass',
-  species: 'species',
-  background: 'background',
-  feat: 'feat',
-  spell: 'spell',
-};
+/** How a class's content finding's id starts, before its key. */
+const CLASS_ID = 'content.class.';
 
 /**
  * The findings for a sheet's options outside a content set. `sharedBy` names the player whose
@@ -104,7 +98,7 @@ export function contentFindings(
       id,
       kind: 'outsideContent',
       about: ref.name,
-      rules: `A ${LABEL[kind]} that is not in this campaign’s Player Character Content.`,
+      rules: `A ${kind} that is not in this campaign’s Player Character Content.`,
       outside: true,
     });
   }
@@ -120,7 +114,7 @@ export function withContentFindings(
   content: readonly Finding[],
 ): Finding[] {
   const classKeys = new Set(
-    content.filter((f) => f.id.startsWith('content.class.')).map((f) => f.id.slice(14)),
+    content.filter((f) => f.id.startsWith(CLASS_ID)).map((f) => f.id.slice(CLASS_ID.length)),
   );
   return [
     ...classFindings.filter(

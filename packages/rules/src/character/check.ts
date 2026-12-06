@@ -1,14 +1,17 @@
-import type {
-  Ability,
-  CharacterBuild,
-  CharacterEdition,
-  FindingApproval,
-  Sheet,
+import {
+  ABILITIES,
+  type Ability,
+  type CharacterBuild,
+  type CharacterEdition,
+  type FindingApproval,
+  type Sheet,
 } from '@trifold/schema';
+import { ABILITY_NAMES, abilitiesInText } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
-import { spellSlots, type ClassOption } from './build2024';
-import { SUBCLASS_FEATURE_2014, spellSlots2014 } from './build2014';
-import { ABILITY_NAMES, characterLevel, classLine, deriveSheet, scoreModifier } from './derive';
+import { signedProse as signed } from '../numbers';
+import { classSlots, type ClassOption } from './build2024';
+import { SUBCLASS_FEATURE_2014 } from './build2014';
+import { characterLevel, classLine, deriveSheet, featureHitPoints, scoreModifier } from './derive';
 import type { SubclassOption } from './levelUp';
 import { multiclassSlots } from './multiclass';
 
@@ -56,8 +59,6 @@ export interface Finding {
   target?: FindingTarget;
 }
 
-const ABILITIES: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-
 /**
  * Class features that are a choice or a heading rather than something a sheet lists by that
  * name: a sheet names what was chosen (a fighting style's feat, the expertise skills).
@@ -65,7 +66,6 @@ const ABILITIES: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha']
 const NOT_LISTED =
   /^(ability score improvements?|epic boon|spellcasting|pact magic|.* subclass(es)?|subclass features?|hit points|proficiencies|equipment|fighting style|weapon mastery|expertise|metamagic|mystic arcanum|eldritch invocations?|pact boon|magical secrets)$/i;
 
-const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`);
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 const andList = (xs: readonly string[]) =>
   xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
@@ -130,6 +130,8 @@ export function findSubclass(
 /**
  * Hit points a sheet's features add on top of the classes (the most they can): +2 a level for
  * a feature whose text says twice the level, +1 a level and a little more for Dwarven Toughness or Draconic Resilience.
+ * Never less than `featureHitPoints`, which max HP is worked out from: the check must not flag
+ * a number Trifold worked out itself.
  */
 function hitPointAllowance(sheet: Sheet, level: number): number {
   let extra = 0;
@@ -144,7 +146,10 @@ function hitPointAllowance(sheet: Sheet, level: number): number {
       extra += level + 3;
     }
   }
-  return extra;
+  return Math.max(
+    extra,
+    featureHitPoints(sheet).reduce((n, f) => n + f.hp, 0),
+  );
 }
 
 /** Saves the sheet's features give proficiency in, and how many they let the player pick. */
@@ -159,7 +164,7 @@ function savesGranted(sheet: Sheet): { abilities: Set<Ability>; picks: number } 
         ABILITIES.forEach((a) => abilities.add(a));
         continue;
       }
-      const here = ABILITIES.filter((a) => new RegExp(ABILITY_NAMES[a], 'i').test(s));
+      const here = abilitiesInText(s);
       here.forEach((a) => abilities.add(a));
       if (!here.length) picks += 1;
     }
@@ -286,8 +291,7 @@ export function checkSheet(
   // Spell slots: one class's own table, or the multiclass rules for several.
   if (known.length === 1 && rows.length === 1) {
     const { row, cls } = known[0]!;
-    const base = spellSlots(cls, row.level);
-    let expected = trimmed(edition === '2014' ? spellSlots2014(cls, row.level, base) : base);
+    let expected = trimmed(classSlots(cls, row.level, edition));
     // A class with no slots of its own may cast through its subclass, when the book says how.
     const subclass = findSubclass(cls, row.subclass.trim(), defs);
     const subclassSlots = expected.length ? undefined : subclass?.slots;
@@ -464,15 +468,6 @@ function improvementsCounted(
   }
   const taken = build.improvements.filter((i) => i.level > start).length;
   return { taken, allowed, at };
-}
-
-/** The findings still outside the class rules: those not kept as they are. */
-export function outsideClassRules(
-  findings: readonly Finding[],
-  kept: readonly string[] | undefined,
-): Finding[] {
-  const keptSet = new Set(kept ?? []);
-  return findings.filter((f) => f.outside && !keptSet.has(f.id));
 }
 
 /** A GM's answer as the player's Trifold hears it (ADR 0086): no date. */

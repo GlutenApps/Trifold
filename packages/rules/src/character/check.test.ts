@@ -4,13 +4,13 @@ import type { ClassOption } from './build2024';
 import {
   autoApprove,
   checkSheet,
-  outsideClassRules,
   reviewFindings,
   withAnswer,
   MAX_APPROVALS,
   type CheckDefinitions,
   type Finding,
 } from './check';
+import { deriveSheet } from './derive';
 import type { SubclassOption } from './levelUp';
 
 /** Class definitions as the SRD 5.2.1 writes them (feature names only; one SRD typo kept). */
@@ -135,6 +135,22 @@ describe('the rules check (ADR 0085)', () => {
       ],
     });
     expect(kinds(dwarf)).toEqual([]);
+  });
+
+  it('allows the hit points Trifold works out from features itself', () => {
+    // Every die at its maximum, and each feature max HP is worked out from, in a hit point log.
+    const worked = sheet({
+      hpLog: { rolls: [10, 10, 10] },
+      features: [
+        ...FIGHTER_3,
+        feature('Hardy', 'Your hit point maximum increases by twice your level.'),
+        feature('Dwarven Toughness'),
+        feature('Draconic Resilience'),
+      ],
+    });
+    // 3 × 12 from the dice and Constitution, then 6, 3 and 3 from the features.
+    expect(deriveSheet(worked).maxHp.value).toBe(48);
+    expect(kinds(worked)).toEqual([]);
   });
 
   it('checks saves against the first class, allowing ones a feature gives', () => {
@@ -298,17 +314,7 @@ describe('the rules check (ADR 0085)', () => {
     expect(found).toEqual([
       expect.objectContaining({ id: 'unknown.tinkerer', kind: 'unknownClass', outside: false }),
     ]);
-    expect(outsideClassRules(found, [])).toEqual([]);
     expect(checkSheet(sheet({ maxHp: 300 }), { classes: [], subclasses: [] }, '2024')).toEqual([]);
-  });
-
-  it('leaves out findings kept as they are, by id', () => {
-    const found = checkSheet(sheet({ maxHp: 40, saves: ['str', 'con', 'wis'] }), defs, '2024');
-    expect(found).toHaveLength(2);
-    expect(outsideClassRules(found, ['save.wis']).map((f) => f.kind)).toEqual(['hitPoints']);
-    // A different number is a different finding.
-    const higher = checkSheet(sheet({ maxHp: 44 }), defs, '2024');
-    expect(outsideClassRules(higher, [found[0]!.id])).toHaveLength(1);
   });
 });
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ulid } from 'ulid';
 import {
   ABILITY_NAMES,
+  ABILITY_SHORT,
   attackBonus,
   attunedCount,
   formatProficiencies,
@@ -13,15 +14,17 @@ import {
   type ProficiencyGroup,
   type SheetNumbers,
 } from '@trifold/rules';
-import type {
-  Ability,
-  Character,
-  DerivedKey,
-  Sheet,
-  SheetAttack,
-  SheetFeature,
-  SheetItem,
-  Skill,
+import {
+  ABILITIES,
+  SKILLS,
+  type Ability,
+  type Character,
+  type DerivedKey,
+  type Sheet,
+  type SheetAttack,
+  type SheetFeature,
+  type SheetItem,
+  type Skill,
 } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { NumField, signed } from './fields';
@@ -60,18 +63,8 @@ export interface EditApi {
   saveSheet(sheet: Sheet, label: string): void;
 }
 
-const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const BY_HAND_HINT =
   'Type over a number to set it by hand. Clear it to go back to the worked-out number, shown faintly.';
-const SKILLS = Object.keys(SKILL_NAMES) as Skill[];
-const SHORT: Record<Ability, string> = {
-  str: 'Str',
-  dex: 'Dex',
-  con: 'Con',
-  int: 'Int',
-  wis: 'Wis',
-  cha: 'Cha',
-};
 
 /** A section of the editing state: its heading, what sits beside it, and its body. */
 function EdSection({
@@ -306,7 +299,7 @@ export function EdSkills({ ed }: { ed: EditApi }) {
                 onChange={(v) => setSkill(s, v)}
               />
               <span className="nm">{SKILL_NAMES[s]}</span>
-              <span className="ab">{SHORT[SKILL_ABILITY[s]]}</span>
+              <span className="ab">{ABILITY_SHORT[SKILL_ABILITY[s]]}</span>
               <WorkedOut
                 label={SKILL_NAMES[s]}
                 derived={n.skills[s]}
@@ -467,7 +460,7 @@ export function EdAttacks({
         const kind = dice ? a.damage.replace(/\d*d\d+(?:\s*[+-]\s*\d+)?/i, '').trim() : '';
         const how = [
           kind,
-          a.ability === 'none' ? 'no ability' : SHORT[a.ability],
+          a.ability === 'none' ? 'no ability' : ABILITY_SHORT[a.ability],
           a.proficient ? '' : 'not proficient',
         ].filter(Boolean);
         return (

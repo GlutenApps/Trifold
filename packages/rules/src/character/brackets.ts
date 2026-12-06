@@ -15,3 +15,20 @@ export function trailingGroup(name: string): { head: string; group: string } | n
   }
   return null;
 }
+
+/** Splits on commas that are not inside brackets: "Book (prayers, hymns), Robe" → two, untrimmed. */
+export function splitOutsideBrackets(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of text) {
+    if (ch === '(') depth += 1;
+    if (ch === ')') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}

@@ -39,6 +39,8 @@ export const Skill = z.enum([
   'survival',
 ]);
 export type Skill = z.infer<typeof Skill>;
+/** The 18 skills in their usual (alphabetical) order. */
+export const SKILLS: readonly Skill[] = Skill.options;
 
 /** The rules a character is played under. */
 export const CharacterEdition = z.enum(['2024', '2014']);

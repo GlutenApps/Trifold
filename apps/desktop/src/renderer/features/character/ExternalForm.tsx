@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ABILITY_NAMES } from '@trifold/rules';
-import { SheetUrl, type Ability, type Character, type TableNumbers } from '@trifold/schema';
+import { ABILITIES, SheetUrl, type Character, type TableNumbers } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { NumField } from './fields';
 
@@ -9,8 +9,6 @@ import { NumField } from './fields';
  * the player enters the table numbers a GM's PC card takes, and a link to the sheet. It can
  * become a Trifold character, starting from these numbers; not the reverse.
  */
-
-const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 export function ExternalForm({ character }: { character: Character }) {
   const change = useCharacterStore((s) => s.change);

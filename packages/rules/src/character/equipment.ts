@@ -6,7 +6,10 @@ import type {
   SheetAttack,
   SheetItem,
 } from '@trifold/schema';
+import { signed } from '../numbers';
+import { splitOutsideBrackets } from './brackets';
 import { scoreModifier } from './derive';
+import { rowId as id } from './rowId';
 
 /**
  * Starting equipment for the guided builder (docs/BUILDER.md): an option's text read into items
@@ -21,19 +24,9 @@ export interface EquipmentLine {
 
 /** Splits on commas that are not inside brackets: "Book (prayers), Robe" → two. */
 function splitTop(text: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let cur = '';
-  for (const ch of text) {
-    if (ch === '(') depth += 1;
-    if (ch === ')') depth = Math.max(0, depth - 1);
-    if (ch === ',' && depth === 0) {
-      out.push(cur);
-      cur = '';
-    } else cur += ch;
-  }
-  out.push(cur);
-  return out.map((s) => s.trim().replace(/^and\s+/i, '')).filter(Boolean);
+  return splitOutsideBrackets(text)
+    .map((s) => s.trim().replace(/^and\s+/i, ''))
+    .filter(Boolean);
 }
 
 /**
@@ -79,11 +72,6 @@ const DAMAGE_TYPE: Readonly<Record<string, string>> = {
   P: 'piercing',
   B: 'bludgeoning',
 };
-
-const signed = (n: number) => (n >= 0 ? `+${n}` : String(n));
-
-let nextId = 0;
-const id = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(nextId += 1)}`;
 
 /**
  * What an item adds to AC when worn, from its compendium record (docs/CHARACTER-SHEET.md, item

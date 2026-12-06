@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { Sheet, type CharacterBuild, type ClassRecord } from '@trifold/schema';
 import type { ClassOption } from './build2024';
 import {
-  builtLevel,
   currentLog,
   featIncrease,
   levelsReplaced,
@@ -97,7 +96,7 @@ const build: CharacterBuild = {
 describe('Level up (docs/BUILDER.md)', () => {
   it('adds a level: hit points and the new features', () => {
     const out = levelUpSheet({ sheet: sheet(1), build, cls: fighter, hitPoints: 8 });
-    expect(builtLevel(out.sheet)).toBe(2);
+    expect(out.sheet.classes[0]?.level).toBe(2);
     expect(out.sheet.maxHp).toBe(20);
     expect(out.sheet.features.map((f) => `${f.name} (${f.from})`)).toEqual([
       'Action Surge (Fighter 2)',
@@ -329,7 +328,7 @@ describe('Level up for every character (ADR 0085 §4)', () => {
       cls: fighter,
       hitPoints: 8,
     });
-    expect(builtLevel(out.sheet)).toBe(2);
+    expect(out.sheet.classes[0]?.level).toBe(2);
     // "Action Surge (one use)" is Action Surge: its edition-tag-like bracket is left off the key.
     expect(out.sheet.features.map((f) => f.name)).toEqual(['Action Surge (one use)']);
     expect(out.build).toMatchObject({ asImported: { level: 1 }, hitPoints: [8] });
