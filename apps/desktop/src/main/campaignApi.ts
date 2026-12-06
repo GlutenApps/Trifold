@@ -20,6 +20,8 @@ import { PLAYER_PACK_EXTENSION } from './table/playerPack';
 export function createCampaignApi(
   session: LibrarySession,
   logger: Logger,
+  /** A source changed (`sourcesChanged` in `sources/apiHelpers.ts`). */
+  sourcesChanged: () => void,
 ): Pick<
   TrifoldApi,
   | 'campaigns'
@@ -138,6 +140,8 @@ export function createCampaignApi(
           path,
           mode,
         );
+        // The file's inline stat blocks came in as a source of their own.
+        sourcesChanged();
         if (mode === 'new') await startWith(await repo().slugFor(report.campaignId), options);
         return report;
       },

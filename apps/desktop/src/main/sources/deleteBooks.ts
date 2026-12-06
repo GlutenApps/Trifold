@@ -1,5 +1,5 @@
 import { bookKey, unnamedBookKey } from '@trifold/rules';
-import type { CompendiumRecord, RecordKind, Source } from '@trifold/schema';
+import type { CompendiumRecord, LibrarySettings, RecordKind, Source } from '@trifold/schema';
 import type { IndexDb } from '../index/IndexDb';
 import type { SourceRepository } from './repository';
 
@@ -95,4 +95,42 @@ export function withoutDeletedChoices(
     next[group] = copy;
   }
   return next;
+}
+
+/** What a delete did, as the settings cleanup needs it. */
+export interface DeletedFromLibrary {
+  /** The books asked to be deleted. */
+  keys: readonly string[];
+  /** Every book the Library still lists after the delete. */
+  stillListed: ReadonlySet<string>;
+  /** `DeletedBooks.files` and `DeletedBooks.removedFiles` of the delete. */
+  files: readonly string[];
+  removedFiles: readonly string[];
+}
+
+/**
+ * The Library's settings after books were deleted: the books' own settings and their places in
+ * collections go, and so do duplicate choices that picked a copy from them. A book still in
+ * another place (an opted-in document) is still listed, and keeps its settings and collections.
+ */
+export function settingsWithoutBooks(
+  settings: Pick<LibrarySettings, 'books' | 'collections' | 'duplicateChoices'>,
+  deleted: DeletedFromLibrary,
+): Pick<LibrarySettings, 'books' | 'collections' | 'duplicateChoices'> {
+  const gone = deleted.keys.filter((k) => !deleted.stillListed.has(k));
+  const books = { ...settings.books };
+  for (const k of gone) delete books[k];
+  return {
+    books,
+    collections: settings.collections.map((c) => ({
+      ...c,
+      bookKeys: c.bookKeys.filter((k) => !gone.includes(k)),
+    })),
+    duplicateChoices: withoutDeletedChoices(
+      settings.duplicateChoices,
+      deleted.keys,
+      deleted.files,
+      deleted.removedFiles,
+    ),
+  };
 }
