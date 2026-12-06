@@ -60,7 +60,7 @@ import { hpText } from '../campaign/HpBetweenFights';
 import { signed } from './fields';
 import { d20, rollFromSheet, type SheetRollOptions } from './sheetRolls';
 import { toggleItem, useAttunementNeeded } from './itemFacts';
-import { AddPanel, ItemEditor, type Added } from './SheetEdit';
+import { AddPanel, ItemEditor, Unlinked, type Added } from './SheetEdit';
 import { spellColumnSplit } from './spellColumns';
 import { spellFacts, useSpellFacts } from './spellFacts';
 import { useClassCheck } from './classCheck';
@@ -775,23 +775,42 @@ export function SheetView({
     save({ ...now, equipment: [...now.equipment, item] });
     say({ label: item.name, detail: 'added to your equipment', undo: now });
   };
-  /** Changes an item; a new name drops a link to a record with another name, and what it knew. */
+  // The item whose rename dropped its link, what it was linked to, and the readout's event for it.
+  const [unlinked, setUnlinked] = useState<{ id: string; was: string; at: number } | null>(null);
+  /**
+   * Changes an item; a new name drops a link to a record with another name, and what it knew.
+   * The item's panel and the readout then say so, and the readout's Undo puts the name and the
+   * link back. That Undo stays while only this item is changed further (the rest of the name
+   * typed), and takes those changes back with it.
+   */
   const patchItem = (id: string, patch: Partial<SheetItem>) => {
     const now = latest.current;
-    if (!now || !save) return;
-    save({
-      ...now,
-      equipment: now.equipment.map((i) => {
-        if (i.id !== id) return i;
-        const next = { ...i, ...patch };
-        if (patch.name !== undefined && renameDropsLink(i, patch.name)) {
-          delete next.ref;
-          delete next.armor;
-          delete next.attunement;
-        }
-        return next;
-      }),
-    });
+    const item = now?.equipment.find((i) => i.id === id);
+    if (!now || !item || !save || !resources) return;
+    const next = { ...item, ...patch };
+    const was =
+      patch.name !== undefined && renameDropsLink(item, patch.name) ? item.ref?.name : undefined;
+    if (was !== undefined) {
+      delete next.ref;
+      delete next.armor;
+      delete next.attunement;
+    }
+    const changed = { ...now, equipment: now.equipment.map((i) => (i.id === id ? next : i)) };
+    if (was !== undefined) {
+      save(changed);
+      const at = Date.now();
+      setEvent({
+        label: item.name || 'Item',
+        detail: `renamed, so no longer linked to ${was}: it won’t read from the compendium, set AC or need attunement`,
+        undo: now,
+        at,
+      });
+      setUnlinked({ id, was, at });
+    } else if (unlinked?.id === id && event?.at === unlinked.at && event.undo) {
+      resources.onChange(changed);
+    } else {
+      save(changed);
+    }
   };
   const removeFrom = (list: 'spells' | 'equipment', id: string, name: string) => {
     const now = latest.current;
@@ -1457,12 +1476,15 @@ export function SheetView({
             below={
               save &&
               editingItem === item.id && (
-                <ItemEditor
-                  item={item}
-                  places={allPlaces}
-                  onChange={(patch) => patchItem(item.id, patch)}
-                  onDone={() => setEditingItem(null)}
-                />
+                <>
+                  <Unlinked was={unlinked?.id === item.id && !item.ref ? unlinked.was : null} />
+                  <ItemEditor
+                    item={item}
+                    places={allPlaces}
+                    onChange={(patch) => patchItem(item.id, patch)}
+                    onDone={() => setEditingItem(null)}
+                  />
+                </>
               )
             }
           />

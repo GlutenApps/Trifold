@@ -116,6 +116,39 @@ describe('levelUpClasses', () => {
     expect(p).toMatchObject({ isStart: true, level: 5, total: 6 });
   });
 
+  it('starts in the log’s class by its name when the books do not offer it', () => {
+    const s = sheet([
+      { name: 'Tinker', level: 2 },
+      { name: 'Stargazer', level: 3 },
+      { name: 'Fighter', level: 1 },
+    ]);
+    const stargazer = { kind: 'class', key: 'stargazer', name: 'Stargazer' } as const;
+    const p = plan(s, { build: { ...build, class: stargazer } });
+    expect(p.startRow).toBe(s.classes[1]);
+    expect(p.target).toBe('row:1');
+    expect(p.cls).toBeUndefined();
+    expect(p).toMatchObject({ isStart: true, level: 4, total: 7 });
+  });
+
+  it('has no starting row when the log’s class is neither offered nor on the sheet', () => {
+    const s = sheet([
+      { name: 'Tinker', level: 2 },
+      { name: 'Fighter', level: 1 },
+    ]);
+    const stargazer = { kind: 'class', key: 'stargazer', name: 'Stargazer' } as const;
+    const p = plan(s, { build: { ...build, class: stargazer } });
+    expect(p.startRow).toBeUndefined();
+    expect(p.target).toBe('');
+  });
+
+  it('starts in the row the books offer as the log’s class, whatever the row is called', () => {
+    const s = sheet([
+      { name: 'Rogue', level: 1 },
+      { name: 'fighter', level: 4 },
+    ]);
+    expect(plan(s, { build }).startRow).toBe(s.classes[1]);
+  });
+
   it('waits for the answer on a sheet with several classes and no log', () => {
     const s = sheet([
       { name: 'Rogue', level: 1 },

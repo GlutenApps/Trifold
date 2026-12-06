@@ -1,5 +1,6 @@
 import {
   ABILITY_BY_NAME,
+  abilityByName,
   ABILITY_NAMES,
   SKILL_NAMES,
   findAttacksInText,
@@ -208,7 +209,7 @@ export function normalizeCreature(raw: O5eCreature, ctx: Open5eContext): Compend
   }
   const saves: Partial<Record<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', number>> = {};
   for (const [name, value] of Object.entries(raw.saving_throws ?? {})) {
-    const key = ABILITY_BY_NAME[name];
+    const key = abilityByName(name);
     if (key && typeof value === 'number') saves[key] = value;
   }
   const skills: Record<string, number> = {};

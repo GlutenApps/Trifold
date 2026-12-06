@@ -22,6 +22,13 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **A sheet picks up a spell's or an item's details as soon as its book is imported or its record is edited**: casting time, concentration, armour AC and attunement. Before, a sheet that had looked first kept showing none until Trifold was restarted.
+- **Renaming a linked item on the sheet says the link is gone**, in the item's panel and in the readout, where **Undo** puts the name and the link back. Before, its AC and attunement went without a word; the editor already said so.
+- **A companion search that fails** no longer leaves the last results there to add, and its message goes once a search works.
+- **Level up starts in the right class** for a character with several classes whose first class is not in its books.
+- **The builder's review and the PDF import preview check the sheet against the campaign it is made for**, as the saved character's check does; they read the whole Library.
+- **In the player console, Done on an External character saves at once**, and its rules (2024 or Legacy) can be changed there as in Library › Characters.
+- **Words such as "constructor" in imported text** are no longer taken for an ability's name.
 - **A subclass from an imported book has the same book name as that book's other records** when its Source line writes the page as "pg." or "page", or has a tag after it. In a campaign held to chosen books, such a subclass could be flagged as outside them.
 - **In the 2014 builder, a race whose Size trait names no size** takes its size from the book's size field, so a Small race is no longer read as Medium.
 - **The 2014 builder's "nothing to build from" message** points to Library › Compendium › Sources › Files, where the bundled SRD is switched on, as the 2024 builder's does.

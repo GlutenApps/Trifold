@@ -30,6 +30,7 @@ export function BuildingCharacter({
         <PdfImport
           name={building.name}
           initial={building.preview}
+          builtFor={building.builtFor}
           onCancel={cancelBuilding}
           onDone={(preview, name, edition) =>
             void createImported(name, preview, edition).then((made) => made && onMade(made))

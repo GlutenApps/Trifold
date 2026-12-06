@@ -39,6 +39,13 @@ describe('race increases', () => {
     ).toEqual({ fixed: { cha: 2 }, choose: 2 });
   });
 
+  it('reads no increase from a word that is not an ability', () => {
+    expect(readRaceIncrease('Your constructor score increases by 1.')).toEqual({
+      fixed: {},
+      choose: 0,
+    });
+  });
+
   it('adds the race’s, the subrace’s and the picked increases, none above 20', () => {
     const dwarf = { increase: { fixed: { con: 2 }, choose: 0 } };
     const hill = { increase: { fixed: { wis: 1 }, choose: 0 } };

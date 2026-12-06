@@ -233,7 +233,11 @@ export function SheetsPage() {
               character={character}
               picture={<CharacterPicture character={character} size="head" />}
               headClass="row character-head"
-              onDone={() => setEditing(false)}
+              rules
+              onDone={() => {
+                setEditing(false);
+                void flush(character.id);
+              }}
             />
           </div>
         ) : (

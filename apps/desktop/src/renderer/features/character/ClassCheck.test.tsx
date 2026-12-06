@@ -2,7 +2,10 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sheet, type Character, type CompendiumRecord } from '@trifold/schema';
+import { useSourcesStore } from '../../stores/sourcesStore';
+import { ReviewStep } from './builder/builderParts';
 import { contentForCharacter } from './classDefinitions';
+import { previewCharacter } from './previewCharacter';
 import { SheetView } from './SheetView';
 
 const feature = (name: string) => ({
@@ -201,6 +204,37 @@ describe('the campaign a character follows (ADR 0086)', () => {
     expect(
       vi.mocked(window.trifold.compendium.search).mock.calls.some(([q]) => q.contentFor === 'gm1'),
     ).toBe(true);
+  });
+});
+
+describe('a sheet checked before it is saved (ADR 0086)', () => {
+  const built = { campaignId: 'gm7', name: 'Sunken Keep' };
+
+  it('follows the campaign it is being made for, as the saved character will', () => {
+    const sheet = character().sheet!;
+    expect(
+      contentForCharacter(previewCharacter('Wren', sheet, '2024', { builtFor: built }), []),
+    ).toBe('gm7');
+    expect(contentForCharacter(previewCharacter('Wren', sheet, '2024'), [])).toBeNull();
+  });
+
+  it('checks the builder’s review in the content set of the campaign it builds for', async () => {
+    // A new sources list drops the class definitions read before.
+    useSourcesStore.setState({ sources: [] });
+    const search = vi.mocked(window.trifold.compendium.search);
+    search.mockClear();
+    render(
+      <ReviewStep
+        name="Wren"
+        sheet={character().sheet!}
+        edition="2024"
+        builtFor={built}
+        onEdit={() => undefined}
+      />,
+    );
+    await screen.findByRole('button', { name: '2 outside of class rules' });
+    expect(search.mock.calls.length).toBeGreaterThan(0);
+    expect(search.mock.calls.every(([q]) => q.contentFor === 'gm7')).toBe(true);
   });
 });
 

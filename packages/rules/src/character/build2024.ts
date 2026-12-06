@@ -5,7 +5,7 @@ import type {
   SpeciesRecord,
   SpellRecord,
 } from '@trifold/schema';
-import { ABILITY_BY_NAME } from '../abilities';
+import { abilityByName } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { splitList, type ClassOption } from './definitions';
 import { raceSizes, raceSpeed, raceTrait, raceTraitsKept } from './raceTraits';
@@ -67,7 +67,7 @@ export function readBackground(record: BackgroundRecord): BackgroundOption | nul
   const textOf = (label: RegExp) =>
     record.data.traits.find((t) => label.test(t.name.trim()))?.text.trim() ?? '';
   const abilities = splitList(trait('ability_score') || named(/ability scores?/))
-    .map((a) => ABILITY_BY_NAME[a.toLowerCase()])
+    .map((a) => abilityByName(a.toLowerCase()))
     .filter((a): a is Ability => !!a);
   const feat = trait('feat') || named(/feat/);
   if (abilities.length !== 3 || !feat) return null;

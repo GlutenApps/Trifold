@@ -6,7 +6,7 @@ import {
   type Sheet,
   type SheetRef,
 } from '@trifold/schema';
-import { ABILITY_BY_NAME } from '../abilities';
+import { abilityByName } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { clampLevel } from '../numbers';
 import { SUBCLASS_FEATURE_2014, castingAbility2014, spellSlots2014 } from './build2014';
@@ -114,12 +114,12 @@ export function readClass(record: ClassRecord): ClassOption | null {
   const d = record.data;
   if (!d.hd || d.numSkills === undefined || d.extra['subclassOf']) return null;
   const parts = splitList(d.proficiency ?? '').flatMap((p) => p.split(/\s*,\s*/));
-  const saves = parts.map((p) => ABILITY_BY_NAME[p.toLowerCase()]).filter((a): a is Ability => !!a);
-  const skillsFrom = parts.filter((p) => !ABILITY_BY_NAME[p.toLowerCase()]);
+  const saves = parts.map((p) => abilityByName(p.toLowerCase())).filter((a): a is Ability => !!a);
+  const skillsFrom = parts.filter((p) => !abilityByName(p.toLowerCase()));
   const caster = (d.extra['casterType']?.[0] ?? 'NONE').toUpperCase();
   // "Wisdom" or "wis", as books write it.
   const said = (d.spellAbility ?? '').trim().toLowerCase();
-  const castingAbility = ABILITY_BY_NAME[said] ?? ABILITIES.find((a) => a === said);
+  const castingAbility = abilityByName(said) ?? ABILITIES.find((a) => a === said);
   const column = (name: string, level: number) => d.extra[`table:${name}`]?.[level - 1] ?? '';
   const edition = record.edition === '2014' ? '2014' : '2024';
   const uses = srdUses(record.key, edition, column);
@@ -336,7 +336,7 @@ export function spellcastingAbilityOf(
   if (option.casterType === 'NONE') return null;
   const named = option.primaryAbility
     .split(/,|\band\b|\bor\b/)
-    .map((s) => ABILITY_BY_NAME[s.trim().toLowerCase()])
+    .map((s) => abilityByName(s.trim().toLowerCase()))
     .filter((a): a is Ability => !!a);
   return named.at(-1) ?? null;
 }

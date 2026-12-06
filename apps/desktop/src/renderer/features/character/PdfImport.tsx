@@ -28,6 +28,7 @@ export function PdfImport({
   mode = 'create',
   replacing,
   initial,
+  builtFor = null,
   onDone,
   onCancel,
 }: {
@@ -38,6 +39,8 @@ export function PdfImport({
   replacing?: { sheet: Sheet; build?: CharacterBuild | undefined };
   /** A sheet already read (New character asks for the PDF itself): shown straight away. */
   initial?: PdfSheetPreview | undefined;
+  /** The campaign the character is made for, which the preview's rules check then reads. */
+  builtFor?: Character['builtFor'] | null | undefined;
   onDone(preview: PdfSheetPreview, name: string, edition: CharacterEdition): void;
   onCancel(): void;
 }) {
@@ -71,7 +74,11 @@ export function PdfImport({
     preview && replacing ? levelsReplaced(replacing.sheet, replacing.build, preview.sheet) : [];
   const lostCount = lost.reduce((n, l) => n + l.levels.length, 0);
   const shown: Character | null = preview
-    ? previewCharacter(finalName, preview.sheet, edition, preview.notes, '1970-01-01T00:00:00.000Z')
+    ? previewCharacter(finalName, preview.sheet, edition, {
+        notes: preview.notes,
+        at: '1970-01-01T00:00:00.000Z',
+        builtFor,
+      })
     : null;
 
   return (

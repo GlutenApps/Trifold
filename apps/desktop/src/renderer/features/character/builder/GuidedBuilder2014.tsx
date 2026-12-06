@@ -544,6 +544,7 @@ function Steps({
           name={name}
           sheet={built.sheet}
           edition="2014"
+          builtFor={builtFor}
           onEdit={() => setStep('class')}
         />
       )}

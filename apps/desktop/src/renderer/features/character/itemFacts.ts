@@ -6,7 +6,8 @@ import { recordFacts, useFactsById } from './recordFacts';
 /**
  * What a sheet needs to know about a linked item from its compendium record
  * (docs/CHARACTER-SHEET.md, items 1 and 2): what it adds to AC when worn, and whether it needs
- * attunement. Read once per record and kept for the session; a record that is gone gives none.
+ * attunement. Read once per record and kept until the compendium changes (`recordFacts`); a
+ * record that is gone gives none.
  */
 export interface ItemFacts {
   armor?: ItemArmor;

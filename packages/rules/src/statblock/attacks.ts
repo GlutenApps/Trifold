@@ -1,5 +1,5 @@
 import type { Ability } from '@trifold/schema';
-import { ABILITY_BY_NAME } from '../abilities';
+import { abilityByName } from '../abilities';
 import { isDiceExpression } from '../dice';
 
 /** Attack triples and the 2014/2024 text patterns (DATA-FORMATS.md §2.4–2.5). */
@@ -147,7 +147,7 @@ function halfOnSuccessNear(text: string, from: number): boolean {
 export function findSavesInText(text: string): TextSave[] {
   const out: TextSave[] = [];
   for (const m of text.matchAll(SAVE_2024)) {
-    const ability = ABILITY_BY_NAME[(m[1] ?? '').toLowerCase()];
+    const ability = abilityByName((m[1] ?? '').toLowerCase());
     if (!ability || !m[2]) continue;
     out.push({
       ability,
@@ -157,7 +157,7 @@ export function findSavesInText(text: string): TextSave[] {
     });
   }
   for (const m of text.matchAll(SAVE_2014)) {
-    const ability = ABILITY_BY_NAME[(m[2] ?? '').toLowerCase()];
+    const ability = abilityByName((m[2] ?? '').toLowerCase());
     if (!ability || !m[1]) continue;
     out.push({
       ability,

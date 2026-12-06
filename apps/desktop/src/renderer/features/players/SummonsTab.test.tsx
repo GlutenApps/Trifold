@@ -77,6 +77,37 @@ describe('Campaign › Companions', () => {
     ]);
   });
 
+  it('drops the rows of a search that then fails, and the error once a search answers', async () => {
+    const suggestion = {
+      id: wolf.id,
+      kind: 'monster',
+      displayName: 'Wolf',
+      type: 'beast',
+      sourceName: 'SRD',
+    } as never;
+    const suggest = vi.mocked(window.trifold.compendium.suggest);
+    const type = async (value: string) => {
+      fireEvent.change(screen.getByLabelText('Add a companion from the compendium'), {
+        target: { value },
+      });
+      await act(async () => new Promise((r) => setTimeout(r, 200)));
+    };
+    render(<SummonsTab />);
+    suggest.mockResolvedValue([suggestion]);
+    await type('wol');
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+
+    suggest.mockRejectedValue(new Error('index closed'));
+    await type('wolf');
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not search the compendium');
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+
+    suggest.mockResolvedValue([suggestion]);
+    await type('wol');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+  });
+
   it('says so when the compendium search fails', async () => {
     vi.mocked(window.trifold.compendium.suggest).mockRejectedValue(new Error('index closed'));
     render(<SummonsTab />);
