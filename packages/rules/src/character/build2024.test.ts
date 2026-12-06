@@ -353,6 +353,19 @@ describe('the builder’s rules arithmetic', () => {
     expect(spellSlots(pact, 1)).toEqual([1]);
     expect(spellSlots(pact, 5)).toEqual([0, 0, 2]);
   });
+
+  it('gives a pact class with no Slot Level column the usual steps: half its level, to 5th', () => {
+    const pact = readClass(warlock)!;
+    const bare = {
+      ...pact,
+      column: (name: string, l: number) => (name === 'Slot Level' ? '' : pact.column(name, l)),
+    };
+    expect(spellSlots(bare, 1)).toEqual([1]);
+    expect(spellSlots(bare, 3)).toEqual([0, 2]);
+    expect(spellSlots(bare, 5)).toEqual([0, 0, 2]);
+    // No count, no slots.
+    expect(spellSlots({ ...pact, column: () => '' }, 5)).toEqual([]);
+  });
 });
 
 describe('legacy (SRD 5.1) options, used the 2024 way (docs/BUILDER.md)', () => {

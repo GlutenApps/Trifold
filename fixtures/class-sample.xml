@@ -4,7 +4,9 @@
   for the class definitions ADR 0085 reads. Class, subclass and feature names are from the System
   Reference Document 5.2.1, except the subclasses marked (Test), which are made up to exercise the
   shapes the SRD has no example of: a bracketed subclass name, a feature with no bracket, a
-  casting subclass's slots, and a subclass's own counter. "Test Book" is a made-up book name.
+  casting subclass's slots, and a subclass's own counter. "Test Book" and "Field Guide" are
+  made-up book names; the subclasses' Source lines write the page each way §2.9 reads it ("p.",
+  "pg.", ", page", a tag after it).
   All text is our own and abbreviated. Numbers are illustrative.
 -->
 <compendium version="5" auto_indent="NO">
@@ -89,7 +91,9 @@ You start with the following equipment, in addition to your background's (choose
     <autolevel level="3">
       <feature optional="YES">
         <name>Cleric Subclass: Life Domain</name>
-        <text>The subclass, introduced.</text>
+        <text>The subclass, introduced.
+
+Source:	Field Guide pg. 12</text>
       </feature>
       <feature optional="YES">
         <name>Level 3: Disciple of Life (Life Domain)</name>
@@ -187,7 +191,9 @@ Source:	Test Book p. 12</text>
     <autolevel level="3">
       <feature optional="YES">
         <name>Fighter Subclass: Champion</name>
-        <text>The subclass, introduced.</text>
+        <text>The subclass, introduced.
+
+Source:	Field Guide p. 30 (Homebrew)</text>
       </feature>
       <feature optional="YES">
         <name>Level 3: Improved Critical (Champion)</name>
@@ -201,7 +207,9 @@ Source:	Test Book p. 12</text>
     <autolevel level="3">
       <feature optional="YES">
         <name>Fighter Subclass: Spellblade (Test)</name>
-        <text>A made-up casting subclass.</text>
+        <text>A made-up casting subclass.
+
+Source:	Test Book, page 7</text>
       </feature>
       <feature optional="YES">
         <name>Level 3: Spellcasting (Spellblade (Test))</name>

@@ -24,6 +24,7 @@ import {
 } from '@trifold/schema';
 import { bookOf, useContentFor } from '../classDefinitions';
 import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
+import { rollOnSheet } from '../sheetRolls';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
 import { ASK_TITLE } from './BuildingFor';
 
@@ -304,7 +305,15 @@ function LevelUpBody({
           <button
             type="button"
             className="btn small"
-            onClick={() => setRolled(1 + Math.floor(Math.random() * option.hitDie))}
+            // Rolled here and logged here, never at the table, even with Table rolls on: the panel
+            // needs the number at once. The log row is the die alone; Constitution is added below.
+            onClick={() =>
+              setRolled(
+                rollOnSheet(`Hit points, ${option.name} level ${level}`, `1d${option.hitDie}`, {
+                  actor: character.name,
+                }).total,
+              )
+            }
           >
             {rolled === null ? 'Roll' : `Rolled ${rolled}: roll again`}
           </button>

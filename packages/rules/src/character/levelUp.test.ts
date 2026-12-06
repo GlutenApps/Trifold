@@ -4,6 +4,7 @@ import { readSubclass, type ClassOption } from './definitions';
 import {
   currentLog,
   featIncrease,
+  isChoiceFeature,
   levelsReplaced,
   levelUpBlocked,
   levelUpSheet,
@@ -114,6 +115,29 @@ describe('Level up (docs/BUILDER.md)', () => {
     expect(out.sheet.classes[0]).toMatchObject({ level: 3, subclass: 'Champion' });
     expect(out.sheet.features.map((f) => f.name)).toEqual(['Improved Critical']);
     expect(out.build.subclass?.key).toBe('champion');
+  });
+
+  it('leaves out the SRD 5.1 heading that says to pick a subclass, as it does the 2024 one', () => {
+    const old: ClassOption = {
+      ...fighter,
+      features: (level) =>
+        level === 3
+          ? [
+              { name: 'Martial Archetype', text: 'You choose an archetype.' },
+              { name: 'Second Wind', text: 'You draw on a well of stamina.' },
+            ]
+          : [],
+    };
+    const out = levelUpSheet({
+      sheet: sheet(2),
+      build: { ...build, edition: '2014' },
+      cls: old,
+      hitPoints: 8,
+    });
+    expect(out.sheet.features.map((f) => f.name)).toEqual(['Second Wind']);
+    expect(isChoiceFeature(' Martial Archetype ')).toBe(true);
+    expect(isChoiceFeature('Fighter Subclass')).toBe(true);
+    expect(isChoiceFeature('Second Wind')).toBe(false);
   });
 
   it('raises abilities at an ASI level, capped at 20, or takes a feat', () => {

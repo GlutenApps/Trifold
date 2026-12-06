@@ -6,6 +6,10 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- **A spent hit die and a level's hit point roll are in the roll log**, under the character's name, rolled with the app's dice. They are always rolled on your own Trifold, even with Table rolls on, because the sheet needs the number at once.
+- **The sheet and its editor name proficiency groups the same way**, and the armor group reads **Armor** in both; the editor said Armour.
+- **Level up and the builder for 2014 characters no longer add the feature that only says to pick a subclass** (the class's archetype, domain or origin heading), as the 2024 ones never did. The class row names the subclass picked. Sheets keep the rows they have.
+- **A Pact Magic class with no Slot Level column** gets the usual steps under the 2024 rules too: slots at half its level rounded up, to 5th. Before, the builder and Level up gave it no slots.
 - **The console says GM where it said DM**, as the player's side already does: **GM notes** on an encounter and a scene, **GM info** on a stat block, and the search result label "Encounter GM notes". The user guide follows.
 - **The Books list at the larger text sizes** drops a book's file and rules columns when the list itself is narrow, so the name keeps its room; before, it waited on the window's width, which the minimum window size rarely let it reach.
 - **Row buttons in the Players tool, the Companions tab and Shared sources** brighten when their row is under the pointer or holds focus, like every other list; before, some lit up only when the button itself was pointed at. A creature's movement lock stays bright while it is on.
@@ -18,6 +22,9 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **A subclass from an imported book has the same book name as that book's other records** when its Source line writes the page as "pg." or "page", or has a tag after it. In a campaign held to chosen books, such a subclass could be flagged as outside them.
+- **In the 2014 builder, a race whose Size trait names no size** takes its size from the book's size field, so a Small race is no longer read as Medium.
+- **The 2014 builder's "nothing to build from" message** points to Library › Compendium › Sources › Files, where the bundled SRD is switched on, as the 2024 builder's does.
 - **What connected players are shared keeps up with your sources.** The table looks again at what it shares after a source is removed, switched on or off, imported, re-parsed or limited to some campaigns, and after a book is starred, switched off or has its rules changed. Before, it looked only after a homebrew change, sharing a book or deleting one, so players could keep content that had gone until the table was restarted.
 - **Pick your character in the player console** is a section of its panel for screen readers, with a second-level heading; before, it announced a second main area and a page title inside the console.
 - **New campaign… and Import Game Master XML… in the top bar's campaign menu** open Create campaign in the Library on that choice, so an imported campaign is asked for its Player Character Content like one made there; before, the import started at once without asking.

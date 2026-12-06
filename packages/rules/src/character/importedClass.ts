@@ -1,6 +1,7 @@
 import type { ClassRecord } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import { clampLevel } from '../numbers';
+import { extractSourceLine } from '../statblock/sourceLine';
 import { trailingGroup } from './brackets';
 import {
   readClass,
@@ -107,11 +108,8 @@ function usesTable(counters: Counters): ((level: number) => LimitedUse[]) | unde
     });
 }
 
-/** The book a feature's text names on its Source line: "Source: Some Book p. 52". */
-function sourceBook(text: string): string | undefined {
-  const m = /^\s*source:\s*(.+?)(?:\s+p\.?\s*\d+.*)?\s*$/im.exec(text);
-  return m?.[1]?.trim() || undefined;
-}
+/** The book a feature's text names on its Source line, read as every record's is (§2.9). */
+const sourceBook = (text: string): string | undefined => extractSourceLine(text).sourceBook;
 
 /** Starting equipment from the core traits text: the lines lettered (A), (B), (C). */
 function introEquipment(text: string): string[] {

@@ -825,3 +825,28 @@ describe('spells at the table (docs/CHARACTER-SHEET.md, items 13 to 15)', () => 
     expect(seen.mock.lastCall![0].concentrating).toBeUndefined();
   });
 });
+
+describe('other proficiencies on the sheet', () => {
+  it('labels a group as the editor does, and shows a label it does not know as written', () => {
+    const { container } = render(
+      <SheetView
+        character={{
+          ...cleric,
+          sheet: {
+            ...cleric.sheet!,
+            otherProficiencies: 'Armour: light, shields. Gaming set: dice. Vehicles (water).',
+          },
+        }}
+      />,
+    );
+    const lines = [...container.querySelectorAll('.sh-profs > div')].map((line) => [
+      line.querySelector('dt')?.textContent ?? null,
+      line.querySelector('dd')?.textContent,
+    ]);
+    expect(lines).toEqual([
+      ['Armor', 'light, shields'],
+      ['Gaming set', 'dice'],
+      [null, 'Vehicles (water)'],
+    ]);
+  });
+});

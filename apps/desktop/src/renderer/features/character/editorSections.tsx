@@ -14,6 +14,7 @@ import {
   itemPlaces,
   parseProficiencies,
   PROFICIENCY_GROUPS,
+  PROFICIENCY_LABEL,
   renameDropsLink,
   SKILL_ABILITY,
   SKILL_NAMES,
@@ -343,14 +344,6 @@ export function EdSkills({ ed }: { ed: EditApi }) {
   );
 }
 
-const PROF_LABEL: Record<ProficiencyGroup, string> = {
-  Armor: 'Armour',
-  Weapons: 'Weapons',
-  Tools: 'Tools',
-  Languages: 'Languages',
-  Other: 'Other',
-};
-
 export function EdProficiencies({ ed }: { ed: EditApi }) {
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<ProficiencyGroup>('Languages');
@@ -369,7 +362,7 @@ export function EdProficiencies({ ed }: { ed: EditApi }) {
         <AddBar
           label="Add a proficiency"
           placeholder={kind === 'Languages' ? 'A language' : 'What it is'}
-          kinds={PROFICIENCY_GROUPS.map((g) => ({ id: g, label: PROF_LABEL[g] }))}
+          kinds={PROFICIENCY_GROUPS.map((g) => ({ id: g, label: PROFICIENCY_LABEL[g] }))}
           kind={kind}
           onKind={(k) => setKind(k as ProficiencyGroup)}
           onAdd={(v) => {
@@ -383,7 +376,7 @@ export function EdProficiencies({ ed }: { ed: EditApi }) {
       <div className="ed-profs">
         {PROFICIENCY_GROUPS.filter((g) => groups[g].length > 0).map((g) => (
           <div key={g} className="ed-prof-grp">
-            <span className="k">{PROF_LABEL[g]}</span>
+            <span className="k">{PROFICIENCY_LABEL[g]}</span>
             <span className="ed-chips">
               {groups[g].map((item) => (
                 <span key={item} className="ed-chip">

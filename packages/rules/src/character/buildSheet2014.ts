@@ -2,6 +2,7 @@ import type { Ability, CharacterBuild, ItemRecord, Sheet, SheetRef, Skill } from
 import {
   equipmentChoices2014,
   equipmentItems2014,
+  SUBCLASS_FEATURE_2014,
   withRaceIncrease,
   type Race2014,
   type Subrace2014,
@@ -110,7 +111,11 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
     attacks: gear.attacks,
     ...(gear.armor ? { armor: gear.armor } : {}),
     features: [
-      ...c.cls.features(1).map((f) => feature(f.name, `${c.cls.name} 1`, f.text)),
+      // Not the heading that says to pick a subclass: the class row names the one picked.
+      ...c.cls
+        .features(1)
+        .filter((f) => !SUBCLASS_FEATURE_2014.test(f.name.trim()))
+        .map((f) => feature(f.name, `${c.cls.name} 1`, f.text)),
       ...(c.subclass?.option.features(1) ?? []).map((f) =>
         feature(f.name, `${c.subclass!.option.name} 1`, f.text),
       ),

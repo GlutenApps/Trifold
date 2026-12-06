@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { SpeciesRecord } from '@trifold/schema';
 import {
   equipmentChoices2014,
   equipmentItems2014,
   readRaceIncrease,
+  readRaces2014,
   spellSlots2014,
   withRaceIncrease,
 } from './build2014';
@@ -49,6 +51,42 @@ describe('race increases', () => {
       con: 13,
     });
     expect(withRaceIncrease({ ...scores, con: 20 }, dwarf, null, []).con).toBe(20);
+  });
+});
+
+describe('a race’s size', () => {
+  const race = (size: string | undefined, sizeText: string | null) =>
+    ({
+      kind: 'species',
+      key: 'gnome',
+      name: 'Gnome',
+      displayName: 'Gnome',
+      edition: '2014',
+      data: {
+        ...(size === undefined ? {} : { size }),
+        speed: '25',
+        spells: [],
+        traits:
+          sizeText === null ? [] : [{ name: 'Size', text: sizeText, rolls: [], modifiers: [] }],
+        extra: {},
+      },
+    }) as unknown as SpeciesRecord;
+  const sizeOf = (size: string | undefined, sizeText: string | null) =>
+    readRaces2014([race(size, sizeText)])[0]!.size;
+
+  it('reads the Size trait, in words', () => {
+    expect(sizeOf(undefined, 'Your size is Small.')).toBe('Small');
+    expect(sizeOf(undefined, 'Your size is Medium.')).toBe('Medium');
+    // The trait's words come before the field's code.
+    expect(sizeOf('S', 'Your size is Medium.')).toBe('Medium');
+  });
+
+  it('reads the size field when the Size trait names no size', () => {
+    expect(sizeOf('S', 'Between 3 and 4 feet tall.')).toBe('Small');
+    expect(sizeOf('M', 'Between 3 and 4 feet tall.')).toBe('Medium');
+    expect(sizeOf('S', null)).toBe('Small');
+    // Neither says: Medium.
+    expect(sizeOf(undefined, 'Between 3 and 4 feet tall.')).toBe('Medium');
   });
 });
 

@@ -1,9 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet, setSlotsUsed } from '@trifold/rules';
 import type { Sheet } from '@trifold/schema';
+import { useRollLogStore } from '../../stores/rollLogStore';
+import { useTableRollStore } from '../../stores/tableRollStore';
 import { Pips, ResourcesSection, type SheetEvent } from './Resources';
 
 /** Resources on a Trifold sheet (ADR 0074), drawn as pips (ADR 0080). */
@@ -54,6 +56,7 @@ function Harness({
       <ResourcesSection
         sheet={sheet}
         edition="2024"
+        actor="Maren"
         onChange={change}
         onSaid={(event) => {
           setLast(event);
@@ -81,6 +84,15 @@ const line = (said: ReturnType<typeof vi.fn>) => {
   const event = said.mock.lastCall![0] as SheetEvent;
   return `${event.label}: ${event.detail}.`;
 };
+
+beforeEach(() => {
+  useRollLogStore.setState({ entries: [] });
+  useTableRollStore.setState({ mode: 'table', send: null });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('Resources', () => {
   it('spends slots and uses with their pips, and gives one back', async () => {
@@ -155,6 +167,36 @@ describe('Resources', () => {
     render(<Harness seen={seen} said={said} />);
     await user.click(screen.getByRole('button', { name: 'Spend a d8' }));
     expect(line(said)).toContain('add it to your hit points');
+  });
+
+  it('rolls a spent hit die with the app’s dice and logs it here for the character, never at the table', async () => {
+    // Table rolls on, with a table to ask: the hit die is still rolled and logged here.
+    const send = vi.fn();
+    useTableRollStore.setState({ mode: 'table', send });
+    // Half way up a d8 is a 5; Con 14 adds 2.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const onHeal = vi.fn();
+    const said = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness seen={() => undefined} said={said} onHeal={onHeal} />);
+    await user.click(screen.getByRole('button', { name: 'Spend a d8' }));
+    expect(send).not.toHaveBeenCalled();
+    expect(onHeal).toHaveBeenCalledWith(7);
+    expect(line(said)).toBe('Hit die: rolled 5 on a d8, 7 HP, sent to the table.');
+    const entries = useRollLogStore.getState().entries;
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      kind: 'dice',
+      label: 'Hit die: 1d8+2',
+      expression: '1d8+2',
+      total: 7,
+      faces: '1d8: 5',
+      source: 'pool',
+      actor: 'Maren',
+    });
+    // Marking a die used by its pip is not a roll.
+    await user.click(screen.getByRole('button', { name: 'Hit die d8 1, available' }));
+    expect(useRollLogStore.getState().entries).toHaveLength(1);
   });
 
   it('draws inert pips for a sheet that only reads', () => {
