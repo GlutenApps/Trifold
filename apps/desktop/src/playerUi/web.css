@@ -303,7 +303,9 @@
   text-align: center;
 }
 
-main.pc-center {
+/* A centred message that is the whole page, or the whole of its panel. */
+main.pc-center,
+.pc-center.fill {
   flex: 1;
 }
 
@@ -1642,9 +1644,12 @@ main.pc-center {
   padding: 12px;
 }
 
+/* In a panel the title is an h2: it keeps the look it had, not a section label's. */
 .pc-host .pc-title {
   font-size: 14px;
   margin-bottom: 8px;
+  color: var(--text);
+  letter-spacing: normal;
 }
 
 .pc-host .pc-pick-list {

@@ -43,4 +43,16 @@ describe('Picker', () => {
     await user.click(screen.getByRole('button', { name: /Thora/ }));
     expect(send).toHaveBeenCalledTimes(2);
   });
+
+  it('is the page’s main under an h1 on its own page, and a plain block under an h2 in a panel', () => {
+    const page = render(<Picker view={view} conn={connection('open', vi.fn())} />);
+    expect(screen.getByRole('main')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Pick your character' })).toBeVisible();
+    page.unmount();
+
+    render(<Picker view={view} conn={connection('open', vi.fn())} deviceName="Sam" host="panel" />);
+    expect(screen.queryByRole('main')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Pick your character' })).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
 });

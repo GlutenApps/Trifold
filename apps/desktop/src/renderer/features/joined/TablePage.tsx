@@ -64,7 +64,7 @@ export function TablePage() {
         </div>
       ) : view.mine.length === 0 ? (
         <>
-          <Picker view={view} conn={conn} deviceName={campaign.displayName} />
+          <Picker view={view} conn={conn} deviceName={campaign.displayName} host="panel" />
           {!conn.waiting && <BringNewCharacter conn={conn} label={campaign.displayName} />}
         </>
       ) : (

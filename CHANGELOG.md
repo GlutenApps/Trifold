@@ -17,6 +17,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **Pick your character in the player console** is a section of its panel for screen readers, with a second-level heading; before, it announced a second main area and a page title inside the console.
 - **New campaign… and Import Game Master XML… in the top bar's campaign menu** open Create campaign in the Library on that choice, so an imported campaign is asked for its Player Character Content like one made there; before, the import started at once without asking.
 - **An error in the combat tracker** has a Dismiss button and is announced to screen readers, like the other error banners.
 - **A resize drag the system cancels** (a touch taken over, the window losing the pointer) ends like any other; before, text in the window could stay unselectable until the next resize.
