@@ -399,7 +399,7 @@ export function RecordBody({
                 ['Size', record.data.size],
                 ['Speed', record.data.speed],
                 ['Other speeds', record.data.speedOther],
-                ['Ability', record.data.ability],
+                ['Ability scores', record.data.ability],
                 ['Languages', record.data.languages],
                 ['Skills', record.data.proficiency],
                 ['Weapons', record.data.weapons],
@@ -434,7 +434,7 @@ export function RecordBody({
           <Rows
             rows={[
               ['Hit die', d.hd ? `d${d.hd}` : undefined],
-              ['Proficiencies', d.proficiency],
+              ['Saving throws and skills', d.proficiency],
               ['Skills', d.numSkills ? `Choose ${d.numSkills}` : undefined],
               ['Armor', d.armor],
               ['Weapons', d.weapons],

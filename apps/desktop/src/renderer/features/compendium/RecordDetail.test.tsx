@@ -77,6 +77,7 @@ describe('RecordDetail', () => {
       data: {
         size: 'M',
         speed: '30',
+        ability: 'Con 2, Wis 1',
         languages: 'Common',
         proficiency: 'Stealth',
         weapons: 'Spear',
@@ -91,6 +92,7 @@ describe('RecordDetail', () => {
       },
     });
     const first = renderDetail(species);
+    expect(row('Ability scores')).toHaveTextContent('Con 2, Wis 1');
     expect(row('Skills')).toHaveTextContent('Stealth');
     expect(row('Weapons')).toHaveTextContent('Spear');
     expect(row('Armor')).toHaveTextContent('Light armor');
@@ -122,9 +124,10 @@ describe('RecordDetail', () => {
       key: 'warden',
       name: 'Warden',
       displayName: 'Warden',
-      data: { hd: 8, wealth: '4d4 x 10', levels: [], extra: {} },
+      data: { hd: 8, proficiency: 'Wisdom, Nature', wealth: '4d4 x 10', levels: [], extra: {} },
     });
     renderDetail(cls);
+    expect(row('Saving throws and skills')).toHaveTextContent('Wisdom, Nature');
     expect(row('Starting wealth')).toHaveTextContent('4d4 x 10');
   });
 
