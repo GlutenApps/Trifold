@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   ABILITY_NAMES,
+  ABILITY_SHORT,
   armourWorn,
   normalizeKey,
   normalizeProficiencyText,
@@ -38,13 +39,13 @@ import {
   type RollMode,
 } from '@trifold/rules';
 import { ulid } from 'ulid';
-import type {
-  Ability,
-  Character,
-  Roll as RecordRoll,
-  Sheet,
-  SheetItem,
-  Skill,
+import {
+  ABILITIES,
+  SKILLS,
+  type Character,
+  type Roll as RecordRoll,
+  type Sheet,
+  type SheetItem,
 } from '@trifold/schema';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { useShellStore } from '../../stores/shellStore';
@@ -76,17 +77,6 @@ import { useClassDefinitions, useContentFor } from './classDefinitions';
  * on flat or recessed ground with no border. Without `rolls` or `resources` (the GM's card, a
  * preview) the same numbers and pips are drawn inert.
  */
-
-const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const SKILLS = Object.keys(SKILL_NAMES) as Skill[];
-const SHORT: Record<Ability, string> = {
-  str: 'Str',
-  dex: 'Dex',
-  con: 'Con',
-  int: 'Int',
-  wis: 'Wis',
-  cha: 'Cha',
-};
 
 /** The sheet's sub-tabs. Abilities is one only while the sheet is too narrow to pin them. */
 type Group = 'actions' | 'spells' | 'abilities' | 'features' | 'equipment' | 'notes';
@@ -1120,7 +1110,7 @@ export function SheetView({
               <div key={s} className={`sh-skill${trained ? ' trained' : ''}`}>
                 <ProfMark trained={trained} />
                 <span className="sh-skill-name">{SKILL_NAMES[s]}</span>
-                <span className="sh-skill-ab">{SHORT[SKILL_ABILITY[s]]}</span>
+                <span className="sh-skill-ab">{ABILITY_SHORT[SKILL_ABILITY[s]]}</span>
                 <RollNum
                   label={`${SKILL_NAMES[s]} check`}
                   expression={d20(n.skills[s].value)}

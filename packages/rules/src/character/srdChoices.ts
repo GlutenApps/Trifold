@@ -1,7 +1,7 @@
 import type { Sheet, SheetRef } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import type { ChoiceFeature, ChoiceOptionItem } from './build2024';
-import { SKILL_NAMES } from './derive';
+import { skillKey } from './derive';
 
 /**
  * The SRD classes' choice features (ADR 0085 §3, "Choice features become picks"): which features
@@ -284,10 +284,7 @@ export function applyPicks(
   const weapons = new Map<string, string[]>();
   for (const p of picks) {
     if (p.of === 'expertise') {
-      const want = p.option.name.trim().toLowerCase();
-      const skill = (Object.keys(SKILL_NAMES) as Array<keyof typeof SKILL_NAMES>).find(
-        (k) => SKILL_NAMES[k].toLowerCase() === want,
-      );
+      const skill = skillKey(p.option.name);
       if (skill) sheet.skills[skill] = 'expertise';
       continue;
     }

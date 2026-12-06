@@ -1,3 +1,5 @@
+import type { Ability } from '@trifold/schema';
+import { ABILITY_BY_NAME } from '../abilities';
 import { isDiceExpression } from '../dice';
 
 /** Attack triples and the 2014/2024 text patterns (DATA-FORMATS.md §2.4–2.5). */
@@ -118,7 +120,7 @@ export function findAttacksInText(text: string): TextAttack[] {
   return out.sort((a, b) => a.index - b.index);
 }
 
-export type SaveAbility = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
+export type SaveAbility = Ability;
 
 export interface TextSave {
   ability: SaveAbility;
@@ -126,15 +128,6 @@ export interface TextSave {
   halfOnSuccess: boolean;
   index: number;
 }
-
-const ABILITY_KEY: Record<string, SaveAbility> = {
-  strength: 'str',
-  dexterity: 'dex',
-  constitution: 'con',
-  intelligence: 'int',
-  wisdom: 'wis',
-  charisma: 'cha',
-};
 
 const SAVE_2024 =
   /(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:\s*DC\s*(\d+)/gi;
@@ -154,7 +147,7 @@ function halfOnSuccessNear(text: string, from: number): boolean {
 export function findSavesInText(text: string): TextSave[] {
   const out: TextSave[] = [];
   for (const m of text.matchAll(SAVE_2024)) {
-    const ability = ABILITY_KEY[(m[1] ?? '').toLowerCase()];
+    const ability = ABILITY_BY_NAME[(m[1] ?? '').toLowerCase()];
     if (!ability || !m[2]) continue;
     out.push({
       ability,
@@ -164,7 +157,7 @@ export function findSavesInText(text: string): TextSave[] {
     });
   }
   for (const m of text.matchAll(SAVE_2014)) {
-    const ability = ABILITY_KEY[(m[2] ?? '').toLowerCase()];
+    const ability = ABILITY_BY_NAME[(m[2] ?? '').toLowerCase()];
     if (!ability || !m[1]) continue;
     out.push({
       ability,

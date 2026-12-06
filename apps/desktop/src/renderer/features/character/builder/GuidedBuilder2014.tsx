@@ -17,7 +17,14 @@ import {
   withRaceIncrease,
   spellOnClassList,
 } from '@trifold/rules';
-import type { Ability, Character, CharacterBuild, Skill } from '@trifold/schema';
+import {
+  ABILITIES,
+  SKILLS,
+  type Ability,
+  type Character,
+  type CharacterBuild,
+  type Skill,
+} from '@trifold/schema';
 import { SheetView } from '../SheetView';
 import { signed } from '../fields';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
@@ -32,8 +39,6 @@ import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './Cla
  * prepared, and a review. Nothing is saved before Finish.
  */
 
-const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const ALL_SKILLS = Object.keys(SKILL_NAMES) as Skill[];
 type Step =
   'class' | 'race' | 'background' | 'abilities' | 'features' | 'equipment' | 'spells' | 'review';
 const STEPS: Array<{ id: Step; label: string }> = [
@@ -171,7 +176,7 @@ function Steps({
 
   const skillOptions =
     cls?.option.skills.from === 'any'
-      ? ALL_SKILLS
+      ? SKILLS
       : (cls?.option.skills.from ?? []).map(skillKey).filter((k): k is Skill => !!k);
   const casting = cls ? castingAbilityOf(cls.option, '2014') : null;
   const counts = cls

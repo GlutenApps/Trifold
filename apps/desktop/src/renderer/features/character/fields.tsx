@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Derived } from '@trifold/rules';
+import { signed, type Derived } from '@trifold/rules';
 import { Icon } from '../shell/icons';
 
 /**
@@ -7,10 +7,8 @@ import { Icon } from '../shell/icons';
  * typed until it is a number in range, and a worked-out number the player can override.
  */
 
-/** "+3", "-1", "+0". */
-export function signed(n: number): string {
-  return n >= 0 ? `+${n}` : String(n);
-}
+/** "+3", "-1", "+0": the rules' own, passed on to the editors that import it from here. */
+export { signed };
 
 /**
  * A whole number between `min` and `max`. While the text is not one ("", "-") nothing is

@@ -1,7 +1,7 @@
 import type { Ability } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
-import { spellSlots, type ClassOption } from './build2024';
-import { spellSlots2014 } from './build2014';
+import { ABILITY_NAMES, abilitiesInText } from '../abilities';
+import { classSlots, spellSlots, type ClassOption } from './build2024';
 
 /**
  * Multiclassing (ADR 0085 item 6): the ability scores a new class needs, and the spell slots of
@@ -14,15 +14,6 @@ import { spellSlots2014 } from './build2014';
  *   casters plus half the half casters' (2024 rounds up, 2014 down). Pact Magic slots are added
  *   on top, at their own level.
  */
-
-const ABILITY_BY_WORD: ReadonlyArray<[RegExp, Ability]> = [
-  [/\bstrength\b/i, 'str'],
-  [/\bdexterity\b/i, 'dex'],
-  [/\bconstitution\b/i, 'con'],
-  [/\bintelligence\b/i, 'int'],
-  [/\bwisdom\b/i, 'wis'],
-  [/\bcharisma\b/i, 'cha'],
-];
 
 /**
  * The SRD 5.1's Multiclassing Prerequisites table, by class key: "Fighter" → "Strength 13 or
@@ -51,25 +42,15 @@ export function classPrerequisite(
 ): { abilities: Ability[]; any: boolean } | null {
   const text =
     table?.get(normalizeKey(cls.key)) ?? table?.get(normalizeKey(cls.name)) ?? cls.primaryAbility;
-  const abilities = ABILITY_BY_WORD.filter(([re]) => re.test(text)).map(([, a]) => a);
+  const abilities = abilitiesInText(text, true);
   if (!abilities.length) return null;
   return { abilities, any: /\bor\b/i.test(text) };
 }
 
-/** A prerequisite in words: "Strength 13 or Dexterity 13". */
-const NAMES: Readonly<Record<Ability, string>> = {
-  str: 'Strength',
-  dex: 'Dexterity',
-  con: 'Constitution',
-  int: 'Intelligence',
-  wis: 'Wisdom',
-  cha: 'Charisma',
-};
-
 /**
  * The prerequisites a character does not meet to take a level in a new class, one line for each
- * class that names one ("Wizard: Intelligence 13"); empty when it may. A class whose
- * prerequisite is unknown is not held against it.
+ * class that names one, in words ("Wizard: Intelligence 13", "Strength 13 or Dexterity 13");
+ * empty when it may. A class whose prerequisite is unknown is not held against it.
  */
 export function multiclassUnmet(
   into: Pick<ClassOption, 'key' | 'name' | 'primaryAbility'>,
@@ -86,7 +67,7 @@ export function multiclassUnmet(
       : p.abilities.every((a) => abilities[a] >= 13);
     if (!ok) {
       out.push(
-        `${cls.name}: ${p.abilities.map((a) => `${NAMES[a]} 13`).join(p.any ? ' or ' : ' and ')}`,
+        `${cls.name}: ${p.abilities.map((a) => `${ABILITY_NAMES[a]} 13`).join(p.any ? ' or ' : ' and ')}`,
       );
     }
   }
@@ -104,8 +85,7 @@ export interface ClassAtLevel {
 /** A class's own slots at its level, by edition, as a single-classed character has them. */
 function ownSlots(c: ClassAtLevel, edition: '2024' | '2014'): number[] {
   if (c.subclassSlots) return c.subclassSlots(c.level);
-  const s = spellSlots(c.cls, c.level);
-  return edition === '2014' ? spellSlots2014(c.cls, c.level, s) : s;
+  return classSlots(c.cls, c.level, edition);
 }
 
 /** A character's spell slots by slot level, for one class or several (see above). */

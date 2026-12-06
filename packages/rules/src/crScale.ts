@@ -1,3 +1,4 @@
+import { signed } from './numbers';
 import { CR_ORDER, crToNumber, normalizeCr, proficiencyBonusForCr, xpForCr } from './tables';
 
 /**
@@ -252,7 +253,6 @@ export interface TunePlan {
 const FEATURE_LISTS = ['traits', 'actions', 'bonusActions', 'reactions', 'lair'] as const;
 const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 export const MAX_ATTACKS = NUMBER_WORDS.length;
-const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const words = (n: number) => `${NUMBER_WORDS[n - 1] ?? n} attack${n === 1 ? '' : 's'}`;
 
 /** "27 (5d8 + 5)" or "27 (5d8+5)": the same spacing as the text it replaces. */

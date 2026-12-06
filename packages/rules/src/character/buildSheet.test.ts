@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet } from '@trifold/schema';
 import type { BackgroundOption, ClassOption, SpeciesOption } from './build2024';
-import { buildSheet2024, castingAbilityOf, skillKey, spellcastingAbilityOf } from './buildSheet';
-import { deriveSheet } from './derive';
+import { buildSheet2024, castingAbilityOf, spellcastingAbilityOf } from './buildSheet';
+import { deriveSheet, skillKey } from './derive';
 import { srdUses } from './srdUses';
 
 const cleric: ClassOption = {

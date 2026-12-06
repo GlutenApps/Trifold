@@ -17,7 +17,14 @@ import {
   withBackgroundIncrease,
   spellOnClassList,
 } from '@trifold/rules';
-import type { Ability, Character, CharacterBuild, Skill } from '@trifold/schema';
+import {
+  ABILITIES,
+  SKILLS,
+  type Ability,
+  type Character,
+  type CharacterBuild,
+  type Skill,
+} from '@trifold/schema';
 import { SheetView } from '../SheetView';
 import { signed } from '../fields';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
@@ -32,8 +39,6 @@ import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './Cla
  * the sheet.
  */
 
-const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const ALL_SKILLS = Object.keys(SKILL_NAMES) as Skill[];
 type Step = 'class' | 'origin' | 'abilities' | 'features' | 'equipment' | 'spells' | 'review';
 /**
  * The steps in order; Features only for a class with a choice at 1st level (ADR 0085), Spells
@@ -206,7 +211,7 @@ function BuilderSteps({
 
   const skillOptions =
     cls?.option.skills.from === 'any'
-      ? ALL_SKILLS
+      ? SKILLS
       : (cls?.option.skills.from ?? []).map(skillKey).filter((k): k is Skill => !!k);
   const increase: CharacterBuild['increase'] | null = !background
     ? null

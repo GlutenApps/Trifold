@@ -42,7 +42,7 @@ apps/desktop/            Electron main + preload + renderer (hash routes #/conso
 packages/schema/         Zod schemas + TS types for every stored object (src/), migrations/
 packages/api/            the single TypeScript interface between renderer and main
 packages/rules/          pure functions: dice, CR/XP tables, 2024 budgets, combat/ (turns, damage, rolls), fog, sourceIds (how source and record ids are spelled), table/ (player connector views), character/ (sheet numbers), statblock/ parsers
-                         (regexes from DATA-FORMATS.md §2.5), art/ (glyph matching), tree, noteSearch, normalizeKey
+                         (regexes from DATA-FORMATS.md §2.5), art/ (glyph matching), tree, noteSearch, normalizeKey, abilities (the six abilities' names), numbers (clamp, signed)
 packages/importers/      xml/ (stream parser), compendium/ (Lion's Den XML), campaign/ (campaign XML, GM export, package export),
                          open5e/ (build-time SRD normalisation), pdfSheet/ (character sheet PDF fields → sheet, ADR 0073)
 resources/               built at build time: srd-2024.jsonl, srd-2014.jsonl (git-ignored), srd-manifest.json,

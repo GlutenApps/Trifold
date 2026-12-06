@@ -1,6 +1,7 @@
 import { ulid } from 'ulid';
 import {
   SKILL_ABILITY,
+  clamp,
   deriveSheet,
   blankSheet,
   normalizeProficiencyText,
@@ -123,10 +124,6 @@ function bonus(text: string): number | null {
 function firstNumber(text: string): number | null {
   const m = /-?\d+/.exec(text.replace(/,/g, ''));
   return m ? Number(m[0]) : null;
-}
-
-function clamp(n: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, n));
 }
 
 const centreY = (f: PdfField) => (f.rect[1] + f.rect[3]) / 2;

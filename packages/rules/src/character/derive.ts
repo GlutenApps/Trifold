@@ -1,13 +1,16 @@
+import { clamp, clampLevel } from '../numbers';
 import { trailingGroup } from './brackets';
-import type {
-  Ability,
-  Character,
-  DerivedKey,
-  Sheet,
-  SheetAttack,
-  SheetItem,
-  Skill,
-  TableNumbers,
+import {
+  ABILITIES,
+  SKILLS,
+  type Ability,
+  type Character,
+  type DerivedKey,
+  type Sheet,
+  type SheetAttack,
+  type SheetItem,
+  type Skill,
+  type TableNumbers,
 } from '@trifold/schema';
 
 /**
@@ -60,16 +63,12 @@ export const SKILL_NAMES: Readonly<Record<Skill, string>> = {
   survival: 'Survival',
 };
 
-export const ABILITY_NAMES: Readonly<Record<Ability, string>> = {
-  str: 'Strength',
-  dex: 'Dexterity',
-  con: 'Constitution',
-  int: 'Intelligence',
-  wis: 'Wisdom',
-  cha: 'Charisma',
-};
-
-const ABILITIES: readonly Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+/** A skill's key from its name as the SRD writes it ("Sleight of Hand" → sleightOfHand). */
+export function skillKey(name: string): Skill | null {
+  const want = name.trim().toLowerCase();
+  const hit = SKILLS.find((k) => SKILL_NAMES[k].toLowerCase() === want);
+  return hit ?? null;
+}
 
 /** An ability score's modifier. */
 export function scoreModifier(score: number): number {
@@ -79,12 +78,12 @@ export function scoreModifier(score: number): number {
 /** The character's level: its class levels added up, at least 1, at most 20. */
 export function characterLevel(sheet: Pick<Sheet, 'classes'>): number {
   const total = sheet.classes.reduce((n, c) => n + c.level, 0);
-  return Math.min(20, Math.max(1, total));
+  return clampLevel(total);
 }
 
 /** The proficiency bonus at a character level: +2 at 1st, +6 at 17th. */
 export function proficiencyForLevel(level: number): number {
-  return 2 + Math.floor((Math.min(20, Math.max(1, level)) - 1) / 4);
+  return 2 + Math.floor((clampLevel(level) - 1) / 4);
 }
 
 /** One worked-out number: what the sheet gives, and what is shown when overridden. */
@@ -170,7 +169,7 @@ export function deriveSheet(sheet: Sheet): SheetNumbers {
   ) as Record<Ability, Derived>;
 
   const skills = Object.fromEntries(
-    (Object.keys(SKILL_ABILITY) as Skill[]).map((s) => {
+    SKILLS.map((s) => {
       const trained = sheet.skills[s];
       const extra = trained === 'expertise' ? pb * 2 : trained === 'proficient' ? pb : 0;
       return [s, make(`skill.${s}`, modifiers[SKILL_ABILITY[s]] + extra)];
@@ -352,8 +351,6 @@ export function attackBonus(attack: SheetAttack, numbers: SheetNumbers): number 
   const ability = attack.ability === 'none' ? 0 : numbers.modifiers[attack.ability];
   return ability + (attack.proficient ? numbers.proficiencyBonus.value : 0) + attack.bonus;
 }
-
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /**
  * The numbers a GM's PC card takes from a character (PLAYER-MODE.md, Who owns what): an

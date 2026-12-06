@@ -1,15 +1,20 @@
-import type {
-  Ability,
-  BackgroundRecord,
-  ClassRecord,
-  FeatRecord,
-  Sheet,
-  SheetRef,
-  SpeciesRecord,
-  SpellRecord,
+import {
+  ABILITIES,
+  type Ability,
+  type BackgroundRecord,
+  type CharacterEdition,
+  type ClassRecord,
+  type FeatRecord,
+  type Sheet,
+  type SheetRef,
+  type SpeciesRecord,
+  type SpellRecord,
 } from '@trifold/schema';
+import { ABILITY_BY_NAME } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
-import { SUBCLASS_FEATURE_2014 } from './build2014';
+import { clampLevel } from '../numbers';
+import { SUBCLASS_FEATURE_2014, spellSlots2014 } from './build2014';
+import { raceSpeed, raceTrait, raceTraitsKept } from './raceTraits';
 import { srdChoices, type ChoiceContext } from './srdChoices';
 import { srdUses } from './srdUses';
 
@@ -19,15 +24,6 @@ import { srdUses } from './srdUses';
  * a record this cannot read gives null, and the builder leaves that step to the sheet. Keyed by
  * edition: the 2014 builder adds its own readers beside these.
  */
-
-const ABILITY_BY_NAME: Readonly<Record<string, Ability>> = {
-  strength: 'str',
-  dexterity: 'dex',
-  constitution: 'con',
-  intelligence: 'int',
-  wisdom: 'wis',
-  charisma: 'cha',
-};
 
 /** "Insight and Religion", "A, B, and C" → ["Insight", "Religion"], ["A", "B", "C"]. */
 export function splitList(text: string): string[] {
@@ -49,11 +45,6 @@ export function equipmentOptions(text: string): string[] {
   }
   const plain = text.replace(/^\*?choose [^:]*:\*?\s*/i, '').trim();
   return out.length ? out : plain ? [plain] : [];
-}
-
-/** Gold in an option's text: "…, and 15 GP" → 15; "75 GP" → 75. */
-export function optionGold(option: string): number {
-  return Number(/(\d+)\s*GP\b/i.exec(option)?.[1] ?? 0);
 }
 
 export type CasterType = 'FULL' | 'HALF' | 'PACT' | 'NONE';
@@ -146,8 +137,7 @@ export function readClass(record: ClassRecord): ClassOption | null {
   const caster = (d.extra['casterType']?.[0] ?? 'NONE').toUpperCase();
   // "Wisdom" or "wis", as books write it.
   const said = (d.spellAbility ?? '').trim().toLowerCase();
-  const castingAbility =
-    ABILITY_BY_NAME[said] ?? Object.values(ABILITY_BY_NAME).find((a) => a === said);
+  const castingAbility = ABILITY_BY_NAME[said] ?? ABILITIES.find((a) => a === said);
   const column = (name: string, level: number) => d.extra[`table:${name}`]?.[level - 1] ?? '';
   const edition = record.edition === '2014' ? '2014' : '2024';
   const uses = srdUses(record.key, edition, column);
@@ -325,32 +315,22 @@ export function readLegacyBackground(record: BackgroundRecord): BackgroundOption
   };
 }
 
-/** Traits of an SRD 5.1 species that the 2024 way leaves out or handles elsewhere. */
-const LEGACY_SPECIES_SKIP =
-  /^(description|ability score increase|age|alignment|size|speed|languages)$/i;
-
 /**
  * An SRD 5.1 (2014) species used under the 2024 rules: size and speed read from their traits,
  * its other traits kept, its ability score increases left out. Null for a record with no Speed
  * trait (a subrace, which only adds to its parent).
  */
 export function readLegacySpecies(record: SpeciesRecord): SpeciesOption | null {
-  const text = (name: string) =>
-    record.data.traits.find((t) => t.name.toLowerCase() === name)?.text ?? '';
   // A book's race gives its speed and size as fields (DATA-FORMATS.md §2.11).
-  const speed = Number(
-    /(\d+)\s*feet/i.exec(text('speed'))?.[1] ?? /^\s*(\d+)/.exec(record.data.speed ?? '')?.[1] ?? 0,
-  );
+  const speed = raceSpeed(record);
   if (!speed || record.data.extra['subspeciesOf']) return null;
-  const size = speciesSizes(text('size'), record.data.size ?? '')[0]!;
+  const size = speciesSizes(raceTrait(record, 'size'), record.data.size ?? '')[0]!;
   return {
     key: record.key,
     name: record.displayName,
     sizes: [size],
     speed,
-    traits: record.data.traits
-      .filter((t) => !LEGACY_SPECIES_SKIP.test(t.name) && t.category !== 'description')
-      .map((t) => ({ name: t.name, text: t.text })),
+    traits: raceTraitsKept(record),
     legacy: true,
   };
 }
@@ -488,7 +468,7 @@ export function spellSlots(
   option: Pick<ClassOption, 'casterType' | 'column' | 'slots'>,
   level: number,
 ): number[] {
-  const l = Math.min(20, Math.max(1, level));
+  const l = clampLevel(level);
   if (option.slots) return option.slots(l);
   if (option.casterType === 'FULL') return [...FULL_CASTER[l - 1]!];
   if (option.casterType === 'HALF') return [...HALF_CASTER[l - 1]!];
@@ -514,12 +494,26 @@ export function spellCounts(
   };
 }
 
+/**
+ * A class's own slots at a level under an edition's rules, as a single-classed character has
+ * them: `spellSlots`, or for 2014 what `spellSlots2014` makes of them.
+ */
+export function classSlots(
+  option: Pick<ClassOption, 'casterType' | 'column' | 'slots'>,
+  level: number,
+  edition: CharacterEdition,
+): number[] {
+  const slots = spellSlots(option, level);
+  return edition === '2014' ? spellSlots2014(option, level, slots) : slots;
+}
+
 /** The highest spell level a class can prepare at a level: its highest slot, or 0. */
 export function maxSpellLevel(
-  option: Pick<ClassOption, 'casterType' | 'column'>,
+  option: Pick<ClassOption, 'casterType' | 'column' | 'slots'>,
   level: number,
+  edition: CharacterEdition = '2024',
 ): number {
-  return spellSlots(option, level).length;
+  return classSlots(option, level, edition).length;
 }
 
 /**

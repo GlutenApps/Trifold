@@ -22,13 +22,17 @@ import {
   scoreModifier,
   spellCounts,
   spellCounts2014,
-  spellSlots,
-  spellSlots2014,
   type Improvement,
   spellOnClassList,
   featureHitPoints,
 } from '@trifold/rules';
-import type { Ability, Character, CharacterBuild, Sheet } from '@trifold/schema';
+import {
+  ABILITIES,
+  type Ability,
+  type Character,
+  type CharacterBuild,
+  type Sheet,
+} from '@trifold/schema';
 import { bookOf, useContentFor } from '../classDefinitions';
 import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
@@ -42,8 +46,6 @@ import { ASK_TITLE } from './BuildingFor';
  * the builder did not make gets its log built from the sheet the first time (ADR 0085 §4).
  * Nothing changes until Level up is pressed.
  */
-
-const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 export function LevelUpPanel({
   character,
@@ -300,9 +302,7 @@ function LevelUpBody({
     prepared: Math.max(0, now.prepared - have.prepared),
   };
   const known = new Set(sheet.spells.map((s) => s.ref?.key ?? s.name.toLowerCase()));
-  const top = legacy
-    ? spellSlots2014(option, level, spellSlots(option, level)).length
-    : maxSpellLevel(option, level);
+  const top = maxSpellLevel(option, level, legacy ? '2014' : '2024');
   const classSpells = lists.spells.filter(
     (s) =>
       spellOnClassList(s, option.name) &&

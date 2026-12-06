@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { BackgroundRecord, ClassRecord, FeatRecord, SpeciesRecord } from '@trifold/schema';
 import {
+  classSlots,
   equipmentOptions,
   featCategory,
   fixedHitPointsPerLevel,
   hitPointsAtFirstLevel,
-  optionGold,
   pointBuySpent,
   readBackground,
   readClass,
@@ -291,8 +291,6 @@ describe('the builder’s readings of SRD records (docs/BUILDER.md)', () => {
       equipmentOptions('Choose A or B: (A) Greataxe, 4 Handaxes, and 15 GP; or (B) 75 GP'),
     ).toEqual(['A: Greataxe, 4 Handaxes, and 15 GP', 'B: 75 GP']);
     expect(equipmentOptions('Herbalism Kit')).toEqual(['Herbalism Kit']);
-    expect(optionGold('A: Greataxe, 4 Handaxes, and 15 GP')).toBe(15);
-    expect(optionGold('B: 75 GP')).toBe(75);
   });
 });
 
@@ -336,6 +334,15 @@ describe('the builder’s rules arithmetic', () => {
     expect(maxSpellLevel(wiz, 1)).toBe(1);
     expect(maxSpellLevel(wiz, 5)).toBe(3);
     expect(maxSpellLevel({ ...wiz, casterType: 'NONE' }, 5)).toBe(0);
+  });
+
+  it('gives a class’s own slots by edition', () => {
+    const half = { casterType: 'HALF' as const, column: () => '' };
+    expect(classSlots(half, 1, '2024')).toEqual([2]);
+    expect(classSlots(half, 1, '2014')).toEqual([]);
+    expect(classSlots(half, 5, '2014')).toEqual(classSlots(half, 5, '2024'));
+    expect(maxSpellLevel(half, 1, '2014')).toBe(0);
+    expect(maxSpellLevel(half, 1, '2024')).toBe(1);
   });
 
   it('gives spell slots by caster type', () => {

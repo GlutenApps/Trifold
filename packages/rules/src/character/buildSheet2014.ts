@@ -2,19 +2,26 @@ import type { Ability, CharacterBuild, ItemRecord, Sheet, SheetRef, Skill } from
 import {
   equipmentChoices2014,
   equipmentItems2014,
-  spellSlots2014,
   withRaceIncrease,
   type Race2014,
   type Subrace2014,
 } from './build2014';
 import {
+  classSlots,
   hitPointsAtFirstLevel,
-  spellSlots,
   type BackgroundOption,
   type ClassOption,
 } from './build2024';
-import { castingAbilityOf, skillKey } from './buildSheet';
-import { applyPicks, type ChoicePick } from './srdChoices';
+import { castingAbilityOf } from './buildSheet';
+import {
+  applyFirstLevel,
+  featureRow as feature,
+  firstLevelPicks,
+  proficiencyLines,
+  spellRow,
+  startingSkills,
+} from './buildShared';
+import type { ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 import { blankSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
 import { equipmentToSheet, optionItems, type EquipmentLine } from './equipment';
@@ -54,17 +61,9 @@ export interface BuildChoices2014 {
   picks?: readonly ChoicePick[];
 }
 
-let nextId = 0;
-const id = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(nextId += 1)}`;
-
 export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: CharacterBuild } {
   const abilities = withRaceIncrease(c.baseScores, c.race, c.subrace ?? null, c.chosen);
-  const skills: Sheet['skills'] = {};
-  for (const name of c.background.skills) {
-    const key = skillKey(name);
-    if (key) skills[key] = 'proficient';
-  }
-  for (const key of c.classSkills) skills[key] = 'proficient';
+  const skills = startingSkills(c.background.skills, c.classSkills);
 
   // The class's lines, each its chosen option; then the background's kit.
   const lines: EquipmentLine[] = [];
@@ -83,20 +82,7 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
   }
   const gear = equipmentToSheet(lines, c.items ?? new Map(), abilities);
 
-  const proficiencies = [
-    c.cls.armor && `Armor: ${c.cls.armor}`,
-    c.cls.weapons && `Weapons: ${c.cls.weapons}`,
-    c.cls.tools && `Tools: ${c.cls.tools}`,
-    c.background.tool && `Tool (${c.background.name}): ${c.background.tool}`,
-    c.languages.trim() && `Languages: ${c.languages.trim()}`,
-  ].filter(Boolean);
   const casting = castingAbilityOf(c.cls, '2014');
-  const feature = (name: string, from: string, text: string) => ({
-    id: id('feature'),
-    name,
-    from,
-    text,
-  });
 
   const sheet: Sheet = {
     ...blankSheet(),
@@ -116,22 +102,16 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
     abilities,
     saves: [...c.cls.saves],
     skills,
-    otherProficiencies: proficiencies.join('\n'),
+    otherProficiencies: proficiencyLines(c.cls, c.background, c.languages),
     maxHp: hitPointsAtFirstLevel(c.cls.hitDie, scoreModifier(abilities.con)),
     // Max HP worked out from here on (ADR 0085 §3): the first level's die at its maximum.
     hpLog: { rolls: [c.cls.hitDie] },
     speed: c.race.speed,
     spellcastingAbility: casting,
     equipment: gear.equipment,
-    slots: spellSlots2014(c.cls, 1, spellSlots(c.cls, 1)),
+    slots: classSlots(c.cls, 1, '2014'),
     ...(c.cls.casterType === 'PACT' ? { slotsOnShortRest: true } : {}),
-    spells: (c.spells ?? []).map((s) => ({
-      id: id('spell'),
-      name: s.ref.name,
-      level: s.level,
-      prepared: s.level > 0 && s.prepared !== false,
-      ref: s.ref,
-    })),
+    spells: (c.spells ?? []).map((s) => spellRow(s, s.level > 0 && s.prepared !== false)),
     gp,
     attacks: gear.attacks,
     ...(gear.armor ? { armor: gear.armor } : {}),
@@ -146,8 +126,7 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
     ],
   };
   // Choice features' picks, then limited uses at 1st level (ADR 0085).
-  applyPicks(sheet, c.picks ?? [], `${c.cls.name} 1`, () => id('feature'));
-  applyUses(sheet.features, c.cls.uses?.(1, sheet.abilities) ?? []);
+  applyFirstLevel(sheet, c.cls, c.picks);
   if (c.subclass) applyUses(sheet.features, c.subclass.option.uses?.(1, sheet.abilities) ?? []);
   const build: CharacterBuild = {
     edition: '2014',
@@ -162,10 +141,8 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
     hitPoints: [],
     ...(c.subclass ? { subclass: c.subclass.ref } : {}),
     improvements: [],
-    ...(c.picks?.length
-      ? { picks: c.picks.map((p) => ({ level: 1, feature: p.feature, option: p.option.name })) }
-      : {}),
+    ...firstLevelPicks(c.picks),
   };
-  // An origin feat that adds hit points counts from the start.
+  // A race trait that adds hit points counts from the start.
   return { sheet: withWorkedOutMaxHp(sheet), build };
 }
