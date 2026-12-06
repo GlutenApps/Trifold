@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { SummonOption } from '@trifold/api';
-import { initials } from './Portrait';
+import { initials } from '@trifold/rules';
 
 /**
  * Add a companion (player UI handoff; ADR 0043): the DM's summon list, searchable by name

@@ -1563,6 +1563,13 @@ main.pc-center,
 
 .pc-tv-corner .tv-timer.status-done {
   box-shadow: inset 0 0 0 2px var(--danger);
+  animation: timer-alert 1s ease-in-out 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-tv-corner .tv-timer.status-done {
+    animation: none;
+  }
 }
 
 .pc-tv-corner .tv-counters {
