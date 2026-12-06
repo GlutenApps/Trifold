@@ -1,6 +1,12 @@
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { useEffect, useMemo, useState } from 'react';
-import type { BookSummary, CampaignSummary, SharingOverview, SourceSummary } from '@trifold/api';
+import type {
+  BookSummary,
+  CampaignSummary,
+  ImportReport,
+  SharingOverview,
+  SourceSummary,
+} from '@trifold/api';
 import { sourceOrder } from '@trifold/rules';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
@@ -8,7 +14,7 @@ import { Icon } from '../shell/icons';
 import { SubTabs } from '../shell/SubTabs';
 import { BooksView } from './BooksView';
 import { DuplicatesView } from './DuplicatesView';
-import { formatWhen } from '../../format';
+import { formatWhen, plural } from '../../format';
 
 /**
  * The Sources card, shown under Library › Compendium › Sources (DESIGN.md §6.1), with three tabs:
@@ -31,15 +37,18 @@ const NOUNS: Record<string, [string, string]> = {
   rule: ['rule', 'rules'],
 };
 
+/** "14 monsters", "1 class", "2 species": a count of records of one kind. */
+function kindCount(kind: string, n: number): string {
+  const [one, many] = NOUNS[kind] ?? [kind, `${kind}s`];
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 /** "14 monsters and 3 spells appear twice in this file…", or null when nothing clashes. */
 function clashLine(source: SourceSummary): string | null {
   const entries = Object.entries(source.review?.duplicates ?? {}).filter(([, n]) => (n ?? 0) > 0);
   if (entries.length === 0) return null;
   const total = entries.reduce((sum, [, n]) => sum + (n ?? 0), 0);
-  const parts = entries.map(([kind, n]) => {
-    const [one, many] = NOUNS[kind] ?? [kind, `${kind}s`];
-    return `${n} ${n === 1 ? one : many}`;
-  });
+  const parts = entries.map(([kind, n]) => kindCount(kind, n ?? 0));
   const list =
     parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
   return `${list} ${total === 1 ? 'appears' : 'appear'} twice in this file, and nothing marks which copy uses 2024 rules.`;
@@ -65,16 +74,27 @@ function limitedLine(
   const names = campaigns.filter((c) => source.campaignIds!.includes(c.id)).map((c) => c.name);
   return names.length === 0 ? 'In no campaign' : `Only in ${names.join(', ')}`;
 }
-/** "species" stays as it is; "class" takes "es". */
-function plural(kind: string, n: number): string {
-  if (n === 1 || kind === 'species') return kind;
-  return kind === 'class' ? 'classes' : `${kind}s`;
+/** What the last import did, for the line above the lists: "Imported Field Guide: 14 monsters, 1 class in 0.4 s". */
+export function importReportLine(report: ImportReport): string {
+  if (report.status === 'unchanged') return `${report.name} is already imported and unchanged.`;
+  const verb = report.status === 'updated' ? 'Updated' : 'Imported';
+  const counted =
+    Object.entries(report.counts)
+      .filter(([, n]) => (n ?? 0) > 0)
+      .map(([k, n]) => kindCount(k, n ?? 0))
+      .join(', ') || 'no records';
+  const diff = report.diff
+    ? ` (${report.diff.added} added, ${report.diff.changed} changed, ${report.diff.removed} removed)`
+    : '';
+  const warned =
+    report.warnings.length > 0 ? ` · ${plural(report.warnings.length, 'warning')}` : '';
+  return `${verb} ${report.name}: ${counted} in ${(report.durationMs / 1000).toFixed(1)} s${diff}${warned}`;
 }
 
 function counts(source: SourceSummary): string {
   const entries = Object.entries(source.recordCounts).filter(([, n]) => (n ?? 0) > 0);
   if (entries.length === 0) return 'no records';
-  return entries.map(([k, n]) => `${n} ${plural(k, n ?? 0)}`).join(', ');
+  return entries.map(([k, n]) => kindCount(k, n ?? 0)).join(', ');
 }
 
 function SourceRow({
@@ -276,21 +296,7 @@ export function SourcesCard({
       ? Math.round((progress.bytesRead / progress.totalBytes) * 100)
       : null;
 
-  const reportLine = (() => {
-    if (!lastReport) return null;
-    if (lastReport.status === 'unchanged')
-      return `${lastReport.name} is already imported and unchanged.`;
-    const verb = lastReport.status === 'updated' ? 'Updated' : 'Imported';
-    const counted = Object.entries(lastReport.counts)
-      .map(([k, n]) => `${n} ${k}`)
-      .join(', ');
-    const diff = lastReport.diff
-      ? ` (${lastReport.diff.added} added, ${lastReport.diff.changed} changed, ${lastReport.diff.removed} removed)`
-      : '';
-    const warned =
-      lastReport.warnings.length > 0 ? ` · ${lastReport.warnings.length} warnings` : '';
-    return `${verb} ${lastReport.name}: ${counted} in ${(lastReport.durationMs / 1000).toFixed(1)} s${diff}${warned}`;
-  })();
+  const reportLine = lastReport ? importReportLine(lastReport) : null;
 
   return (
     <div className="card">
