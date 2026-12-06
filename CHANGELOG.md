@@ -4,6 +4,10 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.5.0-beta.6] - 2026-12-06
+
+Errors that show where they happen, older copies of Trifold that refuse newer files rather than drop what they don’t know, Pact Magic short rests on multiclass sheets, and the tidying from the code review: one way to write dates, key hints for your keyboard, and the console saying GM.
+
 ### Changed
 
 - **Errors show as red banners where they happen**, under the field or button they are about, where many were small amber or red text that was easy to miss: reading a character file or PDF, sharing books, saving campaign details, joining by address or from a player pack, sheet links, counter and timer fields, dice that can't be read, a creature name already taken, phone audio, backups, the sample campaign, the logs folder, rebuilding the index, update checks and search. A banner for a failure that stays until something clears it has **Dismiss**.
