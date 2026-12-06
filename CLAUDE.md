@@ -1,6 +1,6 @@
 # CLAUDE.md — Trifold repo conventions
 
-Trifold is a local desktop app for Windows and macOS (Electron + React + TypeScript) for a Dungeon Master running 5e (2024 rules) sessions: compendium, campaign notes, encounters and combat tracker, a second-screen presenter, and a music controller. Read `docs/DESIGN.md` for what to build and why, and `docs/DATA-FORMATS.md` for every file format and parsing rule. When the two disagree with this file, `DESIGN.md` wins on product decisions and this file wins on code conventions.
+Trifold is a local desktop app for Windows and macOS (Electron + React + TypeScript) for a game master running 5e (2024 rules) sessions: compendium, campaign notes, encounters and combat tracker, a second-screen presenter, and a music controller. Read `docs/DESIGN.md` for what to build and why, and `docs/DATA-FORMATS.md` for every file format and parsing rule. When the two disagree with this file, `DESIGN.md` wins on product decisions and this file wins on code conventions.
 
 ## Ground rules
 
