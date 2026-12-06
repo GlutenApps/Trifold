@@ -556,7 +556,7 @@ export function StatBlock({ record, onOpenSpell, actions }: Props) {
 
       {(treasure.length > 0 || d.environment.length > 0 || d.isNpc) && (
         <section className="sb-section">
-          <h3>DM info</h3>
+          <h3>GM info</h3>
           {treasure.map((t) => (
             <p key={t.name}>
               <strong>Treasure.</strong> {t.text}

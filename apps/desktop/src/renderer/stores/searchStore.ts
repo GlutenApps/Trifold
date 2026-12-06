@@ -383,7 +383,7 @@ export function searchMentions(query: string, bundle: SearchSource | null): Sear
     }));
   }
   for (const e of bundle.encounters) {
-    push('encounter', e.id, e.name, e.notes, 'Encounter DM notes', 'encounters', (o) => ({
+    push('encounter', e.id, e.name, e.notes, 'Encounter GM notes', 'encounters', (o) => ({
       type: 'encounter',
       id: e.id,
       anchor: { field: 'notes', phrase, occurrence: o },

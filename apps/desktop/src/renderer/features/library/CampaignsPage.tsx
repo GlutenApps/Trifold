@@ -227,7 +227,7 @@ function CreateCampaignPanel({
         >
           {gmHelp && (
             <p className="small campaign-create-help" data-testid="game-master-help">
-              Game Master 5th Edition is a separate app for DMs, made by Lion’s Den. If you kept a
+              Game Master 5th Edition is a separate app for GMs, made by Lion’s Den. If you kept a
               campaign in it, export the campaign there as an XML file and choose that file here.
               Trifold only reads the file; nothing in Game Master changes. Compendium XML for the
               same app goes in Compendium › Sources, and a Fight Club GM export of one character

@@ -162,7 +162,7 @@ export function SceneEditor({
         )}
       </div>
       <label className="field">
-        DM notes
+        GM notes
         <textarea
           rows={3}
           value={scene.notes}

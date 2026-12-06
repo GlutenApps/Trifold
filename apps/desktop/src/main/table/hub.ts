@@ -473,7 +473,7 @@ export class TableHub {
       if (holder) this.drags.endOf(holder);
       if (target === 'all') this.drags.endAll();
       const what = target === 'all' ? 'every claim' : `${target.kind} ${target.id}`;
-      this.opts.logger.info(`table server: DM released ${what}`);
+      this.opts.logger.info(`table server: GM released ${what}`);
       this.scheduleBroadcast();
     }
     this.emit();
@@ -507,7 +507,7 @@ export class TableHub {
           type: 'error',
           message: `The GM kept ${request.creatureName} where it is.`,
         });
-        this.opts.logger.info(`table server: DM denied ${request.kind} ${request.id}`);
+        this.opts.logger.info(`table server: GM denied ${request.kind} ${request.id}`);
       }
     }
     this.emit();
@@ -881,7 +881,7 @@ export class TableHub {
           },
         ];
         this.send(client, { type: 'waiting', creatureName: creature.name });
-        this.opts.logger.info(`table server: asked the DM for ${kind} ${id}`);
+        this.opts.logger.info(`table server: asked the GM for ${kind} ${id}`);
         this.emit();
         return;
       case 'grant':
@@ -1098,7 +1098,7 @@ export class TableHub {
         this.send(c, { type: 'error', message: `The GM gave ${name} to another device.` });
       }
     }
-    this.opts.logger.info(`table server: DM gave ${target.kind} ${target.id} to ${deviceId}`);
+    this.opts.logger.info(`table server: GM gave ${target.kind} ${target.id} to ${deviceId}`);
     this.scheduleBroadcast(0);
     this.emit();
     return this.status();

@@ -149,7 +149,7 @@ describe('CampaignsPage create', () => {
     await user.click(screen.getByRole('radio', { name: 'Game Master XML' }));
     expect(screen.queryByTestId('game-master-help')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'What is Game Master?' }));
-    expect(screen.getByTestId('game-master-help')).toHaveTextContent('separate app for DMs');
+    expect(screen.getByTestId('game-master-help')).toHaveTextContent('separate app for GMs');
 
     await user.click(blank);
     const name = screen.getByRole('textbox', { name: 'New campaign name' });

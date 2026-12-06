@@ -448,9 +448,9 @@ function Builder({
         onAddCreature={addCreature}
       />
 
-      <h2 className="mt">DM notes</h2>
+      <h2 className="mt">GM notes</h2>
       <textarea
-        aria-label="DM notes"
+        aria-label="GM notes"
         className="encounter-notes"
         rows={3}
         placeholder="Shown beside the stat block while the fight runs"

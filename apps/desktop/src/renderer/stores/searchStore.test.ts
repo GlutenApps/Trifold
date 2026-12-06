@@ -295,7 +295,7 @@ describe('searchMentions', () => {
     return b;
   }
 
-  it('finds the phrase in note bodies and DM notes, most mentions first, with an anchor to land on', () => {
+  it('finds the phrase in note bodies and GM notes, most mentions first, with an anchor to land on', () => {
     const results = searchMentions('hesper', withText());
     expect(results.map((r) => [r.title, r.weight])).toEqual([
       ['Hesper’s letter', 3],
