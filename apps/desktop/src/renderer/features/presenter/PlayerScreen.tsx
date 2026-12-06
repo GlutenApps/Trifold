@@ -5,6 +5,7 @@ import { TvCorner } from './TvCorner';
 import { JoinQr } from '../players/JoinQr';
 import { COUNTDOWN_DONE, formatCountdown, useCountdown } from './countdown';
 import { InitiativeStrip } from './InitiativeStrip';
+import { shownOverlays } from './liveView';
 
 /**
  * The `/player` route (ADR 0002): the second screen. It subscribes to the presenter state main
@@ -54,7 +55,8 @@ export function PlayerScreen() {
     );
   }
 
-  const { scene, combat, overlays } = state;
+  const { scene, combat } = state;
+  const shown = shownOverlays(state);
   return (
     <div className="player">
       {scene && (
@@ -91,27 +93,22 @@ export function PlayerScreen() {
 
       {/* One top row: the map's name keeps its corner and the strip takes the rest. */}
       <div className="tv-top">
-        {scene && scene.kind !== 'title' && state.showSceneTitle && (
+        {shown.sceneTitle !== undefined && (
           <div className="overlay-title" data-testid="overlay-title">
-            {scene.title}
+            {shown.sceneTitle}
           </div>
         )}
 
-        {combat && overlays.initiativeStrip && (
-          <InitiativeStrip combat={combat} healthBars={overlays.pcHealthBars} />
-        )}
+        {shown.strip && <InitiativeStrip combat={shown.strip} healthBars={shown.healthBars} />}
       </div>
 
-      {combat && overlays.roundCounter && combat.round > 0 && (
+      {shown.round !== undefined && (
         <div className="round-counter" data-testid="round-counter">
-          Round {combat.round}
+          Round {shown.round}
         </div>
       )}
 
-      <TvCorner
-        timer={overlays.timers ? state.timer : null}
-        counters={overlays.counters ? state.counters : []}
-      />
+      <TvCorner timer={shown.timer} counters={shown.counters} />
 
       {state.handout && (
         <div className="handout" data-testid="handout">

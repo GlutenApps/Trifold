@@ -15,10 +15,10 @@ import {
   type PresenterState,
 } from '@trifold/api';
 import type { Scene, Token } from '@trifold/schema';
-import { DEFAULT_GRID, cameraRect, mapSize } from '../features/presenter/mapMath';
-import { activeFog, tokensInView } from '../features/presenter/fog';
+import { cameraRect } from '../features/presenter/mapMath';
+import { tokensInView } from '../features/presenter/fog';
 import { tokenArtUrl } from '../features/presenter/tokenArt';
-import { tokenPlayerLabels } from '../features/presenter/tokenLabels';
+import { mapSceneBase } from '../features/presenter/liveView';
 import { useArtStore } from './artStore';
 
 /**
@@ -73,11 +73,9 @@ export function liveSceneFrom(
     case 'map':
     case 'blankGrid': {
       if (scene.kind === 'map' && !scene.image) return null;
-      const grid = scene.grid ?? DEFAULT_GRID;
-      const size = mapSize(scene);
       // Fog (ADR 0029): a token whose centre is under it never reaches the player window, and
       // the player camera frames and follows only what the players can see.
-      const fog = activeFog(scene.fog);
+      const { grid, size, fog, labels, shared } = mapSceneBase(scene);
       const artOf = (t: Token) => {
         const url = options.artFor
           ? options.artFor(t)
@@ -94,23 +92,12 @@ export function liveSceneFrom(
       const activeTokenId = seen.some((t) => t.id === options.activeTokenId)
         ? options.activeTokenId
         : null;
-      const labels = tokenPlayerLabels(scene.tokens);
       return {
         kind: scene.kind,
         id: scene.id,
         title: scene.title,
         ...(scene.image ? { imageUrl: mediaUrl(campaignSlug, scene.image.displayPath) } : {}),
-        width: size.width,
-        height: size.height,
-        backdrop: scene.backdrop ?? (scene.kind === 'blankGrid' ? 'parchment' : 'dark'),
-        grid: {
-          cellPx: grid.cellPx,
-          offsetX: grid.offsetX,
-          offsetY: grid.offsetY,
-          color: grid.color,
-          opacity: grid.opacity,
-          visible: grid.showToPlayers,
-        },
+        ...shared,
         tokens: seen.map((t) => ({
           id: t.id,
           kind: t.kind,

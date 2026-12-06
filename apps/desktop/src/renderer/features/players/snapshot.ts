@@ -6,14 +6,7 @@ import {
   type TableToken,
   type TokenStyle,
 } from '@trifold/api';
-import {
-  activeFog,
-  combatantFor,
-  isClaimable,
-  mapImageKey,
-  upNextIndex,
-  type Role,
-} from '@trifold/rules';
+import { combatantFor, isClaimable, mapImageKey, upNextIndex, type Role } from '@trifold/rules';
 import type {
   CampaignSettings,
   CombatState,
@@ -23,9 +16,8 @@ import type {
   Scene,
   Token,
 } from '@trifold/schema';
-import { DEFAULT_GRID, mapSize } from '../presenter/mapMath';
+import { mapSceneBase, shownOverlays } from '../presenter/liveView';
 import { npcOffered, pcOffered } from './claimFlag';
-import { tokenPlayerLabels } from '../presenter/tokenLabels';
 
 /**
  * What the table may see, built from the console's stores and pushed to main (ADR 0043). Main
@@ -109,28 +101,15 @@ export function tableScene(input: SnapshotInput): TableSnapshot['scene'] {
   if (presenter.blackout || !live || !liveScene || live.id !== liveScene.id) return null;
   if (liveScene.kind !== 'map' && liveScene.kind !== 'blankGrid') return null;
   if (liveScene.kind === 'map' && !liveScene.image) return null;
-  const grid = liveScene.grid ?? DEFAULT_GRID;
-  const size = mapSize(liveScene);
-  const fog = activeFog(liveScene.fog);
+  const { fog, labels, shared } = mapSceneBase(liveScene);
   const deadTokens = new Set(
     (combat?.combatants ?? []).filter((c) => c.dead && c.tokenId).map((c) => c.tokenId!),
   );
-  const labels = tokenPlayerLabels(liveScene.tokens);
   return {
     id: liveScene.id,
     title: liveScene.title,
-    width: size.width,
-    height: size.height,
-    backdrop: liveScene.backdrop ?? (liveScene.kind === 'blankGrid' ? 'parchment' : 'dark'),
+    ...shared,
     hasImage: !!liveScene.image,
-    grid: {
-      cellPx: grid.cellPx,
-      offsetX: grid.offsetX,
-      offsetY: grid.offsetY,
-      color: grid.color,
-      opacity: grid.opacity,
-      visible: grid.showToPlayers,
-    },
     fog: fog ? { enabled: true, shapes: fog.shapes } : null,
     // The DM's area shape on this map (ADR 0050); phones draw it under the fog, like the TV.
     ...(presenter.area && presenter.area.sceneId === liveScene.id
@@ -314,24 +293,25 @@ export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
  */
 export function tableOverlays(presenter: SnapshotInput['presenter']): TableOverlays | undefined {
   if (presenter.live === false || presenter.blackout || !presenter.overlays) return undefined;
-  const { overlays, scene, combat } = presenter;
-  const sceneTitle =
-    scene && scene.kind !== 'title' && presenter.showSceneTitle ? scene.title : undefined;
+  const { sceneTitle, strip, healthBars, round, timer, counters } = shownOverlays({
+    ...presenter,
+    overlays: presenter.overlays,
+  });
   return {
     ...(sceneTitle ? { sceneTitle } : {}),
-    ...(combat && overlays.initiativeStrip
+    ...(strip
       ? {
           initiative: {
-            round: combat.round,
-            activeId: combat.activeId,
-            entries: combat.entries.map(({ tokenId: _tokenId, ...entry }) => entry),
+            round: strip.round,
+            activeId: strip.activeId,
+            entries: strip.entries.map(({ tokenId: _tokenId, ...entry }) => entry),
           },
         }
       : {}),
-    healthBars: overlays.pcHealthBars,
-    ...(combat && overlays.roundCounter && combat.round > 0 ? { round: combat.round } : {}),
-    timer: overlays.timers ? (presenter.timer ?? null) : null,
-    counters: overlays.counters ? [...(presenter.counters ?? [])] : [],
+    healthBars,
+    ...(round !== undefined ? { round } : {}),
+    timer,
+    counters: [...counters],
   };
 }
 
