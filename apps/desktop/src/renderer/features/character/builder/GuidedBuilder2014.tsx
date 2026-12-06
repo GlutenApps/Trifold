@@ -80,7 +80,7 @@ export function GuidedBuilder2014({
       emptyHint={
         builtFor
           ? `${builtFor.name}’s Player Character Content gives no 2014 class or race to build from. Ask your GM, or start with a blank sheet.`
-          : 'The 2014 builder found no 2014 class or race to build from. The bundled SRD 5.1 may be switched off: switch it on under Library › Compendium, or start with a blank sheet.'
+          : 'The 2014 builder found no 2014 class or race to build from. The bundled SRD 5.1 may be switched off: switch it on under Library › Compendium › Sources › Files, or start with a blank sheet.'
       }
     >
       {(options) => (

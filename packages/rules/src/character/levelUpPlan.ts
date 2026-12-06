@@ -20,7 +20,7 @@ import {
 } from './definitions';
 import { characterLevel, featureHitPoints, scoreModifier } from './derive';
 import {
-  CHOICE_FEATURE,
+  isChoiceFeature,
   constitutionHitPoints,
   featIncrease,
   featureIsNew,
@@ -342,7 +342,7 @@ export function levelUpSpells<S extends Pick<SpellRecord, 'key' | 'data'>>(c: {
 
 /**
  * The features a level adds, by the same tests `levelUpSheet` applies: not the level's choices
- * (`CHOICE_FEATURE`), and not a feature the sheet lists, unless the class gives the name once
+ * (`isChoiceFeature`), and not a feature the sheet lists, unless the class gives the name once
  * more at this level with other text (`featureIsNew`).
  */
 export function newFeaturesAt(
@@ -354,7 +354,7 @@ export function newFeaturesAt(
   return [
     ...cls
       .features(level)
-      .filter((f) => !CHOICE_FEATURE.test(f.name))
+      .filter((f) => !isChoiceFeature(f.name))
       .filter((f) => featureIsNew(listed, f, featuresBelow(cls.features, level))),
     ...(subclass
       ? subclass

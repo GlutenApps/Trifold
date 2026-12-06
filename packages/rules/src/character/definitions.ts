@@ -292,8 +292,11 @@ export function spellSlots(
   if (option.casterType === 'HALF') return [...HALF_CASTER[l - 1]!];
   if (option.casterType === 'PACT') {
     const count = Number(option.column('Spell Slots', l)) || 0;
-    const slotLevel = Number(/(\d+)/.exec(option.column('Slot Level', l))?.[1] ?? 0);
-    if (!count || !slotLevel) return [];
+    // A class that gives the count and no Slot Level column follows the usual pact steps.
+    const slotLevel =
+      Number(/(\d+)/.exec(option.column('Slot Level', l))?.[1] ?? 0) ||
+      Math.min(5, Math.ceil(l / 2));
+    if (!count) return [];
     const out = Array<number>(slotLevel).fill(0);
     out[slotLevel - 1] = count;
     return out;

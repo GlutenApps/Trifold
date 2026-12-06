@@ -4,6 +4,7 @@ import {
   hitDice,
   longRest,
   restStatus,
+  scoreModifier,
   sheetHp,
   shortRest,
   spendHitDie,
@@ -12,6 +13,7 @@ import {
   type RestResult,
 } from '@trifold/rules';
 import type { CharacterEdition, Sheet } from '@trifold/schema';
+import { rollOnSheet } from './sheetRolls';
 
 /**
  * Resources on a Trifold sheet (ADR 0074; their look, ADR 0080): limited-use features, items'
@@ -21,8 +23,6 @@ import type { CharacterEdition, Sheet } from '@trifold/schema';
  * (`onHeal`). On the Library sheet away from a table (`hpAway`, ADR 0090) it heals the sheet's
  * own HP, and a long rest restores it; otherwise it only says the total.
  */
-
-const rollDie = (sides: number) => 1 + Math.floor(Math.random() * sides);
 
 /**
  * Something the sheet did that is not a roll (a rest, a hit die, a cast), to say where the last
@@ -115,6 +115,7 @@ export function ResourcesSection({
   hpAway,
   onSaid,
   dieOf,
+  actor,
 }: {
   sheet: Sheet;
   edition: CharacterEdition;
@@ -130,6 +131,8 @@ export function ResourcesSection({
   onSaid(event: SheetEvent): void;
   /** Each class's hit die from its definition; without it, the class's name decides. */
   dieOf?: HitDieLookup;
+  /** Whose sheet it is, as the roll log names who spent a hit die. */
+  actor: string;
 }) {
   const [confirmLong, setConfirmLong] = useState(false);
   const limited = sheet.features.filter((f) => f.uses);
@@ -153,6 +156,14 @@ export function ResourcesSection({
   };
 
   const spend = (die: HitDie) => {
+    // The die is rolled here and logged here, never at the table, even with Table rolls on: the
+    // sheet needs the number at once. The log row shows the healing, the Constitution modifier in.
+    const con = scoreModifier(sheet.abilities.con);
+    const rollDie = (sides: number) =>
+      rollOnSheet('Hit die', `1d${sides}${con === 0 ? '' : con > 0 ? `+${con}` : con}`, {
+        actor,
+        atLeast: 1,
+      }).dice[0]!.rolls[0]!;
     const out = spendHitDie(sheet, die, rollDie, dieOf);
     if (!out) return;
     const healed =

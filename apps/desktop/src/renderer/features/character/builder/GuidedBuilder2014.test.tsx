@@ -102,6 +102,20 @@ describe('GuidedBuilder2014', () => {
   }, 15_000);
 });
 
+describe('the 2014 builder with nothing to build from', () => {
+  it('says where the bundled SRD is switched on, as the 2024 builder does', async () => {
+    vi.mocked(window.trifold.compendium.search).mockResolvedValue({
+      rows: [],
+      total: 0,
+      tookMs: 0,
+    } as never);
+    render(<GuidedBuilder2014 name="Wren" onCancel={() => undefined} onFinish={() => undefined} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The 2014 builder found no 2014 class or race to build from. The bundled SRD 5.1 may be switched off: switch it on under Library › Compendium › Sources › Files, or start with a blank sheet.',
+    );
+  });
+});
+
 describe('the 2014 builder from New character, and Level up', () => {
   it('opens when Legacy rules is chosen beside Guided builder', async () => {
     vi.mocked(window.trifold.characters.list).mockResolvedValue([]);

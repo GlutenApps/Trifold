@@ -281,6 +281,9 @@ describe('chips', () => {
 
   it('keeps proficiencies as the one string, grouped', async () => {
     const user = setup(make({ otherProficiencies: 'Armor: light. Languages: Common.' }));
+    // The group reads as it does on the sheet.
+    expect(screen.getByText('Armor')).toHaveClass('k');
+    expect(screen.queryByText('Armour')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Add a proficiency' }));
     await user.keyboard('Elvish{Enter}');
     expect(sheet().otherProficiencies).toBe('Armor: light. Languages: Common, Elvish.');

@@ -8,7 +8,7 @@ import type {
 import { ABILITY_BY_NAME } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { splitList, type ClassOption } from './definitions';
-import { raceSpeed, raceTrait, raceTraitsKept } from './raceTraits';
+import { raceSizes, raceSpeed, raceTrait, raceTraitsKept } from './raceTraits';
 
 /**
  * The character builder's rules layer, 2024 (docs/BUILDER.md): typed readings of the bundled
@@ -103,27 +103,13 @@ export interface SpeciesOption {
 /** Traits a species' sheet entry leaves out: they are its size, speed and type, or its story. */
 const SPECIES_SKIP = /^(description|creature type|size|speed)$/i;
 
-/** "Small or Medium" in text, or a book's size code ("S", "M"), as the sizes a species can be. */
-function speciesSizes(...texts: string[]): Array<'Small' | 'Medium'> {
-  for (const text of texts) {
-    const sizes = (['Small', 'Medium'] as const).filter((s) =>
-      new RegExp(`\\b${s}\\b`, 'i').test(text),
-    );
-    if (sizes.length) return [...sizes];
-    const code = text.trim().toUpperCase();
-    if (code === 'S') return ['Small'];
-    if (code === 'M') return ['Medium'];
-  }
-  return ['Medium'];
-}
-
 export function readSpecies(record: SpeciesRecord): SpeciesOption {
   const sizeTrait = record.data.traits.find((t) => /^size$/i.test(t.name.trim()))?.text ?? '';
   return {
     key: record.key,
     name: record.displayName,
     // A book's Size trait can say "Medium or Small" where its size code says "M".
-    sizes: speciesSizes(sizeTrait, record.data.size ?? ''),
+    sizes: raceSizes(sizeTrait, record.data.size ?? ''),
     speed: Number(/(\d+)/.exec(record.data.speed ?? '')?.[1] ?? 30),
     traits: record.data.traits
       .filter(
@@ -169,7 +155,7 @@ export function readLegacySpecies(record: SpeciesRecord): SpeciesOption | null {
   // A book's race gives its speed and size as fields (DATA-FORMATS.md §2.11).
   const speed = raceSpeed(record);
   if (!speed || record.data.extra['subspeciesOf']) return null;
-  const size = speciesSizes(raceTrait(record, 'size'), record.data.size ?? '')[0]!;
+  const size = raceSizes(raceTrait(record, 'size'), record.data.size ?? '')[0]!;
   return {
     key: record.key,
     name: record.displayName,

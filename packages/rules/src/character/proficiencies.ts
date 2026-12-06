@@ -2,7 +2,8 @@
  * Other proficiencies and languages, as the editor shows them (ADR 0084): one stored string
  * ("Armor: light, medium. Languages: Common, Dwarvish.") read into groups of entries and written
  * back the same way. Sentences that name no group, or a group Trifold doesn't know, go under Other,
- * each kept whole. Pure.
+ * each kept whole. The sheet lists the same sentences one by one (`proficiencyLines`), under the
+ * same labels. Pure.
  */
 
 export type ProficiencyGroup = 'Armor' | 'Weapons' | 'Tools' | 'Languages' | 'Other';
@@ -14,7 +15,7 @@ export const PROFICIENCY_GROUPS: readonly ProficiencyGroup[] = [
   'Other',
 ];
 
-const GROUP_OF: Readonly<Record<string, ProficiencyGroup>> = {
+const GROUP_OF: Readonly<Record<string, Exclude<ProficiencyGroup, 'Other'>>> = {
   armor: 'Armor',
   armour: 'Armor',
   weapon: 'Weapons',
@@ -83,21 +84,72 @@ function turnedBack(list: readonly string[]): string[] {
   return out;
 }
 
-export function parseProficiencies(raw: string): Proficiencies {
-  const text = normalizeProficiencyText(raw);
-  const out: Proficiencies = { Armor: [], Weapons: [], Tools: [], Languages: [], Other: [] };
-  for (const sentence of text.split(/\.\s+|\.$|\n+/)) {
+/** What the sheet and the editor call each group. */
+export const PROFICIENCY_LABEL: Readonly<Record<ProficiencyGroup, string>> = {
+  Armor: 'Armor',
+  Weapons: 'Weapons',
+  Tools: 'Tools',
+  Languages: 'Languages',
+  Other: 'Other',
+};
+
+/** One sentence of the stored string: its group when Trifold knows its label, and its two halves. */
+interface ProficiencySentence {
+  /** The group a known label names ("Armour" is Armor); none for another label or no label. */
+  group?: Exclude<ProficiencyGroup, 'Other'>;
+  /** The label as written, or null for a sentence with no colon. */
+  label: string | null;
+  /** What follows the label, or the whole sentence when there is none. */
+  value: string;
+  /** The sentence as written. */
+  whole: string;
+}
+
+/** The stored string cut into its sentences, one per full stop or line. */
+function proficiencySentences(raw: string): ProficiencySentence[] {
+  const out: ProficiencySentence[] = [];
+  for (const sentence of normalizeProficiencyText(raw).split(/\.\s+|\.$|\n+/)) {
     const s = sentence.trim();
     if (!s) continue;
     const at = s.indexOf(':');
-    const group = at > 0 ? GROUP_OF[s.slice(0, at).trim().toLowerCase()] : undefined;
-    if (!group) {
-      out.Other.push(s);
+    if (at <= 0) {
+      out.push({ label: null, value: s, whole: s });
       continue;
     }
-    for (const item of s.slice(at + 1).split(/[,;]/)) {
+    const label = s.slice(0, at).trim();
+    const group = GROUP_OF[label.toLowerCase()];
+    out.push({
+      ...(group ? { group } : {}),
+      label,
+      value: s.slice(at + 1).trim(),
+      whole: s,
+    });
+  }
+  return out;
+}
+
+/**
+ * The stored string as the sheet lists it: one label and value per sentence, in the order
+ * written. A label Trifold knows reads as its group's (`PROFICIENCY_LABEL`); any other label is
+ * shown as written, and a sentence with none has no label.
+ */
+export function proficiencyLines(raw: string): { label: string | null; value: string }[] {
+  return proficiencySentences(raw).map((s) => ({
+    label: s.group ? PROFICIENCY_LABEL[s.group] : s.label,
+    value: s.value,
+  }));
+}
+
+export function parseProficiencies(raw: string): Proficiencies {
+  const out: Proficiencies = { Armor: [], Weapons: [], Tools: [], Languages: [], Other: [] };
+  for (const s of proficiencySentences(raw)) {
+    if (!s.group) {
+      out.Other.push(s.whole);
+      continue;
+    }
+    for (const item of s.value.split(/[,;]/)) {
       const v = item.trim();
-      if (v && !out[group].includes(v)) out[group].push(v);
+      if (v && !out[s.group].includes(v)) out[s.group].push(v);
     }
   }
   return out;

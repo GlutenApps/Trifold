@@ -5,6 +5,7 @@ import {
   pointBuySpent,
   POINT_BUY_BUDGET,
   POINT_BUY_COST,
+  roll,
   rollAbilityScore,
   SKILL_NAMES,
   skillKey,
@@ -38,7 +39,8 @@ import { ClassChoices, type PicksByFeature } from './ClassChoices';
 
 export const abbr = (a: Ability) => a.toUpperCase();
 
-const d6 = () => 1 + Math.floor(Math.random() * 6);
+/** One d6 for a rolled ability score. These rolls are not logged: there is no character yet. */
+const d6 = () => roll('1d6').total;
 
 /**
  * The builder's content for the campaign it is built for, or what to show in its place: the

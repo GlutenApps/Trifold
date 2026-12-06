@@ -5,7 +5,7 @@ import { splitOutsideBrackets } from './brackets';
 import type { ClassOption } from './definitions';
 import { scoreModifier } from './derive';
 import type { EquipmentLine } from './equipment';
-import { raceSpeed, raceTrait as trait, raceTraitsKept as traitsOf } from './raceTraits';
+import { raceSizes, raceSpeed, raceTrait as trait, raceTraitsKept as traitsOf } from './raceTraits';
 
 /**
  * The 2014 character builder's rules (docs/BUILDER.md, phase 8): SRD 5.1 races and subraces
@@ -93,11 +93,11 @@ export function readRaces2014(records: readonly SpeciesRecord[]): Race2014[] {
     // A book's race gives speed, size, increases and languages as fields (DATA-FORMATS.md §2.11).
     const speed = raceSpeed(r);
     if (!speed) continue;
-    const size = trait(r, 'size') || r.data.size || '';
     out.push({
       key: r.key,
       name: r.displayName,
-      size: /\bsmall\b/i.test(size) || size.trim().toUpperCase() === 'S' ? 'Small' : 'Medium',
+      // The Size trait's size, or the size field's when the trait names none.
+      size: raceSizes(trait(r, 'size'), r.data.size ?? '')[0]!,
       speed,
       increase: readRaceIncrease(trait(r, 'ability score increase') || r.data.ability || ''),
       languages: trait(r, 'languages') || r.data.languages || '',
