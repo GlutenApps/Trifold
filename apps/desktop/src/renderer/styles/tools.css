@@ -186,12 +186,6 @@
   color: var(--danger);
 }
 
-@keyframes timer-alert {
-  50% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 55%, transparent);
-  }
-}
-
 .timer-form {
   display: flex;
   flex-direction: column;

@@ -931,6 +931,13 @@
    and .pc-tv-corner (playerUi/web.css). What does not depend on the size is here, once, in the
    one stylesheet both pages load. Each rule names both places, so it weighs the same against the
    sized rules as when each file had its own copy. */
+/* The pulse of a timer that has run out: the tool's row, the TV's timer and the phone's. */
+@keyframes timer-alert {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 55%, transparent);
+  }
+}
+
 /* Out of the row but still measured, so the strip knows how wide it would be. */
 .chip.folded,
 .pc-tv-top .chip.folded {
