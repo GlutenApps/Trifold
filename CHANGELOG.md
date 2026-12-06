@@ -48,6 +48,10 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **A save that answers after another campaign was opened** is no longer put into the campaign now on screen.
 - **A playlist or note template with an id that is not a plain name** is refused before any file is touched.
 
+### Security
+
+- **Trifold's own windows stay on Trifold's page.** The console and the TV window refuse to load any other page, the console hands only web addresses to the system browser, and the TV window opens nothing. No way to reach either was found; this closes the door before one exists.
+
 ## [0.5.0-beta.5] - 2026-12-05
 
 Upcasting and concentration on the sheet, editing a character on the sheet itself, and the fixes from a full review of the code: saves that could be lost, switching Library and restoring backups, Level up, music, and many smaller bugs.
