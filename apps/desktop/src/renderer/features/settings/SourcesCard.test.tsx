@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SourceSummary } from '@trifold/api';
 import { defaultLibrarySettings } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
-import { SourcesCard } from './SourcesCard';
+import { importReportLine, SourcesCard } from './SourcesCard';
 
 /** Source priority (ADR 0027): rows in priority order, moved with the arrows, saved in settings. */
 const source = (id: string, name: string, kind: SourceSummary['kind'], edition = '2024') =>
@@ -144,5 +144,33 @@ describe('SourcesCard files are housekeeping (ADR 0067)', () => {
         'Shared with players: 3 in Silt Springs',
       ),
     );
+  });
+});
+
+describe('importReportLine', () => {
+  const report = {
+    sourceId: 'src',
+    name: 'Field Guide',
+    status: 'imported' as const,
+    warnings: [],
+    durationMs: 420,
+  };
+
+  it('names each kind in the singular or the plural', () => {
+    expect(
+      importReportLine({ ...report, counts: { monster: 14, class: 2, species: 3, spell: 1 } }),
+    ).toBe('Imported Field Guide: 14 monsters, 2 classes, 3 species, 1 spell in 0.4 s');
+  });
+
+  it('leaves out a kind with nothing in it, and says one warning as one', () => {
+    expect(
+      importReportLine({
+        ...report,
+        status: 'updated',
+        counts: { monster: 1, item: 0 },
+        diff: { added: 1, changed: 0, removed: 0 },
+        warnings: ['x'],
+      }),
+    ).toBe('Updated Field Guide: 1 monster in 0.4 s (1 added, 0 changed, 0 removed) · 1 warning');
   });
 });
