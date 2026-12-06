@@ -240,30 +240,32 @@ export function SummonsTab() {
                     {isCampaignSource(e.ref.sourceId) ? ' · this campaign' : ''}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  className="chrome-btn xs"
-                  aria-label={`Edit ${e.name}`}
-                  title={
-                    isCampaignSource(e.ref.sourceId)
-                      ? `Edit ${e.name}`
-                      : `Customise ${e.name}: this campaign gets its own copy`
-                  }
-                  onClick={() => void edit(e)}
-                >
-                  <Icon name="pencil" />
-                </button>
-                <button
-                  type="button"
-                  className="chrome-btn xs"
-                  aria-label={`Take ${e.name} off the companion list`}
-                  title={`Take ${e.name} off the companion list; the creature stays in the compendium`}
-                  onClick={() =>
-                    void setList(list.filter((x) => x.ref.recordId !== e.ref.recordId))
-                  }
-                >
-                  <Icon name="close" />
-                </button>
+                <span className="row-actions">
+                  <button
+                    type="button"
+                    className="chrome-btn xs"
+                    aria-label={`Edit ${e.name}`}
+                    title={
+                      isCampaignSource(e.ref.sourceId)
+                        ? `Edit ${e.name}`
+                        : `Customise ${e.name}: this campaign gets its own copy`
+                    }
+                    onClick={() => void edit(e)}
+                  >
+                    <Icon name="pencil" />
+                  </button>
+                  <button
+                    type="button"
+                    className="chrome-btn xs"
+                    aria-label={`Take ${e.name} off the companion list`}
+                    title={`Take ${e.name} off the companion list; the creature stays in the compendium`}
+                    onClick={() =>
+                      void setList(list.filter((x) => x.ref.recordId !== e.ref.recordId))
+                    }
+                  >
+                    <Icon name="close" />
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
