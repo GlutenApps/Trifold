@@ -1,0 +1,596 @@
+/* Counters (ADR 0019): a bar with New counter, the create form, then one card per counter:
+   the name and its row actions, then the buttons around the value. Works from 360 px. */
+.counters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.counters-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.counters-empty {
+  margin: 0;
+}
+
+.counter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+  min-height: 0;
+}
+
+.counter-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+.counter-row:focus-within,
+.counter-row:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.counter-row[draggable] {
+  cursor: grab;
+}
+
+.counter-row.dragging {
+  opacity: 0.4;
+}
+
+.counter-row.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.counter-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.counter-list.drop-root {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.counter-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-h-compact);
+}
+
+.counter-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.counter-bounds {
+  padding-left: 2px;
+}
+
+.counter-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+}
+
+/* With an alternate step, its pair sits outside the main step's. */
+.counter-controls.has-alt {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+}
+
+.counter-value {
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.counter-num {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--radius-sm);
+  padding: 0 4px;
+}
+
+.counter-input {
+  width: 100%;
+  text-align: center;
+}
+
+/* A step that a bound stops is dimmed but stays clickable, so a press still flashes. */
+.counter-step.at-bound {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+/* Sitting on a bound: the value takes the warning colour and says which bound. */
+.counter-row.at-min .counter-value,
+.counter-row.at-max .counter-value {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.counter-num.flash-min,
+.counter-num.flash-max {
+  animation: counter-flash 0.7s ease-out;
+}
+
+@keyframes counter-flash {
+  from {
+    background: color-mix(in srgb, var(--warn) 55%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .counter-num.flash-min,
+  .counter-num.flash-max,
+  .timer-row.status-done,
+  .tv-timer.status-done {
+    animation: none;
+  }
+}
+
+/* Timers (ADR 0021): the same cards as Counters, with the time left and one main button on the
+   second line. At zero the card turns to the danger colour and pulses a few times. */
+.timer-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timer-clock {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-row.status-paused .timer-clock {
+  color: var(--text-muted);
+}
+
+.timer-row.status-done {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--bg-panel));
+  animation: timer-alert 1s ease-in-out 3;
+}
+
+.timer-row.status-done .timer-clock {
+  color: var(--danger);
+}
+
+.badge.timer-alert {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+@keyframes timer-alert {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 55%, transparent);
+  }
+}
+
+.timer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.timer-form input[type='text'] {
+  width: 100%;
+}
+
+.timer-presets {
+  gap: 6px;
+}
+
+.counter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.counter-form input {
+  width: 100%;
+}
+
+.counter-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.counter-error {
+  color: var(--danger);
+}
+
+.counter-form-actions {
+  gap: 6px;
+}
+
+.counter-row.editing {
+  border-color: var(--accent);
+}
+
+/* The CR scaler (ADR 0038): always on show at the top of the Challenge section, set off by an
+   accent edge so it is not lost among the fields; and the tag on a stat block. */
+.cr-scale {
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+
+.cr-scale.open {
+  border-color: var(--accent);
+}
+
+.cr-scale-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cr-scale-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.cr-scale-stepper select {
+  width: 6em;
+}
+
+.cr-scale > p {
+  margin: 6px 0;
+}
+
+.cr-scale-lines {
+  list-style: none;
+  margin: 2px 0 8px 24px;
+  padding: 0;
+}
+
+/* Tune mode (ADR 0051): a part, the CR it sits at, and its − and + at the row's end. */
+.cr-tune-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cr-tune-step {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.cr-tune .cr-scale-lines {
+  margin-left: 0;
+}
+
+.scaled-tag {
+  white-space: nowrap;
+}
+
+/* The session log (ADR 0040): campaign XP, then one card per session, the newest open. */
+.sessions {
+  max-width: 760px;
+}
+
+.sessions-head {
+  margin: 4px 0 10px;
+}
+
+.session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.session-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+
+.session-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 10px;
+}
+
+.session-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.session-name {
+  font-weight: 600;
+}
+
+.session-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 12px 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* Label above an input that fills it, like every form field (not centred by the column). */
+.session-body .field {
+  align-self: stretch;
+  align-items: stretch;
+  max-width: 360px;
+  text-align: left;
+}
+
+.session-section h3 {
+  margin: 0 0 4px;
+}
+
+.session-events {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.session-scenes {
+  margin: 0;
+}
+
+.session-recap .note-body {
+  min-height: 120px;
+}
+
+/* A rule's text (ADR 0041): markdown read-only, headings and tables like a note's. */
+.rule-section {
+  margin: -4px 0 8px;
+}
+
+.markdown-view {
+  outline: none;
+}
+
+.markdown-view h1,
+.markdown-view h2,
+.markdown-view h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+
+.markdown-view p {
+  margin: 0 0 8px;
+}
+
+.markdown-view .tableWrapper {
+  overflow-x: auto;
+  margin: 4px 0 10px;
+}
+
+.markdown-view table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.markdown-view th,
+.markdown-view td {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.markdown-view th {
+  background: var(--bg-hover);
+  font-weight: 600;
+}
+
+/* Creature art (ADR 0033): a round thumbnail in a row, a square on a compendium page. */
+.art-thumb {
+  flex: none;
+  object-fit: cover;
+  background: var(--bg-hover);
+}
+
+.art-thumb.small {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+
+.art-thumb.small.empty {
+  display: inline-block;
+  border-style: dashed;
+  background: none;
+}
+
+.art-thumb.large {
+  float: right;
+  width: 96px;
+  height: 96px;
+  margin: 0 0 8px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  object-fit: contain;
+}
+
+/* Library › Images: every creature, PC and NPC with its art and what to do about it. */
+.images-page {
+  max-width: 900px;
+}
+
+.images-filters {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.images-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.images-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.images-row:hover {
+  background: var(--bg-hover);
+}
+
+.images-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.images-name > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.images-folder {
+  max-width: 640px;
+}
+
+.images-matches {
+  max-height: 240px;
+  overflow: auto;
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
+.images-matches .badge {
+  margin-left: 6px;
+}
+
+/* Conditions a PC or NPC carries between fights (ADR 0049), on its Campaign row. */
+.held-conditions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.held-condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* HP and conditions between fights (ADR 0055): a second line under a PC or NPC row, which wraps
+   inside the panel instead of running past it, and the HP editor under that. */
+.entity-head {
+  margin: 0;
+  flex-wrap: wrap;
+}
+
+.status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  min-width: 0;
+}
+
+.hp-chip {
+  font-variant-numeric: tabular-nums;
+}
+
+.hp-chip.hurt {
+  color: var(--warn);
+}
+
+.hp-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+/* A menu that opens from a control near the row's start grows to the right. */
+.menu.menu-start {
+  left: 0;
+  right: auto;
+}
+
+.condition-menu {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* Impossible (ADR 0052): twice the High budget, filled so it reads as past the scale. */
+.band-impossible .difficulty-band {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--danger-contrast);
+}
+
+.band-impossible .difficulty-fill {
+  background: var(--danger);
+}
+
+/* Members of a horde inside an area effect (ADR 0052): its own line under the horde's target
+   row, across both columns, with a line saying what it is for. */
+.dmg-caught {
+  grid-column: 1 / -1;
+}
+
+.dmg-caught .row {
+  gap: 6px;
+}
+
+.dmg-caught p {
+  margin: 2px 0 0;
+}

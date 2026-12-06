@@ -1505,7 +1505,7 @@ main.pc-center,
 }
 
 /* A chip's states, the bar's fill and the timer's and counters' states are in map.css, shared
-   with the TV's own copy of these overlays (compendium.css); only sizes and shapes are here. */
+   with the TV's own copy of these overlays (tv.css); only sizes and shapes are here. */
 .pc-tv-top .hp-bar {
   width: 36px;
   height: 3px;

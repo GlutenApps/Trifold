@@ -5,7 +5,15 @@ import { applyPlatformClass } from './platform';
 import { reportUncaught } from './reportUncaught';
 import './styles/global.css';
 import './styles/shell.css';
+import './styles/sources.css';
+import './styles/character.css';
 import './styles/compendium.css';
+import './styles/combat.css';
+import './styles/tv.css';
+import './styles/music.css';
+import './styles/editors.css';
+import './styles/notes.css';
+import './styles/tools.css';
 import './styles/map.css';
 import './styles/responsive.css';
 

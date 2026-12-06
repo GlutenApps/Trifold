@@ -17,7 +17,7 @@ import type { SubTab } from '../shell/SubTabs';
 
 /**
  * From this width abilities and skills are pinned on the left (UI guidelines §10). The same
- * number is written in the sheet's CSS (`@container sheet (min-width: 640px)` in shell.css):
+ * number is written in the sheet's CSS (`@container sheet (min-width: 640px)` in character.css):
  * change the two together.
  */
 export const PIN_FROM = 640;

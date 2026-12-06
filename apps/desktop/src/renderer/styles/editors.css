@@ -1,0 +1,391 @@
+/* Spell slot tracker (DESIGN.md §6.4) */
+.slot-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin-right: 8px;
+}
+
+.slot-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+/* A 12 px dot inside a 22 px target (row tier: it is clicked during combat). */
+.slot-pip {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slot-pip::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  background: var(--accent);
+}
+
+.slot-pip.spent::before {
+  background: transparent;
+  opacity: 0.6;
+}
+
+.slot-pip:hover::before {
+  transform: scale(1.15);
+}
+
+/* Homebrew (DESIGN.md §6.2) */
+.homebrew-bar {
+  margin-bottom: 8px;
+}
+
+/* The inline delete confirm (UI guidelines §9), in place of a row's or header's actions. */
+.inline-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inline-confirm-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-from {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.diff-to {
+  color: var(--accent);
+}
+
+.record-editor {
+  max-width: 900px;
+  container: editor / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+/* The title, Cancel and Save stay at the top of the pane while the form scrolls under them. */
+.editor-head {
+  position: sticky;
+  /* Sticky stops below a scroll pane's top padding, which let the scrolled form show above the
+     header; pinning it that much higher puts it flush with the pane's top edge instead. */
+  top: calc(-1 * var(--pane-pad-top, 0px));
+  z-index: 2;
+  /* Inset from the pane's edges: the pane itself has none, so the title and buttons touched them. */
+  padding: 6px 12px 8px;
+  /* The surface it sits on (a workspace panel sets --surface; the Library page is --bg), so
+     the header reads as a title over a rule, never a slab of another colour. */
+  background: var(--surface, var(--bg));
+  border-bottom: 1px solid var(--border);
+}
+
+.editor-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* One titled group of fields (ADR 0027). Each sets its column count; fields line up in it. */
+.editor-section {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+
+.editor-section h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.editor-section .row > h3 {
+  margin: 0;
+}
+
+.editor-subhead {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.editor-hint {
+  margin: -4px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.editor-grid {
+  display: grid;
+  gap: 10px 14px;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.editor-grid.cols-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editor-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.editor-grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.editor-grid.cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.editor-grid.cols-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.editor-grid .span-2 {
+  grid-column: span 2;
+}
+
+.editor-grid .span-all {
+  grid-column: 1 / -1;
+}
+
+/* A narrow pane keeps the sections but fewer columns (ADR 0014's 640 px step). */
+@container editor (width < 640px) {
+  .editor-grid.cols-3,
+  .editor-grid.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .editor-grid.cols-5,
+  .editor-grid.cols-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Label above, input the full width of its column, left-aligned. */
+.record-editor .field {
+  align-items: stretch;
+  text-align: left;
+  min-width: 0;
+}
+
+.record-editor .field.inline {
+  align-items: center;
+}
+
+.record-editor .field > input:not([type='checkbox']),
+.record-editor .field > select,
+.record-editor textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.record-editor .field-with-action {
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.record-editor .field-with-action input {
+  flex: 1;
+  min-width: 0;
+}
+
+.editor-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 10px;
+}
+
+/* An Optional section of the PC and NPC forms: its heading folds the fields away, and says the
+   section can be skipped. */
+.fold-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-muted);
+}
+
+.fold-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-section > summary h3 {
+  margin: 0;
+}
+
+.fold-section[open] > summary {
+  margin-bottom: 10px;
+}
+
+.character-editor .editor-subhead {
+  margin: 4px 0 0;
+}
+
+/* "From another campaign…": the header with Back, a note, the search and the list. */
+.copy-from-campaign {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.copy-from-campaign h2,
+.copy-from-campaign p {
+  margin: 0;
+}
+
+.editor-grid + .editor-checks:first-child {
+  margin-top: 0;
+}
+
+/* A feature, trait or class feature: its name and row actions, then its text. */
+.feature-edit {
+  margin-bottom: 10px;
+}
+
+.feature-edit .row {
+  margin-bottom: 4px;
+}
+
+.feature-edit .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A roll: label, dice, (slot level,) row actions on one line. */
+.roll-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.roll-edit.with-level {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 96px auto;
+}
+
+.roll-edit input {
+  min-width: 0;
+}
+
+.roll-warning {
+  grid-column: 1 / -1;
+}
+
+/* Sub-tabs inside a panel (Campaign: Party, NPCs, Notes; Compendium: record kinds): the music
+   tool's tab look, one bar under the header. */
+.subtabbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  /* Room below the bar, so a card's top border never sits on the bar line or the active tab. */
+  margin: 8px 0;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.subtablist {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  padding-left: 4px;
+}
+
+.subtab,
+.music-tab {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--text-muted);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.subtab:hover,
+.subtab.open,
+.music-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* Tabs that do not fit fold into More (ADR 0042); it sits right after the last one shown. */
+.subtab-more {
+  flex: none;
+  align-self: flex-end;
+}
+
+.subtab-more .subtab {
+  gap: 4px;
+}
+
+.subtab-more .menu {
+  left: 0;
+  right: auto;
+}
+
+/* The hidden copy of the row each tab's width is measured from. */
+.subtabbar {
+  position: relative;
+}
+
+.subtab-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 2px;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.subtab:focus-visible,
+.music-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.subtab.active,
+.music-tab.active {
+  background: var(--bg-panel);
+  color: var(--text);
+  border-color: var(--border);
+  box-shadow: inset 0 2px 0 var(--accent);
+  height: 29px;
+  margin-bottom: -1px;
+}
