@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { formatCountdown, secondsLeft } from '@trifold/rules';
+import { COUNTDOWN_DONE, formatCountdown, secondsLeft } from '@trifold/rules';
 
 // The arithmetic is shared with the phone page's break screen, so it lives in the rules package.
-export { formatCountdown, secondsLeft };
+export { COUNTDOWN_DONE, formatCountdown, secondsLeft };
 
 /** The break timer's seconds left, ticking twice a second; null without an end time. */
 export function useCountdown(endsAt: number | undefined): number | null {

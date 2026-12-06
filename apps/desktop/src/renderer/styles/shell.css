@@ -100,7 +100,7 @@
   white-space: nowrap;
 }
 
-.switcher {
+.menu.switcher {
   left: 0;
   right: auto;
   min-width: 300px;

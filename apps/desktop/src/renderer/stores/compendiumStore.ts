@@ -318,7 +318,7 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
   async removeHomebrew(recordId) {
     try {
       await window.trifold.homebrew.remove(recordId);
-      set({ selected: null, editing: null, editions: [] });
+      set({ selected: null, editing: null, editingOwn: false, editingFrom: null, editions: [] });
       await get().search();
     } catch (err) {
       set({ error: errorMessage(err) });

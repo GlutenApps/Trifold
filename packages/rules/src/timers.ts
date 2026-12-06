@@ -141,6 +141,9 @@ export function formatCountdown(seconds: number): string {
   return `${m}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/** What the break screen says once the countdown reaches zero, on the TV and on every player's screen. */
+export const COUNTDOWN_DONE = 'Time to play';
+
 // ---------- the TV ----------
 
 export interface TimerLike {

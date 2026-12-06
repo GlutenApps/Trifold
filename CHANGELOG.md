@@ -6,6 +6,11 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **A resize drag the system cancels** (a touch taken over, the window losing the pointer) ends like any other; before, text in the window could stay unselectable until the next resize.
+- **Deleting a homebrew record while editing it** puts the whole edit away, not only part of it.
+- **A character sheet link over 2,000 characters** is marked in the PC card's form and holds Save; before, the form took it and the save failed.
+- **The break countdown ends on Time to play everywhere**; the phone page and the player console said Back now while the TV said Time to play.
+- **The campaign menu in the top bar** is at least 300 px wide whatever the length of the campaign's name; before, a short name gave a menu 220 px wide.
 - **The phone page and the player console say GM throughout**; messages from the table, the character picker, companions and the movement lock said DM beside screens that said GM.
 - **Deleting a character, a source, a homebrew record, a playlist or a note template** now counts as a change for the backup made on closing, as does leaving a joined campaign; before, a session that only deleted something closed without one.
 - **Undo while editing a character** now knows forms: a form added or removed is its own step, and undoing another change no longer takes a form with it.

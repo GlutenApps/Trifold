@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CompendiumRow } from '@trifold/api';
-import { ABILITIES, CAMPAIGN_SCHEMA_VERSION, PC_SCHEMA_VERSION } from '@trifold/schema';
+import { ABILITIES, CAMPAIGN_SCHEMA_VERSION, PC_SCHEMA_VERSION, SheetUrl } from '@trifold/schema';
 import type { MonsterRecord, NPC, PCCard, RecordRef } from '@trifold/schema';
 import { MonsterFields } from '../compendium/MonsterEditor';
 import { recordRefOfRow } from '../encounters/templates';
@@ -167,7 +167,7 @@ export function PcEditor({
     setDraft((d) => ({ ...d, passives: { ...d.passives, ...p } }));
   // The sheet link opens as a web tab (ADR 0070): a web address or nothing.
   const sheetUrl = draft.sheetUrl?.trim() ?? '';
-  const sheetUrlOk = sheetUrl === '' || /^https?:\/\/\S+$/i.test(sheetUrl);
+  const sheetUrlOk = sheetUrl === '' || SheetUrl.safeParse(sheetUrl).success;
   const canSave =
     sheetUrlOk &&
     draft.name.trim() !== '' &&

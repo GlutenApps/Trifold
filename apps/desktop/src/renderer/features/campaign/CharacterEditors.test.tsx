@@ -93,6 +93,23 @@ describe('PcEditor sheet link (ADR 0070)', () => {
     );
   });
 
+  it('holds Save for a link longer than a card can keep', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<PcEditor pc={thora} onSave={onSave} onCancel={() => undefined} />);
+    const link = screen.getByRole('textbox', { name: 'Character sheet link' });
+    const start = 'https://example.test/';
+    await user.click(link);
+    await user.paste(start + 'a'.repeat(2001 - start.length));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    // The longest link the card keeps is still fine.
+    await user.clear(link);
+    await user.paste(start + 'a'.repeat(2000 - start.length));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
   it('drops an emptied link', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
