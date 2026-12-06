@@ -1,16 +1,10 @@
 import { createHash } from 'node:crypto';
-import type {
-  Campaign,
-  CompendiumRecord,
-  NPC,
-  RecordKind,
-  Source,
-  SourceLicense,
-} from '@trifold/schema';
+import type { Campaign, CompendiumRecord, NPC, Source, SourceLicense } from '@trifold/schema';
 import type { IndexDb } from '../index/IndexDb';
 import {
   booksInCollections,
   isBundledSource,
+  PLAYER_FACING_KINDS,
   sharedSourceId,
   type BookCollection,
 } from '@trifold/rules';
@@ -31,17 +25,8 @@ import type { HomebrewRepository } from '../sources/homebrew';
  * - Bundled SRD content is never sent: every Trifold has it.
  */
 
-/** The record kinds a ticked source shares. `monster` is not one of them. */
-export const PLAYER_FACING_KINDS: readonly RecordKind[] = [
-  'spell',
-  'item',
-  'feat',
-  'species',
-  'background',
-  'class',
-  'condition',
-  'rule',
-];
+/** The record kinds a ticked source shares (the list is in `@trifold/rules`). */
+export { PLAYER_FACING_KINDS };
 
 export interface SharedContent {
   /** Changes whenever what is shared changes; a player's Trifold syncs when it differs. */

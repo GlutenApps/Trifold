@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   afterWrongPin,
+  CONDITION_NAMES,
   decideClaim,
   intentProblem,
   isPin,
   PIN_LOCK_MS,
   pinLocked,
+  TRACKER_ONLY_CONDITIONS,
 } from './intents';
 import type { TableCreature } from './types';
 
@@ -126,5 +128,29 @@ describe('PIN tries', () => {
     expect(isPin('42')).toBe(false);
     expect(isPin('abcd')).toBe(false);
     expect(isPin(undefined)).toBe(false);
+  });
+});
+
+describe('the condition list', () => {
+  it('leaves the phones the fourteen SRD conditions once Exhaustion and the markers are out', () => {
+    const toggles = CONDITION_NAMES.filter(
+      (name) => name !== 'Exhaustion' && !TRACKER_ONLY_CONDITIONS.has(name),
+    );
+    expect(toggles).toEqual([
+      'Blinded',
+      'Charmed',
+      'Deafened',
+      'Frightened',
+      'Grappled',
+      'Incapacitated',
+      'Invisible',
+      'Paralyzed',
+      'Petrified',
+      'Poisoned',
+      'Prone',
+      'Restrained',
+      'Stunned',
+      'Unconscious',
+    ]);
   });
 });

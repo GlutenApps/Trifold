@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CreatureView, TableIntent } from '@trifold/api';
+import { CONDITION_NAMES, INTENT_LIMITS, TRACKER_ONLY_CONDITIONS } from '@trifold/rules';
 import { rulerLabel } from '../renderer/features/presenter/ruler';
 import { capitalise } from './AddCompanion';
 import { Portrait } from './Portrait';
@@ -18,23 +19,16 @@ export const TOOLS: ReadonlyArray<{ id: Tool; label: string }> = [
   { id: 'move', label: 'Move' },
 ];
 
-/** The 14 SRD conditions a player can toggle; Exhaustion has its own stepper. */
-const CONDITIONS = [
-  'Blinded',
-  'Charmed',
-  'Deafened',
-  'Frightened',
-  'Grappled',
-  'Incapacitated',
-  'Invisible',
-  'Paralyzed',
-  'Petrified',
-  'Poisoned',
-  'Prone',
-  'Restrained',
-  'Stunned',
-  'Unconscious',
-] as const;
+/**
+ * The SRD conditions a player can toggle, from the tracker's own list: Exhaustion has its own
+ * stepper, and the tracker's three markers are the GM's.
+ */
+const CONDITIONS = CONDITION_NAMES.filter(
+  (name) => name !== 'Exhaustion' && !TRACKER_ONLY_CONDITIONS.has(name),
+);
+
+/** What the table accepts (`INTENT_LIMITS`): a stepper never offers what would be refused. */
+const { delta: MAX_AMOUNT, maxHp: MAX_HP, ac: AC, exhaustion: EXHAUSTION } = INTENT_LIMITS;
 
 export const creatureKey = (c: Pick<CreatureView, 'kind' | 'id'>) => `${c.kind}:${c.id}`;
 
@@ -287,7 +281,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
       )}
       {tab === 'current' && (
         <>
-          <Stepper label="amount" value={amount} onChange={setAmount} min={0} max={999}>
+          <Stepper label="amount" value={amount} onChange={setAmount} min={0} max={MAX_AMOUNT}>
             <input
               className="pc-amount"
               inputMode="numeric"
@@ -295,7 +289,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
               value={amount}
               onChange={(e) => {
                 const v = parseInt(e.target.value.replace(/\D/g, '') || '0', 10);
-                setAmount(Math.min(999, v));
+                setAmount(Math.min(MAX_AMOUNT, v));
               }}
             />
           </Stepper>
@@ -330,7 +324,13 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
       )}
       {tab === 'max' && (
         <>
-          <Stepper label="max HP" value={maxDraft} onChange={setMaxDraft} min={1} max={999} />
+          <Stepper
+            label="max HP"
+            value={maxDraft}
+            onChange={setMaxDraft}
+            min={MAX_HP.min}
+            max={MAX_HP.max}
+          />
           <button
             type="button"
             className="pc-btn primary"
@@ -345,7 +345,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
       )}
       {tab === 'ac' && (
         <>
-          <Stepper label="AC" value={acDraft} onChange={setAcDraft} min={0} max={40} />
+          <Stepper label="AC" value={acDraft} onChange={setAcDraft} min={AC.min} max={AC.max} />
           <button
             type="button"
             className="pc-btn primary"
@@ -403,7 +403,13 @@ export function ConditionsTool({ creature, send }: { creature: CreatureView; sen
         })}
         <div className="pc-exhaustion">
           <span>Exhaustion</span>
-          <Stepper label="exhaustion" value={level} onChange={setLevel} min={0} max={6} />
+          <Stepper
+            label="exhaustion"
+            value={level}
+            onChange={setLevel}
+            min={0}
+            max={EXHAUSTION.max}
+          />
         </div>
       </div>
       <p className="pc-hint small" data-testid="pc-conditions-where">

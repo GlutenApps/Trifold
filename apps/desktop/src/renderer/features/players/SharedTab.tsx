@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ulid } from 'ulid';
 import type { BookSummary, SourceSummary, TableStatus } from '@trifold/api';
-import { campaignBooks } from '@trifold/rules';
+import { campaignBooks, PLAYER_FACING_KINDS } from '@trifold/rules';
 import { errorMessage } from '@trifold/schema';
-import type {
-  CampaignSettings,
-  CompendiumRecord,
-  LibrarySettings,
-  RecordKind,
-} from '@trifold/schema';
+import type { CampaignSettings, CompendiumRecord, LibrarySettings } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -35,18 +30,6 @@ import { usePlayerTableIfAny } from '../joined/PlayerTable';
 
 const NO_COLLECTIONS: LibrarySettings['collections'] = [];
 
-/** The kinds a shared source gives players (the table server's own list; ADR 0060). */
-const PLAYER_FACING: readonly RecordKind[] = [
-  'spell',
-  'item',
-  'feat',
-  'species',
-  'background',
-  'class',
-  'condition',
-  'rule',
-];
-
 /**
  * A campaign's sharing choices. Files always carry them (the schema fills them in); a campaign
  * built in memory before ADR 0060 may not, and shares nothing.
@@ -65,7 +48,7 @@ export function sharedOf(
 
 /** How many of a book's records players would get. */
 export const bookPlayerFacing = (book: Pick<BookSummary, 'counts'>): number =>
-  PLAYER_FACING.reduce((n, kind) => n + (book.counts[kind] ?? 0), 0);
+  PLAYER_FACING_KINDS.reduce((n, kind) => n + (book.counts[kind] ?? 0), 0);
 
 /**
  * The name of the user-content source a homebrew record was made from, or null: a copy of an

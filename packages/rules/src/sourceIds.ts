@@ -1,4 +1,4 @@
-import type { CompendiumRecord, RecordRef } from '@trifold/schema';
+import type { CompendiumRecord, RecordKind, RecordRef } from '@trifold/schema';
 
 /**
  * How source ids and record ids are spelled, in one place: the Library's homebrew, a campaign's
@@ -52,3 +52,19 @@ export function refOf(
     edition: record.edition,
   };
 }
+
+/**
+ * The record kinds a source the GM shares gives players (ADR 0060). `monster` is not one of
+ * them: creatures never pass by source. One list for what main sends and what the GM's Shared
+ * sources tab counts.
+ */
+export const PLAYER_FACING_KINDS: readonly RecordKind[] = [
+  'spell',
+  'item',
+  'feat',
+  'species',
+  'background',
+  'class',
+  'condition',
+  'rule',
+];
