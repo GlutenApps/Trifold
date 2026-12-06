@@ -5,6 +5,8 @@ import {
   ABILITY_SHORT,
   attackBonus,
   attunedCount,
+  damageDice,
+  damageKind,
   formatProficiencies,
   holdItem,
   itemFromAdded,
@@ -36,7 +38,6 @@ import { NumField, signed } from './fields';
 import { FormsSection } from './Forms';
 import { toggleItem, useAttunementNeeded } from './itemFacts';
 import { AttuneButton, AttunedCount, EquipButton, PrepareButton } from './rowActions';
-import { damageDice } from './sheetRolls';
 import { SheetRow } from './LinkedRow';
 import { spellColumnSplit } from './spellColumns';
 import { AddPanel, ItemEditor, type Added } from './SheetEdit';
@@ -463,7 +464,7 @@ export function EdAttacks({
       {ed.sheet.attacks.map((a) => {
         const name = a.name || 'Attack';
         const dice = damageDice(a.damage);
-        const kind = dice ? a.damage.replace(/\d*d\d+(?:\s*[+-]\s*\d+)?/i, '').trim() : '';
+        const kind = damageKind(a.damage);
         const how = [
           kind,
           a.ability === 'none' ? 'no ability' : ABILITY_SHORT[a.ability],

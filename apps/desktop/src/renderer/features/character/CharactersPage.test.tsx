@@ -1,10 +1,10 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { blankSheet } from '@trifold/rules';
+import { blankSheet, characterLine } from '@trifold/rules';
 import type { Character } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
-import { CharactersPage, characterLine } from './CharactersPage';
+import { CharactersPage } from './CharactersPage';
 
 const now = '2026-11-23T00:00:00.000Z';
 const external = (extra: Partial<Character> = {}): Character => ({

@@ -15,6 +15,7 @@ import {
   scoreModifier,
   sheetFromNumbers,
   tableNumbers,
+  characterLine,
   withWorkedOutMaxHp,
   workedOutHitPoints,
 } from './derive';
@@ -96,6 +97,18 @@ describe('table numbers', () => {
       numbers: { classText: 'Bard 4', level: 4, ac: 15 },
     });
     expect(tableNumbers(c)).toMatchObject({ classText: 'Bard 4', level: 4, ac: 15, maxHp: 10 });
+  });
+
+  it('are written in one line, with the level when no class is named', () => {
+    const c = Character.parse({
+      ...base,
+      kind: 'external',
+      numbers: { classText: 'Bard 4', level: 4, ac: 15 },
+    });
+    expect(characterLine(c)).toBe('Bard 4 · AC 15 · 10 HP');
+    expect(characterLine({ ...c, numbers: { ...c.numbers, classText: '' } })).toBe(
+      'Level 4 · AC 15 · 10 HP',
+    );
   });
 
   it('are worked out from a Trifold sheet', () => {

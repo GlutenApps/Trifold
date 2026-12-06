@@ -38,12 +38,6 @@ export function d20(modifier: number): string {
   return modifier === 0 ? '1d20' : `1d20${modifier > 0 ? '+' : ''}${modifier}`;
 }
 
-/** The dice in a damage line ("1d8+3 slashing" → "1d8+3"), or null when it has none. */
-export function damageDice(text: string): string | null {
-  const m = /\d*d\d+(?:\s*[+-]\s*\d+)?/i.exec(text);
-  return m ? m[0].replace(/\s+/g, '') : null;
-}
-
 /** Rolls it; returns a problem to show, or null when it rolled or was asked of the table. */
 export function rollFromSheet(
   label: string,

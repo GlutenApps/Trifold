@@ -143,7 +143,7 @@ export interface LevelUpChoices {
 }
 
 /** Features a level lists that are not features to keep on a sheet: the choices made here. */
-const CHOICE_FEATURE = /^(ability score improvement|.* subclass(es)?)$/i;
+export const CHOICE_FEATURE = /^(ability score improvement|.* subclass(es)?)$/i;
 
 /**
  * The log Level up keeps, for a character that has none (ADR 0085 §4): the class and subclass

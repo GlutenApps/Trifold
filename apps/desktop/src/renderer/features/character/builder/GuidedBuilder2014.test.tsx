@@ -1,170 +1,18 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Character, CharacterBuild, CompendiumRecord, Sheet } from '@trifold/schema';
+import type { Character, CharacterBuild, Sheet } from '@trifold/schema';
 import { blankSheet } from '@trifold/rules';
 import { useCharacterStore } from '../../../stores/characterStore';
+import { builderRecords2014, mockCompendium } from '../../../test/builderFixtures';
 import { CharactersPage } from '../CharactersPage';
 import { GuidedBuilder2014 } from './GuidedBuilder2014';
 import { LevelUpPanel } from './LevelUpPanel';
 
 /** The 2014 guided builder (docs/BUILDER.md, phase 8), on SRD 5.1 records as the snapshot holds them. */
 
-const old = { schemaVersion: 1, sourceId: 'srd-2014', edition: '2014', tags: [] };
-const feature = (name: string, text: string) => ({
-  name,
-  text,
-  optional: false,
-  rolls: [],
-  modifiers: [],
-});
-const trait = (name: string, text: string, category?: string) => ({
-  name,
-  text,
-  ...(category ? { category } : {}),
-  rolls: [],
-  modifiers: [],
-});
-
-const records = [
-  {
-    ...old,
-    id: 'c1',
-    kind: 'class',
-    key: 'cleric',
-    name: 'Cleric',
-    displayName: 'Cleric',
-    data: {
-      hd: 8,
-      proficiency: 'Wisdom, Charisma, History, Insight, Medicine, Persuasion, Religion',
-      numSkills: 2,
-      armor: 'Light armor, medium armor, shields',
-      weapons: 'All simple weapons',
-      levels: [
-        {
-          level: 1,
-          scoreImprovement: false,
-          features: [
-            feature('Spellcasting', 'You can cast cleric spells.'),
-            feature('Divine Domain', 'Choose one domain related to your deity.'),
-          ],
-          counters: [],
-        },
-      ],
-      extra: {
-        casterType: ['FULL'],
-        equipmentChoices: ['(a) a mace or (b) a warhammer', 'A shield and a holy symbol'],
-        'table:Cantrips Known': Array(20).fill('3'),
-      },
-    },
-  },
-  {
-    ...old,
-    id: 'c2',
-    kind: 'class',
-    key: 'life domain',
-    name: 'Life Domain',
-    displayName: 'Life Domain',
-    data: {
-      levels: [
-        {
-          level: 1,
-          scoreImprovement: false,
-          features: [feature('Disciple of Life', 'Your healing spells are more effective.')],
-          counters: [],
-        },
-      ],
-      extra: { subclassOf: ['Cleric'] },
-    },
-  },
-  {
-    ...old,
-    id: 's1',
-    kind: 'species',
-    key: 'dwarf',
-    name: 'Dwarf',
-    displayName: 'Dwarf',
-    data: {
-      spells: [],
-      traits: [
-        trait('Ability Score Increase', 'Your Constitution score increases by 2.'),
-        trait('Speed', 'Your base walking speed is 25 feet.'),
-        trait('Size', 'Your size is Medium.'),
-        trait('Languages', 'You can speak, read, and write Common and Dwarvish.'),
-        trait('Darkvision', 'You can see in dim light within 60 feet.'),
-      ],
-      extra: {},
-    },
-  },
-  {
-    ...old,
-    id: 's2',
-    kind: 'species',
-    key: 'hill dwarf',
-    name: 'Hill Dwarf',
-    displayName: 'Hill Dwarf',
-    data: {
-      spells: [],
-      traits: [
-        trait('Ability Score Increase', 'Your Wisdom score increases by 1.'),
-        trait('Dwarven Toughness', 'Your hit point maximum increases by 1.'),
-      ],
-      extra: { subspeciesOf: ['dwarf'] },
-    },
-  },
-  {
-    ...old,
-    id: 'b1',
-    kind: 'background',
-    key: 'acolyte',
-    name: 'Acolyte',
-    displayName: 'Acolyte',
-    data: {
-      traits: [
-        trait('Skill Proficiencies', 'Insight, Religion', 'skill_proficiency'),
-        trait('Equipment', 'A holy symbol, vestments, and a pouch containing 15 gp', 'equipment'),
-        trait('Shelter of the Faithful', 'You command the respect of your faith.', 'feature'),
-      ],
-      extra: {},
-    },
-  },
-  {
-    ...old,
-    id: 'p1',
-    kind: 'spell',
-    key: 'sacred flame',
-    name: 'Sacred Flame',
-    displayName: 'Sacred Flame',
-    data: { level: 0, classes: ['Cleric'], text: 'Flame-like radiance.', rolls: [], extra: {} },
-  },
-  {
-    ...old,
-    id: 'p2',
-    kind: 'spell',
-    key: 'bless',
-    name: 'Bless',
-    displayName: 'Bless',
-    data: { level: 1, classes: ['Cleric'], text: 'You bless creatures.', rolls: [], extra: {} },
-  },
-] as unknown as CompendiumRecord[];
-
 beforeEach(() => {
-  vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
-    rows: records
-      // As main answers: by kind, and by source or edition when asked.
-      .filter(
-        (r) =>
-          r.kind === q.kind &&
-          (!q.sourceIds || q.sourceIds.includes(r.sourceId)) &&
-          (!q.edition || q.edition === 'all' || r.edition === q.edition),
-      )
-      .map((r) => ({ id: r.id }) as never),
-    total: 0,
-    tookMs: 0,
-  }));
-  vi.mocked(window.trifold.compendium.get).mockImplementation(
-    async (id) => records.find((r) => r.id === id) ?? null,
-  );
+  mockCompendium(() => builderRecords2014);
 });
 
 describe('GuidedBuilder2014', () => {

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ABILITY_NAMES,
   ABILITY_SHORT,
-  armourWorn,
   normalizeProficiencyText,
   attackBonus,
   attunedCount,
@@ -34,6 +33,12 @@ import {
   type FindingTarget,
   type HitDieLookup,
   type RollMode,
+  armourText,
+  coinsText,
+  damageDice,
+  damageKind,
+  defenceLines,
+  distancesText,
 } from '@trifold/rules';
 import { ulid } from 'ulid';
 import {
@@ -53,7 +58,7 @@ import { Pips, ResourcesSection, withoutUndo, type SheetEvent } from './Resource
 import { AwayStatus, RecentRolls } from './AwayStatus';
 import { hpText } from '../campaign/HpBetweenFights';
 import { signed } from './fields';
-import { d20, damageDice, rollFromSheet, type SheetRollOptions } from './sheetRolls';
+import { d20, rollFromSheet, type SheetRollOptions } from './sheetRolls';
 import { toggleItem, useAttunementNeeded } from './itemFacts';
 import { AddPanel, ItemEditor, type Added } from './SheetEdit';
 import { spellColumnSplit } from './spellColumns';
@@ -478,59 +483,6 @@ function SheetLink({ character }: { character: Character }) {
       Open character sheet
     </button>
   );
-}
-
-/** The armour behind AC, as the AC tile's tooltip: what is worn, from items or the setting. */
-function armourText(sheet: Sheet | undefined): string | undefined {
-  if (!sheet) return undefined;
-  const { body, shield } = armourWorn(sheet);
-  const kind = body ? `${body.armor.kind[0]!.toUpperCase()}${body.armor.kind.slice(1)}` : '';
-  const bodyText = body
-    ? body.item
-      ? `${body.item} (${body.armor.kind}, base ${body.armor.base})`
-      : `${kind} armour, base ${body.armor.base}`
-    : 'No armour';
-  const shieldText = shield ? `, ${shield.item ?? 'shield'} (+${shield.armor.base})` : '';
-  const bonus = sheet.armor.bonus ? `, ${signed(sheet.armor.bonus)}` : '';
-  return `${bodyText}${shieldText}${bonus}`;
-}
-
-/** Coins as the Equipment tab shows them, largest first: "5 PP · 47 GP · 12 SP". */
-function coinsText(sheet: Sheet): string {
-  const c = sheet.coins;
-  return (
-    [
-      ['PP', c?.pp ?? 0],
-      ['GP', sheet.gp],
-      ['EP', c?.ep ?? 0],
-      ['SP', c?.sp ?? 0],
-      ['CP', c?.cp ?? 0],
-    ] as const
-  )
-    .filter(([, n]) => n > 0)
-    .map(([k, n]) => `${n.toLocaleString()} ${k}`)
-    .join(' · ');
-}
-
-/** "fly 30 ft, swim 30 ft": a list of named distances, the ones set. */
-function feet(list: Partial<Record<string, number>> | undefined): string {
-  return Object.entries(list ?? {})
-    .filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] > 0)
-    .map(([k, n]) => `${k} ${n} ft`)
-    .join(', ');
-}
-
-/** Defences, senses and other speeds the sheet has (docs/CHARACTER-SHEET.md, items 20 and 21). */
-function defenceLines(sheet: Sheet): { label: string; value: string }[] {
-  const d = sheet.defenses;
-  return [
-    { label: 'Resistant', value: d?.resist.join(', ') ?? '' },
-    { label: 'Immune', value: d?.immune.join(', ') ?? '' },
-    { label: 'Vulnerable', value: d?.vulnerable.join(', ') ?? '' },
-    { label: 'Condition immunities', value: d?.conditionImmune.join(', ') ?? '' },
-    { label: 'Senses', value: feet(sheet.senses) },
-    { label: 'Other speeds', value: feet(sheet.speeds) },
-  ].filter((l) => l.value);
 }
 
 /** "Armor: light, heavy. Languages: Common." as label and value pairs, one per sentence. */
@@ -1081,7 +1033,7 @@ export function SheetView({
           {sheet.attacks.map((a) => {
             const name = a.name || 'Attack';
             const dice = damageDice(a.damage);
-            const kind = dice ? a.damage.replace(/\d*d\d+(?:\s*[+-]\s*\d+)?/i, '').trim() : '';
+            const kind = damageKind(a.damage);
             return (
               <div key={a.id} className="sh-atk">
                 <span className="sh-atk-name">
@@ -1825,8 +1777,8 @@ export function SheetView({
                 <span className="sh-v-unit">ft</span>
               </>
             }
-            {...(feet(sheet?.speeds)
-              ? { title: `Walking ${t.speed} ft; ${feet(sheet?.speeds)}` }
+            {...(distancesText(sheet?.speeds)
+              ? { title: `Walking ${t.speed} ft; ${distancesText(sheet?.speeds)}` }
               : {})}
           />
         </div>

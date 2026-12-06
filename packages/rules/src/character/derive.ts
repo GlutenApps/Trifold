@@ -384,6 +384,13 @@ export function tableNumbers(
   };
 }
 
+/** "Fighter 5 · AC 18 · 44 HP", or what is missing. */
+export function characterLine(character: Pick<Character, 'kind' | 'numbers' | 'sheet'>): string {
+  const n = tableNumbers(character);
+  const cls = n.classText || `Level ${n.level}`;
+  return `${cls} · AC ${n.ac} · ${n.maxHp} HP`;
+}
+
 /**
  * A Trifold sheet to start an External character's switch from (ADR 0068): its class line and
  * level as one class, its max HP and speed, and every other number it entered kept as an
