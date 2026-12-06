@@ -424,6 +424,57 @@ export const bookFighter: CompendiumRecord = record({
   },
 });
 
+/**
+ * A class from an imported book, written the XML way, whose own slot table casts at a third of
+ * the rate (read as a half caster, though its table is not the SRD's): two 1st-level slots at
+ * 3rd level, three at 4th, and a 2nd-level pair from 7th. The class and its text are made up.
+ */
+export const bookLamplighter: CompendiumRecord = record({
+  sourceId: 'xml-1',
+  sourceBook: 'Test Book',
+  edition: '2024',
+  id: 'x2',
+  kind: 'class',
+  key: 'lamplighter',
+  name: 'Lamplighter [5.5e]',
+  displayName: 'Lamplighter',
+  data: {
+    hd: 8,
+    proficiency: 'Wisdom, Charisma, Insight, Medicine',
+    numSkills: 2,
+    levels: [
+      {
+        level: 1,
+        scoreImprovement: false,
+        features: [feature('Level 1: Wick', 'Light a small flame.')],
+        counters: [],
+      },
+      {
+        level: 3,
+        scoreImprovement: false,
+        features: [feature('Level 3: Spellcasting', 'You cast spells.')],
+        counters: [],
+        slots: { values: [0, 2], optional: false },
+      },
+      {
+        level: 4,
+        scoreImprovement: false,
+        features: [],
+        counters: [],
+        slots: { values: [0, 3], optional: false },
+      },
+      {
+        level: 7,
+        scoreImprovement: false,
+        features: [],
+        counters: [],
+        slots: { values: [0, 4, 2], optional: false },
+      },
+    ],
+    extra: { primaryAbility: ['Wisdom'] },
+  },
+});
+
 /** A 2024 SRD class with a hit die and a primary ability and nothing else, to multiclass into. */
 export function plainClass(
   id: string,

@@ -317,6 +317,12 @@ export const Sheet = z.object({
   slotsUsed: z.array(int.min(0).max(9)).max(9).optional(),
   /** The slots come back on a short rest too (Pact Magic). */
   slotsOnShortRest: z.boolean().optional(),
+  /**
+   * The Pact Magic slots inside `slots`, on a sheet whose slots also hold another class's: a
+   * short rest gives back only these. Absent when every slot is Pact Magic's (`slotsOnShortRest`
+   * says so) and on a sheet with no Pact Magic. Set by Level up.
+   */
+  pactSlots: z.object({ level: int.min(1).max(9), count: int.min(0).max(9) }).optional(),
   /** Hit dice spent, by die size ("8" for d8). */
   hitDiceUsed: z.partialRecord(z.enum(['6', '8', '10', '12']), int.min(0).max(20)).optional(),
   /** Heroic Inspiration. */

@@ -543,6 +543,7 @@ function Steps({
         <ReviewStep
           name={name}
           sheet={built.sheet}
+          build={built.build}
           edition="2014"
           builtFor={builtFor}
           onEdit={() => setStep('class')}

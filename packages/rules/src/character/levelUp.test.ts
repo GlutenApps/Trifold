@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet, type CharacterBuild, type ClassRecord } from '@trifold/schema';
-import { readSubclass, type ClassOption } from './definitions';
+import { readSubclass, spellSlots, type ClassOption, type SubclassOption } from './definitions';
 import {
   currentLog,
   featIncrease,
@@ -8,9 +8,11 @@ import {
   levelsReplaced,
   levelUpBlocked,
   levelUpSheet,
+  levelUpSlotsByHand,
   logFromSheet,
   rebuildLog,
 } from './levelUp';
+import { shortRest } from './resources';
 
 const fighter: ClassOption = {
   key: 'fighter',
@@ -616,6 +618,379 @@ describe('Multiclassing (ADR 0085 item 6)', () => {
     expect(levelsReplaced(multi(4, 2), log, multi(4, 1))).toEqual([
       { name: 'Wizard', levels: [2] },
     ]);
+  });
+});
+
+describe('what a short rest gives back after a level (Pact Magic)', () => {
+  const warlock: ClassOption = {
+    ...fighter,
+    key: 'warlock',
+    name: 'Warlock',
+    hitDie: 8,
+    casterType: 'PACT',
+    // One slot at 1st level, two from 2nd; 2nd-level slots from 3rd.
+    column: (name, level) =>
+      name === 'Spell Slots'
+        ? level >= 2
+          ? '2'
+          : '1'
+        : name === 'Slot Level' && level >= 3
+          ? '2nd'
+          : '',
+  };
+  const paladin: ClassOption = { ...fighter, key: 'paladin', name: 'Paladin', casterType: 'HALF' };
+  const ref = (c: ClassOption) => ({ kind: 'class' as const, key: c.key, name: c.name });
+  const definitions = { classes: [fighter, wizard, warlock, paladin] };
+  const startedAs = (c: ClassOption, edition: '2024' | '2014' = '2024'): CharacterBuild => ({
+    ...build,
+    edition,
+    class: ref(c),
+  });
+  const of = (rows: Array<[ClassOption, number]>, extra: Record<string, unknown> = {}) =>
+    Sheet.parse({
+      classes: rows.map(([c, level]) => ({ name: c.name, subclass: '', level })),
+      abilities: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 13 },
+      maxHp: 20,
+      ...extra,
+    });
+  const level = (
+    sheet: Sheet,
+    cls: ClassOption,
+    log: CharacterBuild,
+    more: Partial<Parameters<typeof levelUpSheet>[0]> = {},
+  ) =>
+    levelUpSheet({ sheet, build: log, cls, classRef: ref(cls), hitPoints: 5, definitions, ...more })
+      .sheet;
+  const rest = (s: Sheet) => [s.slots, s.slotsOnShortRest, s.pactSlots];
+
+  it('started in a Pact Magic class, then another caster: only the pact slots', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const start = of([[warlock, 3]], { slots: [0, 2], slotsOnShortRest: true });
+      const out = level(start, wizard, startedAs(warlock, edition));
+      expect(rest(out)).toEqual([[2, 2], undefined, { level: 2, count: 2 }]);
+      // A short rest after it: the Wizard's slots stay spent.
+      expect(shortRest({ ...out, slotsUsed: [2, 1] }).sheet.slotsUsed).toEqual([2, 0]);
+      // The next Wizard level keeps it so.
+      expect(rest(level(out, wizard, startedAs(warlock, edition)))).toEqual([
+        [3, 2],
+        undefined,
+        { level: 2, count: 2 },
+      ]);
+    }
+  });
+
+  it('started as another caster, then a Pact Magic class: the pact slots at their level', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const log = startedAs(wizard, edition);
+      const one = level(of([[wizard, 3]], { slots: [4, 2] }), warlock, log);
+      expect(rest(one)).toEqual([[5, 2], undefined, { level: 1, count: 1 }]);
+      const two = level(one, warlock, log);
+      expect(rest(two)).toEqual([[6, 2], undefined, { level: 1, count: 2 }]);
+      const three = level(two, warlock, log);
+      expect(rest(three)).toEqual([[4, 4], undefined, { level: 2, count: 2 }]);
+      expect(shortRest({ ...three, slotsUsed: [4, 3] }).sheet.slotsUsed).toEqual([4, 1]);
+    }
+  });
+
+  it('a Pact Magic class as the only caster: every slot, and no pact part', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      // Alone, on a sheet made by hand that never had the switch set.
+      const alone = level(of([[warlock, 2]], { slots: [2] }), warlock, startedAs(warlock, edition));
+      expect(rest(alone)).toEqual([[0, 2], true, undefined]);
+      // Beside a class that casts nothing, whichever came first.
+      const added = level(of([[fighter, 3]]), warlock, startedAs(fighter, edition));
+      expect(rest(added)).toEqual([[1], true, undefined]);
+      const beside = level(
+        of(
+          [
+            [warlock, 3],
+            [fighter, 1],
+          ],
+          { slots: [0, 2], slotsOnShortRest: true },
+        ),
+        fighter,
+        startedAs(warlock, edition),
+      );
+      expect(rest(beside)).toEqual([[0, 2], true, undefined]);
+    }
+    // The other caster has no slots yet (a 2014 half caster at 1st level): still every slot.
+    const start = of([[warlock, 3]], { slots: [0, 2], slotsOnShortRest: true });
+    expect(rest(level(start, paladin, startedAs(warlock, '2014')))).toEqual([
+      [0, 2],
+      true,
+      undefined,
+    ]);
+    expect(rest(level(start, paladin, startedAs(warlock, '2024')))).toEqual([
+      [2, 2],
+      undefined,
+      { level: 2, count: 2 },
+    ]);
+    // Once the other caster is gone from the slots' reckoning there is no pact part to keep.
+    const stale = of([[warlock, 2]], { slots: [2], pactSlots: { level: 1, count: 2 } });
+    expect(rest(level(stale, warlock, startedAs(warlock)))).toEqual([[0, 2], true, undefined]);
+  });
+
+  it('no Pact Magic class: no pact part, and the switch stays as the player set it', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const log = startedAs(wizard, edition);
+      expect(rest(level(of([[wizard, 1]], { slots: [2] }), wizard, log))).toEqual([
+        [3],
+        undefined,
+        undefined,
+      ]);
+      // Ticked by hand, and a pact part left from classes the sheet no longer has.
+      const ticked = of([[wizard, 1]], {
+        slots: [2],
+        slotsOnShortRest: true,
+        pactSlots: { level: 1, count: 1 },
+      });
+      expect(rest(level(ticked, wizard, log))).toEqual([[3], true, undefined]);
+      const unticked = of(
+        [
+          [fighter, 2],
+          [wizard, 1],
+        ],
+        { slots: [2], slotsOnShortRest: false },
+      );
+      expect(rest(level(unticked, wizard, startedAs(fighter, edition)))).toEqual([
+        [3],
+        false,
+        undefined,
+      ]);
+    }
+  });
+
+  it('leaves both alone where it leaves the sheet’s slots alone', () => {
+    const byHand = { slots: [3, 1], slotsOnShortRest: true, pactSlots: { level: 2, count: 1 } };
+    // Slots the rules do not give: typed by hand on a Fighter.
+    const typed = level(of([[fighter, 3]], byHand), fighter, startedAs(fighter));
+    expect(rest(typed)).toEqual([[3, 1], true, { level: 2, count: 1 }]);
+    // One of several classes has no definition, though another is a Pact Magic class.
+    const unknown = Sheet.parse({
+      ...of([[warlock, 3]], byHand),
+      classes: [
+        { name: 'Warlock', subclass: '', level: 3 },
+        { name: 'Lamplighter', subclass: '', level: 2 },
+      ],
+    });
+    expect(rest(level(unknown, warlock, startedAs(warlock)))).toEqual([
+      [3, 1],
+      true,
+      { level: 2, count: 1 },
+    ]);
+  });
+});
+
+describe('classes that cast outside the multiclass rules', () => {
+  const warlock: ClassOption = {
+    ...fighter,
+    key: 'warlock',
+    name: 'Warlock',
+    casterType: 'PACT',
+    column: (name, level) =>
+      name === 'Spell Slots'
+        ? level >= 2
+          ? '2'
+          : '1'
+        : name === 'Slot Level' && level >= 3
+          ? '2nd'
+          : '',
+  };
+  // A third caster's table from a book: nothing before 3rd level, then two 1st-level slots,
+  // three from 4th and a 2nd-level pair from 7th.
+  const third = (level: number) => (level < 3 ? [] : level < 4 ? [2] : level < 7 ? [3] : [4, 2]);
+  const copperWard: SubclassOption = {
+    key: 'copperward',
+    name: 'Copper Ward',
+    of: 'Fighter',
+    features: () => [],
+    slots: third,
+  };
+  // A book class whose own table casts at a third of the rate, read as a half caster.
+  const lamplighter: ClassOption = {
+    ...fighter,
+    key: 'lamplighter',
+    name: 'Lamplighter',
+    casterType: 'HALF',
+    slots: third,
+  };
+  // A book class whose own table is the SRD's full caster table.
+  const scholar: ClassOption = {
+    ...wizard,
+    key: 'scholar',
+    name: 'Scholar',
+    slots: (level) => spellSlots({ casterType: 'FULL', column: () => '' }, level),
+  };
+  const ref = (c: ClassOption) => ({ kind: 'class' as const, key: c.key, name: c.name });
+  const definitions = {
+    classes: [fighter, wizard, warlock, lamplighter, scholar],
+    subclasses: [copperWard],
+  };
+  const startedAs = (c: ClassOption, edition: '2024' | '2014'): CharacterBuild => ({
+    ...build,
+    edition,
+    class: ref(c),
+  });
+  const of = (rows: Array<[ClassOption, number, string?]>, extra: Record<string, unknown> = {}) =>
+    Sheet.parse({
+      classes: rows.map(([c, level, subclass]) => ({
+        name: c.name,
+        subclass: subclass ?? '',
+        level,
+      })),
+      abilities: { str: 13, dex: 13, con: 13, int: 13, wis: 13, cha: 13 },
+      maxHp: 20,
+      ...extra,
+    });
+  const choices = (sheet: Sheet, cls: ClassOption, log: CharacterBuild) => ({
+    sheet,
+    build: log,
+    cls,
+    classRef: ref(cls),
+    hitPoints: 5,
+    definitions,
+  });
+  const rest = (s: Sheet) => [s.slots, s.slotsOnShortRest, s.pactSlots];
+  const byHand = { slots: [3, 1], slotsOnShortRest: false, pactSlots: { level: 2, count: 1 } };
+
+  it('leaves the slots beside a subclass that casts from its own table, and says why', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const start = of(
+        [
+          [fighter, 3, 'Copper Ward'],
+          [wizard, 2],
+        ],
+        byHand,
+      );
+      const log = startedAs(fighter, edition);
+      expect(levelUpSlotsByHand(choices(start, wizard, log))).toEqual([
+        { name: 'Fighter', by: 'subclass' },
+      ]);
+      expect(rest(levelUpSheet(choices(start, wizard, log)).sheet)).toEqual([
+        [3, 1],
+        false,
+        { level: 2, count: 1 },
+      ]);
+      // Levelling the casting class itself, with its subclass passed in.
+      const fighterUp = {
+        ...choices(start, fighter, log),
+        subclass: {
+          option: copperWard,
+          ref: { kind: 'class' as const, key: 'copperward', name: 'Copper Ward' },
+        },
+      };
+      expect(levelUpSlotsByHand(fighterUp)).toEqual([{ name: 'Fighter', by: 'subclass' }]);
+      expect(levelUpSheet(fighterUp).sheet.slots).toEqual([3, 1]);
+    }
+    // Before the subclass's table gives a slot, the Wizard's slots are worked out as usual.
+    const early = of(
+      [
+        [fighter, 2, 'Copper Ward'],
+        [wizard, 2],
+      ],
+      { slots: [3] },
+    );
+    expect(levelUpSlotsByHand(choices(early, wizard, startedAs(fighter, '2024')))).toEqual([]);
+    expect(levelUpSheet(choices(early, wizard, startedAs(fighter, '2024'))).sheet.slots).toEqual([
+      4, 2,
+    ]);
+  });
+
+  it('leaves the slots beside a book class whose own table is not the SRD’s', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const start = of(
+        [
+          [lamplighter, 3],
+          [wizard, 2],
+        ],
+        byHand,
+      );
+      const log = startedAs(lamplighter, edition);
+      expect(levelUpSlotsByHand(choices(start, wizard, log))).toEqual([
+        { name: 'Lamplighter', by: 'book' },
+      ]);
+      expect(rest(levelUpSheet(choices(start, wizard, log)).sheet)).toEqual([
+        [3, 1],
+        false,
+        { level: 2, count: 1 },
+      ]);
+    }
+  });
+
+  it('counts a book class whose own table is the SRD’s as the SRD does', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      // Scholar 2 / Wizard 1, then Wizard 2: four full caster levels.
+      const start = of(
+        [
+          [scholar, 2],
+          [wizard, 1],
+        ],
+        { slots: [4, 2] },
+      );
+      const log = startedAs(scholar, edition);
+      expect(levelUpSlotsByHand(choices(start, wizard, log))).toEqual([]);
+      expect(levelUpSheet(choices(start, wizard, log)).sheet.slots).toEqual([4, 3]);
+    }
+  });
+
+  it('stands back beside a Pact Magic class too: slots, switch and pact part as they are', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      const start = of(
+        [
+          [warlock, 3],
+          [fighter, 3, 'Copper Ward'],
+        ],
+        { slots: [2, 2], pactSlots: { level: 2, count: 2 } },
+      );
+      const log = startedAs(warlock, edition);
+      expect(levelUpSlotsByHand(choices(start, warlock, log))).toEqual([
+        { name: 'Fighter', by: 'subclass' },
+      ]);
+      expect(rest(levelUpSheet(choices(start, warlock, log)).sheet)).toEqual([
+        [2, 2],
+        undefined,
+        { level: 2, count: 2 },
+      ]);
+    }
+  });
+
+  it('works the slots out when that class is the only one that casts', () => {
+    for (const edition of ['2024', '2014'] as const) {
+      // Lamplighter 3 / Fighter 3, then Lamplighter 4: the Lamplighter's own table.
+      const start = of(
+        [
+          [lamplighter, 3],
+          [fighter, 3],
+        ],
+        { slots: [2] },
+      );
+      const log = startedAs(lamplighter, edition);
+      expect(levelUpSlotsByHand(choices(start, lamplighter, log))).toEqual([]);
+      expect(levelUpSheet(choices(start, lamplighter, log)).sheet.slots).toEqual([3]);
+    }
+  });
+
+  it('says nothing for one class, or where a class has no definition', () => {
+    const alone = of([[fighter, 3, 'Copper Ward']], { slots: [2] });
+    const log = startedAs(fighter, '2024');
+    expect(levelUpSlotsByHand(choices(alone, fighter, log))).toEqual([]);
+    expect(
+      levelUpSheet({
+        ...choices(alone, fighter, log),
+        subclass: {
+          option: copperWard,
+          ref: { kind: 'class', key: 'copperward', name: 'Copper Ward' },
+        },
+      }).sheet.slots,
+    ).toEqual([3]);
+    const unknown = Sheet.parse({
+      ...of([[fighter, 3, 'Copper Ward']], { slots: [2] }),
+      classes: [
+        { name: 'Fighter', subclass: 'Copper Ward', level: 3 },
+        { name: 'Tinkerer', subclass: '', level: 2 },
+      ],
+    });
+    expect(levelUpSlotsByHand(choices(unknown, fighter, log))).toEqual([]);
   });
 });
 

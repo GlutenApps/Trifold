@@ -3,6 +3,7 @@ import { classDefinitionsFrom, type ClassDefinitions } from '@trifold/rules';
 import type { JoinedSummary } from '@trifold/api';
 import type { Character, CharacterEdition, ClassRecord, CompendiumRecord } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
+import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
 
@@ -11,7 +12,8 @@ import { useSourcesStore } from '../../stores/sourcesStore';
  * and Level up alike: every class the compendium shows for the edition (imported, homebrew and
  * the bundled SRD, a key's highest-priority record first, as the compendium lists it), with the
  * SRD's behind them. A book's class that cannot be read falls back to the SRD's. Read once for
- * each edition and content set, and again when the compendium's sources change.
+ * each edition and content set, and again when the compendium changes: its sources, or a record
+ * edited or removed in the compendium's own editor (a homebrew class).
  *
  * A content set (ADR 0086) is named by the campaign it is for (`contentFor`): a character's
  * campaign limits what is read to what its Player Character Content gives, null reads the whole
@@ -32,14 +34,20 @@ useCampaignStore.subscribe((now, before) => {
 useJoinedStore.subscribe((now, before) => {
   if (now.joined !== before.joined) loaded.clear();
 });
+useCompendiumStore.subscribe((now, before) => {
+  if (now.recordEdits !== before.recordEdits) loaded.clear();
+});
 
 const isClass = (r: CompendiumRecord | null): r is ClassRecord => r?.kind === 'class';
 
-/** The class records the compendium lists for an edition: the books' and the SRD's, apart. */
+/**
+ * The class records the compendium lists for an edition: the books' and the SRD's, apart.
+ * `booksFailed` says the books could not be listed, so `books` is empty for that reason alone.
+ */
 async function classRecords(
   edition: CharacterEdition,
   contentFor: string | null | undefined,
-): Promise<{ books: ClassRecord[]; srd: ClassRecord[] }> {
+): Promise<{ books: ClassRecord[]; srd: ClassRecord[]; booksFailed: boolean }> {
   const srdId = edition === '2014' ? 'srd-2014' : 'srd-2024';
   const read = async (q: Parameters<typeof window.trifold.compendium.search>[0]) => {
     const found = await window.trifold.compendium.search(
@@ -47,8 +55,12 @@ async function classRecords(
     );
     return found.rows;
   };
+  let booksFailed = false;
   const [listed, srdRows] = await Promise.all([
-    read({ kind: 'class', edition, limit: 500 }).catch(() => []),
+    read({ kind: 'class', edition, limit: 500 }).catch(() => {
+      booksFailed = true;
+      return [];
+    }),
     read({ kind: 'class', edition, sourceIds: [srdId], limit: 500 }),
   ]);
   const get = (rows: Array<{ id: string }>) =>
@@ -60,15 +72,17 @@ async function classRecords(
   return {
     books: books.filter(isClass),
     srd: srd.filter((r): r is ClassRecord => isClass(r) && r.sourceId === srdId),
+    booksFailed,
   };
 }
 
+/** The definitions, and whether they are all there: not when the books could not be listed. */
 async function load(
   edition: CharacterEdition,
   contentFor: string | null | undefined,
-): Promise<ClassDefinitions> {
-  const { books, srd } = await classRecords(edition, contentFor);
-  return classDefinitionsFrom(books, srd);
+): Promise<{ defs: ClassDefinitions; whole: boolean }> {
+  const { books, srd, booksFailed } = await classRecords(edition, contentFor);
+  return { defs: classDefinitionsFrom(books, srd), whole: !booksFailed };
 }
 
 /**
@@ -80,7 +94,10 @@ const setKey = (
   openCampaignId: string | null = currentCampaignId(),
 ) => (contentFor === undefined ? `open:${openCampaignId ?? ''}` : `for:${contentFor ?? ''}`);
 
-/** The definitions for an edition and content set; a failed or empty read is tried again. */
+/**
+ * The definitions for an edition and content set. A failed or empty read is not kept, nor one
+ * whose books could not be listed (the SRD's classes alone): each is tried again when asked.
+ */
 export function classDefinitions(
   edition: CharacterEdition,
   contentFor?: string | null,
@@ -88,16 +105,20 @@ export function classDefinitions(
   const key = `${edition}|${setKey(contentFor)}`;
   let p = loaded.get(key);
   if (!p) {
-    p = load(edition, contentFor).then(
-      (d) => {
-        if (!d.classes.length) loaded.delete(key);
-        return d;
+    const reading: Promise<ClassDefinitions> = load(edition, contentFor).then(
+      ({ defs, whole }) => {
+        if (!whole || !defs.classes.length) forget();
+        return defs;
       },
       () => {
-        loaded.delete(key);
+        forget();
         return NONE;
       },
     );
+    const forget = () => {
+      if (loaded.get(key) === reading) loaded.delete(key);
+    };
+    p = reading;
     loaded.set(key, p);
   }
   return p;
@@ -108,7 +129,7 @@ export const currentCampaignId = () => useCampaignStore.getState().current?.camp
 
 /**
  * The definitions for an edition and a character's content set, read again when the open
- * campaign or the sources change.
+ * campaign, the sources or a compendium record change.
  */
 export function useClassDefinitions(
   edition: CharacterEdition,
@@ -119,6 +140,7 @@ export function useClassDefinitions(
   // Read again when what cleared the cache above changes, not only when the sheet remounts.
   const settings = useCampaignStore((s) => s.current?.campaign.settings);
   const joined = useJoinedStore((s) => s.joined);
+  const recordEdits = useCompendiumStore((s) => s.recordEdits);
   const key = `${edition}|${setKey(contentFor, campaignId)}`;
   const [defs, setDefs] = useState<{ key: string; d: ClassDefinitions } | null>(null);
   useEffect(() => {
@@ -127,7 +149,7 @@ export function useClassDefinitions(
     return () => {
       live = false;
     };
-  }, [edition, contentFor, campaignId, sources, settings, joined, key]);
+  }, [edition, contentFor, campaignId, sources, settings, joined, recordEdits, key]);
   return defs && defs.key === key ? defs.d : null;
 }
 

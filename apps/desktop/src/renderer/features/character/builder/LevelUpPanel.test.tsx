@@ -7,6 +7,7 @@ import { useSourcesStore } from '../../../stores/sourcesStore';
 import { useTableRollStore } from '../../../stores/tableRollStore';
 import {
   bookFighter,
+  bookLamplighter,
   levelUpRecords as records,
   mockCompendium,
   plainClass,
@@ -364,6 +365,86 @@ describe('Multiclassing (ADR 0085 item 6)', () => {
       classes: [{ class: { name: 'Wizard' } }],
       asImported: { level: 4, maxHp: 30 },
       levelClasses: ['fighter'],
+    });
+  });
+
+  describe('spell slots outside the multiclass rules', () => {
+    const wizardClass = withExtra(plainClass('c4', 'wizard', 'Wizard', 6, 'Intelligence'), {
+      casterType: ['FULL'],
+    });
+    const ref = (key: string, name: string) => ({ kind: 'class' as const, key, name });
+    const twoClasses = (first: [string, string, number], second: [string, string, number]) => {
+      const c = character(1);
+      return {
+        ...c,
+        build: {
+          ...build,
+          class: ref(first[0], first[1]),
+          classes: [{ class: ref(second[0], second[1]) }],
+        },
+        sheet: Sheet.parse({
+          classes: [
+            { name: first[1], level: first[2] },
+            { name: second[1], level: second[2] },
+          ],
+          abilities: { str: 13, dex: 13, con: 14, int: 13, wis: 13, cha: 10 },
+          maxHp: 24,
+          slots: [5, 1],
+        }),
+      };
+    };
+
+    it('says the slots stay as they are beside a book class with its own table, and keeps them', async () => {
+      shown = [...records, bookLamplighter, wizardClass];
+      const user = userEvent.setup();
+      const onApply = vi.fn();
+      render(
+        <LevelUpPanel
+          character={twoClasses(['lamplighter', 'Lamplighter', 3], ['wizard', 'Wizard', 1])}
+          onApply={onApply}
+          onClose={() => undefined}
+        />,
+      );
+      await screen.findByText('Level up to Lamplighter 4');
+      const banner = screen.getByTestId('levelup-slots-by-hand');
+      expect(banner).toHaveClass('banner', 'warn');
+      expect(banner).toHaveTextContent(
+        'Spell slots stay as they are. Lamplighter’s spells follow its book’s own table, and the multiclass rules don’t say how that counts, so set the slots from your book.',
+      );
+      expect(within(banner).queryByRole('button')).toBeNull();
+      // Level up still works, and leaves the slots alone.
+      await user.click(screen.getByRole('button', { name: 'Level up' }));
+      const [sheet] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+      expect(sheet.classes.map((r) => [r.name, r.level])).toEqual([
+        ['Lamplighter', 4],
+        ['Wizard', 1],
+      ]);
+      expect(sheet.slots).toEqual([5, 1]);
+    });
+
+    it('says nothing for an ordinary multiclass character', async () => {
+      const paladinClass = withExtra(plainClass('c5', 'paladin', 'Paladin', 10, 'Strength'), {
+        casterType: ['HALF'],
+      });
+      shown = [...records, wizardClass, paladinClass];
+      const user = userEvent.setup();
+      const onApply = vi.fn();
+      render(
+        <LevelUpPanel
+          character={twoClasses(['paladin', 'Paladin', 2], ['wizard', 'Wizard', 1])}
+          onApply={onApply}
+          onClose={() => undefined}
+        />,
+      );
+      await screen.findByText('Level up to Paladin 3');
+      expect(screen.queryByTestId('levelup-slots-by-hand')).toBeNull();
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Level up in' }), 'row:1');
+      expect(screen.getByText('Level up to Wizard 2')).toBeInTheDocument();
+      expect(screen.queryByTestId('levelup-slots-by-hand')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Level up' }));
+      const [sheet] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+      // Wizard 2 and half of Paladin 2: three caster levels, [4, 2].
+      expect(sheet.slots).toEqual([4, 2]);
     });
   });
 });

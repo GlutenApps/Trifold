@@ -559,18 +559,20 @@ export function SpellsStep({
 }
 
 /**
- * The Review step: the sheet as it will be, checked against the campaign it is built for; its
- * Edit goes back to the first step.
+ * The Review step: the sheet as it will be, checked against the campaign it is built for and
+ * the build log it will be saved with; its Edit goes back to the first step.
  */
 export function ReviewStep({
   name,
   sheet,
+  build,
   edition,
   builtFor,
   onEdit,
 }: {
   name: string;
   sheet: Sheet;
+  build: CharacterBuild;
   edition: Character['edition'];
   builtFor: Character['builtFor'] | null;
   onEdit(): void;
@@ -578,7 +580,10 @@ export function ReviewStep({
   return (
     <div className="builder-step" data-testid="builder-review">
       <p className="muted small">Your sheet as it will be.</p>
-      <SheetView character={previewCharacter(name, sheet, edition, { builtFor })} onEdit={onEdit} />
+      <SheetView
+        character={previewCharacter(name, sheet, edition, { builtFor, build })}
+        onEdit={onEdit}
+      />
     </div>
   );
 }

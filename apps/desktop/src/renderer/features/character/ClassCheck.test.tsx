@@ -1,10 +1,12 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Sheet, type Character, type CompendiumRecord } from '@trifold/schema';
+import { Sheet, type Character, type CharacterBuild, type CompendiumRecord } from '@trifold/schema';
+import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
+import { bookLamplighter, plainClass, withExtra } from '../../test/builderFixtures';
 import { ReviewStep } from './builder/builderParts';
-import { contentForCharacter } from './classDefinitions';
+import { classDefinitions, contentForCharacter } from './classDefinitions';
 import { previewCharacter } from './previewCharacter';
 import { SheetView } from './SheetView';
 
@@ -107,6 +109,17 @@ const character = (over: Partial<Sheet> = {}): Character => ({
   updatedAt: '2026-12-03T00:00:00.000Z',
 });
 
+/** A build log for the Fighter above: its first level, and one level gained since. */
+const log = (over: Partial<CharacterBuild> = {}): CharacterBuild => ({
+  edition: '2024',
+  class: { kind: 'class', key: 'fighter', name: 'Fighter' },
+  size: 'Medium',
+  classSkills: [],
+  hitPoints: [8],
+  improvements: [],
+  ...over,
+});
+
 beforeEach(() => {
   vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
     rows: records
@@ -184,6 +197,54 @@ describe('the rules check on the sheet (ADR 0085)', () => {
     );
     expect(screen.queryAllByTitle('Outside of class rules')).toHaveLength(0);
   });
+
+  it('notes that several classes’ slots are not checked when one casts by its book’s own table', async () => {
+    // The Fighter above, a Wizard, and a book class whose own table is not the SRD's.
+    const wizard = withExtra(plainClass('c4', 'wizard', 'Wizard', 6, 'Intelligence'), {
+      casterType: ['FULL'],
+    });
+    const shown = [records[0]!, bookLamplighter, wizard];
+    // A new list of sources forgets the class definitions read for the last test.
+    useSourcesStore.setState({ sources: [] });
+    vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
+      rows: shown
+        .filter((r) => r.kind === q.kind && (!q.sourceIds || q.sourceIds.includes(r.sourceId)))
+        .map((r) => ({ id: r.id }) as never),
+      total: 0,
+      tookMs: 0,
+    }));
+    vi.mocked(window.trifold.compendium.get).mockImplementation(
+      async (id) => shown.find((r) => r.id === id) ?? null,
+    );
+    const user = userEvent.setup();
+    render(
+      <SheetView
+        character={character({
+          classes: [
+            { name: 'Lamplighter', subclass: '', level: 3 },
+            { name: 'Wizard', subclass: '', level: 1 },
+          ],
+          maxHp: 30,
+          saves: ['wis', 'cha'],
+          slots: [7, 1],
+          features: [
+            { id: 'f1', name: 'Wick', from: '', text: '' },
+            { id: 'f2', name: 'Spellcasting', from: '', text: '' },
+          ],
+        })}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: /class rules/i }));
+    const list = screen.getByTestId('class-check');
+    expect(within(list).getByText('Not checked')).toBeInTheDocument();
+    expect(list).toHaveTextContent(
+      'Spell slots Not checked: Lamplighter’s spells follow its book’s own table, which the multiclass rules don’t cover. Set them from your book.',
+    );
+    // The slots are not marked as outside the rules.
+    expect(list).not.toHaveTextContent('the sheet has 7 1st');
+    // The next test reads its own records again.
+    useSourcesStore.setState({ sources: [] });
+  });
 });
 
 describe('the campaign a character follows (ADR 0086)', () => {
@@ -227,6 +288,7 @@ describe('a sheet checked before it is saved (ADR 0086)', () => {
       <ReviewStep
         name="Wren"
         sheet={character().sheet!}
+        build={log()}
         edition="2024"
         builtFor={built}
         onEdit={() => undefined}
@@ -235,6 +297,87 @@ describe('a sheet checked before it is saved (ADR 0086)', () => {
     await screen.findByRole('button', { name: '2 outside of class rules' });
     expect(search.mock.calls.length).toBeGreaterThan(0);
     expect(search.mock.calls.every(([q]) => q.contentFor === 'gm7')).toBe(true);
+  });
+
+  it('counts improvements against the build log in the review, as the saved character’s check does', async () => {
+    const user = userEvent.setup();
+    // An improvement taken at 2nd level, where a Fighter has none: only the log can say so.
+    const build = log({ improvements: [{ level: 2, detail: '+2 str' }] });
+    const findings = async () => {
+      await user.click(await screen.findByRole('button', { name: '3 outside of class rules' }));
+      return screen.getByTestId('class-check').textContent;
+    };
+    const review = render(
+      <ReviewStep
+        name="Tamsin"
+        sheet={character().sheet!}
+        build={build}
+        edition="2024"
+        builtFor={null}
+        onEdit={() => undefined}
+      />,
+    );
+    const inReview = await findings();
+    expect(inReview).toContain('1 ability score improvement or feat taken');
+    expect(inReview).toContain('The levels in the build log give none.');
+    review.unmount();
+    render(<SheetView character={{ ...character(), build }} />);
+    expect(await findings()).toBe(inReview);
+  });
+});
+
+describe('class definitions kept between sheets (ADR 0085)', () => {
+  const lamplighter = () =>
+    character({
+      classes: [{ name: 'Lamplighter', subclass: '', level: 1 }],
+      maxHp: 10,
+      saves: ['dex', 'wis'],
+      features: [{ id: 'f1', name: 'Kindle', from: '', text: '' }],
+    });
+
+  it('reads an open sheet’s class again when a record is edited in the compendium', async () => {
+    useSourcesStore.setState({ sources: [] });
+    const search = vi.mocked(window.trifold.compendium.search);
+    search.mockClear();
+    render(<SheetView character={lamplighter()} />);
+    // Read, and nothing found: the saves are the class's own.
+    await vi.waitFor(() => expect(search).toHaveBeenCalled());
+    await act(async () => {
+      await classDefinitions('2024', null);
+    });
+    expect(screen.queryByRole('button', { name: /outside of class rules/ })).toBeNull();
+    // The class is edited: it gives a Charisma save now, and no Wisdom save.
+    const edited = structuredClone(records[1]!) as unknown as { data: { proficiency: string } };
+    edited.data.proficiency = 'Dexterity, Charisma, Insight, Perception';
+    vi.mocked(window.trifold.compendium.get).mockImplementation(async (id) =>
+      id === 'x1' ? (edited as unknown as CompendiumRecord) : null,
+    );
+    act(() =>
+      useCompendiumStore.setState({ recordEdits: useCompendiumStore.getState().recordEdits + 1 }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /outside of class rules/ }));
+    expect(screen.getByTestId('class-check')).toHaveTextContent(
+      'Wisdom save Proficiency a Lamplighter does not give: its saves are Dexterity and Charisma.',
+    );
+  });
+
+  it('does not keep the SRD’s classes alone when the books could not be listed', async () => {
+    useSourcesStore.setState({ sources: [] });
+    const search = vi.mocked(window.trifold.compendium.search);
+    const listing = search.getMockImplementation()!;
+    search.mockImplementation(async (q) => {
+      if (!q.sourceIds) throw new Error('index closed');
+      return listing(q);
+    });
+    const keys = async () => (await classDefinitions('2024', null)).classes.map((c) => c.key);
+    expect(await keys()).toEqual(['fighter']);
+    // The listing works again: the next sheet to ask gets the book's class too.
+    search.mockImplementation(listing);
+    expect((await keys()).sort()).toEqual(['fighter', 'lamplighter']);
+    // A whole read is kept.
+    search.mockClear();
+    await keys();
+    expect(search).not.toHaveBeenCalled();
   });
 });
 

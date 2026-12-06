@@ -28,6 +28,11 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- **A short rest on a character with Pact Magic and another spellcasting class gives back only the Pact Magic slots**, whichever class came first. Level up notes which slots are Pact Magic's, and the editor says how many come back in place of its short rest switch. Before, a character that started in the pact class got every slot back, and one that added it later got none. A spent slot of that level counts as a Pact Magic one until the sheet shows the two pools apart.
+- **On a character with several casting classes, where one casts from its subclass's own slot table or from a book's table that is not the SRD's**, Level up leaves the spell slots as they are and says why, and the class rules list notes that the slots are not checked: the multiclass rules don't say how such a class counts, so you set them from your book. Before, Level up set too few slots and the check flagged correct ones.
+- **Picking up a second token on the phone page before putting the first down** lets go of the first at once; it stayed held on the GM's map until the hold ran out.
+- **An open sheet picks up edits to a homebrew class** straight away, and a failed read of the books' classes is tried again.
+- **The builder's review runs the rules check with the build log** the character is saved with.
 - **A sheet picks up a spell's or an item's details as soon as its book is imported or its record is edited**: casting time, concentration, armour AC and attunement. Before, a sheet that had looked first kept showing none until Trifold was restarted.
 - **Renaming a linked item on the sheet says the link is gone**, in the item's panel and in the readout, where **Undo** puts the name and the link back. Before, its AC and attunement went without a word; the editor already said so.
 - **A companion search that fails** no longer leaves the last results there to add, and its message goes once a search works.
