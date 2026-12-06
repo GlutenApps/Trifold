@@ -1,0 +1,360 @@
+/* Library › Compendium › New homebrew (ADR 0026): inline under the header, above the browser. */
+.new-homebrew {
+  max-width: none;
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.new-homebrew-ways {
+  flex-wrap: wrap;
+}
+
+/* The copy search takes what the row has left, and drops under the buttons when it is narrow. */
+.new-homebrew-find {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.new-homebrew-picks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.new-homebrew-picks .list-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.source-row.dragging {
+  opacity: 0.4;
+}
+
+.source-row.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.source-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.source-list.drop-root {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* An imported file's 2024 books (ADR 0028): the clash line on its row, and the checklist. */
+.source-clash {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 14%, var(--bg-panel));
+  border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
+}
+
+.books-panel {
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+
+.books-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.books-panel > p {
+  margin: 4px 0 8px;
+}
+
+.books-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.books-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.books-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.books-name {
+  overflow-wrap: anywhere;
+}
+
+.books-panel-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* About's credits are required fine print: shown, small and muted. */
+.settings-section .attribution p {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.books-view {
+  container: books / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.books-view > p {
+  margin: 0;
+}
+
+.books-attention {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--warn);
+}
+
+.books-filters,
+.books-bulk {
+  flex-wrap: wrap;
+}
+
+.books-table {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.book-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) 4.5em 4.5em minmax(0, 12em) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 2px 4px;
+  border-top: 1px solid var(--border);
+}
+
+.book-row:first-child {
+  border-top: 0;
+}
+
+.book-row.selected {
+  background: var(--bg-active);
+}
+
+.book-row.off .book-name {
+  color: var(--text-muted);
+}
+
+.book-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.book-count {
+  text-align: right;
+}
+
+.book-files {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.book-star.on {
+  color: var(--accent);
+}
+
+/* A starred book's star is filled, so the list shows them at a glance. */
+.book-star.on svg {
+  fill: currentColor;
+}
+
+/* When the list itself is under 640 px, a book's file and rules give way to its name. The list
+   asks its own width, not the window's: at the window's 760 px minimum it is still about 650 px,
+   so this is for the larger text sizes. */
+@container books (width < 640px) {
+  .book-row {
+    grid-template-columns: auto auto minmax(0, 1fr) 4.5em auto auto;
+  }
+
+  .book-rules,
+  .book-files {
+    display: none;
+  }
+}
+
+/* The compendium's Book filter (ADR 0066): long book names must not widen the filter row. */
+.book-filter {
+  max-width: 18em;
+}
+
+/* Deleting books asks for DELETE (ADR 0065): under the toolbar, or under its row. */
+.book-delete-row {
+  padding: 0 4px 8px;
+}
+
+.book-delete p {
+  margin: 0 0 6px;
+}
+
+/* Sharing a homebrew record made from user content asks first (ADR 0060). */
+.share-ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 40em;
+}
+
+/* The Duplicates tab (ADR 0063). */
+.duplicates-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.duplicates-view > p {
+  margin: 0;
+}
+
+.duplicates-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.duplicate-row {
+  padding: 6px 4px;
+  border-top: 1px solid var(--border);
+}
+
+.duplicate-row:first-child {
+  border-top: 0;
+}
+
+.duplicate-why {
+  margin: 2px 0 0;
+}
+
+.duplicate-copies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.duplicate-copies label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Collections on the Books tab (ADR 0062). */
+.collections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.collections-head h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.collections-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.collection-row {
+  padding: 2px 0;
+  border-top: 1px solid var(--border);
+}
+
+.collection-row:first-child {
+  border-top: 0;
+}
+
+.collection-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.collection-row.active .collection-name {
+  color: var(--accent);
+}
+
+/* Edit source on Library › Compendium › Sources: its books, where it shows, and sharing. */
+.edit-source {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.edit-source-section h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.edit-source-section > p {
+  margin: 0 0 6px;
+}
+
+/* Table or Private, at the top of a player's Dice pop-up (ADR 0059). */
+.table-roll-switch {
+  margin-bottom: 8px;
+}

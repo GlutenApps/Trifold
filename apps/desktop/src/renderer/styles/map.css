@@ -927,7 +927,7 @@
 }
 
 /* The TV's overlays (initiative chips, health bar, timer, counters) are drawn twice: at the TV's
-   size (compendium.css) and smaller on the phone page and the player console, inside .pc-tv-top
+   size (tv.css) and smaller on the phone page and the player console, inside .pc-tv-top
    and .pc-tv-corner (playerUi/web.css). What does not depend on the size is here, once, in the
    one stylesheet both pages load. Each rule names both places, so it weighs the same against the
    sized rules as when each file had its own copy. */

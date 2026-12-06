@@ -1,0 +1,330 @@
+/* Presenter: scene tree */
+.scenes {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.scene-tree {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  padding: 4px;
+  margin: 8px 0;
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.scene-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.scene-row:hover {
+  background: var(--bg-hover);
+}
+
+.scene-row.selected {
+  background: var(--bg-active);
+}
+
+.scene-row.live .scene-title {
+  color: var(--accent);
+}
+
+.scene-title {
+  all: unset;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-image {
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: var(--radius);
+  display: block;
+  margin: 6px 0;
+}
+
+.preview-title {
+  border-radius: var(--radius);
+  padding: 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+/* Player window: scenes and overlays */
+.backdrop-dark {
+  background: var(--tv-dark);
+  color: var(--tv-dark-ink);
+}
+
+.backdrop-parchment {
+  background: var(--tv-parchment);
+  color: var(--tv-parchment-ink);
+}
+
+.backdrop-stone {
+  background: var(--tv-stone);
+  color: var(--tv-stone-ink);
+}
+
+.scene-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: scene-fade 400ms ease;
+}
+
+@keyframes scene-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.scene-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.tv-top {
+  position: absolute;
+  top: 2vh;
+  left: 3vw;
+  right: 3vw;
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5vw;
+  pointer-events: none;
+}
+
+.overlay-title {
+  flex: none;
+  max-width: 30vw;
+  margin-top: 1vh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 2.2vw;
+  padding: 0.4vw 1vw;
+  background: var(--tv-scrim);
+  color: var(--tv-white);
+  border-radius: 8px;
+  letter-spacing: 0.02em;
+}
+
+/* The room the title leaves; the strip sits centred in it on one row (InitiativeStrip). */
+.initiative-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.initiative-strip {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.6vw;
+  list-style: none;
+  margin: 0;
+  padding: 0.5vw 1vw;
+  background: var(--tv-scrim);
+  border-radius: 12px;
+}
+
+.chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3vh;
+  padding: 0.5vh 1vw;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  font-size: 1.4vw;
+  color: var(--tv-white);
+  white-space: nowrap;
+}
+
+/* Big fights: a little smaller (never under ~85% of full size), then the rest fold into "+N". */
+.initiative-strip[data-size='m'] .chip {
+  font-size: 1.3vw;
+  padding: 0.45vh 0.9vw;
+}
+
+.initiative-strip[data-size='s'] .chip {
+  font-size: 1.2vw;
+  padding: 0.4vh 0.8vw;
+}
+
+.initiative-strip[data-size='s'] .hp-bar {
+  width: 5vw;
+}
+
+/* A chip's states, the bar's fill and the timer's and counters' states are in map.css, shared
+   with the phone page's smaller copy of these overlays (playerUi/web.css). */
+.hp-bar {
+  width: 6vw;
+  height: 0.6vh;
+  background: var(--tv-glass);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.round-counter {
+  position: absolute;
+  right: 3vw;
+  bottom: 3vh;
+  font-size: 2vw;
+  padding: 0.4vw 1vw;
+  background: var(--tv-scrim);
+  color: var(--tv-white);
+  border-radius: 8px;
+}
+
+/* The TV's bottom-left corner (ADR 0019, ADR 0021), opposite the round counter: the one timer
+   on the TV, large, over up to three counters. */
+.tv-corner {
+  position: absolute;
+  left: 3vw;
+  bottom: 3vh;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1vh;
+}
+
+.tv-timer {
+  display: flex;
+  flex-direction: column;
+  min-width: 18vw;
+  max-width: 40vw;
+  padding: 0.6vw 1.4vw 0.8vw;
+  background: var(--tv-scrim);
+  color: var(--tv-white);
+  border-radius: 10px;
+}
+
+.tv-timer-name {
+  font-size: 1.6vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+
+.tv-timer-clock {
+  font-size: 6vw;
+  line-height: 1.05;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-timer-alert {
+  font-size: 1.8vw;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.tv-timer.status-done {
+  box-shadow: inset 0 0 0 3px var(--danger);
+  animation: timer-alert 1s ease-in-out 3;
+}
+
+.tv-counters {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6vh;
+}
+
+.tv-counter {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2vw;
+  max-width: 36vw;
+  padding: 0.4vw 1vw;
+  background: var(--tv-scrim);
+  color: var(--tv-white);
+  border-radius: 8px;
+  font-size: 1.8vw;
+}
+
+.handout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--tv-scrim-strong);
+  animation: scene-fade 300ms ease;
+}
+
+.handout-card {
+  background: var(--tv-parchment);
+  color: var(--tv-parchment-ink);
+  padding: 4vh 4vw;
+  border-radius: 12px;
+  max-width: 70vw;
+  font-size: 2vw;
+  white-space: pre-wrap;
+}
+
+.handout-card h2 {
+  margin: 0 0 1vh;
+  font-size: 2.8vw;
+  color: var(--tv-parchment-ink);
+  text-transform: none;
+  letter-spacing: normal;
+  border: none;
+}
+
+.handout-image {
+  max-width: 90vw;
+  max-height: 90vh;
+  border-radius: 8px;
+}
+
+.break-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--tv-dark);
+  color: var(--tv-dark-ink);
+  gap: 2vh;
+}
+
+.break-screen h1 {
+  font-size: 6vw;
+  margin: 0;
+}
+
+.break-screen .countdown {
+  font-size: 8vw;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  margin: 0;
+}

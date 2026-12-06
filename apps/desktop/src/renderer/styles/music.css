@@ -1,0 +1,422 @@
+/* Music */
+.wide-card {
+  max-width: none;
+}
+
+.player-card {
+  max-width: none;
+}
+
+.now-playing {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transport-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.transport-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.loop-btn {
+  position: relative;
+}
+
+.loop-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Volumes, crossfade and output wrap as whole fields; sliders and the device list shrink. */
+.music-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.music-levels input[type='range'] {
+  width: 120px;
+  min-width: 60px;
+}
+
+.music-output {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.music-output select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Folder tabs over the Music panel's body: the active tab joins the card below it. The tabs
+   sit on the bar's bottom line; the tools at the end centre in a bar a little taller than one
+   control, so a button never rests on that line. */
+.music-tabbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: calc(var(--control-h) + 4px);
+  border-bottom: 1px solid var(--border);
+}
+
+.music-tablist {
+  display: flex;
+  align-items: flex-end;
+  align-self: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  padding-left: 4px;
+}
+
+/* A music tab itself is styled with the sub-tabs (.subtab), further down. */
+.music-tabbar .scan-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-tabpanel.card,
+.music-tabpanel > .card {
+  border-top: none;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* Audio source (ADR 0007): the choice above the Music tool's body, the first thing seen;
+   the chosen side is filled with the accent. Class names are prefixed: .source-* belongs to
+   the compendium's source list. */
+.audio-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: var(--bg-rail);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.audio-source-option {
+  all: unset;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.audio-source-option:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.audio-source-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.audio-source-option.on {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.audio-source-option svg {
+  flex-shrink: 0;
+}
+
+.audio-source-label {
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-audio h3 {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.phone-audio p,
+.phone-audio ol,
+.phone-audio ul {
+  margin: 4px 0;
+}
+
+.phone-audio .steps,
+.phone-audio .notes {
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+.phone-audio .steps .btn,
+.phone-audio .notes .btn {
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+.phone-audio .row h3 {
+  margin: 0;
+}
+
+.phone-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.phone-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.phone-row.active {
+  border-color: var(--accent);
+}
+
+.phone-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+/* Playlists tab: one bordered row per playlist; any number expand to settings and tracks. */
+.playlist-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.playlist-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 6px;
+}
+
+.playlist-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 2px;
+}
+
+.playlist-toggle {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.playlist-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.playlist-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.playlist-toggle strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playlist-toggle .muted {
+  white-space: nowrap;
+}
+
+.playlist-detail {
+  padding: 2px 10px 8px 30px;
+  border-top: 1px solid var(--border);
+}
+
+.playlist-name-row {
+  flex-wrap: nowrap;
+  margin-top: 8px;
+}
+
+.playlist-name-row .playlist-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.playlist-tracks {
+  font-variant-numeric: tabular-nums;
+}
+
+.track-table-wrap {
+  overflow-x: auto;
+}
+
+/* Tags and playlist membership: chips with a remove button, then an input or picker. */
+.tag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 2px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-hover);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tag-chip.playlist-chip {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--accent);
+}
+
+.tag-chip-x {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tag-chip-x:hover,
+.tag-chip-x:focus-visible {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.tag-editor input[type='text'] {
+  flex: 1 1 80px;
+  min-width: 80px;
+  height: 22px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.tag-editor input[type='text']:hover,
+.tag-editor input[type='text']:focus {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.tag-editor select.add-to-playlist {
+  height: 22px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+input[type='range'].wide {
+  width: 100%;
+  max-width: 640px;
+}
+
+.track-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.track-table th,
+.track-table td {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.track-table tr.unavailable td {
+  opacity: 0.55;
+}
+
+.track-table .tt-tags {
+  min-width: 160px;
+}
+
+.playlist-tracks {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.playlist-tracks li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.music-folder-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row.wrap {
+  flex-wrap: wrap;
+}
+
+.mono {
+  font-family: Consolas, 'Cascadia Mono', monospace;
+}
+
+.badge.warn {
+  background: var(--warn);
+  color: var(--accent-contrast);
+}
+
+.badge.in-progress {
+  background: var(--fight);
+  border-color: var(--fight);
+  color: var(--fight-contrast);
+}

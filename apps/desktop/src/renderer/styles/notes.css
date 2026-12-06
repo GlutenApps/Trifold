@@ -1,0 +1,626 @@
+/* Notes (ADR 0010): the tree on the left, the open note on the right, the whole panel tall. */
+/* Always a flex column, so switching to Notes (which fills the height) does not change how
+   the header margins collapse and nudge the sub-tabs. */
+.campaign {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.campaign.fill {
+  height: 100%;
+}
+
+.notes-view {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 260px 8px minmax(0, 1fr);
+}
+
+.notes-tree-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.notes-toolbar {
+  flex-shrink: 0;
+}
+
+.notes-toolbar .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.notes-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  padding: 4px;
+  margin-top: 8px;
+}
+
+.notes-edge {
+  cursor: col-resize;
+  border-radius: 2px;
+  margin: 8px 0 0;
+}
+
+.notes-edge:hover {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.notes-pane {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0 0 10px;
+  overflow: auto;
+}
+
+.notes-pane.notes-empty {
+  justify-content: center;
+  align-items: center;
+}
+
+.note-head {
+  flex-shrink: 0;
+}
+
+.templates-head h2 {
+  margin: 0;
+}
+
+.note-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.note-status {
+  white-space: nowrap;
+}
+
+.note-meta {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.note-meta .field.inline.grow {
+  flex: 1;
+  min-width: 160px;
+}
+
+.note-meta .field.inline.grow input {
+  width: 100%;
+}
+
+.note-body {
+  flex: 1;
+  min-height: 200px;
+  resize: none;
+  font: inherit;
+  line-height: 1.5;
+}
+
+/* Tree rows (notes): the same shape as scene rows, with a toggle on folders. */
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.tree-row:hover {
+  background: var(--bg-hover);
+}
+
+.tree-row.selected {
+  background: var(--bg-active);
+}
+
+.tree-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.tree-title .icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.tree-toggle {
+  flex-shrink: 0;
+}
+
+.tree-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-row.kind-folder .tree-name {
+  font-weight: 600;
+}
+
+/* A note row's icon sits in a slot as wide as a folder's toggle, so names line up. */
+.tree-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--control-h-row);
+  height: var(--control-h-row);
+}
+
+/* Notes: the tree pane's width is a variable so the narrow layout below can override it. */
+.notes-view {
+  grid-template-columns: var(--notes-tree, 260px) 8px minmax(0, 1fr);
+}
+
+.notes-toolbar .match-count {
+  white-space: nowrap;
+  align-self: center;
+  padding: 0 4px;
+}
+
+.notes-back {
+  display: none;
+}
+
+/* A narrow Campaign panel shows the list or the open note, not both; Back returns to the list. */
+@container panel (max-width: 640px) {
+  .notes-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .notes-edge {
+    display: none;
+  }
+  .notes-view.has-selection .notes-tree-pane,
+  .notes-view:not(.has-selection) .notes-pane {
+    display: none;
+  }
+  .notes-back {
+    display: inline-flex;
+  }
+  .notes-pane {
+    padding-left: 0;
+  }
+}
+
+/* Search results: a note's title and folder path, then each hit with its context. */
+.notes-results .result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notes-results .result:last-child {
+  border-bottom: none;
+}
+
+.result-title {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.result-title:hover,
+.result-snippet:hover {
+  background: var(--bg-hover);
+}
+
+.result-title:focus-visible,
+.result-snippet:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.result-title .icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.result.selected .result-title {
+  background: var(--bg-active);
+}
+
+.result-path,
+.result-more {
+  padding-left: 24px;
+}
+
+.result-snippet {
+  all: unset;
+  display: block;
+  margin-left: 20px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-snippet mark,
+.search-hit {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--text);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.result-snippet.active {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.search-hit.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* Drag and drop in the scene and note trees. */
+.scene-row[draggable],
+.tree-row[draggable] {
+  cursor: grab;
+}
+
+.scene-row.dragging,
+.tree-row.dragging {
+  opacity: 0.4;
+}
+
+.scene-row.drop-before,
+.tree-row.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.scene-row.drop-after,
+.tree-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.scene-row.drop-inside,
+.tree-row.drop-inside {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.scene-tree.drop-root,
+.notes-tree.drop-root {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The note editor: a toolbar over formatted text that is stored as markdown. */
+.note-editor {
+  flex: 1;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+
+.note-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.note-toolbar .toolbar-gap {
+  width: 6px;
+}
+
+.note-toolbar .toolbar-text {
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.note-editor-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.note-editor-body .ProseMirror {
+  min-height: 100%;
+  padding: 10px 14px 24px;
+  outline: none;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.note-editor-body .ProseMirror > * + * {
+  margin-top: 0.6em;
+}
+
+.note-editor-body .ProseMirror p {
+  margin: 0;
+}
+
+.note-editor-body .ProseMirror h1,
+.note-editor-body .ProseMirror h2,
+.note-editor-body .ProseMirror h3 {
+  margin: 0;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: 1.25;
+}
+
+.note-editor-body .ProseMirror h1 {
+  font-size: 20px;
+}
+
+.note-editor-body .ProseMirror h2 {
+  font-size: 17px;
+}
+
+.note-editor-body .ProseMirror h3 {
+  font-size: 15px;
+}
+
+.note-editor-body .ProseMirror > * + h1,
+.note-editor-body .ProseMirror > * + h2,
+.note-editor-body .ProseMirror > * + h3 {
+  margin-top: 1em;
+}
+
+.note-editor-body .ProseMirror ul,
+.note-editor-body .ProseMirror ol {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.note-editor-body .ProseMirror li > p {
+  margin: 0;
+}
+
+.note-editor-body .ProseMirror li + li {
+  margin-top: 2px;
+}
+
+.note-editor-body .ProseMirror ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 2px;
+}
+
+.note-editor-body .ProseMirror ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.note-editor-body .ProseMirror ul[data-type='taskList'] li > label {
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+.note-editor-body .ProseMirror ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-editor-body .ProseMirror li[data-checked='true'] > div {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.note-editor-body .ProseMirror blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+  color: var(--text-muted);
+}
+
+.note-editor-body .ProseMirror hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0.8em 0;
+}
+
+.note-editor-body .ProseMirror code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--bg-hover);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
+.note-editor-body .ProseMirror a {
+  color: var(--accent);
+}
+
+.note-editor-body .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--text-muted);
+  float: left;
+  pointer-events: none;
+  height: 0;
+}
+
+.note-editor-body .ProseMirror .tableWrapper {
+  overflow-x: auto;
+}
+
+.note-editor-body .ProseMirror table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 0;
+}
+
+.note-editor-body .ProseMirror th,
+.note-editor-body .ProseMirror td {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  vertical-align: top;
+  text-align: left;
+  min-width: 60px;
+}
+
+.note-editor-body .ProseMirror th {
+  background: var(--bg-hover);
+  font-weight: 600;
+}
+
+.note-editor-body .ProseMirror .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  pointer-events: none;
+}
+
+.note-editor-body .ProseMirror td,
+.note-editor-body .ProseMirror th {
+  position: relative;
+}
+
+.note-editor-body .ProseMirror img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+.note-editor-body .ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+
+/* The template menu under its toolbar button, and the templates pane. */
+.menu-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu-note {
+  padding: 6px 10px;
+}
+
+.template-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+/* Quick notes (ADR 0018): the capture form, the list and an open note, in a dock section or
+   flyout as narrow as 360 px. */
+.quick-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.quick-capture {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.quick-capture input[type='text'] {
+  width: 100%;
+}
+
+.quick-notes .note-toolbar {
+  flex-wrap: wrap;
+}
+
+.quick-capture .note-body {
+  min-height: 72px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.quick-list {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  min-height: 0;
+}
+
+.quick-row {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-h);
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.quick-row:hover,
+.quick-row:focus-visible {
+  background: var(--bg-hover);
+}
+
+.quick-row .icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.quick-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-time {
+  flex-shrink: 0;
+}
+
+.quick-notes .notes-pane {
+  padding: 0;
+}
+
+.quick-notes .notes-back {
+  display: inline-flex;
+}
+
+.quick-notes .note-head {
+  flex-wrap: wrap;
+}
+
+.quick-notes .note-head select {
+  max-width: 100%;
+}
