@@ -3,7 +3,7 @@ import { initialPresenterState, type PresenterState } from '@trifold/api';
 import { MapLayer } from './MapLayer';
 import { TvCorner } from './TvCorner';
 import { JoinQr } from '../players/JoinQr';
-import { formatCountdown, useCountdown } from './countdown';
+import { COUNTDOWN_DONE, formatCountdown, useCountdown } from './countdown';
 import { InitiativeStrip } from './InitiativeStrip';
 
 /**
@@ -16,7 +16,7 @@ function Countdown({ endsAt }: { endsAt: number }) {
   const remaining = useCountdown(endsAt) ?? 0;
   return (
     <p className="countdown" data-testid="countdown">
-      {remaining === 0 ? 'Time to play' : formatCountdown(remaining)}
+      {remaining === 0 ? COUNTDOWN_DONE : formatCountdown(remaining)}
     </p>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ClientScreen } from '@trifold/api';
-import { formatCountdown, secondsLeft } from '@trifold/rules';
+import { COUNTDOWN_DONE, formatCountdown, secondsLeft } from '@trifold/rules';
 import { dmNow } from './clock';
 
 /**
@@ -41,5 +41,5 @@ function Countdown({ endsAt }: { endsAt: number }) {
     return () => window.clearInterval(t);
   }, []);
   const left = secondsLeft(endsAt, now);
-  return <p className="pc-countdown">{left ? formatCountdown(left) : 'Back now'}</p>;
+  return <p className="pc-countdown">{left ? formatCountdown(left) : COUNTDOWN_DONE}</p>;
 }

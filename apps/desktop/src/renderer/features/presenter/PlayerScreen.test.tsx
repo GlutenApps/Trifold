@@ -153,6 +153,12 @@ describe('PlayerScreen', () => {
     expect(screen.getByTestId('countdown')).toHaveTextContent(/1:0\d/);
   });
 
+  it('says Time to play once the break is over', async () => {
+    const push = mountWithPush();
+    await push({ breakScreen: { title: 'Back in', endsAt: Date.now() - 1_000 } });
+    expect(screen.getByTestId('countdown')).toHaveTextContent('Time to play');
+  });
+
   it('shows the counters the DM put on the TV, with a maximum when set, unless switched off', async () => {
     const push = mountWithPush();
     const counters: PresenterState['counters'] = [
