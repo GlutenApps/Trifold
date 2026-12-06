@@ -391,7 +391,7 @@ function DeviceList({
                     type="button"
                     className="chrome-btn xs"
                     aria-label={`Release ${c.name}`}
-                    title={`Release ${c.name}: back to DM control, nothing else changes`}
+                    title={`Release ${c.name}: back to GM control, nothing else changes`}
                     onClick={() => onRelease(c.kind, c.id)}
                   >
                     <Icon name="linkOff" />

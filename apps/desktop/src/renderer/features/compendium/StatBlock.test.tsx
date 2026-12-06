@@ -22,10 +22,10 @@ describe('StatBlock', () => {
     expect(screen.getByText('(Costs 2 Actions)')).toBeInTheDocument();
   });
 
-  it('uses the 2024 init and proficiency bonus when present and shows Treasure under DM info', () => {
+  it('uses the 2024 init and proficiency bonus when present and shows Treasure under GM info', () => {
     render(<StatBlock record={monster('Aboleth [5.5e]')} onOpenSpell={() => undefined} />);
     expect(screen.getByText('Initiative').nextSibling).toHaveTextContent('+7');
-    expect(screen.getByText('DM info')).toBeInTheDocument();
+    expect(screen.getByText('GM info')).toBeInTheDocument();
     expect(screen.getByText('Treasure.')).toBeInTheDocument();
     expect(screen.getByText('(2/Day)')).toBeInTheDocument();
   });

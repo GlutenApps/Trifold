@@ -2,7 +2,7 @@
 
 ![Trifold](docs/brand/splash/readme-banner.png)
 
-Trifold is a desktop app for Windows and macOS for Dungeon Masters running 5e-compatible games at a real table. It puts everything you reach for during a session in one window: a compendium, your campaign notes, encounters and a combat tracker, a second screen for the TV, your players' phones and the music.
+Trifold is a desktop app for Windows and macOS for game masters running 5e-compatible games at a real table. It puts everything you reach for during a session in one window: a compendium, your campaign notes, encounters and a combat tracker, a second screen for the TV, your players' phones and the music.
 
 It runs entirely on your computer. There are no accounts, no cloud services and no telemetry. Everything you make lives in an ordinary folder on your computer called the Library, so you can back it up, copy it or sync it however you like.
 
