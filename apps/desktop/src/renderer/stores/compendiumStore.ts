@@ -66,6 +66,11 @@ interface CompendiumState {
    * Save step decides where it lives and where it is used; nothing is written before Confirm.
    */
   editing: CompendiumRecord | null;
+  /**
+   * Counts the records saved, added or removed from here, for what keeps a copy of a record's
+   * contents (a sheet's spell and item facts) to read it again.
+   */
+  recordEdits: number;
   /** `editing` is one of the DM's own records, edited in place unless saved as new. */
   editingOwn: boolean;
   /** What a copy was made from, for "Every Goblin in the campaign"; null for a blank one. */
@@ -111,6 +116,7 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
   selected: null,
   editions: [],
   history: [],
+  recordEdits: 0,
   editing: null,
   editingOwn: false,
   editingFrom: null,
@@ -298,7 +304,12 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
   },
 
   async finishEdit(saved) {
-    set({ editing: null, editingOwn: false, editingFrom: null });
+    set({
+      editing: null,
+      editingOwn: false,
+      editingFrom: null,
+      recordEdits: get().recordEdits + 1,
+    });
     await get().search();
     await get().select(saved.id);
   },
@@ -308,6 +319,7 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
     if (!selected) return;
     try {
       const added = await window.trifold.homebrew.addToLibrary(selected.id);
+      set({ recordEdits: get().recordEdits + 1 });
       await get().search();
       await get().select(added.id);
     } catch (err) {
@@ -318,7 +330,14 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
   async removeHomebrew(recordId) {
     try {
       await window.trifold.homebrew.remove(recordId);
-      set({ selected: null, editing: null, editingOwn: false, editingFrom: null, editions: [] });
+      set({
+        selected: null,
+        editing: null,
+        editingOwn: false,
+        editingFrom: null,
+        editions: [],
+        recordEdits: get().recordEdits + 1,
+      });
       await get().search();
     } catch (err) {
       set({ error: errorMessage(err) });

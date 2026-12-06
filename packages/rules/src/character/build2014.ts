@@ -1,5 +1,5 @@
 import { ABILITIES, type Ability, type SpeciesRecord } from '@trifold/schema';
-import { ABILITY_BY_NAME } from '../abilities';
+import { abilityByName } from '../abilities';
 import { clampLevel } from '../numbers';
 import { splitOutsideBrackets } from './brackets';
 import type { ClassOption } from './definitions';
@@ -34,7 +34,7 @@ export function readRaceIncrease(text: string): RaceIncrease {
     for (const a of ABILITIES) fixed[a] = n;
   }
   for (const m of text.matchAll(/your (\w+) score increases by (\d)/gi)) {
-    const a = ABILITY_BY_NAME[m[1]!.toLowerCase()];
+    const a = abilityByName(m[1]!.toLowerCase());
     if (a) fixed[a] = (fixed[a] ?? 0) + Number(m[2]);
   }
   // A book's race writes them short (DATA-FORMATS.md §2.11): "Con +2, Wis +1".

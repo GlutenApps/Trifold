@@ -582,6 +582,7 @@ function BuilderSteps({
           name={name}
           sheet={built.sheet}
           edition="2024"
+          builtFor={builtFor}
           onEdit={() => setStep('class')}
         />
       )}

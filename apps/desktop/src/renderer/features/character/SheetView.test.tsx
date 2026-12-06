@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
-import type { Character, CompendiumRecord, Sheet } from '@trifold/schema';
+import type { Character, CompendiumRecord, Sheet, SheetItem } from '@trifold/schema';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { clearItemFacts } from './itemFacts';
 import { clearSpellFacts } from './spellFacts';
@@ -455,6 +455,50 @@ describe('equipment (docs/CHARACTER-SHEET.md, items 1 to 5, 20, 21)', () => {
       .getByText('AC')
       .closest('.sh-vital')!
       .querySelector('.sh-v-val')!;
+
+  it('says a rename dropped the item’s link, and Undo puts the name and the link back', async () => {
+    const seen = vi.fn();
+    const user = userEvent.setup();
+    render(<AtTheTable seen={seen} start={armed} />);
+    await user.click(screen.getByRole('button', { name: 'Change Chain Mail' }));
+    const said =
+      'no longer linked to Chain Mail: it won’t read from the compendium, set AC or need attunement';
+    const name = () => screen.getByRole('textbox', { name: /^(Chain Mail|Old mail.*) name$/ });
+    const item = () => seen.mock.lastCall![0].equipment[0] as SheetItem;
+    expect(screen.queryByText(new RegExp(said))).toBeNull();
+
+    fireEvent.change(name(), { target: { value: 'Old mail' } });
+    expect(item()).toEqual({ id: 'e1', name: 'Old mail', quantity: 1 });
+    const panel = within(screen.getByRole('group', { name: 'Change Old mail' }).parentElement!);
+    expect(panel.getByText(`Renamed, so ${said}.`)).toBeInTheDocument();
+    const readout = within(screen.getByTestId('sheet-last-roll'));
+    expect(readout.getByText('Chain Mail')).toBeInTheDocument();
+    expect(readout.getByText(`renamed, so ${said}`)).toBeInTheDocument();
+
+    // The rest of the name typed keeps Undo, which takes the whole rename back.
+    fireEvent.change(name(), { target: { value: 'Old mail shirt' } });
+    await user.click(readout.getByRole('button', { name: 'Undo' }));
+    expect(item()).toEqual(armed.sheet!.equipment[0]);
+    expect(name()).toHaveValue('Chain Mail');
+    expect(screen.queryByText(new RegExp(said))).toBeNull();
+  });
+
+  it('drops the rename’s Undo once something else on the sheet changes', async () => {
+    const user = userEvent.setup();
+    render(<AtTheTable start={armed} />);
+    await user.click(screen.getByRole('button', { name: 'Change Shield' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Shield name' }), {
+      target: { value: 'Buckler' },
+    });
+    const readout = within(screen.getByTestId('sheet-last-roll'));
+    expect(readout.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove Rope' }));
+    await user.click(readout.getByRole('button', { name: 'Undo' }));
+    // Rope is back; the rename, said before it, is no longer undone.
+    expect(screen.getByRole('button', { name: 'Remove Rope' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Buckler name' })).toHaveValue('Buckler');
+    expect(screen.getByText(/^Renamed, so no longer linked to Shield/)).toBeInTheDocument();
+  });
 
   it('sets AC from the armour and shield equipped, read from their records', async () => {
     const user = userEvent.setup();

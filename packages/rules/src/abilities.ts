@@ -36,6 +36,14 @@ export const ABILITY_BY_NAME: Readonly<Record<string, Ability>> = {
 };
 
 /**
+ * The ability a word names in full, in lower case as the table has it; none for any other word,
+ * including one an object has of its own accord ("constructor"). Callers lowercase and trim.
+ */
+export function abilityByName(word: string): Ability | undefined {
+  return Object.hasOwn(ABILITY_BY_NAME, word) ? ABILITY_BY_NAME[word] : undefined;
+}
+
+/**
  * The abilities a text names in full, in the usual order, whatever their case. `wholeWords`
  * asks for the name as a word of its own; without it the name anywhere in the text counts.
  */

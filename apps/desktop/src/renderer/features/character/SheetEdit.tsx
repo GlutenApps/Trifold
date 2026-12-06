@@ -128,6 +128,16 @@ export function AddPanel({
   );
 }
 
+/** Said in a row's panel once a rename has dropped its compendium link. */
+export function Unlinked({ was }: { was: string | null }) {
+  return was ? (
+    <p className="muted small" role="status">
+      Renamed, so no longer linked to {was}: it won’t read from the compendium, set AC or need
+      attunement.
+    </p>
+  ) : null;
+}
+
 /**
  * An item changed in place, under its row: its name, how many, where it is kept and its charges.
  * Each change saves as it is made, as the editor's fields do.

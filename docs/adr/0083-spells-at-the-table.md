@@ -8,7 +8,7 @@ Cast spent a slot of the spell's own level and nothing else. A player could not 
 
 ## Decision
 
-- **Spell details on the row.** A spell linked to the compendium shows its casting time and range ("1 action · 30 feet") and a **C** for concentration and an **R** for ritual, each with a tooltip. They are read from the record when the sheet shows it (`useSpellFacts`), cached for the session, and never written to the sheet. An unlinked spell shows only what the sheet has.
+- **Spell details on the row.** A spell linked to the compendium shows its casting time and range ("1 action · 30 feet") and a **C** for concentration and an **R** for ritual, each with a tooltip. They are read from the record when the sheet shows it (`useSpellFacts`), cached until sources or a record change, and never written to the sheet. An unlinked spell shows only what the sheet has.
 - **Cast is still one click.** It uses the lowest slot that is free at the spell's level or above. When the spell's own level is spent, it casts with the next level up, and its tooltip and the readout say so.
 - **Cast with a higher slot** is a row action beside Cast, opening the slot levels above the one Cast would use, each with how many are left. It keeps its place on every spell row and is disabled, with the reason, where there is nothing higher or the spell is a cantrip (UI guidelines §8). The readout marks an upcast ("cast with a level 2 slot (upcast), 1 left").
 - **Concentration.**

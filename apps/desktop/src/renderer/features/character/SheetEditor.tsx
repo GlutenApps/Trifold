@@ -430,6 +430,7 @@ export function SheetEditor({
           <PdfImport
             name={character.name}
             mode="replace"
+            builtFor={character.builtFor}
             onCancel={() => setUpdating(false)}
             replacing={{ sheet, build: currentLog(sheet, character.build) }}
             onDone={(preview, _name, edition) => {
