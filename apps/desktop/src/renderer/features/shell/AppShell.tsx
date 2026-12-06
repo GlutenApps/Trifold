@@ -26,7 +26,7 @@ import { useShellStore } from '../../stores/shellStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { PlayerStrip } from '../joined/PlayerStrip';
 import { PlayerTableProvider } from '../joined/PlayerTable';
-import { installTableSync } from '../../stores/tableStore';
+import { installTableSync } from '../players/tableSync';
 import { LibraryView } from '../library/LibraryView';
 import { useBackupEvents } from '../settings/useBackupEvents';
 import { useUpdateEvents } from '../settings/Updates';

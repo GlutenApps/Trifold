@@ -3,8 +3,9 @@ import type { CampaignBundle, TableStatus } from '@trifold/api';
 import type { Scene } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { usePresenterStore } from '../../stores/presenterStore';
-import { installTableSync, useTableStore } from '../../stores/tableStore';
+import { useTableStore } from '../../stores/tableStore';
 import { fogMapJpeg } from './fogImage';
+import { installTableSync } from './tableSync';
 
 /**
  * The console keeping the table fed (ADR 0043): it must not depend on painting, because a covered
