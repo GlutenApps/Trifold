@@ -1,9 +1,11 @@
 import { app, BrowserWindow, screen, session, shell, type Display } from 'electron';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { EVENT_CHANNELS, type DisplayInfo } from '@trifold/api';
 import type { WindowBounds } from '@trifold/schema';
 import { CONSOLE_READY_LIMIT_MS, STARTUP_ERROR_LINES, type ConsoleTrouble } from './consoleHealth';
 import { describeDisplays, IDENTIFY_MS, identifyPage } from './displays';
+import { isAppPage } from './navigation';
 import {
   forwardableInput,
   isWebUrl,
@@ -176,8 +178,21 @@ export class WindowManager {
     return { icon: join(__dirname, '../../build', file) };
   }
 
+  /**
+   * One of the app's own windows stays on the app's page: a navigation anywhere else is
+   * refused (`navigation.ts`). Loads main starts itself (the page, a reload, the page that
+   * explains a stopped console) do not pass through here.
+   */
+  private static keepOnAppPage(win: BrowserWindow, appPage: string): void {
+    win.webContents.on('will-navigate', (event, url) => {
+      if (!isAppPage(url, appPage)) event.preventDefault();
+    });
+  }
+
   private static load(win: BrowserWindow, route: Route): void {
     const devUrl = process.env['ELECTRON_RENDERER_URL'];
+    const file = join(__dirname, '../renderer/index.html');
+    WindowManager.keepOnAppPage(win, devUrl ?? pathToFileURL(file).href);
     if (devUrl) {
       // Dev only: surface renderer errors in the terminal that runs `pnpm dev`.
       win.webContents.on('console-message', (event) => {
@@ -185,7 +200,7 @@ export class WindowManager {
       });
       void win.loadURL(`${devUrl}#/${route}`);
     } else {
-      void win.loadFile(join(__dirname, '../renderer/index.html'), { hash: `/${route}` });
+      void win.loadFile(file, { hash: `/${route}` });
     }
   }
 
@@ -229,8 +244,10 @@ export class WindowManager {
       this.consoleWin = null;
       this.closePlayer();
     });
+    // Nothing in the console opens a window; a web address that asks for one goes to the
+    // system browser, and nothing else goes anywhere.
     win.webContents.setWindowOpenHandler(({ url }) => {
-      void shell.openExternal(url);
+      if (isWebUrl(url)) void shell.openExternal(url);
       return { action: 'deny' };
     });
     WindowManager.load(win, 'console');
@@ -271,6 +288,8 @@ export class WindowManager {
       this.playerWin = null;
       this.hooks.onPlayerChanged(false);
     });
+    // The TV shows what it is sent and opens nothing.
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     WindowManager.load(win, 'player');
     this.playerWin = win;
   }
