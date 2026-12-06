@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidateKeys, matchArtFiles } from './artMatch';
+import { candidateKeys, matchArtFiles } from './match';
 
 /** Add from folder matches files to creatures by name (ADR 0033). */
 describe('art file matching', () => {

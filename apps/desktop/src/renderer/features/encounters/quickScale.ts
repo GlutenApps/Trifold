@@ -1,8 +1,7 @@
 import { campaignSourceId, CR_ORDER, scaleCr, SCALE_PARTS, xpForCr } from '@trifold/rules';
 import type { CombatantTemplate, CompendiumRecord, Encounter, NPC, Token } from '@trifold/schema';
 import { templateXp } from './build';
-import { recordTarget } from './creatureEdits';
-import { templateTokenIds, type RecordTarget } from './templates';
+import { recordTarget, templateTokenIds, type RecordTarget } from './templates';
 
 /**
  * Quick scale in the encounter builder (ADR 0038 §7): pick a new CR for each compendium creature

@@ -9,6 +9,7 @@ import { flushPendingSaves } from '../../stores/pendingSaves';
 import { builderDraftFor, editEncounterRows } from './builderDraft';
 import { replaceInCampaign, replaceInEncounter } from './replaceReferences';
 import {
+  recordTarget,
   retargetCombatants,
   retargetToRecord,
   templateTokenIds,
@@ -23,30 +24,6 @@ import { errorMessage } from '@trifold/schema';
  * saved record (this row, this fighter, every one in the encounter or the campaign) is carried
  * out here.
  */
-
-/** The saved record as an encounter row points at it, with the numbers the builder shows. */
-export function recordTarget(record: CompendiumRecord): RecordTarget {
-  const data = record.kind === 'monster' ? record.data : null;
-  return {
-    ref: {
-      kind: 'record',
-      ref: {
-        recordId: record.id,
-        sourceId: record.sourceId,
-        key: record.key,
-        edition: record.edition,
-      },
-      name: record.displayName,
-    },
-    cache: {
-      xp: data?.xp ?? 0,
-      cr: data?.cr ?? '',
-      type: data?.type ?? '',
-      hp: data?.hp?.average ?? 0,
-      ac: data?.ac?.value ?? 10,
-    },
-  };
-}
 
 /**
  * The copy the editor opens on a pre-made creature: the row's label as its name when the DM gave
