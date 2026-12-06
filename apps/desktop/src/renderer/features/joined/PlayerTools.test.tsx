@@ -122,7 +122,7 @@ describe('MyCharactersTool', () => {
     mount(<MyCharactersTool />);
     await waitFor(() => expect(screen.getAllByTestId('my-character')).toHaveLength(2));
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Looking for your GM’s table… These are your characters as you last saw them, on Jan 23.',
+      'Looking for your GM’s table… These are your characters as you last saw them, on Jan 23, 2026.',
     );
     const rows = screen.getAllByTestId('my-character');
     expect(rows[0]).toHaveTextContent('Brannoc');

@@ -103,6 +103,29 @@ export function applyHealing(hp: HitPoints, amount: number): HitPoints {
   return { ...hp, current: Math.min(hp.max, Math.max(0, hp.current) + Math.max(0, amount)) };
 }
 
+/**
+ * Hit points after a change sent as one number, as a player sends it outside a fight: a negative
+ * `delta` is damage, temp HP first; any other is healing, up to the maximum. Current HP is held
+ * under the maximum either way, which `applyDamage` alone does not do.
+ */
+export function applyHpDelta<T extends HitPoints>(hp: T, delta: number): T {
+  const next = delta < 0 ? applyDamage(hp, -delta).hp : applyHealing(hp, delta);
+  return { ...hp, current: hpUnderMax(next.current, hp.max), temp: next.temp };
+}
+
+/**
+ * Current HP under a maximum: a lower maximum takes current HP down with it, and a higher one
+ * leaves the wound as it is.
+ */
+export function hpUnderMax(current: number, max: number): number {
+  return Math.min(current, max);
+}
+
+/** Hit points with a new maximum, current HP held under it. */
+export function withMaxHp<T extends HitPoints>(hp: T, max: number): T {
+  return { ...hp, max, current: hpUnderMax(hp.current, max) };
+}
+
 /** Temp HP does not stack: keep the higher value. */
 export function grantTempHp(hp: HitPoints, amount: number): HitPoints {
   return { ...hp, temp: Math.max(hp.temp, Math.max(0, amount)) };

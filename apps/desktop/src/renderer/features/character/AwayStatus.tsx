@@ -10,6 +10,7 @@ import {
   type SheetHpChange,
 } from '@trifold/rules';
 import type { CharacterEdition, ConditionInstance, Sheet } from '@trifold/schema';
+import { formatTime } from '../../format';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { HeldConditions } from '../campaign/HeldConditions';
 import { HpChip, HpEditor, hpText } from '../campaign/HpBetweenFights';
@@ -207,7 +208,7 @@ export function RecentRolls({ actor }: { actor: string }) {
             <span className="lr-label">{name}</span>
             <span className="lr-detail">{[expr, e.faces].filter(Boolean).join(' · ')}</span>
             <time className="muted small" dateTime={new Date(e.at).toISOString()}>
-              {new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              {formatTime(e.at)}
             </time>
           </li>
         );

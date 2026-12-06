@@ -184,6 +184,31 @@ describe('CharactersPage (ADR 0068)', () => {
     );
   });
 
+  it('asks before making an External character a Trifold one; Escape or the cancel keeps it', async () => {
+    const user = userEvent.setup();
+    render(<CharactersPage />);
+    await user.click(await screen.findByRole('button', { name: 'Open Aria' }));
+    const ask = () => screen.getByRole('button', { name: 'Make it a Trifold character…' });
+    await user.click(ask());
+    const confirm = within(screen.getByRole('group', { name: 'Make it a Trifold character?' }));
+    expect(
+      confirm.getByText(/This cannot be undone: a Trifold character stays one\./),
+    ).toBeVisible();
+    // The shared inline confirm: compact buttons, the action not a danger one, focus on the cancel.
+    const make = confirm.getByRole('button', { name: 'Make it a Trifold character' });
+    expect(make).toHaveClass('btn', 'small', 'primary');
+    expect(make).not.toHaveClass('danger');
+    const keep = confirm.getByRole('button', { name: 'Keep it External' });
+    expect(keep).toHaveClass('btn', 'small');
+    expect(keep).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: 'Make it a Trifold character?' })).toBeNull();
+    await user.click(ask());
+    await user.click(screen.getByRole('button', { name: 'Keep it External' }));
+    expect(ask()).toBeInTheDocument();
+    expect(screen.getByTestId('external-form')).toBeInTheDocument();
+  });
+
   it('makes an External character a Trifold one, keeping its numbers', async () => {
     const user = userEvent.setup();
     render(<CharactersPage />);

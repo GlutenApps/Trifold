@@ -102,6 +102,28 @@ describe('rests', () => {
     expect(pact.restored).toEqual(['Channel Divinity', 'spell slots']);
   });
 
+  it('pins current behaviour: a short rest with Pact Magic on a multiclass sheet brings back every slot, the other class’s too', () => {
+    // Wizard 3 / Warlock 3: [4, 2] from the Wizard and two 2nd-level pact slots, kept as one
+    // list. The sheet does not say which slots are Pact Magic's, so a short rest clears them
+    // all, the Wizard's with them. By the rules only the pact slots come back; left as it is.
+    const both: Sheet = {
+      ...blankSheet(),
+      classes: [
+        { name: 'Wizard', subclass: '', level: 3 },
+        { name: 'Warlock', subclass: '', level: 3 },
+      ],
+      slots: [4, 4],
+      slotsUsed: [3, 4],
+      slotsOnShortRest: true,
+    };
+    const { sheet: after, restored } = shortRest(both);
+    expect(after.slotsUsed).toEqual([]);
+    expect(after.slots).toEqual([4, 4]);
+    expect(restored).toEqual(['spell slots']);
+    // Nothing spent: nothing is said to come back.
+    expect(shortRest({ ...both, slotsUsed: [0, 0] }).restored).toEqual([]);
+  });
+
   it('a long rest brings back every use and slot, and every hit die under the 2024 rules', () => {
     const spent = sheet({ slotsUsed: [2], hitDiceUsed: { '8': 4, '10': 2 } });
     const { sheet: after, restored } = longRest(spent, '2024');

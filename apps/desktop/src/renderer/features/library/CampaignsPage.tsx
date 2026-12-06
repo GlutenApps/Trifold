@@ -22,6 +22,7 @@ import { JoinCampaignPanel } from '../joined/JoinCampaignPanel';
 import { PlayingSection } from '../joined/PlayingSection';
 import { deleteCampaign, switchCampaign } from '../shell/campaignFlow';
 import { Icon } from '../shell/icons';
+import { TypedDeleteConfirm } from '../shell/TypedDeleteConfirm';
 import { CampaignExportPanel, useCampaignPackageImport } from './CampaignPackages';
 import { CardPicture, LibraryCard } from './LibraryCard';
 import { UpdatePrompt } from '../settings/Updates';
@@ -35,40 +36,16 @@ function DeleteCampaignConfirm({
   campaign: CampaignSummary;
   onCancel: () => void;
 }) {
-  const [typed, setTyped] = useState('');
-  const ready = typed === 'DELETE';
   return (
-    <form
-      className="campaign-delete"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (ready) deleteCampaign(campaign.id, campaign.slug);
-      }}
+    <TypedDeleteConfirm
+      name={campaign.name}
+      action="Delete campaign"
+      onDelete={() => deleteCampaign(campaign.id, campaign.slug)}
+      onCancel={onCancel}
     >
-      <p className="small">
-        Delete <strong>{campaign.name}</strong> and everything in it: party, NPCs, notes,
-        encounters, scenes and images. Type DELETE to confirm.
-      </p>
-      <div className="row">
-        <input
-          type="text"
-          aria-label={`Type DELETE to delete ${campaign.name}`}
-          placeholder="DELETE"
-          autoFocus
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') onCancel();
-          }}
-        />
-        <button type="submit" className="btn danger" disabled={!ready}>
-          Delete campaign
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
-          Keep
-        </button>
-      </div>
-    </form>
+      Delete <strong>{campaign.name}</strong> and everything in it: party, NPCs, notes, encounters,
+      scenes and images. Type DELETE to confirm.
+    </TypedDeleteConfirm>
   );
 }
 

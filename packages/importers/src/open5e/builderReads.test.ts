@@ -68,6 +68,31 @@ describe.skipIf(records.length === 0)('the builder reads the bundled SRD 5.2.1',
     });
   });
 
+  it('reads each class’s Ability Score Improvement levels', () => {
+    const classes = records.filter(
+      (r): r is ClassRecord => r.kind === 'class' && !r.data.extra['subclassOf'],
+    );
+    // 4, 8, 12 and 16 for every class, with the Fighter's and the Rogue's extra ones. Level 19
+    // is not among them: there the SRD 5.2.1 gives an Epic Boon, a feature of its own.
+    const usual = [4, 8, 12, 16];
+    expect(
+      Object.fromEntries(classes.map((c) => [c.displayName, readClass(c)!.asiLevels])),
+    ).toEqual({
+      Barbarian: usual,
+      Bard: usual,
+      Cleric: usual,
+      Druid: usual,
+      Fighter: [4, 6, 8, 12, 14, 16],
+      Monk: usual,
+      Paladin: usual,
+      Ranger: usual,
+      Rogue: [4, 8, 10, 12, 16],
+      Sorcerer: usual,
+      Warlock: usual,
+      Wizard: usual,
+    });
+  });
+
   it('reads every background and species', () => {
     const backgrounds = records.filter((r): r is BackgroundRecord => r.kind === 'background');
     expect(backgrounds.length).toBeGreaterThan(0);
@@ -146,6 +171,26 @@ describe.skipIf(records2014.length === 0)('the 2014 builder reads the bundled SR
       Wizard: 2,
       Druid: 2,
       Fighter: 3,
+    });
+  });
+
+  it('reads each class’s Ability Score Improvement levels', () => {
+    const usual = [4, 8, 12, 16, 19];
+    expect(
+      Object.fromEntries(classes().map((c) => [c.displayName, readClass(c)!.asiLevels])),
+    ).toEqual({
+      Barbarian: usual,
+      Bard: usual,
+      Cleric: usual,
+      Druid: usual,
+      Fighter: [4, 6, 8, 12, 14, 16, 19],
+      Monk: usual,
+      Paladin: usual,
+      Ranger: usual,
+      Rogue: [4, 8, 10, 12, 16, 19],
+      Sorcerer: usual,
+      Warlock: usual,
+      Wizard: usual,
     });
   });
 

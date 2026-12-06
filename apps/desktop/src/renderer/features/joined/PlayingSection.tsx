@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { matchesCampaignFilter, openedAgo } from '@trifold/rules';
+import { formatDate } from '../../format';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
@@ -44,7 +45,7 @@ export function PlayingSection({ filter = '' }: { filter?: string }) {
                   {j.claimed ? ' · character picked' : ''}
                   {' · '}
                   {j.lastLiveAt
-                    ? `last at the table ${new Date(j.lastLiveAt).toLocaleDateString()}`
+                    ? `last at the table ${formatDate(j.lastLiveAt)}`
                     : 'not at the table yet'}
                 </>
               }

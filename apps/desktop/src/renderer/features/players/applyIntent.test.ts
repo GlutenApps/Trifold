@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignBundle, TableIntent } from '@trifold/api';
 import { Combatant, type NPC, type PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
+import { discardPendingSaves } from '../../stores/pendingSaves';
+import { useSceneStore } from '../../stores/sceneStore';
 import { blankNpc, blankPc } from '../campaign/CharacterEditors';
 import { applyTableIntent } from './applyIntent';
 
@@ -226,5 +228,245 @@ describe('applyTableIntent: temp HP (player UI redesign)', () => {
     expect(k().hp.temp).toBe(5);
     apply({ kind: 'setTemp', value: 0 });
     expect(k().hp.temp).toBe(0);
+  });
+});
+
+/** The numbers a player's HP change gives outside a fight, on each kind of creature. */
+describe('applyTableIntent outside a fight: the HP numbers', () => {
+  const withPc = (extra: Partial<PCCard>) =>
+    useCampaignStore.setState({
+      current: {
+        campaign: { id: 'c', slug: 'g' },
+        pcs: [{ ...brannoc, ...extra }],
+        npcs: [{ ...tobin, hp: { current: 6, max: 9, temp: 3 } }],
+        scenes: [],
+      } as unknown as CampaignBundle,
+    });
+  const pc = () => useCampaignStore.getState().current!.pcs[0]!;
+  const npc = () => useCampaignStore.getState().current!.npcs[0]!;
+
+  beforeEach(() => {
+    useCombatStore.setState({ encounterId: null, state: null });
+    withPc({ tempHp: 4 });
+  });
+
+  it('takes a PC’s damage from temp HP first, then current HP, never below 0', () => {
+    apply({ kind: 'hp', delta: -3 });
+    expect(pc()).toMatchObject({ currentHp: 20, tempHp: 1 });
+    apply({ kind: 'hp', delta: -6 });
+    expect(pc()).toMatchObject({ currentHp: 15, tempHp: 0 });
+    apply({ kind: 'hp', delta: -99 });
+    expect(pc()).toMatchObject({ currentHp: 0, tempHp: 0 });
+  });
+
+  it('heals a PC up to the maximum and leaves temp HP alone', () => {
+    apply({ kind: 'hp', delta: 3 });
+    expect(pc()).toMatchObject({ currentHp: 23, tempHp: 4 });
+    apply({ kind: 'hp', delta: 10 });
+    expect(pc()).toMatchObject({ currentHp: 24, tempHp: 4 });
+    apply({ kind: 'hp', delta: 0 });
+    expect(pc()).toMatchObject({ currentHp: 24, tempHp: 4 });
+  });
+
+  it('counts a PC card with no current HP as full', () => {
+    const { currentHp: _hp, tempHp: _temp, ...full } = brannoc;
+    useCampaignStore.setState({
+      current: { campaign: { id: 'c', slug: 'g' }, pcs: [full], npcs: [], scenes: [] } as never,
+    });
+    apply({ kind: 'hp', delta: -5 });
+    expect(pc()).toMatchObject({ currentHp: 19, tempHp: 0 });
+  });
+
+  it('holds a PC’s current HP at the maximum, also when damage leaves it above', () => {
+    withPc({ currentHp: 30 });
+    apply({ kind: 'hp', delta: -2 });
+    expect(pc().currentHp).toBe(24);
+    withPc({ currentHp: 30 });
+    apply({ kind: 'hp', delta: -10 });
+    expect(pc().currentHp).toBe(20);
+    withPc({ currentHp: 30, tempHp: 4 });
+    apply({ kind: 'hp', delta: -3 });
+    expect(pc()).toMatchObject({ currentHp: 24, tempHp: 1 });
+  });
+
+  it('changes a PC’s temp HP by an amount, never below 0, or sets it', () => {
+    apply({ kind: 'temp', delta: 3 });
+    expect(pc().tempHp).toBe(7);
+    apply({ kind: 'temp', delta: -10 });
+    expect(pc().tempHp).toBe(0);
+    apply({ kind: 'setTemp', value: 5 });
+    expect(pc()).toMatchObject({ currentHp: 20, tempHp: 5 });
+  });
+
+  it('takes a PC’s current HP down with a lower maximum, and leaves it under a higher one', () => {
+    apply({ kind: 'maxHp', value: 30 });
+    expect(pc()).toMatchObject({ maxHp: 30, currentHp: 20 });
+    apply({ kind: 'maxHp', value: 12 });
+    expect(pc()).toMatchObject({ maxHp: 12, currentHp: 12 });
+    apply({ kind: 'maxHp', value: 24 });
+    expect(pc()).toMatchObject({ maxHp: 24, currentHp: 12 });
+    // A card at full HP has no current HP, and a new maximum invents none.
+    const { currentHp: _hp, ...full } = brannoc;
+    useCampaignStore.setState({
+      current: { campaign: { id: 'c', slug: 'g' }, pcs: [full], npcs: [], scenes: [] } as never,
+    });
+    apply({ kind: 'maxHp', value: 12 });
+    expect(pc().maxHp).toBe(12);
+    expect(pc()).not.toHaveProperty('currentHp');
+  });
+
+  it('gives an NPC’s carried HP the same numbers', () => {
+    apply({ kind: 'hp', delta: -2 }, 'npc');
+    expect(npc().hp).toEqual({ current: 6, max: 9, temp: 1 });
+    apply({ kind: 'hp', delta: -4 }, 'npc');
+    expect(npc().hp).toEqual({ current: 3, max: 9, temp: 0 });
+    apply({ kind: 'hp', delta: 99 }, 'npc');
+    expect(npc().hp).toEqual({ current: 9, max: 9, temp: 0 });
+    apply({ kind: 'hp', delta: -99 }, 'npc');
+    expect(npc().hp).toEqual({ current: 0, max: 9, temp: 0 });
+    apply({ kind: 'temp', delta: 4 }, 'npc');
+    apply({ kind: 'temp', delta: -1 }, 'npc');
+    expect(npc().hp).toEqual({ current: 0, max: 9, temp: 3 });
+    apply({ kind: 'temp', delta: -9 }, 'npc');
+    expect(npc().hp!.temp).toBe(0);
+    apply({ kind: 'setTemp', value: 6 }, 'npc');
+    expect(npc().hp).toEqual({ current: 0, max: 9, temp: 6 });
+  });
+
+  it('leaves an NPC’s maximum HP and AC alone outside a fight', () => {
+    vi.mocked(window.trifold.npcs.save).mockClear();
+    apply({ kind: 'maxHp', value: 4 }, 'npc');
+    apply({ kind: 'ac', value: 18 }, 'npc');
+    expect(window.trifold.npcs.save).not.toHaveBeenCalled();
+    expect(npc().hp).toEqual({ current: 6, max: 9, temp: 3 });
+  });
+});
+
+/** A summon outside a fight: its HP, AC and conditions are kept on its token. */
+describe('applyTableIntent on a summon outside a fight', () => {
+  const token = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    label: 'Wolf',
+    dead: false,
+    summon: {
+      ownerKind: 'pc',
+      ownerId: 'b',
+      spawnedBy: 'Sam’s phone',
+      type: 'Wolf',
+      hp: { current: 7, max: 10, temp: 2 },
+      ac: 12,
+      initiative: 'shared',
+      concentration: false,
+      concentrationLost: false,
+      persistent: false,
+      ...extra,
+    },
+  });
+  const scene = (tokens: unknown[]) => ({
+    schemaVersion: 1,
+    id: 's1',
+    kind: 'blankGrid',
+    title: 'Old bridge',
+    tokens,
+    updatedAt: T,
+  });
+  const summonOf = (id = 'w') =>
+    useCampaignStore
+      .getState()
+      .current!.scenes.flatMap((s) => s.tokens)
+      .find((t) => t.id === id)!.summon!;
+  const toSummon = (intent: TableIntent, id = 'w') =>
+    applyTableIntent({
+      deviceLabel: 'Sam’s phone',
+      creatureKind: 'summon',
+      creatureId: id,
+      intent,
+    });
+
+  beforeEach(() => {
+    useSceneStore.getState().reset();
+    useCampaignStore.setState({
+      current: {
+        campaign: { id: 'c', slug: 'g' },
+        pcs: [brannoc],
+        npcs: [],
+        scenes: [scene([token('w'), { id: 'plain', label: 'Crate', dead: false }])],
+      } as unknown as CampaignBundle,
+    });
+    useCombatStore.setState({ encounterId: null, state: null });
+    vi.mocked(window.trifold.scenes.save).mockClear();
+  });
+  afterEach(() => discardPendingSaves());
+
+  it('takes damage from temp HP first and heals up to the maximum', () => {
+    toSummon({ kind: 'hp', delta: -5 });
+    expect(summonOf().hp).toEqual({ current: 4, max: 10, temp: 0 });
+    toSummon({ kind: 'hp', delta: -99 });
+    expect(summonOf().hp).toEqual({ current: 0, max: 10, temp: 0 });
+    toSummon({ kind: 'hp', delta: 99 });
+    expect(summonOf().hp).toEqual({ current: 10, max: 10, temp: 0 });
+  });
+
+  it('changes temp HP by an amount, never below 0, or sets it', () => {
+    toSummon({ kind: 'temp', delta: 3 });
+    expect(summonOf().hp).toEqual({ current: 7, max: 10, temp: 5 });
+    toSummon({ kind: 'temp', delta: -9 });
+    expect(summonOf().hp.temp).toBe(0);
+    toSummon({ kind: 'setTemp', value: 4 });
+    expect(summonOf().hp).toEqual({ current: 7, max: 10, temp: 4 });
+  });
+
+  it('takes current HP down with a lower maximum, and leaves it under a higher one', () => {
+    toSummon({ kind: 'maxHp', value: 20 });
+    expect(summonOf().hp).toEqual({ current: 7, max: 20, temp: 2 });
+    toSummon({ kind: 'maxHp', value: 5 });
+    expect(summonOf().hp).toEqual({ current: 5, max: 5, temp: 2 });
+  });
+
+  it('sets AC, and adds and removes conditions', () => {
+    toSummon({ kind: 'ac', value: 15 });
+    expect(summonOf()).toMatchObject({ ac: 15, hp: { current: 7, max: 10, temp: 2 } });
+    toSummon({ kind: 'addCondition', name: 'Prone' });
+    toSummon({ kind: 'addCondition', name: 'Exhaustion', level: 2 });
+    expect(summonOf().conditions).toMatchObject([
+      { name: 'Prone', appliedRound: 0 },
+      { name: 'Exhaustion', level: 2 },
+    ]);
+    toSummon({ kind: 'removeCondition', id: summonOf().conditions![0]!.id });
+    expect(summonOf().conditions!.map((c) => c.name)).toEqual(['Exhaustion']);
+  });
+
+  it('ignores initiative, a token that is no summon and a token that is gone', () => {
+    const before = useCampaignStore.getState().current!.scenes;
+    toSummon({ kind: 'initiative', value: 14 });
+    toSummon({ kind: 'hp', delta: -3 }, 'plain');
+    toSummon({ kind: 'hp', delta: -3 }, 'gone');
+    // No scene was changed, so none is waiting to be saved.
+    expect(useCampaignStore.getState().current!.scenes).toBe(before);
+    expect(window.trifold.scenes.save).not.toHaveBeenCalled();
+    expect(summonOf().hp).toEqual({ current: 7, max: 10, temp: 2 });
+  });
+
+  it('changes the open scene’s draft, where the token is in it', () => {
+    useSceneStore.getState().select('s1');
+    const draft = useSceneStore.getState().draft!;
+    // The draft is ahead of the saved scene: the wolf was hurt in an edit not yet saved.
+    useSceneStore.setState({
+      draft: {
+        ...draft,
+        tokens: [token('w', { hp: { current: 3, max: 10, temp: 0 } })],
+      } as never,
+    });
+    toSummon({ kind: 'hp', delta: 2 });
+    const now = useSceneStore.getState().draft!.tokens.find((t) => t.id === 'w')!.summon!;
+    expect(now.hp).toEqual({ current: 5, max: 10, temp: 0 });
+  });
+
+  it('goes to the summon’s combatant while it is in the loaded fight', () => {
+    fight({ id: 'k', tokenId: 'w', hp: { current: 7, max: 10, temp: 2 } });
+    toSummon({ kind: 'hp', delta: -5 });
+    expect(k().hp).toMatchObject({ current: 4, temp: 0 });
+    // The token keeps what it had: the fight has the numbers until it ends.
+    expect(summonOf().hp).toEqual({ current: 7, max: 10, temp: 2 });
   });
 });

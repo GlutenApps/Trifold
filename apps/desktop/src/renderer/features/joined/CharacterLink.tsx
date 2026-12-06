@@ -153,7 +153,7 @@ export function CharacterLink() {
           }
           disabled={characters.length === 0}
         />
-        <button type="button" className="btn small" onClick={() => setMaking(true)}>
+        <button type="button" className="btn" onClick={() => setMaking(true)}>
           New character
         </button>
       </div>
