@@ -13,7 +13,7 @@ import { InlineConfirm } from '../shell/InlineConfirm';
 import { hk } from '../../platform';
 import { useMenuAnchor } from '../shell/useDismiss';
 import { NoteEditor, type Highlight } from './NoteEditor';
-import { useNotesSource } from './notesSource';
+import { noteExists, useNotesSource } from './notesSource';
 import { TemplatesPane } from './TemplatesPane';
 
 /**
@@ -67,7 +67,9 @@ type Editable = Pick<Note, 'title' | 'body' | 'tags'>;
 /**
  * A draft of a note's editable fields that saves itself shortly after the last change (and at
  * once on unmount). The save merges the draft onto the note as the store holds it now, so a move
- * that lands while typing is not undone by the next flush.
+ * that lands while typing is not undone by the next flush. A note that is gone is never written:
+ * main writes any note that has an id, so a late save would bring a deleted note back, or put
+ * the last campaign's note into the one just opened.
  */
 function useDraft(note: Note) {
   const saveNote = useNotesSource().save;
@@ -82,13 +84,17 @@ function useDraft(note: Note) {
   const pending = useRef<Editable | null>(null);
   /** This editor's slot in the pending-save registry. */
   const timer = useRef({});
+  /** A delete of this note is with main: nothing is written until it answers. */
+  const removing = useRef(false);
 
   const flush = useCallback(() => {
     cancelSave(timer);
+    if (removing.current) return;
     const patch = pending.current;
     if (!patch) return;
     pending.current = null;
     setDirty(false);
+    if (!noteExists(latest.current.id)) return;
     return saveNote({
       ...latest.current,
       ...patch,
@@ -113,7 +119,21 @@ function useDraft(note: Note) {
     scheduleSave(timer, flush, AUTOSAVE_MS);
   };
 
-  return { draft, update, dirty, flush };
+  /** Runs a delete of this note with its waiting save held back, then dropped with the note. */
+  const removeWith = async (remove: () => Promise<void>) => {
+    cancelSave(timer);
+    removing.current = true;
+    try {
+      await remove();
+    } finally {
+      removing.current = false;
+    }
+    // Still here: the delete failed, so an edit that was waiting waits again.
+    if (pending.current && noteExists(latest.current.id)) scheduleSave(timer, flush, AUTOSAVE_MS);
+    else pending.current = null;
+  };
+
+  return { draft, update, dirty, flush, removeWith };
 }
 
 function BackButton({ onBack, label = 'Back to notes' }: { onBack(): void; label?: string }) {
@@ -149,7 +169,7 @@ export function NotePane({
   actions?: ReactNode;
 }) {
   const removeNote = useNotesSource().remove;
-  const { draft, update, dirty, flush } = useDraft(note);
+  const { draft, update, dirty, flush, removeWith } = useDraft(note);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tagText, setTagText] = useState(draft.tags.join(', '));
   const titleRef = useRef<HTMLInputElement>(null);
@@ -179,7 +199,7 @@ export function NotePane({
         {confirmDelete ? (
           <InlineConfirm
             name={note.title}
-            onConfirm={() => void removeNote(note.id)}
+            onConfirm={() => void removeWith(() => removeNote(note.id))}
             onKeep={() => setConfirmDelete(false)}
           />
         ) : (
@@ -228,7 +248,9 @@ function FolderPane({
   onBack(): void;
 }) {
   const removeNote = useCampaignStore((s) => s.removeNote);
-  const { draft, update, dirty, flush } = useDraft(folder);
+  const { draft, update, dirty, flush, removeWith } = useDraft(folder);
+  const remove = (contents: 'lift' | 'delete') =>
+    void removeWith(() => removeNote(folder.id, contents));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const contents = descendantsOf(notes, folder.id);
   const noteCount = contents.filter((n) => !isFolder(n)).length;
@@ -261,23 +283,19 @@ function FolderPane({
       </p>
       <div className="row">
         {contents.length === 0 ? (
-          <button type="button" className="btn" onClick={() => void removeNote(folder.id, 'lift')}>
+          <button type="button" className="btn" onClick={() => remove('lift')}>
             Remove folder
           </button>
         ) : confirmDelete ? (
           <InlineConfirm
             name={draft.title}
             question={`Delete ${summary} for good?`}
-            onConfirm={() => void removeNote(folder.id, 'delete')}
+            onConfirm={() => remove('delete')}
             onKeep={() => setConfirmDelete(false)}
           />
         ) : (
           <>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => void removeNote(folder.id, 'lift')}
-            >
+            <button type="button" className="btn" onClick={() => remove('lift')}>
               Remove folder, keep contents
             </button>
             <button type="button" className="btn" onClick={() => setConfirmDelete(true)}>

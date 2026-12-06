@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Session, SessionEvent } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
-import { flushSave, scheduleSave } from '../../stores/pendingSaves';
+import { cancelSave, flushSave, scheduleSave } from '../../stores/pendingSaves';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { Icon } from '../shell/icons';
 import { NoteEditor } from './NoteEditor';
@@ -140,6 +140,15 @@ function SessionCard({
   };
   useEffect(() => () => void flushSave(slot(session.id)), [session.id]);
 
+  const remove = async () => {
+    // An edit still waiting would write the session back if its timer ran before main answered.
+    cancelSave(slot(session.id));
+    await removeSession(session.id);
+    // Still here: the delete failed, so the edit waits again.
+    const kept = useCampaignStore.getState().current?.sessions.some((s) => s.id === session.id);
+    if (kept && Object.keys(pending.current).length) edit({});
+  };
+
   return (
     <li className="session-card" data-testid="session-card">
       <div className="session-card-head">
@@ -162,7 +171,7 @@ function SessionCard({
             question={`Delete ${name} and its recap? The fights stay in their encounters.`}
             onConfirm={() => {
               setConfirming(false);
-              void removeSession(session.id);
+              void remove();
             }}
             onKeep={() => setConfirming(false)}
           />

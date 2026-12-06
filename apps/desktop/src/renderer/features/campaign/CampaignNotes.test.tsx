@@ -1,6 +1,14 @@
-import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignBundle } from '@trifold/api';
 import type { Note } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -355,5 +363,129 @@ describe('CampaignNotes', () => {
         .getAllByRole('tab')
         .map((t) => t.textContent),
     ).toEqual(['Session prep']);
+  });
+
+  /**
+   * An edit waits half a second before it is written. Main writes any note or template that has
+   * an id, so a save that ran after its delete would bring the thing back.
+   */
+  describe('with an edit still waiting to save', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const settle = () => act(async () => {});
+    const wait = (ms: number) =>
+      act(async () => {
+        vi.advanceTimersByTime(ms);
+      });
+    const savesOfGate = () =>
+      vi.mocked(window.trifold.notes.save).mock.calls.filter(([n]) => n.id === 'gate');
+    /** Opens Gate and changes its tags without leaving the field, so nothing is written yet. */
+    const tagGate = () => {
+      render(<Harness />);
+      fireEvent.click(row('Gate'));
+      const pane = screen.getByTestId('note-pane');
+      fireEvent.change(within(pane).getByLabelText('Tags (comma-separated)'), {
+        target: { value: 'keep' },
+      });
+      return pane;
+    };
+    const deleteGate = (pane: HTMLElement) => {
+      fireEvent.click(within(pane).getByRole('button', { name: 'Delete Gate' }));
+      fireEvent.click(within(pane).getByRole('button', { name: 'Delete' }));
+    };
+
+    it('writes it at once when another note is opened', async () => {
+      tagGate();
+      fireEvent.click(row('Hall'));
+      await settle();
+      expect(savesOfGate()).toEqual([[expect.objectContaining({ id: 'gate', tags: ['keep'] })]]);
+    });
+
+    it('does not write a note that was deleted, while main deletes it or after', async () => {
+      let deleted!: () => void;
+      vi.mocked(window.trifold.notes.remove).mockImplementation(
+        () => new Promise<void>((resolve) => (deleted = resolve)),
+      );
+      const pane = tagGate();
+      deleteGate(pane);
+      // The timer runs out before main has answered the delete.
+      await wait(600);
+      expect(savesOfGate()).toEqual([]);
+
+      deleted();
+      await settle();
+      expect(screen.queryByTestId('note-pane')).not.toBeInTheDocument();
+      await wait(600);
+      expect(savesOfGate()).toEqual([]);
+      expect(titles()).not.toContain('Gate');
+    });
+
+    it('still writes it when the delete fails', async () => {
+      vi.mocked(window.trifold.notes.remove).mockRejectedValue(new Error('disk full'));
+      const pane = tagGate();
+      deleteGate(pane);
+      await settle();
+      expect(titles()).toContain('Gate');
+      expect(savesOfGate()).toEqual([]);
+
+      await wait(600);
+      expect(savesOfGate()).toEqual([[expect.objectContaining({ id: 'gate', tags: ['keep'] })]]);
+    });
+
+    it('does not write a note into another campaign that opened meanwhile', async () => {
+      tagGate();
+      act(() => {
+        useCampaignStore.setState({
+          current: {
+            ...useCampaignStore.getState().current!,
+            campaign: { id: 'c2', name: 'Mill road' },
+            notes: [note('other', 'Other', 0)],
+          } as unknown as CampaignBundle,
+        });
+      });
+      await wait(600);
+      expect(screen.queryByTestId('note-pane')).not.toBeInTheDocument();
+      expect(window.trifold.notes.save).not.toHaveBeenCalled();
+    });
+
+    it('does not write a template that was deleted', async () => {
+      render(<Harness />);
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: 'New note from template' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Manage templates…' }));
+      const pane = screen.getByTestId('templates-pane');
+      fireEvent.change(within(pane).getByLabelText('Template name'), {
+        target: { value: 'Prep' },
+      });
+      fireEvent.click(within(pane).getByRole('button', { name: 'Delete template Session prep' }));
+      fireEvent.click(within(pane).getByRole('button', { name: 'Delete' }));
+      await settle();
+      expect(window.trifold.noteTemplates.remove).toHaveBeenCalledWith('t1');
+      expect(within(pane).queryByLabelText('Template name')).not.toBeInTheDocument();
+      await wait(600);
+      expect(window.trifold.noteTemplates.save).not.toHaveBeenCalled();
+    });
+
+    it('still writes a template when its delete fails', async () => {
+      vi.mocked(window.trifold.noteTemplates.remove).mockRejectedValue(new Error('disk full'));
+      render(<Harness />);
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: 'New note from template' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Manage templates…' }));
+      const pane = screen.getByTestId('templates-pane');
+      fireEvent.change(within(pane).getByLabelText('Template name'), {
+        target: { value: 'Prep' },
+      });
+      fireEvent.click(within(pane).getByRole('button', { name: 'Delete template Session prep' }));
+      fireEvent.click(within(pane).getByRole('button', { name: 'Delete' }));
+      await settle();
+      expect(window.trifold.noteTemplates.save).not.toHaveBeenCalled();
+
+      await wait(600);
+      expect(window.trifold.noteTemplates.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 't1', name: 'Prep' }),
+      );
+    });
   });
 });
