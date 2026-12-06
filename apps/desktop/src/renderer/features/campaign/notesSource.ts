@@ -35,6 +35,17 @@ const joinedActions: Pick<NotesSource, 'capture' | 'save' | 'remove'> = {
   remove: (id) => joined().removeNote(id),
 };
 
+/**
+ * Whether note `id` is among the notes on screen now, read from the stores and not from a
+ * render: a draft asks before it writes, so a note deleted meanwhile (here, with its folder, or
+ * from the other notes tool) or left behind by another campaign opening is not written back.
+ */
+export function noteExists(id: string): boolean {
+  const campaign = useCampaignStore.getState().current;
+  if (campaign) return campaign.notes.some((n) => n.id === id);
+  return joined().current !== null && joined().notes.some((n) => n.id === id);
+}
+
 export function useNotesSource(): NotesSource {
   const campaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
   const campaignNotes = useCampaignStore((s) => s.current?.notes ?? NO_NOTES);

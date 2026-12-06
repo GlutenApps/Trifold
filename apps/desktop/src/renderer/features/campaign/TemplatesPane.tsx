@@ -13,7 +13,15 @@ import { NoteEditor } from './NoteEditor';
  * the same NoteEditor as a note and saved on the same timer through the pending-save registry.
  */
 
-/** A template's name and body, saved shortly after the last change and on close. */
+/** Whether the template is in the Library's list now, read from the store and not from a render. */
+const templateExists = (id: string) =>
+  useNoteTemplateStore.getState().templates.some((t) => t.id === id);
+
+/**
+ * A template's name and body, saved shortly after the last change and on close. A template that
+ * is gone (deleted, or left behind by another Library opening) is never written: main writes
+ * any template that has an id, so a late save would bring it back.
+ */
 function TemplateEditor({ template }: { template: NoteTemplate }) {
   const save = useNoteTemplateStore((s) => s.save);
   const remove = useNoteTemplateStore((s) => s.remove);
@@ -26,13 +34,17 @@ function TemplateEditor({ template }: { template: NoteTemplate }) {
   /** This editor's slot in the pending-save registry. */
   const timer = useRef({});
   const nameRef = useRef<HTMLInputElement>(null);
+  /** A delete of this template is with main: nothing is written until it answers. */
+  const removing = useRef(false);
 
   const flush = useCallback(() => {
     cancelSave(timer);
+    if (removing.current) return;
     const patch = pending.current;
     if (!patch) return;
     pending.current = null;
     setDirty(false);
+    if (!templateExists(latest.current.id)) return;
     return save({
       ...latest.current,
       ...patch,
@@ -50,6 +62,20 @@ function TemplateEditor({ template }: { template: NoteTemplate }) {
     pending.current = { ...pending.current, ...patch };
     setDirty(true);
     scheduleSave(timer, flush, AUTOSAVE_MS);
+  };
+
+  /** Deletes the template with its waiting save held back, then dropped with the template. */
+  const removeTemplate = async () => {
+    cancelSave(timer);
+    removing.current = true;
+    try {
+      await remove(template.id);
+    } finally {
+      removing.current = false;
+    }
+    // Still here: the delete failed, so an edit that was waiting waits again.
+    if (pending.current && templateExists(template.id)) scheduleSave(timer, flush, AUTOSAVE_MS);
+    else pending.current = null;
   };
 
   // A template made a moment ago has a placeholder name: select it so typing replaces it.
@@ -78,7 +104,7 @@ function TemplateEditor({ template }: { template: NoteTemplate }) {
         {confirm ? (
           <InlineConfirm
             name={template.name}
-            onConfirm={() => void remove(template.id)}
+            onConfirm={() => void removeTemplate()}
             onKeep={() => setConfirm(false)}
           />
         ) : (

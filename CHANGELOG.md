@@ -23,6 +23,8 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **The phone page and the player console say GM throughout**; messages from the table, the character picker, companions and the movement lock said DM beside screens that said GM.
 - **Deleting a character, a source, a homebrew record, a playlist or a note template** now counts as a change for the backup made on closing, as does leaving a joined campaign; before, a session that only deleted something closed without one.
 - **Undo while editing a character** now knows forms: a form added or removed is its own step, and undoing another change no longer takes a form with it.
+- **A note, a note template or a session deleted a moment after an edit** stays deleted; before, the edit still waiting to save could write it back. An edit still waiting when another campaign opens is no longer written into that campaign.
+- **The creature search for adding to an encounter or a fight** shows the results for what is typed now; before, a slower answer to an earlier search could replace them, or appear under an emptied field.
 - **Join a campaign** shows a problem with the address under the address, and a problem with a file under From a file, each once.
 - **An open sheet follows a change to Player Character Content** or to what a GM shares, without being closed and opened again.
 - **Changes from original** lists changed, added and removed traits on a homebrew species or background, and says so when the original is no longer in the compendium.

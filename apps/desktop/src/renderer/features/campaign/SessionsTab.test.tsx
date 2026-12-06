@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignBundle } from '@trifold/api';
@@ -99,5 +99,33 @@ describe('SessionsTab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete Session 1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(window.trifold.sessions.remove).toHaveBeenCalledWith('s1'));
+  });
+
+  it('does not write a deleted session back when a title edit was still waiting', async () => {
+    vi.useFakeTimers();
+    try {
+      let deleted!: () => void;
+      vi.mocked(window.trifold.sessions.remove).mockImplementation(
+        () => new Promise<void>((resolve) => (deleted = resolve)),
+      );
+      render(<SessionsTab />);
+      const first = screen.getAllByTestId('session-card')[0]!;
+      fireEvent.change(within(first).getByLabelText('Title'), { target: { value: 'The mill' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Session 2' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      // The edit's timer runs out before main has answered the delete.
+      await act(async () => {
+        vi.advanceTimersByTime(700);
+      });
+      await act(async () => {});
+      expect(window.trifold.sessions.save).not.toHaveBeenCalled();
+
+      deleted();
+      await act(async () => {});
+      expect(screen.getAllByTestId('session-card')).toHaveLength(1);
+      expect(window.trifold.sessions.save).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

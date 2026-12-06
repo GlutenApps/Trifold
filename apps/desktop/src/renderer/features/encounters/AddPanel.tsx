@@ -32,7 +32,6 @@ export function AddPanel({
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<CompendiumRow[]>([]);
   const [quantity, setQuantity] = useState(1);
-  const debounce = useRef<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -40,17 +39,26 @@ export function AddPanel({
   }, [autoFocus]);
 
   useEffect(() => {
-    if (debounce.current) window.clearTimeout(debounce.current);
     if (!query.trim()) {
       setRows([]);
       return;
     }
-    debounce.current = window.setTimeout(() => {
+    // An answer for an earlier query, or one that arrives after the box is cleared, is dropped.
+    let stale = false;
+    const timer = window.setTimeout(() => {
       window.trifold.compendium
         .search({ kind: 'monster', text: query, limit: 12, collapse: false })
-        .then((r) => setRows(r.rows))
-        .catch(() => setRows([]));
+        .then((r) => {
+          if (!stale) setRows(r.rows);
+        })
+        .catch(() => {
+          if (!stale) setRows([]);
+        });
     }, 150);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
   }, [query]);
 
   return (
