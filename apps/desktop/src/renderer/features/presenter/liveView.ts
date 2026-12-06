@@ -1,7 +1,6 @@
 import type { PresenterState } from '@trifold/api';
-import { activeFog } from '@trifold/rules';
+import { activeFog, DEFAULT_GRID, mapSize } from '@trifold/rules';
 import type { Scene } from '@trifold/schema';
-import { DEFAULT_GRID, mapSize } from './mapMath';
 import { tokenPlayerLabels } from './tokenLabels';
 
 /**

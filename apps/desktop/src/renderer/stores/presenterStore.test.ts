@@ -1,6 +1,6 @@
 import type { Scene, Token } from '@trifold/schema';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BLANK, DEFAULT_GRID } from '../features/presenter/mapMath';
+import { DEFAULT_BLANK, DEFAULT_GRID } from '@trifold/rules';
 import { liveSceneFrom } from './presenterStore';
 
 function scene(kind: Scene['kind'], extra: Partial<Scene> = {}): Scene {

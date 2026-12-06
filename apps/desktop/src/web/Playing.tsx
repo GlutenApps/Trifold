@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ClientView, CreatureView, TableIntent } from '@trifold/api';
-import type { Connection } from '../playerUi/connection';
+import { removeCompanion, sendIntent, sendSummon, type Connection } from '../playerUi/connection';
 import { AddCompanion } from '../playerUi/AddCompanion';
-import { MapView, type MeasureLine } from '../playerUi/MapView';
-import { ScreenView } from '../playerUi/ScreenView';
+import { creatureKey, orderMine } from '../playerUi/creatures';
+import type { MeasureLine } from '../playerUi/MapView';
+import { TableStage, tvOverlays } from '../playerUi/TableStage';
 import { TvBottom, TvTop } from '../playerUi/TvOverlays';
-import { rulerLabel, squaresBetween } from '../renderer/features/presenter/ruler';
+import { rulerLabel, squaresBetween } from '@trifold/rules';
 import {
   CompanionsTool,
   ConditionsTool,
-  creatureKey,
   HealthTool,
   hpBand,
   MoveTool,
@@ -42,14 +42,7 @@ export function Playing({
   header: React.ReactNode;
 }) {
   // PCs first, each followed by its companions.
-  const ordered = useMemo(() => {
-    const out: CreatureView[] = [];
-    for (const pc of view.mine.filter((c) => !c.companionOf)) {
-      out.push(pc, ...view.mine.filter((c) => c.companionOf === pc.id));
-    }
-    for (const c of view.mine) if (!out.includes(c)) out.push(c);
-    return out;
-  }, [view.mine]);
+  const ordered = useMemo(() => orderMine(view.mine), [view.mine]);
   const me = ordered[0]!;
   const persistent = persistentTools(layout);
   const [tool, setTool] = useState<Tool | null>(persistent ? 'health' : null);
@@ -79,8 +72,7 @@ export function Playing({
   const close = () => {
     if (!persistent) setTool(null);
   };
-  const send = (c: CreatureView, intent: TableIntent) =>
-    conn.send({ type: 'intent', creatureKind: c.kind, creatureId: c.id, intent });
+  const send = (c: CreatureView, intent: TableIntent) => sendIntent(conn, c, intent);
 
   // Moving a token is shared with the player console (useMovePlan). Here, moving any token opens
   // Move on that creature, and asks for Done.
@@ -122,17 +114,7 @@ export function Playing({
           // A summon belongs to the character it is summoned for: the main character here.
           const owner = me.kind === 'summon' ? null : { kind: me.kind, id: me.id };
           if (!owner) return;
-          conn.send({
-            type: 'summon',
-            ownerKind: owner.kind,
-            ownerId: owner.id,
-            optionKey: option.key,
-            count: chosen.count,
-            initiative: chosen.initiative,
-            ...(chosen.rounds ? { rounds: chosen.rounds } : {}),
-            concentration: chosen.concentration,
-            persistent: chosen.persistent,
-          });
+          sendSummon(conn, owner, option, chosen);
           setAdding(false);
         }}
       />
@@ -160,12 +142,7 @@ export function Playing({
             </button>
           ) : null
         }
-        onRemove={(c) =>
-          // A summon leaves play; an NPC companion goes back to the DM.
-          c.kind === 'summon'
-            ? conn.send({ type: 'dismiss', tokenId: c.id })
-            : conn.send({ type: 'releaseOne', creatureKind: c.kind, creatureId: c.id })
-        }
+        onRemove={(c) => removeCompanion(conn, c)}
       />
     ) : tool === 'move' ? (
       <>
@@ -199,10 +176,7 @@ export function Playing({
   const initiative = ordered.filter((c) => c.needsInitiative);
   const phoneMove = tool === 'move' && layout === 'phonePortrait';
   const stop = (e: React.PointerEvent) => e.stopPropagation();
-  // The break screen covers everything on the TV, a live map included, so it does here too.
-  const onBreak = view.screen?.kind === 'break';
-  // What the TV shows over the scene (ADR 0046), under the break screen like on the TV.
-  const tv = view.overlays && !onBreak ? view.overlays : null;
+  const tv = tvOverlays(view);
   const overlay = (
     <>
       <div className="pc-overlay-top" onPointerDown={stop} onPointerUp={stop}>
@@ -262,38 +236,27 @@ export function Playing({
     </>
   );
 
-  const map =
-    view.map && !onBreak ? (
-      <MapView
-        map={view.map}
-        selectedTokenId={current.tokenId ?? null}
-        onSelectToken={(tokenId) => {
+  const map = (
+    <TableStage
+      view={view}
+      map={{
+        selectedTokenId: current.tokenId ?? null,
+        onSelectToken: (tokenId) => {
           const hit = ordered.find((c) => c.tokenId === tokenId);
           if (hit) setTarget(creatureKey(hit));
-        }}
-        drag={drag}
-        tapMove={tool === 'move' && !measuring ? (current.tokenId ?? null) : null}
-        {...(tool === 'move' && measuring
+        },
+        drag,
+        tapMove: tool === 'move' && !measuring ? (current.tokenId ?? null) : null,
+        ...(tool === 'move' && measuring
           ? { measure: { line: measured, onChange: setMeasured } }
-          : {})}
-        centerOn={me.tokenId ?? null}
-        fullScreen={fullScreen}
-        onFullScreen={() => setFullScreen((f) => !f)}
-        overlay={overlay}
-      />
-    ) : view.screen ? (
-      <div className="pc-map pc-screen-wrap">
-        <ScreenView screen={view.screen} />
-        {overlay}
-      </div>
-    ) : (
-      <div className="pc-map pc-center">
-        {overlay}
-        <p className="pc-hint" data-testid="pc-waiting">
-          {view.live ? 'Nothing on the TV right now.' : 'Waiting for the GM to go live.'}
-        </p>
-      </div>
-    );
+          : {}),
+        centerOn: me.tokenId ?? null,
+        fullScreen,
+        onFullScreen: () => setFullScreen((f) => !f),
+      }}
+      overlay={overlay}
+    />
+  );
 
   const { pct, band } = hpBand(me);
   return (

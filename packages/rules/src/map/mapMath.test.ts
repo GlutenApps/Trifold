@@ -12,13 +12,13 @@ import {
   cameraRect,
   encounterFormation,
   fitAspect,
-  footprintForSize,
   initials,
   partyFormation,
   snap,
   tokenBounds,
   viewTransform,
 } from './mapMath';
+import { footprintForSize } from '../combat/misc';
 
 function token(
   id: string,

@@ -1,4 +1,4 @@
-import { normalizeKey } from '@trifold/rules';
+import { normalizeKey } from '../normalizeKey';
 import type { Combatant, Encounter, EntityRef, Scene, Token } from '@trifold/schema';
 
 /**

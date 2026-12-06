@@ -1,4 +1,3 @@
-import type { CameraRect } from '@trifold/api';
 import type {
   GridSpec,
   PlayerCamera,
@@ -15,6 +14,14 @@ export interface Point {
   y: number;
 }
 
+/** A rectangle in map pixels: what the TV should show (letterboxed to its own aspect). */
+export interface CameraRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export const DEFAULT_GRID: GridSpec = {
   cellPx: 70,
   offsetX: 0,
@@ -25,9 +32,6 @@ export const DEFAULT_GRID: GridSpec = {
 };
 
 export const DEFAULT_BLANK = { cols: 30, rows: 20 };
-
-/** Footprint in cells from a creature size code; the rule lives with the token helpers. */
-export { footprintForSize } from '@trifold/rules';
 
 /** Map size in map pixels for any map-like scene. */
 export function mapSize(scene: Scene): { width: number; height: number } {

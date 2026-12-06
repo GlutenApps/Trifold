@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { CreatureView, JoinedSummary, LastTableView } from '@trifold/api';
+import type { JoinedSummary, LastTableView } from '@trifold/api';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useShellStore } from '../../stores/shellStore';
@@ -32,9 +32,6 @@ interface PlayerTable {
    */
   last: LastTableView | null;
 }
-
-/** A creature's key in the player console: `pc:<id>`, `npc:<id>` or `summon:<token id>`. */
-export const creatureKeyOf = (c: Pick<CreatureView, 'kind' | 'id'>) => `${c.kind}:${c.id}`;
 
 const Context = createContext<PlayerTable | null>(null);
 
@@ -146,16 +143,6 @@ export function lastSeenText(at: string): string {
   return new Date().toDateString() === when.toDateString()
     ? `at ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
     : `on ${when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
-}
-
-/** The player's creatures in row order: each character, then its companions and summons. */
-export function orderMine(mine: readonly CreatureView[]): CreatureView[] {
-  const out: CreatureView[] = [];
-  for (const pc of mine.filter((c) => !c.companionOf)) {
-    out.push(pc, ...mine.filter((c) => c.companionOf === pc.id));
-  }
-  for (const c of mine) if (!out.includes(c)) out.push(c);
-  return out;
 }
 
 /** What the link is doing, in the player's words. */

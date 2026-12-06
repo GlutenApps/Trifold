@@ -64,7 +64,7 @@ import {
   type RecordIdentity,
   type RecordTarget,
 } from '../features/encounters/templates';
-import { autoLink, sceneInPlay, type TokenLink } from '../features/presenter/tokenLinks';
+import { autoLink, sceneInPlay, type TokenLink } from '@trifold/rules';
 import {
   cancelSave,
   COMBAT_NOTES_SLOT,

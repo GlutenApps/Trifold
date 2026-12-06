@@ -38,6 +38,8 @@ import type {
   Track,
 } from '@trifold/schema';
 import type {
+  CameraRect,
+  CombatSummary,
   ClientMessage,
   ClientView,
   ServerMessage,
@@ -53,6 +55,9 @@ import type {
 } from '@trifold/rules';
 
 export type {
+  CameraRect,
+  CombatSummary,
+  CombatSummaryEntry,
   ClientMap,
   ClientMessage,
   ClientScreen,
@@ -183,14 +188,6 @@ export interface ImageScene {
   height: number;
 }
 
-/** A rectangle in map pixels: what the TV should show (letterboxed to its own aspect). */
-export interface CameraRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 export interface LiveGrid {
   cellPx: number;
   offsetX: number;
@@ -248,26 +245,6 @@ export interface BreakScreen {
   subtitle?: string;
   /** Milliseconds since epoch when the countdown ends; absent for no countdown. */
   endsAt?: number;
-}
-
-/** Player-facing view of the tracker (DESIGN.md §6.4): masked names, no exact creature HP. */
-export interface CombatSummaryEntry {
-  id: string;
-  name: string;
-  role: CombatRole;
-  isPc: boolean;
-  dead: boolean;
-  /** The map token this combatant is linked to, if any. */
-  tokenId?: string;
-  /** 0–1, PCs only, and only when the health-bar overlay is on. */
-  hpFraction?: number;
-  bloodied: boolean;
-}
-
-export interface CombatSummary {
-  round: number;
-  activeId: string | null;
-  entries: CombatSummaryEntry[];
 }
 
 /** A counter on the TV (ADR 0019): at most three, in the DM's order. */

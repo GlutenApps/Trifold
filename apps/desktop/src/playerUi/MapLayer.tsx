@@ -1,10 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CombatSummary, LiveArea, LiveRuler, MapScene } from '@trifold/api';
 import type { FogShape } from '@trifold/schema';
-import { svgPoints } from './fog';
-import { rulerLabel } from './ruler';
+import { rulerLabel, svgPoints, viewTransform } from '@trifold/rules';
 import { TokenDisc } from './TokenDisc';
-import { viewTransform } from './mapMath';
 
 /**
  * The map as the players see it (DESIGN.md §6.5): art, grid lines and token discs placed in map

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ClientView } from '@trifold/api';
 import type { Connection } from './connection';
 import type { DragHandlers, MovePlan } from './MapView';
-import { squaresBetween } from '../renderer/features/presenter/ruler';
+import { squaresBetween } from '@trifold/rules';
 
 /**
  * Moving one's own tokens (docs/PLAYER-CONNECTOR.md, "Movement"), the same on the phone page and

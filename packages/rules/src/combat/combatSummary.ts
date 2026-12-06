@@ -1,6 +1,25 @@
-import type { CombatSummary } from '@trifold/api';
-import type { CombatState } from '@trifold/schema';
-import { playerLabels } from '@trifold/rules';
+import type { CombatRole, CombatState } from '@trifold/schema';
+import { playerLabels } from './misc';
+
+/** Player-facing view of the tracker (DESIGN.md §6.4): masked names, no exact creature HP. */
+export interface CombatSummaryEntry {
+  id: string;
+  name: string;
+  role: CombatRole;
+  isPc: boolean;
+  dead: boolean;
+  /** The map token this combatant is linked to, if any. */
+  tokenId?: string;
+  /** 0–1, PCs only, and only when the health-bar overlay is on. */
+  hpFraction?: number;
+  bloodied: boolean;
+}
+
+export interface CombatSummary {
+  round: number;
+  activeId: string | null;
+  entries: CombatSummaryEntry[];
+}
 
 /**
  * What the TV may know about the fight (DESIGN.md §6.4 "Player-facing display"): masked names

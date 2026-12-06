@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, ClientView, ServerMessage } from '@trifold/api';
 import {
   createWebSocketClient,
+  removeCompanion,
+  sendIntent,
+  sendSummon,
   useConnection,
+  useReleasedUndo,
+  type Connection,
   type TableClient,
   type TableClientHandlers,
 } from './connection';
@@ -146,5 +151,129 @@ describe('createWebSocketClient', () => {
     FakeSocket.last!.onclose?.();
     expect(links).toEqual(['reconnecting', 'stopped']);
     stopAgain();
+  });
+});
+
+describe('the requests a player sends', () => {
+  const sender = () => {
+    const sent: ClientMessage[] = [];
+    return { sent, conn: { send: (msg: ClientMessage) => void sent.push(msg) } };
+  };
+
+  it('sends an intent for the creature it is about', () => {
+    const { sent, conn } = sender();
+    sendIntent(conn, { kind: 'summon', id: 't9' }, { kind: 'hp', delta: -3 });
+    expect(sent).toEqual([
+      {
+        type: 'intent',
+        creatureKind: 'summon',
+        creatureId: 't9',
+        intent: { kind: 'hp', delta: -3 },
+      },
+    ]);
+  });
+
+  it('sends a summon for its owner, with rounds only when it has some', () => {
+    const { sent, conn } = sender();
+    const chosen = {
+      count: 2,
+      initiative: 'own' as const,
+      rounds: 0,
+      concentration: true,
+      persistent: false,
+    };
+    sendSummon(conn, { kind: 'pc', id: 'p1' }, { key: 'wolf' }, chosen);
+    sendSummon(conn, { kind: 'npc', id: 'n1' }, { key: 'wolf' }, { ...chosen, rounds: 10 });
+    expect(sent).toEqual([
+      {
+        type: 'summon',
+        ownerKind: 'pc',
+        ownerId: 'p1',
+        optionKey: 'wolf',
+        count: 2,
+        initiative: 'own',
+        concentration: true,
+        persistent: false,
+      },
+      {
+        type: 'summon',
+        ownerKind: 'npc',
+        ownerId: 'n1',
+        optionKey: 'wolf',
+        count: 2,
+        initiative: 'own',
+        rounds: 10,
+        concentration: true,
+        persistent: false,
+      },
+    ]);
+  });
+
+  it('dismisses a summon and gives an NPC companion back', () => {
+    const { sent, conn } = sender();
+    removeCompanion(conn, { kind: 'summon', id: 't9' });
+    removeCompanion(conn, { kind: 'npc', id: 'n1' });
+    expect(sent).toEqual([
+      { type: 'dismiss', tokenId: 't9' },
+      { type: 'releaseOne', creatureKind: 'npc', creatureId: 'n1' },
+    ]);
+  });
+});
+
+describe('useReleasedUndo', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  type Released = Pick<Connection, 'released' | 'clearReleased' | 'send'>;
+  const conn = (released: Connection['released']): Released => ({
+    released,
+    clearReleased: vi.fn(),
+    send: vi.fn(),
+  });
+
+  it('has nothing to undo while nothing was released', () => {
+    const none = conn(null);
+    const { result } = renderHook(() => useReleasedUndo(none));
+    expect(result.current.released).toBeNull();
+    vi.advanceTimersByTime(60_000);
+    expect(none.clearReleased).not.toHaveBeenCalled();
+  });
+
+  it('clears what was released when its time is up, not before', () => {
+    const gone = conn({ names: ['Brannoc'], until: 6_000 });
+    const { result } = renderHook(() => useReleasedUndo(gone));
+    expect(result.current.released).toEqual({ names: ['Brannoc'], until: 6_000 });
+    vi.advanceTimersByTime(4_999);
+    expect(gone.clearReleased).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(gone.clearReleased).toHaveBeenCalledOnce();
+  });
+
+  it('clears at once what is already past its time', () => {
+    const late = conn({ names: ['Brannoc'], until: 500 });
+    renderHook(() => useReleasedUndo(late));
+    vi.advanceTimersByTime(0);
+    expect(late.clearReleased).toHaveBeenCalledOnce();
+  });
+
+  it('does not clear after the page is gone', () => {
+    const gone = conn({ names: ['Brannoc'], until: 6_000 });
+    const { unmount } = renderHook(() => useReleasedUndo(gone));
+    unmount();
+    vi.advanceTimersByTime(60_000);
+    expect(gone.clearReleased).not.toHaveBeenCalled();
+  });
+
+  it('asks the table to undo and takes the offer away', () => {
+    const gone = conn({ names: ['Brannoc'], until: 6_000 });
+    const { result } = renderHook(() => useReleasedUndo(gone));
+    act(() => result.current.undo());
+    expect(gone.send).toHaveBeenCalledWith({ type: 'undo' });
+    expect(gone.clearReleased).toHaveBeenCalledOnce();
   });
 });
