@@ -8,7 +8,7 @@ import type {
   TableSnapshot,
   TableStatus,
 } from '@trifold/api';
-import type { CompendiumRecord, PlayerSheet } from '@trifold/schema';
+import { migrate, NewerFileError, PlayerSheet, type CompendiumRecord } from '@trifold/schema';
 import type { Logger } from '../log';
 import { isOpen, type Client } from './client';
 import type { PlayersStore } from './players';
@@ -26,6 +26,32 @@ const HOMEBREW_OFFERS_MAX = 20;
 const HOMEBREW_OFFER_MS = 1000;
 /** A device shares its sheet at most this often; one sent sooner is dropped. */
 const SHEET_SHARE_MS = 1000;
+
+/** What a player is told when their GM's Trifold is too old to read the sheet they share. */
+export const SHEET_TOO_NEW =
+  'Your GM’s Trifold is older than yours, so it can’t show your sheet. Ask your GM to update Trifold.';
+/** What a player is told when the sheet they share can't be read at all. */
+export const SHEET_UNREADABLE = 'Your GM’s Trifold couldn’t read your sheet.';
+
+/**
+ * A shared sheet as it arrived, at whatever schema version the player's Trifold writes: brought
+ * forward to this app's version and checked. One from a newer Trifold is refused, never cut down
+ * to the fields this one knows.
+ */
+export function readSharedSheet(
+  raw: unknown,
+): { ok: true; character: PlayerSheet } | { ok: false; message: string } {
+  let current: unknown;
+  try {
+    current = migrate('character', raw);
+  } catch (err) {
+    return { ok: false, message: err instanceof NewerFileError ? SHEET_TOO_NEW : SHEET_UNREADABLE };
+  }
+  const parsed = PlayerSheet.safeParse(current);
+  return parsed.success
+    ? { ok: true, character: parsed.data }
+    : { ok: false, message: SHEET_UNREADABLE };
+}
 
 /** A player's homebrew sent with Send to your GM (ADR 0086), held in memory for the DM. */
 interface HomebrewOffer {
@@ -161,15 +187,22 @@ export class SheetDesk {
   /**
    * A player's sheet for the PC card their device holds (ADR 0078): kept on the card to read,
    * changing nothing on it, so it never waits for the DM. Only from the device holding that PC,
-   * at most once a second, and only when it differs from the last one shared for that PC.
+   * at most once a second, and only when it differs from the last one shared for that PC. A sheet
+   * from an older Trifold is brought forward; one from a newer Trifold is refused.
    */
-  sheetShare(client: Client, pcId: string, character: PlayerSheet | null): void {
+  sheetShare(client: Client, pcId: string, shared: unknown): void {
     const { host } = this;
     const players = host.players()!;
     if (!host.snapshot()?.creatures.some((c) => c.kind === 'pc' && c.id === pcId)) return;
     const held = players.claimOf('pc', pcId);
     if (!client.deviceId || !held || held.deviceId !== client.deviceId) {
       return host.reject(client, 'That character isn’t yours on this device.');
+    }
+    let character: PlayerSheet | null = null;
+    if (shared !== null) {
+      const read = readSharedSheet(shared);
+      if (!read.ok) return host.reject(client, read.message);
+      character = read.character;
     }
     const now = Date.now();
     if (now - client.sheetSharedAt < SHEET_SHARE_MS) return;

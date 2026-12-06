@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CONDITION_NAMES, TABLE_ROLL_MAX_LENGTH } from '@trifold/rules';
 import type { ClientMessage, TableIntent } from '@trifold/api';
-import { CompendiumRecord, PlayerSheet, SheetUrl, TableNumbers } from '@trifold/schema';
+import { CompendiumRecord, SheetUrl, TableNumbers, type PlayerSheet } from '@trifold/schema';
 
 /**
  * What a browser may send the table server (ADR 0043), and how much of it: every message is
@@ -25,6 +25,15 @@ const IntentSchema: z.ZodType<TableIntent> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('initiative'), value: Int }),
 ]);
 const CreatureKindSchema = z.enum(['pc', 'npc']);
+/**
+ * A shared sheet (ADR 0078) at any schema version: an object with a whole-number version, or
+ * null. Typed as this app's sheet for `ClientMessage`, but only the desk's `readSharedSheet`
+ * (sheets.ts) makes it one, bringing an older sheet forward and refusing a newer one.
+ */
+const LooseSheet = z.looseObject({ schemaVersion: z.number().int().positive() });
+const SharedSheetSchema = z.custom<PlayerSheet | null>(
+  (v) => v === null || LooseSheet.safeParse(v).success,
+);
 export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), token: z.string().min(1).max(64).optional() }),
   z.object({
@@ -120,10 +129,11 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     }),
   }),
   // A sheet to read on the PC card (ADR 0078): allowed past MESSAGE_BYTES, like a homebrew offer.
+  // Taken at any schema version, so a sheet from an older Trifold is not a bad message.
   z.object({
     type: z.literal('sheetShare'),
     creatureId: z.string().min(1).max(64),
-    character: PlayerSheet.nullable(),
+    character: SharedSheetSchema,
   }),
   // Send to your GM (ADR 0086): a player's homebrew record, checked as any record is.
   z.object({ type: z.literal('homebrewOffer'), record: CompendiumRecord }),

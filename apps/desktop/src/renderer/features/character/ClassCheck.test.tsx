@@ -1,7 +1,13 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Sheet, type Character, type CharacterBuild, type CompendiumRecord } from '@trifold/schema';
+import {
+  CHARACTER_SCHEMA_VERSION,
+  Sheet,
+  type Character,
+  type CharacterBuild,
+  type CompendiumRecord,
+} from '@trifold/schema';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
 import { bookLamplighter, plainClass, withExtra } from '../../test/builderFixtures';
@@ -78,7 +84,7 @@ const records = [
 ] as unknown as CompendiumRecord[];
 
 const character = (over: Partial<Sheet> = {}): Character => ({
-  schemaVersion: 1,
+  schemaVersion: CHARACTER_SCHEMA_VERSION,
   id: 'K1',
   name: 'Tamsin',
   kind: 'trifold',

@@ -26,6 +26,7 @@ export function CharactersPage() {
   const exportFile = useCharacterStore((s) => s.exportFile);
   const duplicate = useCharacterStore((s) => s.duplicate);
   const remove = useCharacterStore((s) => s.remove);
+  const skipped = useCharacterStore((s) => s.skipped);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   /** Where the last export from a card went, by character. */
@@ -58,7 +59,8 @@ export function CharactersPage() {
       </div>
       <CharacterSaveError />
       {adding && <NewCharacterPanel onClose={() => setAdding(false)} />}
-      {loaded && characters.length === 0 && !adding && (
+      <SkippedNotice newer={skipped.newer} unreadable={skipped.unreadable} />
+      {loaded && characters.length === 0 && !skipped.newer && !skipped.unreadable && !adding && (
         <p className="muted">No characters yet. Press New character to make one.</p>
       )}
       {characters.length > 0 && (
@@ -149,5 +151,35 @@ export function CharactersPage() {
         numbers the table needs, and only when you offer them.
       </p>
     </section>
+  );
+}
+
+/**
+ * Character files the list leaves out, so none goes missing without a word: one saved by a newer
+ * Trifold (never read here, so never saved back without what that version added), or one that
+ * is damaged. Either stays in the Library folder.
+ */
+function SkippedNotice({ newer, unreadable }: { newer: number; unreadable: number }) {
+  if (!newer && !unreadable) return null;
+  const said: string[] = [];
+  if (newer === 1) {
+    said.push('1 character was saved by a newer version of Trifold and isn’t shown.');
+  } else if (newer > 1) {
+    said.push(`${newer} characters were saved by a newer version of Trifold and aren’t shown.`);
+  }
+  if (newer) said.push(`Update Trifold to open ${newer === 1 ? 'it' : 'them'}.`);
+  if (unreadable === 1) {
+    said.push(
+      '1 character file couldn’t be read and isn’t shown. It’s still in the Library folder.',
+    );
+  } else if (unreadable > 1) {
+    said.push(
+      `${unreadable} character files couldn’t be read and aren’t shown. They’re still in the Library folder.`,
+    );
+  }
+  return (
+    <div className="banner warn" role="status" data-testid="characters-skipped">
+      <span>{said.join(' ')}</span>
+    </div>
   );
 }

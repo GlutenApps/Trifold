@@ -4,6 +4,7 @@ import {
   defaultLibrarySettings,
   isWebTabKey,
   isWebUrl,
+  LIBRARY_SCHEMA_VERSION,
   normalizeWebUrl,
   LibrarySettings,
   PlayerShellLayout,
@@ -20,7 +21,7 @@ import { migrate } from '../migrations/index';
 describe('LibrarySettings', () => {
   it('fills every default from just a schemaVersion', () => {
     expect(defaultLibrarySettings()).toEqual({
-      schemaVersion: 5,
+      schemaVersion: LIBRARY_SCHEMA_VERSION,
       indexVersion: 0,
       lastOpenCampaignSlug: null,
       campaignOpenedAt: {},
@@ -56,11 +57,17 @@ describe('LibrarySettings', () => {
   });
 
   it('rejects an unknown schemaVersion', () => {
-    expect(LibrarySettings.safeParse({ schemaVersion: 6 }).success).toBe(false);
+    expect(LibrarySettings.safeParse({ schemaVersion: LIBRARY_SCHEMA_VERSION + 1 }).success).toBe(
+      false,
+    );
   });
 
   it('keeps explicit values', () => {
-    const parsed = LibrarySettings.parse({ schemaVersion: 5, theme: 'light', playerDisplayId: 42 });
+    const parsed = LibrarySettings.parse({
+      schemaVersion: LIBRARY_SCHEMA_VERSION,
+      theme: 'light',
+      playerDisplayId: 42,
+    });
     expect(parsed.theme).toBe('light');
     expect(parsed.playerDisplayId).toBe(42);
   });
@@ -95,7 +102,7 @@ describe('PlayerShellLayout (docs/PLAYER-MODE.md)', () => {
 
   it('is kept per joined campaign in the workspace, beside the GM consoles', () => {
     const parsed = LibrarySettings.parse({
-      schemaVersion: 5,
+      schemaVersion: LIBRARY_SCHEMA_VERSION,
       workspace: { playerConsoles: { '01HZXCAMPAIGN': layout } },
     });
     expect(parsed.workspace.playerConsoles['01HZXCAMPAIGN']?.dock.sections).toHaveLength(2);

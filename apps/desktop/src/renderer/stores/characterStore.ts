@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { ulid } from 'ulid';
 import { blankCharacter, blankSheet, sheetFromNumbers, withWorkedOutMaxHp } from '@trifold/rules';
-import type { PdfSheetPreview } from '@trifold/api';
+import type { PdfSheetPreview, SkippedCharacters } from '@trifold/api';
 import {
   errorMessage,
   nowIso,
@@ -42,6 +42,8 @@ function draftCharacter(
 interface CharacterState {
   characters: Character[];
   loaded: boolean;
+  /** Character files the list leaves out: written by a newer Trifold, or damaged. */
+  skipped: SkippedCharacters;
   /** The character open in an editor, by id; null for the list. */
   openId: string | null;
   /** The player console's Sheets tab shows the linked character's editor, not its sheet. */
@@ -154,6 +156,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
   return {
     characters: [],
     loaded: false,
+    skipped: { newer: 0, unreadable: 0 },
     openId: null,
     editingSheet: false,
     building: null,
@@ -184,7 +187,11 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
 
     async load() {
       try {
-        set({ characters: await window.trifold.characters.list(), loaded: true });
+        const [characters, skipped] = await Promise.all([
+          window.trifold.characters.list(),
+          window.trifold.characters.skipped(),
+        ]);
+        set({ characters, skipped, loaded: true });
       } catch (err) {
         set({ error: errorMessage(err), loaded: true });
       }

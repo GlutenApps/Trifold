@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Character, TableNumbers } from '@trifold/schema';
+import { Character, CHARACTER_SCHEMA_VERSION, TableNumbers } from '@trifold/schema';
 import { blankCharacter, blankSheet, defaultTableNumbers } from './derive';
 
 describe('a character with nothing filled in', () => {
@@ -8,7 +8,7 @@ describe('a character with nothing filled in', () => {
   it('has the default numbers, the 2024 rules and no sheet', () => {
     const made = blankCharacter({ id: 'c1', name: 'Mara', kind: 'external', at });
     expect(made).toEqual({
-      schemaVersion: 1,
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
       id: 'c1',
       name: 'Mara',
       kind: 'external',

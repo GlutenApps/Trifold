@@ -235,19 +235,19 @@ export const WorkspaceSettings = z.object({
   webTabs: z.array(WebTab).default([]),
   /**
    * Each joined campaign's player console as it was left, by the GM's campaign id
-   * (docs/PLAYER-MODE.md). Additive with a default; no schema bump.
+   * (docs/PLAYER-MODE.md). Additive with a default.
    */
   playerConsoles: z.record(z.string(), PlayerShellLayout).default({}),
   /**
    * The player's named layouts: one list for every joined campaign, kept apart from the GM's
-   * `presets`. Additive with a default; no schema bump.
+   * `presets`. Additive with a default.
    */
   playerPresets: z.array(PlayerWorkspacePreset).default([]),
 });
 export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 
 /** `Library/library.json` — settings for one Library folder. DESIGN.md §4.2. */
-export const LIBRARY_SCHEMA_VERSION = 5;
+export const LIBRARY_SCHEMA_VERSION = 6;
 
 export const LibrarySettings = z.object({
   schemaVersion: z.literal(LIBRARY_SCHEMA_VERSION),
@@ -262,7 +262,7 @@ export const LibrarySettings = z.object({
    * When each campaign this Library runs was last opened, by campaign id: the Campaigns page and
    * the top bar's switcher list the most recent first. Kept here, not in `campaign.json`, so
    * opening a campaign never changes its files or what an export carries. A joined campaign
-   * keeps its own in `joined.json`. Additive with a default; no schema bump.
+   * keeps its own in `joined.json`. Additive with a default.
    */
   campaignOpenedAt: z.record(z.string(), IsoDateTime).default({}),
   theme: z.enum(['dark', 'light']).default('dark'),
@@ -282,14 +282,14 @@ export const LibrarySettings = z.object({
   /**
    * Source priority, highest first (ADR 0027): when a record is in several sources the
    * compendium shows the one from the source nearest the top. Sources not listed follow in the
-   * default order (`sourceOrder` in @trifold/rules). Additive with a default; no schema bump.
+   * default order (`sourceOrder` in @trifold/rules). Additive with a default.
    */
   sourcePriority: z.array(z.string()).default([]),
   /**
    * Books (ADR 0061), by `bookKey`: starred books answer first when a record is in several
    * places (after homebrew), and a book that is off is left out of the compendium. Kept in the
    * Library, so it holds whichever file a book came from, and through Re-parse. Only books that
-   * differ from the default are listed. Additive with a default; no schema bump.
+   * differ from the default are listed. Additive with a default.
    */
   books: z
     .record(
@@ -302,7 +302,7 @@ export const LibrarySettings = z.object({
    * collection's `campaignIds` uses its books: while it is open, its compendium shows only the
    * imported books in the collections it uses (the SRD, homebrew and its own creatures always
    * show). A campaign in no collection shows every book. Kept in the Library beside the books,
-   * as a file's campaigns are (ADR 0036). Additive with a default; no schema bump.
+   * as a file's campaigns are (ADR 0036). Additive with a default.
    */
   collections: z
     .array(
@@ -318,7 +318,7 @@ export const LibrarySettings = z.object({
    * Duplicates the GM settled (ADR 0063): `kind|key` → the copy that answers, as
    * `sourceId|bookKey|edition`. A chosen copy answers before homebrew and starred books, for that
    * record only. A copy that no longer exists leaves the record to the usual order. Additive with
-   * a default; no schema bump.
+   * a default.
    */
   duplicateChoices: z.record(z.string(), z.string()).default({}),
   /** Bundled sources (srd-2024, srd-2014) the user switched off; other sources carry their own flag. */
@@ -340,7 +340,7 @@ export const LibrarySettings = z.object({
    * How this Library is used (ADR 0077), asked once of a new Library:
    * a game master gets the sample campaign, a player gets Join a campaign first. Null for a
    * Library made before the question or never asked, which works as a game master's. Additive
-   * with a default; no schema bump.
+   * with a default.
    */
   role: z.enum(['gm', 'player']).nullable().default(null),
 });

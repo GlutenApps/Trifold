@@ -14,6 +14,7 @@ import type {
   TableTokenEvent,
 } from '@trifold/api';
 import { parseCompendiumXml } from '@trifold/importers';
+import { CHARACTER_SCHEMA_VERSION } from '@trifold/schema';
 import {
   tableUrl,
   type ClientMessage,
@@ -28,6 +29,7 @@ import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
 import { sampleXml, testLogger } from '../test/support';
 import { TableHub } from './hub';
+import { SHEET_TOO_NEW } from './sheets';
 import { lanAddresses, type LanAddress } from './listen';
 
 /**
@@ -819,6 +821,35 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     await until(() =>
       expect(shares).toEqual([{ deviceLabel: 'Sam', pcId: 'brannoc', character: null }]),
     );
+  });
+
+  it('takes a sheet from an older Trifold at this version, and refuses one from a newer Trifold', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    const sheet = (schemaVersion: number) =>
+      ({
+        schemaVersion,
+        id: 'K1',
+        name: 'Lamplighter',
+        kind: 'external',
+        edition: '2024',
+        numbers: { classText: 'Rogue 3', level: 3 },
+        createdAt: '2026-11-24T00:00:00.000Z',
+        updatedAt: '2026-11-24T00:00:00.000Z',
+      }) as never;
+    sam.send({ type: 'sheetShare', creatureId: 'brannoc', character: sheet(1) });
+    await until(() => expect(shares).toHaveLength(1));
+    expect(shares[0]!.character).toMatchObject({
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
+      name: 'Lamplighter',
+    });
+    sam.send({
+      type: 'sheetShare',
+      creatureId: 'brannoc',
+      character: sheet(CHARACTER_SCHEMA_VERSION + 1),
+    });
+    expect((await sam.take('error')).message).toBe(SHEET_TOO_NEW);
+    expect(shares).toHaveLength(1);
   });
 });
 

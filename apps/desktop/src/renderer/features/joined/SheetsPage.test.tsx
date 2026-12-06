@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientView, CreatureView, JoinedSummary } from '@trifold/api';
 import { blankSheet } from '@trifold/rules';
 import { parseCompendiumXml } from '@trifold/importers';
-import type { Character } from '@trifold/schema';
+import { CHARACTER_SCHEMA_VERSION, type Character } from '@trifold/schema';
 import fixture from '../../../../../../fixtures/compendium-sample.xml?raw';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
@@ -28,7 +28,7 @@ const campaign = (characterId: string | null = null): JoinedSummary => ({
 });
 
 const bren: Character = {
-  schemaVersion: 1,
+  schemaVersion: CHARACTER_SCHEMA_VERSION,
   id: 'K1',
   name: 'Bren',
   kind: 'trifold',

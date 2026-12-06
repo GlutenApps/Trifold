@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayerLink, ServerMessage, SheetOffer } from '@trifold/api';
-import { TableNumbers, type PlayerSheet } from '@trifold/schema';
+import { CHARACTER_SCHEMA_VERSION, TableNumbers, type PlayerSheet } from '@trifold/schema';
 import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
 import type { FoundTable } from '../table/mdns';
@@ -311,7 +311,7 @@ describe('JoinedService: an open campaign', () => {
 
   it('shares the linked sheet for the PC held, again only when it changes, and takes it back on Unlink (ADR 0078)', async () => {
     let sheet: PlayerSheet = {
-      schemaVersion: 1,
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
       id: 'K1',
       name: 'Bren',
       kind: 'external',

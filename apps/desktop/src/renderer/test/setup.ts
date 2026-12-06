@@ -384,6 +384,7 @@ export function installBridgeMock(): TrifoldBridge {
     },
     characters: {
       list: vi.fn(async () => []),
+      skipped: vi.fn(async () => ({ newer: 0, unreadable: 0 })),
       save: vi.fn(async (c: Character) => c),
       remove: vi.fn(async () => undefined),
       exportFile: vi.fn(async () => null),

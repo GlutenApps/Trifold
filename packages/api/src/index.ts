@@ -92,6 +92,12 @@ export type {
  * fails until all three agree.
  */
 
+/** Character files the Characters page leaves out (written by a newer Trifold, or damaged). */
+export interface SkippedCharacters {
+  newer: number;
+  unreadable: number;
+}
+
 /** A character sheet read from a PDF (ADR 0073), before the player confirms it. */
 export interface PdfSheetPreview {
   /** The file's name, without its folder. */
@@ -1419,6 +1425,11 @@ export interface TrifoldApi {
   characters: {
     /** Every character, by name. A file that cannot be read is logged and left out. */
     list(): Promise<Character[]>;
+    /**
+     * How many character files `list` leaves out: written by a newer Trifold, or damaged. The
+     * files stay in the Library folder.
+     */
+    skipped(): Promise<SkippedCharacters>;
     /** Writes the character; `updatedAt` is set. Resolves to what was written. */
     save(character: Character): Promise<Character>;
     remove(characterId: string): Promise<void>;
@@ -1802,6 +1813,7 @@ export const API_METHODS = {
   noteTemplates: ['list', 'save', 'remove'],
   characters: [
     'list',
+    'skipped',
     'save',
     'remove',
     'exportFile',

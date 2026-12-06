@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { Character, PCCard } from '@trifold/schema';
+import { Character, CHARACTER_SCHEMA_VERSION, PCCard } from '@trifold/schema';
 import { blankSheet } from '../character/derive';
 import { fitSheetShare, jsonBytes, playerSheetOf, SHEET_SHARE_BYTES } from './sheetShare';
 
 /** Sharing a player's sheet with the GM's Trifold (ADR 0078). */
 
 const character = Character.parse({
-  schemaVersion: 1,
+  schemaVersion: CHARACTER_SCHEMA_VERSION,
   id: 'K1',
   name: 'Odessa',
   kind: 'trifold',

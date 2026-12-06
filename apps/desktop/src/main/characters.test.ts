@@ -2,7 +2,7 @@ import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Character } from '@trifold/schema';
+import { CHARACTER_SCHEMA_VERSION, type Character } from '@trifold/schema';
 
 vi.mock('electron', () => ({ dialog: {} }));
 
@@ -14,7 +14,7 @@ const logger = testLogger();
 const now = '2026-11-23T00:00:00.000Z';
 const aria = (extra: Partial<Character> = {}) =>
   ({
-    schemaVersion: 1,
+    schemaVersion: CHARACTER_SCHEMA_VERSION,
     id: 'C1',
     name: 'Aria',
     kind: 'external',
@@ -43,7 +43,11 @@ describe('CharactersRepository (ADR 0068)', () => {
     expect(saved.numbers).toMatchObject({ classText: 'Bard 4', level: 4, maxHp: 10 });
     expect(saved.updatedAt).not.toBe(now);
     const file = JSON.parse(await readFile(join(dir, 'Library', 'characters', 'C1.json'), 'utf8'));
-    expect(file).toMatchObject({ schemaVersion: 1, name: 'Aria', kind: 'external' });
+    expect(file).toMatchObject({
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
+      name: 'Aria',
+      kind: 'external',
+    });
     await repo.save(aria({ id: 'C2', name: 'Bren' }));
     await repo.save(aria({ id: 'C3', name: 'Aaron' }));
     expect((await repo.list()).map((c) => c.name)).toEqual(['Aaron', 'Aria', 'Bren']);
@@ -63,6 +67,31 @@ describe('CharactersRepository (ADR 0068)', () => {
     await writeFile(join(dir, 'Library', 'characters', 'bad.json'), '{"nope":1}');
     expect((await repo.list()).map((c) => c.id)).toEqual(['C1']);
     expect(logger.warn).toHaveBeenCalled();
+  });
+
+  it('counts what it skips: files from a newer Trifold apart from damaged ones, left in place', async () => {
+    await repo.save(aria());
+    const folder = join(dir, 'Library', 'characters');
+    expect(await repo.skipped()).toEqual({ newer: 0, unreadable: 0 });
+    const newer = JSON.stringify({
+      ...aria({ id: 'C2', name: 'Lamplighter' }),
+      schemaVersion: CHARACTER_SCHEMA_VERSION + 1,
+    });
+    await writeFile(join(folder, 'C2.json'), newer);
+    await writeFile(join(folder, 'bad.json'), '{"nope":1}');
+    await writeFile(join(folder, 'torn.json'), '{"schemaVer');
+    expect((await repo.list()).map((c) => c.id)).toEqual(['C1']);
+    expect(await repo.skipped()).toEqual({ newer: 1, unreadable: 2 });
+    expect(await readFile(join(folder, 'C2.json'), 'utf8')).toBe(newer);
+    // Importing a character with the newer file's id makes a new one, never overwriting it.
+    const imported = await repo.adopt(JSON.stringify(aria({ id: 'C2', name: 'Lamplighter' })));
+    expect(imported.id).not.toBe('C2');
+    expect(await readFile(join(folder, 'C2.json'), 'utf8')).toBe(newer);
+  });
+
+  it('says a character file from a newer Trifold needs an update, not that it is no character', () => {
+    const newer = JSON.stringify({ ...aria(), schemaVersion: CHARACTER_SCHEMA_VERSION + 1 });
+    expect(() => readCharacterFile(newer)).toThrow('saved by a newer version of Trifold');
   });
 
   it('imports a character file, as a new character when its id is taken', async () => {

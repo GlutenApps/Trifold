@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
-import type { Character } from '@trifold/schema';
+import { CHARACTER_SCHEMA_VERSION, type Character } from '@trifold/schema';
 import { useCharacterStore } from './characterStore';
 import { characterSlot, flushPendingSaves, hasPendingSave } from './pendingSaves';
 
 const now = '2026-11-23T00:00:00.000Z';
 const aria = (): Character => ({
-  schemaVersion: 1,
+  schemaVersion: CHARACTER_SCHEMA_VERSION,
   id: 'C1',
   name: 'Aria',
   kind: 'trifold',

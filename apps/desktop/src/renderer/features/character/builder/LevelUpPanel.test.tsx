@@ -1,7 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Sheet, type Character, type CharacterBuild, type CompendiumRecord } from '@trifold/schema';
+import {
+  CHARACTER_SCHEMA_VERSION,
+  Sheet,
+  type Character,
+  type CharacterBuild,
+  type CompendiumRecord,
+} from '@trifold/schema';
 import { useRollLogStore } from '../../../stores/rollLogStore';
 import { useSourcesStore } from '../../../stores/sourcesStore';
 import { useTableRollStore } from '../../../stores/tableRollStore';
@@ -32,7 +38,7 @@ const build: CharacterBuild = {
   improvements: [],
 };
 const character = (level: number): Character => ({
-  schemaVersion: 1,
+  schemaVersion: CHARACTER_SCHEMA_VERSION,
   id: 'K1',
   name: 'Tamsin',
   kind: 'trifold',
