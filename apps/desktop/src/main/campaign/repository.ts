@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, stat } from 'node:fs/promises';
 import { ulid } from 'ulid';
 import type { ZodType } from 'zod';
 import type { CampaignBundle, CampaignSummary } from '@trifold/api';
@@ -31,8 +31,7 @@ import type { Logger } from '../log';
  * timer, pinned roll and session. This module owns the folder, the open-campaign state, PC cards
  * and encounters, including what a finished fight writes back to cards and NPCs (ADR 0012);
  * `CampaignEntities` handles the other kinds through the helpers here. Reads validate and
- * migrate; writes go through `LibraryStore`, so they are atomic; deletes remove the file or the
- * folder directly.
+ * migrate; writes go through `LibraryStore`, so they are atomic, and so do deletes.
  */
 
 /** The entity folders CampaignEntities writes through the helpers here. */
@@ -246,7 +245,7 @@ export class CampaignRepository {
   async remove(campaignId: string): Promise<void> {
     const slug = await this.slugFor(campaignId);
     if (this.currentSlug === slug) await this.close();
-    await rm(this.store.resolvePath(this.dir(slug)), { recursive: true, force: true });
+    await this.store.removeDir(this.dir(slug));
     this.logger.info(`campaign folder campaigns/${slug} deleted`);
   }
 
@@ -422,7 +421,7 @@ export class CampaignRepository {
   /** Deletes one entity file of the open campaign (no error when it is already gone). */
   async removeEntity(folder: EntityFolder | 'pcs' | 'encounters', id: string): Promise<void> {
     const slug = this.requireSlug();
-    await rm(this.store.resolvePath(this.dir(slug, folder, entityFile(id))), { force: true });
+    await this.store.removeFile(this.dir(slug, folder, entityFile(id)));
     await this.touch();
   }
 

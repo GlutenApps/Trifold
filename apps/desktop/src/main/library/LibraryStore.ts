@@ -9,13 +9,18 @@ import {
   type FileKind,
   errorMessage,
 } from '@trifold/schema';
-import { writeFileAtomic, writeJsonAtomic } from './atomicWrite';
+import { copyFileAtomic, writeFileAtomic, writeJsonAtomic } from './atomicWrite';
 
 /**
  * The Library folder (DESIGN.md §4.2): the files are the truth and this class is their only
  * writer (CLAUDE.md ground rule 2). It owns `library.json`, creates the folder layout, resolves
  * Library-relative paths without letting one escape the root, and gives every repository its
- * atomic JSON writes and its schema-checked, migrated reads.
+ * atomic JSON writes and its schema-checked, migrated reads. Deletes and copies in from outside go
+ * through it too, so each one marks the Library changed for the backup made on closing.
+ *
+ * What writes inside the Library without it, on purpose: backups (the zips in `backups/` and a
+ * restore, `backups.ts`), the log files in `logs/` (`log.ts`, `icons.ts`), the index database,
+ * and the empty folders a new campaign starts with. Everything else comes here.
  */
 /** Folders created inside every Library (DESIGN.md §4.2). */
 export const LIBRARY_LAYOUT = [
@@ -169,6 +174,26 @@ export class LibraryStore {
   /** Removes one Library file; a file already gone is not an error. */
   async removeFile(relative: string): Promise<void> {
     await rm(this.resolvePath(relative), { force: true });
+    this.lastWriteAt = Date.now();
+  }
+
+  /**
+   * Removes a folder inside the Library and everything in it; a folder already gone is not an
+   * error. The Library folder itself is refused.
+   */
+  async removeDir(relative: string): Promise<void> {
+    const abs = this.resolvePath(relative);
+    if (abs === this.root) throw new Error(`not a folder inside the Library: ${relative}`);
+    await rm(abs, { recursive: true, force: true });
+    this.lastWriteAt = Date.now();
+  }
+
+  /**
+   * Copies a file from anywhere on the computer to a Library path with the same atomic write,
+   * creating the folders above it. The file is streamed, so a large one is never held in memory.
+   */
+  async importFile(absoluteSource: string, relative: string): Promise<void> {
+    await copyFileAtomic(absoluteSource, this.resolvePath(relative));
     this.lastWriteAt = Date.now();
   }
 

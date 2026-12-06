@@ -47,7 +47,7 @@ function blank(at: string): Note {
  * Adventures, notes, NPCs, counters, timers, pinned rolls, sessions and scenes (DESIGN.md §5.2),
  * one JSON file each under the campaign folder. Kept separate from the repository class to keep
  * that file focused on campaigns, PCs and encounters; this module reaches the same store through
- * the repository's helpers. Deletes remove the file directly.
+ * the repository's helpers, deletes included.
  */
 export class CampaignEntities {
   constructor(private readonly repo: CampaignRepository) {}

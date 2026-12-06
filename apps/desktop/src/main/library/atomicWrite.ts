@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, open, readdir, rename, stat, unlink } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { mkdir, open, readdir, rename, stat, unlink, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
 /**
@@ -61,6 +62,23 @@ export async function renameWithRetry(from: string, to: string): Promise<void> {
  * clients (OneDrive) and antivirus can hold a freshly written file open for a moment on Windows.
  */
 export async function writeFileAtomic(path: string, data: string | Uint8Array): Promise<void> {
+  await writeAtomic(path, (handle) => handle.writeFile(data));
+}
+
+/**
+ * Copies `source` to `path` with the same atomic write. The file is streamed, never held whole in
+ * memory: a compendium XML or a map image can be tens of megabytes.
+ */
+export async function copyFileAtomic(source: string, path: string): Promise<void> {
+  // Given a stream, the handle writes it a chunk at a time.
+  await writeAtomic(path, (handle) => handle.writeFile(createReadStream(source)));
+}
+
+/** The atomic write itself; `fill` writes the temp file's contents through its handle. */
+async function writeAtomic(
+  path: string,
+  fill: (handle: FileHandle) => Promise<void>,
+): Promise<void> {
   const target = resolve(path);
   await withPathLock(target, async () => {
     await mkdir(dirname(target), { recursive: true });
@@ -68,7 +86,7 @@ export async function writeFileAtomic(path: string, data: string | Uint8Array): 
     try {
       const handle = await open(tmp, 'w');
       try {
-        await handle.writeFile(data);
+        await fill(handle);
         await handle.sync();
       } finally {
         await handle.close();

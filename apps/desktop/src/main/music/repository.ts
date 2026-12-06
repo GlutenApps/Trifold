@@ -1,4 +1,4 @@
-import { readdir, stat, unlink } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { parseFile } from 'music-metadata';
 import { ulid } from 'ulid';
@@ -259,11 +259,7 @@ export class MusicRepository {
 
   async removePlaylist(playlistId: string): Promise<void> {
     if (!/^[A-Za-z0-9]+$/.test(playlistId)) return;
-    try {
-      await unlink(this.store.resolvePath(`${PLAYLISTS_DIR}/${playlistId}.json`));
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    }
+    await this.store.removeFile(`${PLAYLISTS_DIR}/${playlistId}.json`);
   }
 }
 

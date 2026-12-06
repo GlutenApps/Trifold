@@ -8,11 +8,13 @@ import { NoteTemplatesRepository, SESSION_PREP_TEMPLATE } from './noteTemplates'
 
 const logger = testLogger();
 let dir: string;
+let store: LibraryStore;
 let repo: NoteTemplatesRepository;
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'trifold-templates-'));
-  repo = new NoteTemplatesRepository(await LibraryStore.open(join(dir, 'Library')), logger);
+  store = await LibraryStore.open(join(dir, 'Library'));
+  repo = new NoteTemplatesRepository(store, logger);
 });
 
 afterEach(async () => {
@@ -50,5 +52,15 @@ describe('NoteTemplatesRepository', () => {
     expect(listed.map((t) => t.name)).toEqual(['Session prep', 'Dungeon room']);
     expect(listed[1]?.body).toContain('## Treasure');
     expect(listed[1]?.createdAt).toBe(mine.createdAt);
+  });
+
+  it('counts deleting a template as a change to the Library, for the backup made on closing', async () => {
+    const [seeded] = await repo.list();
+    // As in a session that has changed nothing yet.
+    store.lastWriteAt = null;
+
+    await repo.remove(seeded!.id);
+    expect(store.lastWriteAt).not.toBeNull();
+    expect(await readdir(join(dir, 'Library', 'templates', 'notes'))).toEqual([]);
   });
 });

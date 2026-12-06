@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdir, stat, unlink } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ulid } from 'ulid';
 import { featureFromText } from '@trifold/importers';
@@ -216,11 +216,7 @@ export class HomebrewRepository {
 
   async remove(recordId: string): Promise<void> {
     if (!RECORD_ID.test(recordId)) return;
-    try {
-      await unlink(this.store.resolvePath(`${this.folder.dir}/${fileName(recordId)}`));
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    }
+    await this.store.removeFile(`${this.folder.dir}/${fileName(recordId)}`);
   }
 }
 
