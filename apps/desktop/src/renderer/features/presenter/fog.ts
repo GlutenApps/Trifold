@@ -1,6 +1,6 @@
 import { ulid } from 'ulid';
 import type { FogShape, GridSpec } from '@trifold/schema';
-import type { Point } from './mapMath';
+import type { Point } from '@trifold/rules';
 
 /**
  * Fog of war, phase 1 (DESIGN.md §6.5, ADR 0029). The pure "is this point under fog" functions

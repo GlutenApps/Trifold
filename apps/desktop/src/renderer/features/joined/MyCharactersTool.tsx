@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { CreatureView, TableIntent } from '@trifold/api';
 import { AddCompanion } from '../../../playerUi/AddCompanion';
+import {
+  removeCompanion,
+  sendIntent,
+  sendSummon,
+  useReleasedUndo,
+} from '../../../playerUi/connection';
+import { creatureKey, orderMine } from '../../../playerUi/creatures';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { CharacterLink, openSheet } from './CharacterLink';
 import { CreatureStatus, TurnBadge } from './CreatureStatus';
-import {
-  creatureKeyOf,
-  lastSeenText,
-  linkSentence,
-  orderMine,
-  usePlayerTable,
-} from './PlayerTable';
+import { lastSeenText, linkSentence, usePlayerTable } from './PlayerTable';
 import '../../../playerUi/web.css';
 
 /**
@@ -37,24 +38,12 @@ export function MyCharactersTool() {
   const me = ordered[0];
 
   // Undo for Switch character lasts a few seconds (PLAYER-CONNECTOR.md, "Releasing").
-  const { released, clearReleased } = conn;
-  useEffect(() => {
-    if (!released) return;
-    const t = window.setTimeout(clearReleased, Math.max(0, released.until - Date.now()));
-    return () => window.clearTimeout(t);
-  }, [released, clearReleased]);
+  const { released, undo: undoRelease } = useReleasedUndo(conn);
 
   const undo = released && (
     <div className="banner" role="status">
       <span>Released {released.names.join(', ')}</span>
-      <button
-        type="button"
-        className="btn small"
-        onClick={() => {
-          conn.send({ type: 'undo' });
-          clearReleased();
-        }}
-      >
+      <button type="button" className="btn small" onClick={undoRelease}>
         Undo
       </button>
     </div>
@@ -71,11 +60,7 @@ export function MyCharactersTool() {
         </p>
         <ul className="my-characters-list" aria-label="My characters">
           {orderMine(last.view.mine).map((c) => (
-            <li
-              key={creatureKeyOf(c)}
-              className="entity-row my-character"
-              data-testid="my-character"
-            >
+            <li key={creatureKey(c)} className="entity-row my-character" data-testid="my-character">
               <div className="row">
                 <strong className="my-character-last">{c.name}</strong>
                 <span className="row-actions">
@@ -85,7 +70,7 @@ export function MyCharactersTool() {
                     aria-label={`Open ${c.name}’s sheet`}
                     title="Open sheet"
                     onClick={() => {
-                      select(creatureKeyOf(c));
+                      select(creatureKey(c));
                       openSheet(false);
                     }}
                   >
@@ -119,8 +104,7 @@ export function MyCharactersTool() {
     );
   }
 
-  const send = (c: CreatureView, intent: TableIntent) =>
-    conn.send({ type: 'intent', creatureKind: c.kind, creatureId: c.id, intent });
+  const send = (c: CreatureView, intent: TableIntent) => sendIntent(conn, c, intent);
 
   if (adding && me.kind !== 'summon') {
     const owner = { kind: me.kind, id: me.id };
@@ -130,17 +114,7 @@ export function MyCharactersTool() {
           options={view.summoning?.options ?? []}
           onBack={() => setAdding(false)}
           onAdd={(option, chosen) => {
-            conn.send({
-              type: 'summon',
-              ownerKind: owner.kind,
-              ownerId: owner.id,
-              optionKey: option.key,
-              count: chosen.count,
-              initiative: chosen.initiative,
-              ...(chosen.rounds ? { rounds: chosen.rounds } : {}),
-              concentration: chosen.concentration,
-              persistent: chosen.persistent,
-            });
+            sendSummon(conn, owner, option, chosen);
             setAdding(false);
           }}
         />
@@ -153,7 +127,7 @@ export function MyCharactersTool() {
       {undo}
       <ul className="my-characters-list" aria-label="My characters">
         {ordered.map((c) => {
-          const key = creatureKeyOf(c);
+          const key = creatureKey(c);
           const companion = c !== me && (c.kind === 'summon' || !!c.companionOf);
           return (
             <li
@@ -216,12 +190,7 @@ export function MyCharactersTool() {
                       verb="Remove"
                       onConfirm={() => {
                         setRemoving(null);
-                        // A summon leaves play; an NPC companion goes back to the GM.
-                        conn.send(
-                          c.kind === 'summon'
-                            ? { type: 'dismiss', tokenId: c.id }
-                            : { type: 'releaseOne', creatureKind: c.kind, creatureId: c.id },
-                        );
+                        removeCompanion(conn, c);
                       }}
                       onKeep={() => setRemoving(null)}
                     />

@@ -16,7 +16,9 @@ import { FormSheet } from '../character/Forms';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useLinkedCharacter } from './CharacterLink';
 import { CreatureStatus, TurnBadge } from './CreatureStatus';
-import { creatureKeyOf, orderMine, usePlayerTable } from './PlayerTable';
+import { sendIntent } from '../../../playerUi/connection';
+import { creatureKey, orderMine } from '../../../playerUi/creatures';
+import { usePlayerTable } from './PlayerTable';
 
 /**
  * Sheets (docs/PLAYER-MODE.md, "My characters and Sheets"; ADR 0069): the player console's
@@ -32,8 +34,7 @@ import { creatureKeyOf, orderMine, usePlayerTable } from './PlayerTable';
 function LiveStatus({ creature }: { creature: CreatureView }) {
   const { conn } = usePlayerTable();
   const [open, setOpen] = useState(false);
-  const send = (intent: TableIntent) =>
-    conn.send({ type: 'intent', creatureKind: creature.kind, creatureId: creature.id, intent });
+  const send = (intent: TableIntent) => sendIntent(conn, creature, intent);
   return (
     <div className="sheet-live" data-testid="sheet-live">
       <CreatureStatus
@@ -132,7 +133,7 @@ export function SheetsPage() {
     [view?.mine, last?.view.mine],
   );
   const me = mine[0];
-  const shown = mine.find((c) => creatureKeyOf(c) === selected) ?? me;
+  const shown = mine.find((c) => creatureKey(c) === selected) ?? me;
   /** A form picked on the switcher (by key); a creature's tab puts it away. */
   const [formKey, setFormKey] = useState<string | null>(null);
   const forms = character?.forms ?? [];
@@ -161,7 +162,7 @@ export function SheetsPage() {
       {(mine.length > 1 || forms.length > 0) && (
         <div className="subtablist" role="tablist" aria-label="Whose sheet">
           {mine.map((c) => {
-            const key = creatureKeyOf(c);
+            const key = creatureKey(c);
             const on = !form && c === shown;
             return (
               <button
@@ -251,12 +252,7 @@ export function SheetsPage() {
                 ? {
                     initiative: { creatureKind: me.kind, creatureId: me.id },
                     onInitiative: (value: number) =>
-                      conn.send({
-                        type: 'intent',
-                        creatureKind: me.kind,
-                        creatureId: me.id,
-                        intent: { kind: 'initiative', value },
-                      }),
+                      sendIntent(conn, me, { kind: 'initiative', value }),
                   }
                 : {}),
             }}
@@ -265,13 +261,7 @@ export function SheetsPage() {
               onChange: (next) => change(character.id, { sheet: next }),
               ...(view && me
                 ? {
-                    onHeal: (amount: number) =>
-                      conn.send({
-                        type: 'intent',
-                        creatureKind: me.kind,
-                        creatureId: me.id,
-                        intent: { kind: 'hp', delta: amount },
-                      }),
+                    onHeal: (amount: number) => sendIntent(conn, me, { kind: 'hp', delta: amount }),
                   }
                 : {}),
             }}

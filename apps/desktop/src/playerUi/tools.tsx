@@ -1,8 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CreatureView, TableIntent } from '@trifold/api';
-import { CONDITION_NAMES, INTENT_LIMITS, TRACKER_ONLY_CONDITIONS } from '@trifold/rules';
-import { rulerLabel } from '../renderer/features/presenter/ruler';
+import {
+  CONDITION_NAMES,
+  INTENT_LIMITS,
+  rulerLabel,
+  TRACKER_ONLY_CONDITIONS,
+} from '@trifold/rules';
 import { capitalise } from './AddCompanion';
+import { creatureKey } from './creatures';
 import { Portrait } from './Portrait';
 
 /**
@@ -29,8 +34,6 @@ const CONDITIONS = CONDITION_NAMES.filter(
 
 /** What the table accepts (`INTENT_LIMITS`): a stepper never offers what would be refused. */
 const { delta: MAX_AMOUNT, maxHp: MAX_HP, ac: AC, exhaustion: EXHAUSTION } = INTENT_LIMITS;
-
-export const creatureKey = (c: Pick<CreatureView, 'kind' | 'id'>) => `${c.kind}:${c.id}`;
 
 export type Send = (creature: CreatureView, intent: TableIntent) => void;
 

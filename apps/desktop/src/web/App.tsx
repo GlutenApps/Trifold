@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
-import { createWebSocketClient, useConnection, type Connection } from '../playerUi/connection';
+import { useState } from 'react';
+import {
+  createWebSocketClient,
+  useConnection,
+  useReleasedUndo,
+  type Connection,
+} from '../playerUi/connection';
 import { Picker } from '../playerUi/Picker';
 import { Playing } from './Playing';
 import { useLayout } from './useLayout';
@@ -93,24 +98,12 @@ function LinkDot({ link }: { link: Connection['link'] }) {
 
 /** "Released Brannoc · Undo" for a few seconds after Switch character. */
 function ReleasedBanner({ conn }: { conn: Connection }) {
-  const { released, clearReleased } = conn;
-  useEffect(() => {
-    if (!released) return;
-    const t = window.setTimeout(clearReleased, Math.max(0, released.until - Date.now()));
-    return () => window.clearTimeout(t);
-  }, [released, clearReleased]);
+  const { released, undo } = useReleasedUndo(conn);
   if (!released) return null;
   return (
     <div className="pc-banner" role="status">
       <span>Released {released.names.join(', ')}</span>
-      <button
-        type="button"
-        className="pc-btn"
-        onClick={() => {
-          conn.send({ type: 'undo' });
-          clearReleased();
-        }}
-      >
+      <button type="button" className="pc-btn" onClick={undo}>
         Undo
       </button>
     </div>

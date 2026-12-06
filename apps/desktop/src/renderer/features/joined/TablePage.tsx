@@ -1,17 +1,17 @@
 import type { ClientView } from '@trifold/api';
 import type { Connection } from '../../../playerUi/connection';
+import { creatureKey } from '../../../playerUi/creatures';
 import { MapView } from '../../../playerUi/MapView';
 import { Picker } from '../../../playerUi/Picker';
-import { ScreenView } from '../../../playerUi/ScreenView';
+import { TableStage, tvOverlays } from '../../../playerUi/TableStage';
 import { TvBottom, TvTop } from '../../../playerUi/TvOverlays';
 import { useMovePlan } from '../../../playerUi/useMovePlan';
-import { rulerLabel } from '../presenter/ruler';
-import { offeredStatus, tableNumbers } from '@trifold/rules';
+import { offeredStatus, rulerLabel, tableNumbers } from '@trifold/rules';
 import { ChangeAddress } from './ChangeAddress';
 import { useState } from 'react';
 import { useLinkedCharacter } from './CharacterLink';
 import { SheetSetup } from './SheetSetup';
-import { creatureKeyOf, lastSeenText, linkSentence, linkText, usePlayerTable } from './PlayerTable';
+import { lastSeenText, linkSentence, linkText, usePlayerTable } from './PlayerTable';
 import '../../../playerUi/web.css';
 
 /**
@@ -154,17 +154,16 @@ function Table({ view, conn }: { view: ClientView; conn: Connection }) {
     // Moving a token selects its creature, as picking its row in My characters does.
     onBegin: (tokenId) => {
       const hit = view.mine.find((c) => c.tokenId === tokenId);
-      if (hit) select(creatureKeyOf(hit));
+      if (hit) select(creatureKey(hit));
     },
   });
   // The map frames the creature picked in My characters; until one is, the player's character.
   const me =
-    view.mine.find((c) => creatureKeyOf(c) === selected) ??
+    view.mine.find((c) => creatureKey(c) === selected) ??
     view.mine.find((c) => !c.companionOf && c.kind !== 'summon') ??
     view.mine[0]!;
   const moving = plan ? view.mine.find((c) => c.tokenId === plan.tokenId) : undefined;
-  const onBreak = view.screen?.kind === 'break';
-  const tv = view.overlays && !onBreak ? view.overlays : null;
+  const tv = tvOverlays(view);
   const stop = (e: React.PointerEvent) => e.stopPropagation();
 
   const overlay = (
@@ -199,35 +198,19 @@ function Table({ view, conn }: { view: ClientView; conn: Connection }) {
     </>
   );
 
-  if (view.map && !onBreak) {
-    return (
-      <MapView
-        map={view.map}
-        selectedTokenId={me.tokenId ?? null}
-        onSelectToken={(tokenId) => {
-          const hit = view.mine.find((c) => c.tokenId === tokenId);
-          if (hit) select(creatureKeyOf(hit));
-        }}
-        drag={drag}
-        centerOn={me.tokenId ?? null}
-        overlay={overlay}
-      />
-    );
-  }
-  if (view.screen) {
-    return (
-      <div className="pc-map pc-screen-wrap">
-        <ScreenView screen={view.screen} />
-        {overlay}
-      </div>
-    );
-  }
   return (
-    <div className="pc-map pc-center">
-      {overlay}
-      <p className="pc-hint" data-testid="pc-waiting">
-        {view.live ? 'Nothing on the TV right now.' : 'Waiting for the GM to go live.'}
-      </p>
-    </div>
+    <TableStage
+      view={view}
+      map={{
+        selectedTokenId: me.tokenId ?? null,
+        onSelectToken: (tokenId) => {
+          const hit = view.mine.find((c) => c.tokenId === tokenId);
+          if (hit) select(creatureKey(hit));
+        },
+        drag,
+        centerOn: me.tokenId ?? null,
+      }}
+      overlay={overlay}
+    />
   );
 }

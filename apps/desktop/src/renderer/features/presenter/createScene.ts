@@ -1,7 +1,7 @@
 import { CAMPAIGN_SCHEMA_VERSION, nowIso, type Scene } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useSceneStore } from '../../stores/sceneStore';
-import { DEFAULT_BLANK, DEFAULT_GRID } from './mapMath';
+import { DEFAULT_BLANK, DEFAULT_GRID } from '@trifold/rules';
 import { nextOrder } from './sceneTree';
 
 /**

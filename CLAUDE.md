@@ -30,8 +30,10 @@ apps/desktop/            Electron main + preload + renderer (hash routes #/conso
   src/web/               player connector browser client (React): the phone page's own App, Playing, layout and page.css,
                          built to out/web by vite.web.config.ts
   src/playerUi/          what the phone page and the player console share: map, screens, overlays, picker,
-                         Add a companion, the initiative box, the move plan, the connection and their styles (web.css);
-                         also the phone page's tools (tools.tsx), which only it imports
+                         Add a companion, the initiative box, the move plan, the stage (TableStage), the connection and its
+                         requests, and their styles (web.css); the view pieces the TV window and the map editor draw with too
+                         (MapLayer, TokenDisc, InitiativeStrip, TvCorner); also the phone page's tools (tools.tsx), which only
+                         it imports. Nothing here or in src/web/ imports renderer/stores or renderer/features (ESLint)
   src/preload/           typed bridge → window.trifold (generated from packages/api)
   src/renderer/          React app: features/{shell,library,compendium,campaign,counters,timers,encounters,presenter,players,joined,character,music,dice,settings},
                          stores/ (Zustand), styles/ (global.css tokens, then in cascade order shell, sources, character, compendium, combat, tv, music, editors, notes, tools, map, responsive), hotkeys.ts, platform.ts,
@@ -41,7 +43,7 @@ apps/desktop/            Electron main + preload + renderer (hash routes #/conso
   build/                 icon.icns/.png/.ico, installer and DMG art, copied unchanged from the brand kit's build/ (docs/brand/BRAND.md)
 packages/schema/         Zod schemas + TS types for every stored object (src/), migrations/
 packages/api/            the single TypeScript interface between renderer and main
-packages/rules/          pure functions: dice, CR/XP tables, 2024 budgets, combat/ (turns, damage, rolls), fog, sourceIds (how source and record ids are spelled), table/ (player connector views), character/ (sheet numbers), statblock/ parsers
+packages/rules/          pure functions: dice, CR/XP tables, 2024 budgets, combat/ (turns, damage, rolls, the players' combat summary), fog, map/ (grid and camera maths, the ruler, token links), sourceIds (how source and record ids are spelled), table/ (player connector views), character/ (sheet numbers), statblock/ parsers
                          (regexes from DATA-FORMATS.md §2.5), art/ (glyph matching), tree, noteSearch, normalizeKey, abilities (the six abilities' names), numbers (clamp, signed)
 packages/importers/      xml/ (stream parser), compendium/ (Lion's Den XML), campaign/ (campaign XML, GM export, package export),
                          open5e/ (build-time SRD normalisation), pdfSheet/ (character sheet PDF fields → sheet, ADR 0073)

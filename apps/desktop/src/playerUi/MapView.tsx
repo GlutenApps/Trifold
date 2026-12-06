@@ -1,14 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ClientMap, ClientToken } from '@trifold/api';
 import type { FogShape } from '@trifold/schema';
-import {
-  AreaLayer,
-  FogLayer,
-  GridLines,
-  RulerLayer,
-} from '../renderer/features/presenter/MapLayer';
-import { cellCentre, squaresBetween } from '../renderer/features/presenter/ruler';
-import { TokenDisc } from '../renderer/features/presenter/TokenDisc';
+import { AreaLayer, FogLayer, GridLines, RulerLayer } from './MapLayer';
+import { cellCentre, squaresBetween } from '@trifold/rules';
+import { TokenDisc } from './TokenDisc';
 
 /** How long a phone waits before fetching a map picture again after a failed load. */
 const MAP_RETRY_MS = 1500;

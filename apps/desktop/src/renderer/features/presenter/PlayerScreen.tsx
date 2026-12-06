@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { initialPresenterState, type PresenterState } from '@trifold/api';
-import { MapLayer } from './MapLayer';
-import { TvCorner } from './TvCorner';
+import { MapLayer } from '../../../playerUi/MapLayer';
+import { TvCorner } from '../../../playerUi/TvCorner';
 import { JoinQr } from '../players/JoinQr';
 import { COUNTDOWN_DONE, formatCountdown, useCountdown } from './countdown';
-import { InitiativeStrip } from './InitiativeStrip';
+import { InitiativeStrip } from '../../../playerUi/InitiativeStrip';
 import { shownOverlays } from './liveView';
 
 /**

@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ClientMessage, ClientView, PlayerLink, ServerMessage, TableRoll } from '@trifold/api';
+import type {
+  ClientMessage,
+  ClientView,
+  CreatureKind,
+  CreatureView,
+  PlayerLink,
+  ServerMessage,
+  SummonOption,
+  TableIntent,
+  TableRoll,
+} from '@trifold/api';
+import type { SummonOptions } from './AddCompanion';
 import { syncClock } from './clock';
 
 /**
@@ -215,5 +226,69 @@ export function useConnection(
     dragEnded,
     sheetAnswer,
     send: (msg) => client.send(msg),
+  };
+}
+
+/** What the requests below need of a link: only its way out. */
+type Sender = Pick<Connection, 'send'>;
+
+/** Asks the table to change one of the player's creatures. */
+export function sendIntent(
+  conn: Sender,
+  creature: Pick<CreatureView, 'kind' | 'id'>,
+  intent: TableIntent,
+): void {
+  conn.send({ type: 'intent', creatureKind: creature.kind, creatureId: creature.id, intent });
+}
+
+/** Asks for a companion from the GM's summon list, for the character it will belong to. */
+export function sendSummon(
+  conn: Sender,
+  owner: { kind: CreatureKind; id: string },
+  option: Pick<SummonOption, 'key'>,
+  chosen: SummonOptions,
+): void {
+  conn.send({
+    type: 'summon',
+    ownerKind: owner.kind,
+    ownerId: owner.id,
+    optionKey: option.key,
+    count: chosen.count,
+    initiative: chosen.initiative,
+    ...(chosen.rounds ? { rounds: chosen.rounds } : {}),
+    concentration: chosen.concentration,
+    persistent: chosen.persistent,
+  });
+}
+
+/** Removes a companion: a summon leaves play; an NPC companion goes back to the GM. */
+export function removeCompanion(conn: Sender, companion: Pick<CreatureView, 'kind' | 'id'>): void {
+  conn.send(
+    companion.kind === 'summon'
+      ? { type: 'dismiss', tokenId: companion.id }
+      : { type: 'releaseOne', creatureKind: companion.kind, creatureId: companion.id },
+  );
+}
+
+/**
+ * Undo for Switch character (docs/PLAYER-CONNECTOR.md, "Releasing"): what was released, for the
+ * few seconds Undo works, and the Undo itself. Each host draws its own banner from it.
+ */
+export function useReleasedUndo(conn: Pick<Connection, 'released' | 'clearReleased' | 'send'>): {
+  released: Connection['released'];
+  undo(): void;
+} {
+  const { released, clearReleased } = conn;
+  useEffect(() => {
+    if (!released) return;
+    const t = window.setTimeout(clearReleased, Math.max(0, released.until - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [released, clearReleased]);
+  return {
+    released,
+    undo: () => {
+      conn.send({ type: 'undo' });
+      clearReleased();
+    },
   };
 }

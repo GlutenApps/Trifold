@@ -1,3 +1,5 @@
+import { sendIntent } from '../../../playerUi/connection';
+import { creatureKey } from '../../../playerUi/creatures';
 import { InitiativeCard } from '../../../playerUi/InitiativeCard';
 import { linkSentence, usePlayerTable } from './PlayerTable';
 import '../../../playerUi/web.css';
@@ -32,16 +34,9 @@ export function InitiativeTool() {
         <div className="pc-host initiative-rolls">
           {waiting.map((c) => (
             <InitiativeCard
-              key={`${c.kind}:${c.id}`}
+              key={creatureKey(c)}
               creature={c}
-              onSubmit={(value) =>
-                conn.send({
-                  type: 'intent',
-                  creatureKind: c.kind,
-                  creatureId: c.id,
-                  intent: { kind: 'initiative', value },
-                })
-              }
+              onSubmit={(value) => sendIntent(conn, c, { kind: 'initiative', value })}
             />
           ))}
         </div>

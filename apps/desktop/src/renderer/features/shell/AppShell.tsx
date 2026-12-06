@@ -6,7 +6,7 @@
  * Nothing here renders a feature; it only puts them in their homes.
  */
 import { useEffect } from 'react';
-import { tvCounters, tvTimer } from '@trifold/rules';
+import { summarizeCombat, tvCounters, tvTimer } from '@trifold/rules';
 import { handleKeydown, installHotkeys } from '../../hotkeys';
 import { installSessionLog } from '../campaign/sessionLog';
 import { useArtStore } from '../../stores/artStore';
@@ -25,7 +25,6 @@ import { installTableSync } from '../players/tableSync';
 import { LibraryView } from '../library/LibraryView';
 import { useBackupEvents } from '../settings/useBackupEvents';
 import { useUpdateEvents } from '../settings/Updates';
-import { summarizeCombat } from '../presenter/combatSummary';
 import { CloseCampaignPrompt } from './CloseCampaignPrompt';
 import { Dock } from './Dock';
 import { Flyout } from './Flyout';

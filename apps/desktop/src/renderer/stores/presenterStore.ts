@@ -15,7 +15,7 @@ import {
   type PresenterState,
 } from '@trifold/api';
 import type { Scene, Token } from '@trifold/schema';
-import { cameraRect } from '../features/presenter/mapMath';
+import { cameraRect } from '@trifold/rules';
 import { tokensInView } from '../features/presenter/fog';
 import { tokenArtUrl } from '../features/presenter/tokenArt';
 import { mapSceneBase } from '../features/presenter/liveView';

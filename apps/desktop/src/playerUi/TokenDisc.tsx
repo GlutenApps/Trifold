@@ -1,5 +1,5 @@
 import type { LiveToken, TokenStyle } from '@trifold/api';
-import { initials } from './mapMath';
+import { initials } from '@trifold/rules';
 
 /**
  * One token drawn as a disc (DESIGN.md §6.8), shared by the map editor and the player's map

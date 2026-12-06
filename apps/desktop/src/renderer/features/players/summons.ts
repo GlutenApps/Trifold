@@ -13,7 +13,7 @@ import { useCombatStore } from '../../stores/combatStore';
 import { useIconStore } from '../../stores/iconStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { useSceneStore } from '../../stores/sceneStore';
-import { DEFAULT_GRID, footprintForSize, mapSize } from '../presenter/mapMath';
+import { DEFAULT_GRID, footprintForSize, mapSize } from '@trifold/rules';
 import { newToken } from '../presenter/tokenBuild';
 
 /**

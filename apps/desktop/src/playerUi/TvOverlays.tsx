@@ -1,6 +1,6 @@
 import type { TableOverlays } from '@trifold/api';
-import { InitiativeStrip } from '../renderer/features/presenter/InitiativeStrip';
-import { TvCorner } from '../renderer/features/presenter/TvCorner';
+import { InitiativeStrip } from './InitiativeStrip';
+import { TvCorner } from './TvCorner';
 import { dmNow } from './clock';
 
 /**
