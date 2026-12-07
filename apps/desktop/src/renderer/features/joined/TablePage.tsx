@@ -18,12 +18,13 @@ import '../../../playerUi/web.css';
 /**
  * The player console's VTT tab (docs/PLAYER-MODE.md, "Panels"): what the table shows this
  * player. The map with its fog and the tokens they may see, or the TV's title, image or break
- * screen, with the TV's overlays; the character picker while they hold nothing; and, while the
- * table is not up, the map as they last saw it, to look at only. It is drawn with the phone page's own map and picker, from
- * the same per-device view, so nothing here knows more than a phone would.
+ * screen, with the TV's overlays; the character picker while they hold nothing or take another
+ * (ADR 0091); and, while the table is not up, the map as they last saw it, to look at only. It is
+ * drawn with the phone page's own map and picker, from the same per-device view, so nothing here
+ * knows more than a phone would.
  */
 export function TablePage() {
-  const { campaign, conn, last } = usePlayerTable();
+  const { campaign, conn, last, taking, setTaking } = usePlayerTable();
   const { view } = conn;
   // Not at the table: the last map this player saw, if they held a character on one.
   const lastMap =
@@ -63,8 +64,9 @@ export function TablePage() {
             network.
           </p>
         </div>
-      ) : view.mine.length === 0 ? (
+      ) : view.mine.length === 0 || taking ? (
         <>
+          {view.mine.length > 0 && <Taking view={view} onCancel={() => setTaking(false)} />}
           <Picker view={view} conn={conn} deviceName={campaign.displayName} host="panel" />
           {!conn.waiting && <BringNewCharacter conn={conn} label={campaign.displayName} />}
         </>
@@ -74,6 +76,26 @@ export function TablePage() {
           <Table view={view} conn={conn} />
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Take another character (ADR 0091): over the picker, what the player keeps, and the way back to
+ * the map. An older GM's Trifold sends no picker to a device holding a character: then only
+ * Bringing a new character? is offered, and the GM can open a PC to the player from their side.
+ */
+function Taking({ view, onCancel }: { view: ClientView; onCancel(): void }) {
+  const kept = view.mine.filter((c) => c.kind === 'pc').map((c) => c.name);
+  return (
+    <div className="banner" role="status" data-testid="taking-another">
+      <span className="grow">
+        Taking another character.
+        {kept.length > 0 && ` You keep ${kept.join(' and ')}.`}
+      </span>
+      <button type="button" className="btn small" onClick={onCancel}>
+        Back to the map
+      </button>
     </div>
   );
 }

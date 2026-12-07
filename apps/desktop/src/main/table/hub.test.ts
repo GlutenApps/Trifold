@@ -413,6 +413,22 @@ describe.skipIf(!LAN)('a player’s change', () => {
     });
   });
 
+  it('names a Table roll for the character it was rolled as, when the device holds it', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    // A second character on the same device (ADR 0091).
+    sam.send({ type: 'claim', creatureKind: 'pc', creatureId: 'wren', label: 'Sam' });
+    await sam.take('state', (s) => s.mine.length === 2);
+    sam.send({ type: 'roll', expression: '1d20', as: { creatureKind: 'pc', creatureId: 'wren' } });
+    expect((await sam.take('rolled')).roll.by).toBe('Wren Ashby');
+    // Without `as` (an older player), the device's first PC.
+    sam.send({ type: 'roll', expression: '1d20' });
+    expect((await sam.take('rolled')).roll.by).toBe('Brannoc Hale');
+    // Not one it holds: the first PC again, never someone else's name.
+    sam.send({ type: 'roll', expression: '1d20', as: { creatureKind: 'npc', creatureId: 'x' } });
+    expect((await sam.take('rolled')).roll.by).toBe('Brannoc Hale');
+  });
+
   it('is refused when the card does not allow it, or the number is out of range', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
@@ -803,11 +819,31 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     await until(() => expect(sheetAsks()).toHaveLength(1));
     await sam.close();
     await until(() => expect(sheetAsks()).toEqual([]));
-    // A device that holds a character cannot ask for another.
+  });
+
+  it('lets a device holding a PC ask for a second one, and hands it over beside the first', async () => {
     const alex = await phone();
     await alex.join('wren', 'Alex');
-    alex.send({ type: 'sheetOffer', offer: offer(17) });
-    expect((await alex.take('error')).message).toBe('You already have a character at this table.');
+    // An update for the PC held waits for the GM beside the ask, and outlasts its Cancel.
+    alex.send({ type: 'sheetOffer', creatureId: 'wren', offer: offer(15) });
+    await until(() => expect(sheetAsks()).toHaveLength(1));
+    alex.send({ type: 'sheetOffer', offer: offer(17), label: 'Alex' });
+    expect((await alex.take('waiting')).creatureName).toBe('Brannoc Hale');
+    await until(() => expect(sheetAsks()).toHaveLength(2));
+    alex.send({ type: 'cancel' });
+    await until(() => expect(sheetAsks().map((a) => a.pcId)).toEqual(['wren']));
+    alex.send({ type: 'sheetOffer', offer: offer(17), label: 'Alex' });
+    await alex.take('waiting');
+    const ask = await until(() => {
+      const found = sheetAsks().find((a) => a.pcId === null);
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    await hub.answerSheet(ask.requestId, true);
+    await hub.grantNewPc(ask.requestId, 'brannoc');
+    expect((await alex.take('sheetAnswer')).accepted).toBe(true);
+    const state = await alex.take('state', (s) => s.mine.some((c) => c.id === 'brannoc'));
+    expect(state.mine.map((c) => c.id).sort()).toEqual(['brannoc', 'wren']);
   });
 
   it('is kept on the card to read when shared, once for the same sheet, only from its holder', async () => {

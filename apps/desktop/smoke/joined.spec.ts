@@ -472,6 +472,21 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await gmPage.keyboard.press('Escape');
     await page.getByRole('tab', { name: 'VTT', exact: true }).click();
 
+    // Take another character (ADR 0091): the PC held stays, and the GM's table sends the picker
+    // to a device holding one, with the PC released above in it and the new one left out.
+    await page
+      .getByTestId('my-characters')
+      .getByRole('button', { name: 'Take another character' })
+      .click();
+    await expect(table.getByTestId('taking-another')).toContainText('You keep Brannoc Hale.');
+    await expect(
+      table.locator('.pc-pick-list').getByRole('button', { name: /Brannoc Hale/ }),
+    ).toHaveCount(1, { timeout: 15_000 });
+    await expect(table.getByRole('region', { name: 'Bringing a new character?' })).toBeVisible();
+    await table.getByRole('button', { name: 'Back to the map' }).click();
+    await expect(table.getByRole('heading', { name: 'Pick your character' })).toHaveCount(0);
+    await expect(table.locator('.pc-map')).toBeVisible();
+
     // With the dock collapsed to its icons, a tool opens as a fly-out and still reads the table.
     await page.getByRole('button', { name: 'Collapse dock to icons' }).click();
     await page.getByRole('button', { name: 'My characters tool' }).click();

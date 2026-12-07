@@ -169,6 +169,8 @@ export function useConnection(
   const [released, setReleased] = useState<Connection['released']>(null);
   const [dragEnded, setDragEnded] = useState<Connection['dragEnded']>(null);
   const [sheetAnswer, setSheetAnswer] = useState<Connection['sheetAnswer']>(null);
+  // What the device held at the last state, to see a creature newly held.
+  const held = useRef<ReadonlySet<string>>(new Set());
 
   useEffect(
     () =>
@@ -184,7 +186,11 @@ export function useConnection(
             case 'state': {
               const { type: _type, ...next } = msg;
               setView(next);
-              if (next.mine.length) setWaiting(null);
+              // A creature newly held ends the wait: the GM said yes. A player holding one and
+              // asking for another (ADR 0091) keeps waiting while the first stays.
+              const now = new Set(next.mine.map((c) => `${c.kind}:${c.id}`));
+              if ([...now].some((k) => !held.current.has(k))) setWaiting(null);
+              held.current = now;
               break;
             }
             case 'error':

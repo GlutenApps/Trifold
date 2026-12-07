@@ -732,7 +732,7 @@ export class TableHub {
       case 'cancel':
         // The claim being waited for; a summon this device asked for stays with the DM.
         this.approvals = this.approvals.filter((r) => r.client !== client || !!r.summon);
-        this.desk.forget(client);
+        this.desk.forget(client, true);
         this.emit();
         return;
       case 'grab':
@@ -755,7 +755,7 @@ export class TableHub {
       case 'keepSummon':
         return this.summonAction(client, msg.type === 'dismiss' ? 'dismiss' : 'keep', msg.tokenId);
       case 'roll':
-        return this.roll(client, msg.expression, msg.for, msg.initiative);
+        return this.roll(client, msg.expression, msg.for, msg.initiative, msg.as);
       case 'sheetOffer':
         return msg.creatureId
           ? this.desk.sheetOffer(client, msg.creatureId, msg.offer)
@@ -976,6 +976,7 @@ export class TableHub {
     expression: string,
     what?: string,
     initiative?: { creatureKind: AnyCreatureKind; creatureId: string },
+    as?: { creatureKind: AnyCreatureKind; creatureId: string },
   ): void {
     const claims = (this.players?.claims ?? []).filter((c) => c.deviceId === client.deviceId);
     if (!client.deviceId || claims.length === 0) {
@@ -983,8 +984,13 @@ export class TableHub {
     }
     const made = rollForTable(expression);
     if (!made.ok) return this.reject(client, made.problem);
-    // The player's own character names the roll; a companion only when that is all they hold.
-    const held = claims.find((c) => c.creatureKind === 'pc') ?? claims[0]!;
+    // The character the player rolled as, if they hold it (ADR 0091); else their own character
+    // names the roll, and a companion only when that is all they hold.
+    const held =
+      (as &&
+        claims.find((c) => c.creatureKind === as.creatureKind && c.creatureId === as.creatureId)) ||
+      claims.find((c) => c.creatureKind === 'pc') ||
+      claims[0]!;
     const by =
       this.snapshot?.creatures.find((c) => c.kind === held.creatureKind && c.id === held.creatureId)
         ?.name ??

@@ -166,6 +166,8 @@ describe('Sheets (ADR 0069)', () => {
       type: 'roll',
       expression: '1d20+7 adv',
       for: 'Stealth check',
+      // Named for the PC whose sheet this is (ADR 0091).
+      as: { creatureKind: 'pc', creatureId: 'p1' },
     });
     // Advantage was for that roll only.
     expect(screen.getByRole('button', { name: 'Normal' })).toHaveAttribute('aria-pressed', 'true');
@@ -174,6 +176,7 @@ describe('Sheets (ADR 0069)', () => {
       type: 'roll',
       expression: '1d8+3',
       for: 'Rapier damage',
+      as: { creatureKind: 'pc', creatureId: 'p1' },
     });
   });
 
@@ -188,6 +191,7 @@ describe('Sheets (ADR 0069)', () => {
       expression: '1d20+3',
       for: 'Initiative',
       initiative: { creatureKind: 'pc', creatureId: 'p1' },
+      as: { creatureKind: 'pc', creatureId: 'p1' },
     });
   });
 
@@ -442,6 +446,70 @@ describe('A pairing past a release (ADR 0091)', () => {
       'K1',
     );
     expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', null, 'K1');
+  });
+});
+
+describe('Take another character (ADR 0091)', () => {
+  const wren = { kind: 'pc' as const, id: 'p2', name: 'Wren', inUse: false, holderOnline: false };
+
+  it('opens the picker on the VTT tab from My characters, keeping the PC held, until one is taken', async () => {
+    useJoinedStore.setState({ current: campaign('K1') });
+    const openMajor = vi.spyOn(useShellStore.getState(), 'openMajor');
+    const user = userEvent.setup();
+    mount(
+      <>
+        <MyCharactersTool />
+        <TablePage />
+      </>,
+      { ...view([creature()]), picker: [wren] },
+    );
+    expect(screen.queryByRole('heading', { name: 'Pick your character' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Take another character' }));
+    expect(openMajor).toHaveBeenCalledWith('table');
+    expect(screen.getByTestId('taking-another')).toHaveTextContent('You keep Brannoc.');
+    expect(screen.getByRole('heading', { name: 'Pick your character' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Wren/ }));
+    expect(vi.mocked(window.trifold.joined.send).mock.calls.at(-1)![1]).toMatchObject({
+      type: 'claim',
+      creatureKind: 'pc',
+      creatureId: 'p2',
+    });
+    // The GM's table says Wren is this device's too: back to the map, holding both.
+    table.state({ ...view([creature(), creature({ id: 'p2', name: 'Wren' })]), picker: [] });
+    expect(screen.queryByTestId('taking-another')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Pick your character' })).toBeNull();
+    openMajor.mockRestore();
+  });
+
+  it('asks the GM for a new PC while holding one, and goes back to the map on its own button', async () => {
+    useJoinedStore.setState({
+      current: {
+        ...campaign('K1'),
+        sheets: [
+          { pcId: 'p1', characterId: 'K1' },
+          { pcId: null, characterId: 'K2' },
+        ],
+      },
+    });
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([
+      bren,
+      { ...bren, id: 'K2', name: 'Ilsa' },
+    ]);
+    const user = userEvent.setup();
+    mount(
+      <>
+        <MyCharactersTool />
+        <TablePage />
+      </>,
+      { ...view([creature()]), picker: [wren] },
+    );
+    await user.click(screen.getByRole('button', { name: 'Take another character' }));
+    await user.click(await screen.findByRole('button', { name: 'Ask your GM to add Ilsa' }));
+    const sent = vi.mocked(window.trifold.joined.send).mock.calls.at(-1)![1];
+    expect(sent).toMatchObject({ type: 'sheetOffer', offer: { name: 'Ilsa' } });
+    expect(sent).not.toHaveProperty('creatureId');
+    await user.click(screen.getByRole('button', { name: 'Back to the map' }));
+    expect(screen.queryByTestId('taking-another')).toBeNull();
   });
 });
 

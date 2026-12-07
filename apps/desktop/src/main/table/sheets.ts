@@ -116,9 +116,15 @@ export class SheetDesk {
     this.newPcs.clear();
   }
 
-  /** A page closed or cancelled: a new PC it asked for has nobody to go to now (ADR 0072). */
-  forget(client: Client): void {
-    this.sheetOffers = this.sheetOffers.filter((o) => o.client !== client);
+  /**
+   * A page closed: what it offered has nobody to answer to now. A page that cancelled drops only
+   * a new PC it asked for (ADR 0072): a player holding a PC who asked for a second keeps the
+   * first PC's update waiting (ADR 0091).
+   */
+  forget(client: Client, newPcOnly = false): void {
+    this.sheetOffers = this.sheetOffers.filter(
+      (o) => o.client !== client || (newPcOnly && o.pcId !== null),
+    );
   }
 
   /** What waits for the DM, for the table's status. */
@@ -263,18 +269,16 @@ export class SheetDesk {
   }
 
   /**
-   * New PC from player sheet (ADR 0072): a device holding nothing asks the DM to add its
-   * player's character. It always waits for the DM, whatever Accept sheet updates
-   * automatically says: a new card is the DM's to make.
+   * New PC from player sheet (ADR 0072): a device asks the DM to add its player's character.
+   * It always waits for the DM, whatever Accept sheet updates automatically says: a new card is
+   * the DM's to make. A device already holding a PC may ask too (ADR 0091): a player bringing a
+   * second character keeps the first.
    */
   newPcOffer(client: Client, offer: SheetOffer, label: string): void {
     const { host } = this;
-    const holds = (host.players()?.claims ?? []).some(
-      (c) => !!client.deviceId && c.deviceId === client.deviceId,
-    );
-    if (holds) return host.reject(client, 'You already have a character at this table.');
     this.sheetOffers = [
-      ...this.sheetOffers.filter((o) => o.client !== client),
+      // One new PC asked for per page; the updates of PCs it holds stay waiting.
+      ...this.sheetOffers.filter((o) => o.client !== client || o.pcId !== null),
       {
         requestId: ulid(),
         deviceId: client.deviceId,

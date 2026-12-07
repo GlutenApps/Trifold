@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { JoinedSummary, LastTableView } from '@trifold/api';
 import { formatDate, formatTime, isToday } from '../../format';
 import { useCompendiumStore } from '../../stores/compendiumStore';
@@ -27,6 +36,12 @@ interface PlayerTable {
   selected: string | null;
   select(key: string): void;
   /**
+   * Take another character (ADR 0091): the VTT tab shows the picker and Bringing a new
+   * character? while the player keeps what they hold, until a new PC is theirs or they cancel.
+   */
+  taking: boolean;
+  setTaking(on: boolean): void;
+  /**
    * While the player is not at the table: what it last showed them and when, from this run of
    * the app or from main's cache (docs/PLAYER-MODE.md, "Not live"). Read-only: nothing in it
    * can be changed until the table is back. Null at the table, and when it was never seen.
@@ -48,6 +63,21 @@ export function PlayerTableProvider({
   const conn = useConnection(client, { onRolled: logTableRoll });
   const { campaignId } = campaign;
   const [selected, select] = useState<string | null>(null);
+  const [taking, setTakingState] = useState(false);
+  // The PCs held when taking began: one not among them is the one taken, and taking ends.
+  const heldAtTake = useRef<ReadonlySet<string>>(new Set());
+  const pcsHeld = (conn.view?.mine ?? []).filter((c) => c.kind === 'pc').map((c) => c.id);
+  const pcsNow = useRef(pcsHeld);
+  pcsNow.current = pcsHeld;
+  const setTaking = useCallback((on: boolean) => {
+    heldAtTake.current = new Set(pcsNow.current);
+    setTakingState(on);
+  }, []);
+  const pcsKey = pcsHeld.join(' ');
+  useEffect(() => {
+    if (taking && pcsHeld.some((id) => !heldAtTake.current.has(id))) setTakingState(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taking, pcsKey]);
   // The tracker is waiting for one of the player's creatures to roll initiative: the Initiative
   // tool comes forward, as a section or a flyout, so the box to enter it is never out of sight.
   const rollWanted = conn.link === 'open' && !!conn.view?.mine.some((c) => c.needsInitiative);
@@ -70,6 +100,7 @@ export function PlayerTableProvider({
         expression,
         ...(extra?.for ? { for: extra.for } : {}),
         ...(extra?.initiative ? { initiative: extra.initiative } : {}),
+        ...(extra?.as ? { as: extra.as } : {}),
       }),
     );
     return () => useTableRollStore.getState().setSend(null);
@@ -117,8 +148,8 @@ export function PlayerTableProvider({
   }, [conn.view]);
   const last = conn.link === 'open' ? null : (seen ?? kept);
   const value = useMemo(
-    () => ({ campaign, conn, selected, select, last }),
-    [campaign, conn, selected, last],
+    () => ({ campaign, conn, selected, select, last, taking, setTaking }),
+    [campaign, conn, selected, last, taking, setTaking],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

@@ -42,9 +42,9 @@ export function unpairCharacter(
 }
 
 /**
- * The pairing with no PC yet goes to the first PC held that has none (ADR 0091): the PC the GM
- * made for Ask your GM to add, or the one held when a link from before pairings first connects.
- * The same list when nothing changes.
+ * The pairing with no PC yet goes to the first of these PCs that has none (ADR 0091): the
+ * caller passes the PCs newly held, so it is the PC the GM made for Ask your GM to add, or the
+ * one held when a link from before pairings first connects. The same list when nothing changes.
  */
 export function fillPending(
   sheets: readonly SheetPairing[],

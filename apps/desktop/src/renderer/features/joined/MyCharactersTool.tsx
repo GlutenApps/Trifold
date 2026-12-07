@@ -8,6 +8,7 @@ import {
   useReleasedUndo,
 } from '../../../playerUi/connection';
 import { creatureKey, orderMine } from '../../../playerUi/creatures';
+import { useShellStore } from '../../stores/shellStore';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { CharacterLink, openSheet } from './CharacterLink';
@@ -32,7 +33,7 @@ function named(mine: readonly CreatureView[], pc: CreatureView): string | undefi
 }
 
 export function MyCharactersTool() {
-  const { conn, selected, select, last } = usePlayerTable();
+  const { conn, selected, select, last, setTaking } = usePlayerTable();
   const view = conn.link === 'open' ? conn.view : null;
   const [hpOpen, setHpOpen] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -254,6 +255,18 @@ export function MyCharactersTool() {
           </button>
         )}
         <span className="spacer" />
+        <button
+          type="button"
+          className="btn small"
+          title="Keep your character and pick or bring another"
+          onClick={() => {
+            // The picker is on the VTT tab (ADR 0091).
+            setTaking(true);
+            useShellStore.getState().openMajor('table');
+          }}
+        >
+          Take another character
+        </button>
         <button
           type="button"
           className="btn small"
