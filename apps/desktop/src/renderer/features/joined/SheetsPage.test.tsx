@@ -409,6 +409,25 @@ describe('Two PCs held, each with its own sheet (ADR 0091)', () => {
   });
 });
 
+describe('The marks in pick lists (ADR 0091)', () => {
+  it('leaves out the archived and puts the dead last, with the mark', async () => {
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([
+      { ...bren, id: 'K2', name: 'Cass', dead: true },
+      { ...bren, id: 'K3', name: 'Dov', archived: true },
+      bren,
+    ]);
+    mount(<MyCharactersTool />, view([creature()]));
+    const list = await screen.findByRole('combobox', { name: 'Link a character' });
+    await waitFor(() =>
+      expect(
+        within(list)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['Link a character…', 'Bren', 'Cass (dead)']),
+    );
+  });
+});
+
 describe('A pairing past a release (ADR 0091)', () => {
   it('offers a character paired with a PC released for the next PC, not one paired with a PC held', async () => {
     useJoinedStore.setState({ current: campaign('K1') });

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   classLine,
+  sheetHp,
   deriveSheet,
   findClass,
   tableNumbers,
@@ -18,6 +19,7 @@ import type { Character, Sheet } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { SubTabs, type SubTab } from '../shell/SubTabs';
 import { AwayStatus, RecentRolls } from './AwayStatus';
+import { DeadMark } from './CharacterMarks';
 import { signed } from './fields';
 import { d20 } from './sheetRolls';
 import { useClassCheck } from './classCheck';
@@ -299,8 +301,10 @@ export function SheetView({
                 onChange={save}
                 onHp={awayHp}
                 onDeathSave={deathSave}
+                marked={!!character.dead}
               />
             ))}
+          {sheet && <DeadMark character={character} down={sheetHp(sheet, t.maxHp).current <= 0} />}
           {rolls && (
             <div className="tb-mode">
               <span className="tb-label">Roll with</span>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { normalizeKey } from '@trifold/rules';
+import { normalizeKey, pickableCharacters } from '@trifold/rules';
 import { useJoinedStore } from '../../stores/joinedStore';
 import {
   LinkFromLibrary,
@@ -34,7 +34,9 @@ export function SheetSetup({
   // One already the sheet for another PC held here is not offered by name (ADR 0091).
   const taken = useTakenCharacters(pcId);
   const match = pcName
-    ? characters.find((c) => normalizeKey(c.name) === normalizeKey(pcName) && !taken.has(c.id))
+    ? pickableCharacters(characters).find(
+        (c) => normalizeKey(c.name) === normalizeKey(pcName) && !taken.has(c.id) && !c.dead,
+      )
     : undefined;
 
   if (making) {

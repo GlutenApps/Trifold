@@ -38,6 +38,39 @@ export function useCampaignLists(skip = false): {
   return { ...lists, loaded };
 }
 
+/** The joined campaigns where a character is the sheet for a PC (ADR 0091). */
+export function pairedAt(
+  joined: readonly JoinedSummary[],
+  characterId: string,
+  except?: string,
+): JoinedSummary[] {
+  return joined.filter(
+    (j) => j.campaignId !== except && j.sheets.some((s) => s.characterId === characterId),
+  );
+}
+
+/**
+ * Takes a character off the tables it is the sheet at (ADR 0091), all but `except`'s: moving it
+ * to another campaign, or archiving it. Resolves to what went wrong, or null.
+ */
+export async function takeOffTables(
+  character: Pick<Character, 'id' | 'name'>,
+  except?: string,
+): Promise<string | null> {
+  const joined = useJoinedStore.getState();
+  try {
+    for (const j of pairedAt(joined.joined, character.id, except)) {
+      const pcId = j.sheets.find((s) => s.characterId === character.id)?.pcId ?? null;
+      await window.trifold.joined.linkCharacter(j.campaignId, pcId, null);
+    }
+    return null;
+  } catch (err) {
+    return `Couldn’t take ${character.name} off that table: ${errorMessage(err)}`;
+  } finally {
+    await joined.load();
+  }
+}
+
 /**
  * Campaign, in the sheet's edit state beside the rules (ADR 0091): the one campaign the
  * character is in, or No campaign. A campaign this Library no longer has stays listed by its
@@ -60,9 +93,6 @@ export function CampaignChoice({
     !current ||
     playing.some((j) => j.campaignId === current.campaignId) ||
     running.some((c) => c.id === current.campaignId);
-  // Where it is the sheet now: a joined campaign that pairs it with a PC (ADR 0091).
-  const pairingAt = (j: JoinedSummary) => j.sheets.find((s) => s.characterId === character.id);
-  const linkedAt = joined.filter((j) => pairingAt(j));
 
   const pick = (id: string): Character['campaign'] | undefined => {
     if (!id) return undefined;
@@ -72,22 +102,15 @@ export function CampaignChoice({
     const run = running.find((c) => c.id === id);
     return run ? { campaignId: id, name: run.name } : undefined;
   };
+  // Where it is the sheet now and would leave.
   const leaving = (to: Character['campaign'] | undefined) =>
-    linkedAt.filter((j) => j.campaignId !== to?.campaignId);
+    pairedAt(joined, character.id, to?.campaignId);
   const move = async (to: Character['campaign'] | undefined) => {
     setProblem(null);
-    try {
-      for (const j of leaving(to)) {
-        await window.trifold.joined.linkCharacter(j.campaignId, pairingAt(j)?.pcId ?? null, null);
-      }
-    } catch (err) {
-      // Still at that table: the campaign stays as it was.
-      setProblem(`Couldn’t take ${character.name} off that table: ${errorMessage(err)}`);
-      return;
-    } finally {
-      await useJoinedStore.getState().load();
-    }
-    onChange(to);
+    const failed = await takeOffTables(character, to?.campaignId);
+    // Still at that table: the campaign stays as it was.
+    if (failed) setProblem(failed);
+    else onChange(to);
   };
 
   return (

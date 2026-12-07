@@ -155,7 +155,13 @@ describe('a character’s picture and Duplicate', () => {
   it('duplicates a character with a new id, “(copy)”, its own picture and no campaign', async () => {
     const portrait = await repo.writePortrait(PNG);
     await repo.save(
-      aria({ portrait, campaign: { campaignId: 'CAMP1', name: 'Greyford' }, notes: 'Mine.' }),
+      aria({
+        portrait,
+        campaign: { campaignId: 'CAMP1', name: 'Greyford' },
+        notes: 'Mine.',
+        dead: true,
+        archived: true,
+      }),
     );
     const copy = await repo.duplicate('C1');
     expect(copy.id).not.toBe('C1');
@@ -163,6 +169,9 @@ describe('a character’s picture and Duplicate', () => {
     expect(copy.notes).toBe('Mine.');
     // Built for the same campaign: what it may be built from goes with it.
     expect(copy.campaign).toEqual({ campaignId: 'CAMP1', name: 'Greyford' });
+    // A copy starts living and in the lists (ADR 0091).
+    expect(copy).not.toHaveProperty('dead');
+    expect(copy).not.toHaveProperty('archived');
     expect(copy.portrait).toBeDefined();
     expect(copy.portrait).not.toBe(portrait);
     expect(await readFile(join(dir, 'Library', copy.portrait!))).toEqual(Buffer.from(PNG));
@@ -173,11 +182,14 @@ describe('a character’s picture and Duplicate', () => {
   });
 
   it('carries the picture inside an exported file, and writes it back on import', async () => {
-    await repo.save(aria({ portrait: await repo.writePortrait(PNG) }));
+    await repo.save(aria({ portrait: await repo.writePortrait(PNG), dead: true, archived: true }));
     const file = await repo.exported('C1');
+    // Export and import keep both marks (ADR 0091).
+    expect(file).toMatchObject({ dead: true, archived: true });
     expect(file.portrait).toBe(`data:image/png;base64,${Buffer.from(PNG).toString('base64')}`);
     const imported = await repo.adopt(JSON.stringify(file));
     expect(imported.id).not.toBe('C1');
+    expect(imported).toMatchObject({ dead: true, archived: true });
     expect(imported.portrait).toMatch(/^characters\/portraits\//);
     expect(await readFile(join(dir, 'Library', imported.portrait!))).toEqual(Buffer.from(PNG));
     // A path from another Library is dropped, not kept dangling.
