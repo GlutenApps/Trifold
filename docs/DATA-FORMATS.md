@@ -396,11 +396,11 @@ On each sync, a source is re-read when its `fileHash`, enabled flag or name diff
 
 ### 5.7 `characters/<id>.json`
 
-A player's character (docs/PLAYER-MODE.md, Part 3; ADR 0068), schema `Character` in `packages/schema/src/character.ts`, file kind `character` at version 1. Characters belong to the Library; a joined campaign links one by id (`joined.json`'s `characterId`). An optional `builtFor` (`{ campaignId, name }`, ADR 0086) names the campaign a character was built for, the GM's own or a joined one: its Player Character Content is what the builder, Level up and the rules check read, unless the character is linked to another joined campaign, whose setting then applies. Absent, the character reads the whole Library.
+A player's character (docs/PLAYER-MODE.md, Part 3; ADR 0068), schema `Character` in `packages/schema/src/character.ts`, file kind `character` at version 3. Characters belong to the Library; a joined campaign links one by id (`joined.json`'s `characterId`). An optional `campaign` (`{ campaignId, name }`, ADR 0091; `builtFor` before version 3, ADR 0086) names the one campaign the character is in, the GM's own or a joined one, and many characters can name the same one. It is set by New character's For which campaign? or by hand, and the name is kept for a campaign left or deleted. Its Player Character Content is what the builder, Level up and the rules check read, unless the character is linked to another joined campaign, whose setting then applies. Absent, the character reads the whole Library. Optional `dead` and `archived` are the player's own marks (ADR 0091). `campaign`, `dead`, `archived`, `notes`, `build` and `portrait` are never shared with a GM.
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "01J…",
   "name": "Aria",
   "kind": "trifold",

@@ -35,6 +35,19 @@ describe('playerSheetOf', () => {
     expect(shared.sheet?.features.map((f) => f.name)).toEqual(['Darkvision', 'Lucky charm']);
   });
 
+  it('leaves the campaign it is in, the Dead and Archived marks and the picture out (ADR 0091)', () => {
+    const shared = playerSheetOf({
+      ...character,
+      campaign: { campaignId: 'J1', name: 'Greyford' },
+      dead: true,
+      archived: true,
+      portrait: 'characters/portraits/K1.png',
+    });
+    for (const own of ['campaign', 'dead', 'archived', 'portrait']) {
+      expect(shared).not.toHaveProperty(own);
+    }
+  });
+
   it('fits on a PC card', () => {
     const pc = PCCard.parse({
       schemaVersion: 2,

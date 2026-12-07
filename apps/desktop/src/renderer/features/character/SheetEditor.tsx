@@ -12,11 +12,11 @@ import {
 import type { Character, DerivedKey, Sheet } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { Icon } from '../shell/icons';
+import { CampaignChoice } from './CampaignChoice';
 import { SubTabs, type SubTab } from '../shell/SubTabs';
 import { LevelUpPanel } from './builder/LevelUpPanel';
 import { useClassDefinitions, useContentFor } from './classDefinitions';
 import { NumField, signed } from './fields';
-import { SheetCampaign } from './LinkedRow';
 import { PdfImport } from './PdfImport';
 import { AddBar, AddButton, Chip, EditPanel, Stepper } from './editorParts';
 import { SheetTabPanel, useSheetLayout, useSheetTabs } from './useSheetLayout';
@@ -44,10 +44,14 @@ const HISTORY = 50;
 /** Changes with the same name this close together (typing in one field) are one step. */
 const COALESCE_MS = 1500;
 
-type Snapshot = Pick<Character, 'name' | 'edition' | 'sheet' | 'notes' | 'forms' | 'build'>;
+type Snapshot = Pick<
+  Character,
+  'name' | 'edition' | 'campaign' | 'sheet' | 'notes' | 'forms' | 'build'
+>;
 const snapshot = (c: Character): Snapshot => ({
   name: c.name,
   edition: c.edition,
+  campaign: c.campaign,
   sheet: c.sheet,
   notes: c.notes,
   forms: c.forms,
@@ -418,518 +422,515 @@ export function SheetEditor({
   );
 
   return (
-    <SheetCampaign.Provider value={character.builtFor?.name ?? null}>
-      <div
-        ref={rootRef}
-        className={`sh editing${pinned ? ' pinned' : ''}`}
-        data-testid="sheet-editor"
-        style={layoutStyle}
-      >
-        {bar}
-        {updating ? (
-          <PdfImport
-            name={character.name}
-            mode="replace"
-            builtFor={character.builtFor}
-            onCancel={() => setUpdating(false)}
-            replacing={{ sheet, build: currentLog(sheet, character.build) }}
-            onDone={(preview, _name, edition) => {
-              // The log keeps what the new sheet agrees with (ADR 0085 §4), and findings kept as
-              // they are stay kept.
-              const kept = [...new Set([...(sheet.kept ?? []), ...(preview.sheet.kept ?? [])])];
-              history.apply(
-                {
-                  sheet: { ...preview.sheet, ...(kept.length ? { kept: kept.slice(0, 200) } : {}) },
-                  edition,
-                  build: rebuildLog(currentLog(sheet, character.build), preview.sheet, edition),
-                  ...(character.notes.trim() ? {} : { notes: preview.notes }),
-                },
-                'updated the sheet from a PDF',
-              );
-              setUpdating(false);
-            }}
-          />
-        ) : (
-          <>
-            <header className={`ed-head${picture ? ' has-picture' : ''}`}>
-              {picture}
-              <div className="ed-namerow">
-                <input
-                  ref={nameRef}
-                  type="text"
-                  className="title-field grow"
-                  aria-label="Character name"
-                  placeholder="Name"
-                  maxLength={80}
-                  value={character.name}
-                  onChange={(e) =>
-                    ed.setCharacter({ name: e.target.value }, 'renamed the character')
-                  }
+    <div
+      ref={rootRef}
+      className={`sh editing${pinned ? ' pinned' : ''}`}
+      data-testid="sheet-editor"
+      style={layoutStyle}
+    >
+      {bar}
+      {updating ? (
+        <PdfImport
+          name={character.name}
+          mode="replace"
+          campaign={character.campaign}
+          onCancel={() => setUpdating(false)}
+          replacing={{ sheet, build: currentLog(sheet, character.build) }}
+          onDone={(preview, _name, edition) => {
+            // The log keeps what the new sheet agrees with (ADR 0085 §4), and findings kept as
+            // they are stay kept.
+            const kept = [...new Set([...(sheet.kept ?? []), ...(preview.sheet.kept ?? [])])];
+            history.apply(
+              {
+                sheet: { ...preview.sheet, ...(kept.length ? { kept: kept.slice(0, 200) } : {}) },
+                edition,
+                build: rebuildLog(currentLog(sheet, character.build), preview.sheet, edition),
+                ...(character.notes.trim() ? {} : { notes: preview.notes }),
+              },
+              'updated the sheet from a PDF',
+            );
+            setUpdating(false);
+          }}
+        />
+      ) : (
+        <>
+          <header className={`ed-head${picture ? ' has-picture' : ''}`}>
+            {picture}
+            <div className="ed-namerow">
+              <input
+                ref={nameRef}
+                type="text"
+                className="title-field grow"
+                aria-label="Character name"
+                placeholder="Name"
+                maxLength={80}
+                value={character.name}
+                onChange={(e) => ed.setCharacter({ name: e.target.value }, 'renamed the character')}
+              />
+              <span className="seg" role="group" aria-label="Rules">
+                {(
+                  [
+                    ['2024', '2024 rules'],
+                    ['2014', 'Legacy rules'],
+                  ] as const
+                ).map(([e, text]) => (
+                  <button
+                    key={e}
+                    type="button"
+                    className="btn"
+                    aria-pressed={character.edition === e}
+                    onClick={() =>
+                      character.edition !== e &&
+                      ed.setCharacter({ edition: e }, `changed to ${text.toLowerCase()}`)
+                    }
+                  >
+                    {text}
+                  </button>
+                ))}
+              </span>
+              <CampaignChoice
+                character={character}
+                onChange={(campaign) =>
+                  ed.setCharacter(
+                    { campaign },
+                    campaign ? `moved to ${campaign.name}` : 'moved to no campaign',
+                  )
+                }
+              />
+            </div>
+            <button
+              type="button"
+              className="sh-disc ed-summary"
+              aria-expanded={who}
+              onClick={() => setWho((v) => !v)}
+            >
+              <span className="sh-chev">
+                <Icon name="right" size={12} />
+              </span>
+              <span className="k">Who they are</span>
+              <span className="muted">
+                {[classLine(sheet) || `Level ${n.level}`, sheet.species, sheet.background]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </button>
+            {who &&
+              (levelling && !levelUpWhyNot ? (
+                <LevelUpPanel
+                  character={character}
+                  onApply={(next, build) => {
+                    history.apply({ sheet: next, build }, 'levelled up');
+                    setLevelling(false);
+                  }}
+                  onClose={() => setLevelling(false)}
                 />
-                <span className="seg" role="group" aria-label="Rules">
-                  {(
-                    [
-                      ['2024', '2024 rules'],
-                      ['2014', 'Legacy rules'],
-                    ] as const
-                  ).map(([e, text]) => (
+              ) : (
+                <EditPanel title="Who they are">
+                  <div className="ed-fields">
+                    <label className="ed-field">
+                      <span className="lbl">Species</span>
+                      <input
+                        ref={speciesRef}
+                        type="text"
+                        className="w-mid"
+                        aria-label="Species"
+                        maxLength={80}
+                        value={sheet.species}
+                        onChange={(e) => ed.set({ species: e.target.value }, 'changed the species')}
+                      />
+                    </label>
+                    <label className="ed-field">
+                      <span className="lbl">Background</span>
+                      <input
+                        ref={backgroundRef}
+                        type="text"
+                        className="w-mid"
+                        aria-label="Background"
+                        maxLength={80}
+                        value={sheet.background}
+                        onChange={(e) =>
+                          ed.set({ background: e.target.value }, 'changed the background')
+                        }
+                      />
+                    </label>
+                  </div>
+                  <div className="ed-classes" role="group" aria-label="Classes">
+                    {classes.map((c, i) => {
+                      const name = c.name || `class ${i + 1}`;
+                      return (
+                        <div key={i} className="ed-class">
+                          <input
+                            type="text"
+                            className="w-mid"
+                            aria-label={`Class ${i + 1}`}
+                            placeholder="Class"
+                            maxLength={80}
+                            value={c.name}
+                            onChange={(e) =>
+                              setClass(i, { name: e.target.value }, `changed class ${i + 1}`)
+                            }
+                          />
+                          <input
+                            type="text"
+                            className="w-mid"
+                            aria-label={`Subclass ${i + 1}`}
+                            placeholder="Subclass"
+                            maxLength={80}
+                            value={c.subclass}
+                            onChange={(e) =>
+                              setClass(i, { subclass: e.target.value }, `changed subclass ${i + 1}`)
+                            }
+                          />
+                          <Stepper
+                            label={`${name} level`}
+                            value={c.level}
+                            min={1}
+                            max={20}
+                            onChange={(v) => setClass(i, { level: v }, `changed ${name}’s level`)}
+                          />
+                          <button
+                            type="button"
+                            className="chrome-btn xs"
+                            aria-label={`Remove ${name}`}
+                            title="Remove this class"
+                            onClick={() =>
+                              ed.set(
+                                { classes: classes.filter((_, j) => j !== i) },
+                                `removed ${name}`,
+                              )
+                            }
+                          >
+                            <Icon name="close" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="ed-panel-foot">
                     <button
-                      key={e}
                       type="button"
-                      className="btn"
-                      aria-pressed={character.edition === e}
+                      className="btn small primary"
+                      disabled={classes.length >= 13}
                       onClick={() =>
-                        character.edition !== e &&
-                        ed.setCharacter({ edition: e }, `changed to ${text.toLowerCase()}`)
+                        ed.set(
+                          { classes: [...classes, { name: '', subclass: '', level: 1 }] },
+                          'added a class',
+                        )
                       }
                     >
-                      {text}
+                      <Icon name="plus" />
+                      Add a class
                     </button>
-                  ))}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="sh-disc ed-summary"
-                aria-expanded={who}
-                onClick={() => setWho((v) => !v)}
-              >
-                <span className="sh-chev">
-                  <Icon name="right" size={12} />
-                </span>
-                <span className="k">Who they are</span>
-                <span className="muted">
-                  {[classLine(sheet) || `Level ${n.level}`, sheet.species, sheet.background]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </button>
-              {who &&
-                (levelling && !levelUpWhyNot ? (
-                  <LevelUpPanel
-                    character={character}
-                    onApply={(next, build) => {
-                      history.apply({ sheet: next, build }, 'levelled up');
-                      setLevelling(false);
-                    }}
-                    onClose={() => setLevelling(false)}
-                  />
-                ) : (
-                  <EditPanel title="Who they are">
-                    <div className="ed-fields">
-                      <label className="ed-field">
-                        <span className="lbl">Species</span>
-                        <input
-                          ref={speciesRef}
-                          type="text"
-                          className="w-mid"
-                          aria-label="Species"
-                          maxLength={80}
-                          value={sheet.species}
-                          onChange={(e) =>
-                            ed.set({ species: e.target.value }, 'changed the species')
-                          }
-                        />
-                      </label>
-                      <label className="ed-field">
-                        <span className="lbl">Background</span>
-                        <input
-                          ref={backgroundRef}
-                          type="text"
-                          className="w-mid"
-                          aria-label="Background"
-                          maxLength={80}
-                          value={sheet.background}
-                          onChange={(e) =>
-                            ed.set({ background: e.target.value }, 'changed the background')
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div className="ed-classes" role="group" aria-label="Classes">
-                      {classes.map((c, i) => {
-                        const name = c.name || `class ${i + 1}`;
-                        return (
-                          <div key={i} className="ed-class">
-                            <input
-                              type="text"
-                              className="w-mid"
-                              aria-label={`Class ${i + 1}`}
-                              placeholder="Class"
-                              maxLength={80}
-                              value={c.name}
-                              onChange={(e) =>
-                                setClass(i, { name: e.target.value }, `changed class ${i + 1}`)
-                              }
-                            />
-                            <input
-                              type="text"
-                              className="w-mid"
-                              aria-label={`Subclass ${i + 1}`}
-                              placeholder="Subclass"
-                              maxLength={80}
-                              value={c.subclass}
-                              onChange={(e) =>
-                                setClass(
-                                  i,
-                                  { subclass: e.target.value },
-                                  `changed subclass ${i + 1}`,
-                                )
-                              }
-                            />
-                            <Stepper
-                              label={`${name} level`}
-                              value={c.level}
-                              min={1}
-                              max={20}
-                              onChange={(v) => setClass(i, { level: v }, `changed ${name}’s level`)}
-                            />
-                            <button
-                              type="button"
-                              className="chrome-btn xs"
-                              aria-label={`Remove ${name}`}
-                              title="Remove this class"
-                              onClick={() =>
-                                ed.set(
-                                  { classes: classes.filter((_, j) => j !== i) },
-                                  `removed ${name}`,
-                                )
-                              }
-                            >
-                              <Icon name="close" />
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="ed-panel-foot">
+                    {characterLevel(sheet) < 20 && (
                       <button
                         type="button"
-                        className="btn small primary"
-                        disabled={classes.length >= 13}
-                        onClick={() =>
+                        className="btn small"
+                        disabled={!!levelUpWhyNot}
+                        title={levelUpWhyNot ?? undefined}
+                        onClick={() => setLevelling(true)}
+                      >
+                        <Icon name="up" />
+                        Level up
+                      </button>
+                    )}
+                  </div>
+                </EditPanel>
+              ))}
+          </header>
+
+          <div className="ed-top">
+            <section className="sh-sec" aria-label="In a fight">
+              <div className="sh-sec-head">
+                <h3>In a fight</h3>
+              </div>
+              <p className="ed-hint">
+                {hp
+                  ? 'AC, Max HP and Initiative are worked out: press one to see where it comes from or set it by hand.'
+                  : 'AC and Initiative are worked out: press one to see where it comes from or set it by hand.'}
+              </p>
+              <div className="sh-vitals ed-vitals" role="group" aria-label="Numbers">
+                <button
+                  type="button"
+                  className="sh-vital rolls"
+                  aria-expanded={tile === 'ac'}
+                  aria-label={`AC ${n.ac.value}, ${acBadge}`}
+                  onClick={() => setTile(tile === 'ac' ? null : 'ac')}
+                >
+                  <span className="sh-v-label">
+                    AC
+                    <span className="badge">{acBadge}</span>
+                  </span>
+                  <span className={`sh-v-val${n.ac.overridden ? ' set' : ''}`}>{n.ac.value}</span>
+                </button>
+                {hp ? (
+                  <button
+                    type="button"
+                    className="sh-vital rolls"
+                    aria-expanded={tile === 'maxHp'}
+                    aria-label={`Max HP ${n.maxHp.value}, ${hpBadge}`}
+                    onClick={() => setTile(tile === 'maxHp' ? null : 'maxHp')}
+                  >
+                    <span className="sh-v-label">
+                      Max HP
+                      <span className="badge">{hpBadge}</span>
+                    </span>
+                    <span className={`sh-v-val${n.maxHp.overridden ? ' set' : ''}`}>
+                      {n.maxHp.value}
+                    </span>
+                  </button>
+                ) : (
+                  <label className="sh-vital ed-vin">
+                    <span className="sh-v-label">Max HP</span>
+                    <NumField
+                      label="Max HP"
+                      value={sheet.maxHp}
+                      min={1}
+                      max={999}
+                      onChange={(v) => v !== undefined && ed.set({ maxHp: v }, 'changed max HP')}
+                    />
+                  </label>
+                )}
+                <button
+                  type="button"
+                  className="sh-vital rolls"
+                  aria-expanded={tile === 'initiative'}
+                  aria-label={`Initiative ${signed(n.initiative.value)}, ${n.initiative.overridden ? 'set by hand' : 'Dex'}`}
+                  onClick={() => setTile(tile === 'initiative' ? null : 'initiative')}
+                >
+                  <span className="sh-v-label">
+                    Initiative
+                    <span className="badge">{n.initiative.overridden ? 'set by hand' : 'Dex'}</span>
+                  </span>
+                  <span className={`sh-v-val${n.initiative.overridden ? ' set' : ''}`}>
+                    {signed(n.initiative.value)}
+                  </span>
+                </button>
+                <label className="sh-vital ed-vin">
+                  <span className="sh-v-label">
+                    Speed
+                    {n.speed.overridden && <span className="badge">set by hand</span>}
+                  </span>
+                  <span className="ed-vin-row">
+                    <NumField
+                      label="Speed"
+                      value={sheet.speed}
+                      min={0}
+                      max={200}
+                      onChange={(v) => v !== undefined && ed.set({ speed: v }, 'changed speed')}
+                    />
+                    <span className="sh-v-unit">ft</span>
+                  </span>
+                </label>
+              </div>
+              {n.speed.overridden && (
+                <p className="muted small">
+                  The sheet shows a speed of {n.speed.value} ft, set by hand.{' '}
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => ed.override('speed', undefined, 'set speed')}
+                  >
+                    Use {sheet.speed} ft
+                  </button>
+                </p>
+              )}
+              {tile === 'ac' && (
+                <EditPanel title="Armour class" onDone={() => setTile(null)}>
+                  <p className="small" data-testid="armour-from-items">
+                    {fromItems.length
+                      ? `From what is equipped in Equipment: ${fromItems.join(' and ')}. The settings below count only for armour Equipment does not know.`
+                      : worn.body || worn.shield
+                        ? 'From the armour setting below. Equip armour in Equipment and it counts instead.'
+                        : 'No armour: 10 + Dexterity. Equip armour in Equipment, or use the setting below.'}
+                  </p>
+                  <div className="ed-fields">
+                    <label className="ed-field">
+                      <span className="lbl">Armour setting</span>
+                      <select
+                        aria-label="Armour"
+                        value={sheet.armor.kind}
+                        onChange={(e) =>
                           ed.set(
-                            { classes: [...classes, { name: '', subclass: '', level: 1 }] },
-                            'added a class',
+                            {
+                              armor: {
+                                ...sheet.armor,
+                                kind: e.target.value as Sheet['armor']['kind'],
+                              },
+                            },
+                            'changed the armour setting',
                           )
                         }
                       >
-                        <Icon name="plus" />
-                        Add a class
-                      </button>
-                      {characterLevel(sheet) < 20 && (
-                        <button
-                          type="button"
-                          className="btn small"
-                          disabled={!!levelUpWhyNot}
-                          title={levelUpWhyNot ?? undefined}
-                          onClick={() => setLevelling(true)}
-                        >
-                          <Icon name="up" />
-                          Level up
-                        </button>
-                      )}
-                    </div>
-                  </EditPanel>
-                ))}
-            </header>
-
-            <div className="ed-top">
-              <section className="sh-sec" aria-label="In a fight">
-                <div className="sh-sec-head">
-                  <h3>In a fight</h3>
-                </div>
-                <p className="ed-hint">
-                  {hp
-                    ? 'AC, Max HP and Initiative are worked out: press one to see where it comes from or set it by hand.'
-                    : 'AC and Initiative are worked out: press one to see where it comes from or set it by hand.'}
-                </p>
-                <div className="sh-vitals ed-vitals" role="group" aria-label="Numbers">
-                  <button
-                    type="button"
-                    className="sh-vital rolls"
-                    aria-expanded={tile === 'ac'}
-                    aria-label={`AC ${n.ac.value}, ${acBadge}`}
-                    onClick={() => setTile(tile === 'ac' ? null : 'ac')}
-                  >
-                    <span className="sh-v-label">
-                      AC
-                      <span className="badge">{acBadge}</span>
-                    </span>
-                    <span className={`sh-v-val${n.ac.overridden ? ' set' : ''}`}>{n.ac.value}</span>
-                  </button>
-                  {hp ? (
-                    <button
-                      type="button"
-                      className="sh-vital rolls"
-                      aria-expanded={tile === 'maxHp'}
-                      aria-label={`Max HP ${n.maxHp.value}, ${hpBadge}`}
-                      onClick={() => setTile(tile === 'maxHp' ? null : 'maxHp')}
-                    >
-                      <span className="sh-v-label">
-                        Max HP
-                        <span className="badge">{hpBadge}</span>
-                      </span>
-                      <span className={`sh-v-val${n.maxHp.overridden ? ' set' : ''}`}>
-                        {n.maxHp.value}
-                      </span>
-                    </button>
-                  ) : (
-                    <label className="sh-vital ed-vin">
-                      <span className="sh-v-label">Max HP</span>
-                      <NumField
-                        label="Max HP"
-                        value={sheet.maxHp}
-                        min={1}
-                        max={999}
-                        onChange={(v) => v !== undefined && ed.set({ maxHp: v }, 'changed max HP')}
-                      />
+                        <option value="none">None (10 + Dex)</option>
+                        <option value="light">Light (base + Dex)</option>
+                        <option value="medium">Medium (base + Dex, at most 2)</option>
+                        <option value="heavy">Heavy (base)</option>
+                      </select>
                     </label>
-                  )}
-                  <button
-                    type="button"
-                    className="sh-vital rolls"
-                    aria-expanded={tile === 'initiative'}
-                    aria-label={`Initiative ${signed(n.initiative.value)}, ${n.initiative.overridden ? 'set by hand' : 'Dex'}`}
-                    onClick={() => setTile(tile === 'initiative' ? null : 'initiative')}
-                  >
-                    <span className="sh-v-label">
-                      Initiative
-                      <span className="badge">
-                        {n.initiative.overridden ? 'set by hand' : 'Dex'}
-                      </span>
-                    </span>
-                    <span className={`sh-v-val${n.initiative.overridden ? ' set' : ''}`}>
-                      {signed(n.initiative.value)}
-                    </span>
-                  </button>
-                  <label className="sh-vital ed-vin">
-                    <span className="sh-v-label">
-                      Speed
-                      {n.speed.overridden && <span className="badge">set by hand</span>}
-                    </span>
-                    <span className="ed-vin-row">
-                      <NumField
-                        label="Speed"
-                        value={sheet.speed}
-                        min={0}
-                        max={200}
-                        onChange={(v) => v !== undefined && ed.set({ speed: v }, 'changed speed')}
-                      />
-                      <span className="sh-v-unit">ft</span>
-                    </span>
-                  </label>
-                </div>
-                {n.speed.overridden && (
-                  <p className="muted small">
-                    The sheet shows a speed of {n.speed.value} ft, set by hand.{' '}
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={() => ed.override('speed', undefined, 'set speed')}
-                    >
-                      Use {sheet.speed} ft
-                    </button>
-                  </p>
-                )}
-                {tile === 'ac' && (
-                  <EditPanel title="Armour class" onDone={() => setTile(null)}>
-                    <p className="small" data-testid="armour-from-items">
-                      {fromItems.length
-                        ? `From what is equipped in Equipment: ${fromItems.join(' and ')}. The settings below count only for armour Equipment does not know.`
-                        : worn.body || worn.shield
-                          ? 'From the armour setting below. Equip armour in Equipment and it counts instead.'
-                          : 'No armour: 10 + Dexterity. Equip armour in Equipment, or use the setting below.'}
-                    </p>
-                    <div className="ed-fields">
-                      <label className="ed-field">
-                        <span className="lbl">Armour setting</span>
-                        <select
-                          aria-label="Armour"
-                          value={sheet.armor.kind}
-                          onChange={(e) =>
-                            ed.set(
-                              {
-                                armor: {
-                                  ...sheet.armor,
-                                  kind: e.target.value as Sheet['armor']['kind'],
-                                },
-                              },
-                              'changed the armour setting',
-                            )
-                          }
-                        >
-                          <option value="none">None (10 + Dex)</option>
-                          <option value="light">Light (base + Dex)</option>
-                          <option value="medium">Medium (base + Dex, at most 2)</option>
-                          <option value="heavy">Heavy (base)</option>
-                        </select>
-                      </label>
-                      {sheet.armor.kind !== 'none' && (
-                        <span className="ed-field">
-                          <span className="lbl">Armour’s base AC</span>
-                          <Stepper
-                            label="Armour’s base AC"
-                            value={sheet.armor.base}
-                            min={0}
-                            max={30}
-                            onChange={(v) =>
-                              ed.set(
-                                { armor: { ...sheet.armor, base: v } },
-                                'changed the armour’s base AC',
-                              )
-                            }
-                          />
-                        </span>
-                      )}
-                      <label className="field inline">
-                        <input
-                          type="checkbox"
-                          aria-label="Shield"
-                          checked={sheet.armor.shield}
-                          onChange={(e) =>
-                            ed.set(
-                              { armor: { ...sheet.armor, shield: e.target.checked } },
-                              'changed the shield',
-                            )
-                          }
-                        />
-                        Shield (+2)
-                      </label>
+                    {sheet.armor.kind !== 'none' && (
                       <span className="ed-field">
-                        <span className="lbl">Other AC bonus</span>
+                        <span className="lbl">Armour’s base AC</span>
                         <Stepper
-                          label="Other AC bonus"
-                          value={sheet.armor.bonus}
-                          min={-10}
-                          max={10}
+                          label="Armour’s base AC"
+                          value={sheet.armor.base}
+                          min={0}
+                          max={30}
                           onChange={(v) =>
                             ed.set(
-                              { armor: { ...sheet.armor, bonus: v } },
-                              'changed the other AC bonus',
+                              { armor: { ...sheet.armor, base: v } },
+                              'changed the armour’s base AC',
                             )
                           }
                         />
                       </span>
-                    </div>
-                    <ByHandField
-                      label="AC"
-                      derived={n.ac}
-                      sign={false}
-                      onSet={(v) => ed.override('ac', v, 'set AC by hand')}
-                    />
-                  </EditPanel>
-                )}
-                {tile === 'maxHp' && hp && (
-                  <EditPanel title="Max HP" onDone={() => setTile(null)}>
-                    <ul className="small" data-testid="max-hp-parts">
-                      {hp.base && (
-                        <li>
-                          {hp.base.levels === 1 ? 'Level 1' : `Levels 1 to ${hp.base.levels}`}, as
-                          the sheet had {hp.base.levels === 1 ? 'it' : 'them'} before Level up:{' '}
-                          {hp.base.hp + hp.constitution * hp.base.levels}
-                        </li>
-                      )}
-                      {hp.rolls.length > 0 && (
-                        <li>
-                          Hit dice {hp.rolls.join(', ')}, with Constitution{' '}
-                          {signed(hp.constitution)} a level:{' '}
-                          {hp.rolls.reduce((t, r) => t + Math.max(1, r + hp.constitution), 0)}
-                        </li>
-                      )}
-                      {hp.features.map((f) => (
-                        <li key={f.name}>
-                          {f.name}: +{f.hp}
-                        </li>
-                      ))}
-                      <li>
-                        <strong>Worked out: {hp.total}</strong>
-                      </li>
-                    </ul>
-                    {hp.uncounted > 0 && (
-                      <p className="small warn-text" data-testid="max-hp-uncounted">
-                        {hp.uncounted === 1 ? '1 level' : `${hp.uncounted} levels`} on the sheet{' '}
-                        {hp.uncounted === 1 ? 'is' : 'are'} not in the build log, so{' '}
-                        {hp.uncounted === 1 ? 'its' : 'their'} hit points are not counted. Use Level
-                        up for new levels, or set max HP by hand.
-                      </p>
                     )}
-                    <p className="small muted">
-                      Constitution, new levels and some features, such as Dwarven Toughness, change
-                      it on their own. Set it by hand for anything else that raises it.
+                    <label className="field inline">
+                      <input
+                        type="checkbox"
+                        aria-label="Shield"
+                        checked={sheet.armor.shield}
+                        onChange={(e) =>
+                          ed.set(
+                            { armor: { ...sheet.armor, shield: e.target.checked } },
+                            'changed the shield',
+                          )
+                        }
+                      />
+                      Shield (+2)
+                    </label>
+                    <span className="ed-field">
+                      <span className="lbl">Other AC bonus</span>
+                      <Stepper
+                        label="Other AC bonus"
+                        value={sheet.armor.bonus}
+                        min={-10}
+                        max={10}
+                        onChange={(v) =>
+                          ed.set(
+                            { armor: { ...sheet.armor, bonus: v } },
+                            'changed the other AC bonus',
+                          )
+                        }
+                      />
+                    </span>
+                  </div>
+                  <ByHandField
+                    label="AC"
+                    derived={n.ac}
+                    sign={false}
+                    onSet={(v) => ed.override('ac', v, 'set AC by hand')}
+                  />
+                </EditPanel>
+              )}
+              {tile === 'maxHp' && hp && (
+                <EditPanel title="Max HP" onDone={() => setTile(null)}>
+                  <ul className="small" data-testid="max-hp-parts">
+                    {hp.base && (
+                      <li>
+                        {hp.base.levels === 1 ? 'Level 1' : `Levels 1 to ${hp.base.levels}`}, as the
+                        sheet had {hp.base.levels === 1 ? 'it' : 'them'} before Level up:{' '}
+                        {hp.base.hp + hp.constitution * hp.base.levels}
+                      </li>
+                    )}
+                    {hp.rolls.length > 0 && (
+                      <li>
+                        Hit dice {hp.rolls.join(', ')}, with Constitution {signed(hp.constitution)}{' '}
+                        a level:{' '}
+                        {hp.rolls.reduce((t, r) => t + Math.max(1, r + hp.constitution), 0)}
+                      </li>
+                    )}
+                    {hp.features.map((f) => (
+                      <li key={f.name}>
+                        {f.name}: +{f.hp}
+                      </li>
+                    ))}
+                    <li>
+                      <strong>Worked out: {hp.total}</strong>
+                    </li>
+                  </ul>
+                  {hp.uncounted > 0 && (
+                    <p className="small warn-text" data-testid="max-hp-uncounted">
+                      {hp.uncounted === 1 ? '1 level' : `${hp.uncounted} levels`} on the sheet{' '}
+                      {hp.uncounted === 1 ? 'is' : 'are'} not in the build log, so{' '}
+                      {hp.uncounted === 1 ? 'its' : 'their'} hit points are not counted. Use Level
+                      up for new levels, or set max HP by hand.
                     </p>
-                    <ByHandField
-                      label="Max HP"
-                      derived={n.maxHp}
-                      sign={false}
-                      min={1}
-                      max={999}
-                      onSet={(v) => ed.override('maxHp', v, 'set max HP by hand')}
-                    />
-                  </EditPanel>
-                )}
-                {tile === 'initiative' && (
-                  <EditPanel title="Initiative" onDone={() => setTile(null)}>
-                    <p className="small">
-                      Worked out from Dexterity: {signed(n.initiative.base)}. Set it by hand for a
-                      feat or feature that adds to it.
-                    </p>
-                    <ByHandField
-                      label="Initiative"
-                      derived={n.initiative}
-                      sign
-                      onSet={(v) => ed.override('initiative', v, 'set initiative by hand')}
-                    />
-                  </EditPanel>
-                )}
-              </section>
-              <DefencesSection
-                ed={ed}
-                adding={adding === 'defence'}
-                setAdding={(on) => setAdding(on ? 'defence' : null)}
-              />
-            </div>
+                  )}
+                  <p className="small muted">
+                    Constitution, new levels and some features, such as Dwarven Toughness, change it
+                    on their own. Set it by hand for anything else that raises it.
+                  </p>
+                  <ByHandField
+                    label="Max HP"
+                    derived={n.maxHp}
+                    sign={false}
+                    min={1}
+                    max={999}
+                    onSet={(v) => ed.override('maxHp', v, 'set max HP by hand')}
+                  />
+                </EditPanel>
+              )}
+              {tile === 'initiative' && (
+                <EditPanel title="Initiative" onDone={() => setTile(null)}>
+                  <p className="small">
+                    Worked out from Dexterity: {signed(n.initiative.base)}. Set it by hand for a
+                    feat or feature that adds to it.
+                  </p>
+                  <ByHandField
+                    label="Initiative"
+                    derived={n.initiative}
+                    sign
+                    onSet={(v) => ed.override('initiative', v, 'set initiative by hand')}
+                  />
+                </EditPanel>
+              )}
+            </section>
+            <DefencesSection
+              ed={ed}
+              adding={adding === 'defence'}
+              setAdding={(on) => setAdding(on ? 'defence' : null)}
+            />
+          </div>
 
-            <div className="sh-cols">
-              <div className="sh-ref">{panel('abilities', left)}</div>
-              <div className="sh-main">
-                <span className="sh-anchor" ref={anchorRef} />
-                <div className="sh-tabs">
-                  <SubTabs label="Sheet sections" tabs={groups} active={shown} onSelect={select} />
-                </div>
-                {panel(
-                  'actions',
-                  <EdAttacks
-                    ed={ed}
-                    adding={adding === 'attack'}
-                    setAdding={(on) => setAdding(on ? 'attack' : null)}
-                  />,
-                )}
-                {panel(
-                  'spells',
-                  <EdSpells
-                    ed={ed}
-                    adding={adding === 'spell'}
-                    setAdding={(on) => setAdding(on ? 'spell' : null)}
-                    castRef={castRef}
-                  />,
-                )}
-                {panel('features', <EdFeatures ed={ed} />)}
-                {panel(
-                  'equipment',
-                  <EdEquipment
-                    ed={ed}
-                    adding={adding === 'item'}
-                    setAdding={(on) => setAdding(on ? 'item' : null)}
-                  />,
-                )}
-                {panel('notes', <EdNotes ed={ed} />)}
-                {panel('forms', <EdForms ed={ed} />)}
+          <div className="sh-cols">
+            <div className="sh-ref">{panel('abilities', left)}</div>
+            <div className="sh-main">
+              <span className="sh-anchor" ref={anchorRef} />
+              <div className="sh-tabs">
+                <SubTabs label="Sheet sections" tabs={groups} active={shown} onSelect={select} />
               </div>
+              {panel(
+                'actions',
+                <EdAttacks
+                  ed={ed}
+                  adding={adding === 'attack'}
+                  setAdding={(on) => setAdding(on ? 'attack' : null)}
+                />,
+              )}
+              {panel(
+                'spells',
+                <EdSpells
+                  ed={ed}
+                  adding={adding === 'spell'}
+                  setAdding={(on) => setAdding(on ? 'spell' : null)}
+                  castRef={castRef}
+                />,
+              )}
+              {panel('features', <EdFeatures ed={ed} />)}
+              {panel(
+                'equipment',
+                <EdEquipment
+                  ed={ed}
+                  adding={adding === 'item'}
+                  setAdding={(on) => setAdding(on ? 'item' : null)}
+                />,
+              )}
+              {panel('notes', <EdNotes ed={ed} />)}
+              {panel('forms', <EdForms ed={ed} />)}
             </div>
-          </>
-        )}
-      </div>
-    </SheetCampaign.Provider>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

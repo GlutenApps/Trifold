@@ -164,6 +164,18 @@ export const MIGRATIONS: MigrationRegistry = {
       // when they save, so those builds now refuse the file instead.
       migrate: (doc) => doc,
     },
+    {
+      from: 2,
+      to: 3,
+      // ADR 0091: `builtFor` becomes `campaign`, the one campaign the character is in; `dead`
+      // and `archived` are new. Older builds would drop all three when they save.
+      migrate: (doc) => {
+        const { builtFor, ...rest } = doc;
+        return builtFor === undefined || rest['campaign'] !== undefined
+          ? rest
+          : { ...rest, campaign: builtFor };
+      },
+    },
   ],
 };
 

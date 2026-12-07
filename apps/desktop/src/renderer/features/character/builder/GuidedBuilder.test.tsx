@@ -18,7 +18,7 @@ describe('GuidedBuilder (docs/BUILDER.md)', () => {
     render(
       <GuidedBuilder
         name="Wren"
-        builtFor={{ campaignId: 'j1', name: 'Greyford' }}
+        campaign={{ campaignId: 'j1', name: 'Greyford' }}
         onCancel={() => undefined}
         onFinish={() => undefined}
       />,
@@ -57,7 +57,7 @@ describe('GuidedBuilder (docs/BUILDER.md)', () => {
       render(
         <GuidedBuilder
           name="Wren"
-          builtFor={{ campaignId: 'j1', name: 'Greyford' }}
+          campaign={{ campaignId: 'j1', name: 'Greyford' }}
           onCancel={() => undefined}
           onFinish={() => undefined}
         />,

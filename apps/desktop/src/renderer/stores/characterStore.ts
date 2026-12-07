@@ -27,7 +27,7 @@ const unsaved = new Set<string>();
 function draftCharacter(
   kind: Character['kind'],
   name: string,
-  builtFor: Character['builtFor'] | null,
+  campaign: Character['campaign'] | null,
 ): Character {
   return blankCharacter({
     id: ulid(),
@@ -35,7 +35,7 @@ function draftCharacter(
     kind,
     at: nowIso(),
     ...(kind === 'trifold' ? { sheet: blankSheet() } : {}),
-    builtFor,
+    campaign,
   });
 }
 
@@ -56,7 +56,7 @@ interface CharacterState {
   create(
     kind: Character['kind'],
     name: string,
-    builtFor?: Character['builtFor'] | null,
+    campaign?: Character['campaign'] | null,
   ): Promise<Character | null>;
   /**
    * A new Trifold character being made (docs/BUILDER.md), by the name it was given: in the
@@ -70,7 +70,7 @@ interface CharacterState {
     /** The rules the guided builder follows (docs/BUILDER.md): 2024, or 2014 from SRD 5.1. */
     edition: CharacterEdition;
     /** The campaign it is built for (ADR 0086); null for none, which reads the whole Library. */
-    builtFor: Character['builtFor'] | null;
+    campaign: Character['campaign'] | null;
     /** Import from PDF: the sheet New character already read, shown without asking again. */
     preview?: PdfSheetPreview;
   } | null;
@@ -79,7 +79,7 @@ interface CharacterState {
     forJoined: boolean,
     way?: 'guided' | 'pdf',
     edition?: CharacterEdition,
-    builtFor?: Character['builtFor'] | null,
+    campaign?: Character['campaign'] | null,
     preview?: PdfSheetPreview | null,
   ): void;
   cancelBuilding(): void;
@@ -147,7 +147,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
   /** A new Trifold character made with what the builder or Import from PDF gives it. */
   const createWith = async (name: string, patch: Partial<Character>) => {
     // Written once, whole. A save that fails leaves the builder or the import open to try again.
-    const draft = draftCharacter('trifold', name, get().building?.builtFor ?? null);
+    const draft = draftCharacter('trifold', name, get().building?.campaign ?? null);
     const saved = await add({ ...draft, ...patch });
     if (saved) set({ building: null });
     return saved;
@@ -161,9 +161,9 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
     editingSheet: false,
     building: null,
 
-    startBuilding(name, forJoined, way = 'guided', edition = '2024', builtFor = null, preview) {
+    startBuilding(name, forJoined, way = 'guided', edition = '2024', campaign = null, preview) {
       set({
-        building: { name, forJoined, way, edition, builtFor, ...(preview ? { preview } : {}) },
+        building: { name, forJoined, way, edition, campaign, ...(preview ? { preview } : {}) },
       });
     },
 
@@ -203,8 +203,8 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
       set({ openId: id });
     },
 
-    create(kind, name, builtFor = null) {
-      return add(draftCharacter(kind, name, builtFor));
+    create(kind, name, campaign = null) {
+      return add(draftCharacter(kind, name, campaign));
     },
 
     change(id, patch) {

@@ -466,7 +466,7 @@ export function blankCharacter(init: {
   /** The 2024 rules when left out. */
   edition?: CharacterEdition;
   sheet?: Sheet;
-  builtFor?: Character['builtFor'] | null;
+  campaign?: Character['campaign'] | null;
   notes?: string;
 }): Character {
   return {
@@ -477,7 +477,7 @@ export function blankCharacter(init: {
     edition: init.edition ?? '2024',
     numbers: defaultTableNumbers(),
     ...(init.sheet ? { sheet: init.sheet } : {}),
-    ...(init.builtFor ? { builtFor: init.builtFor } : {}),
+    ...(init.campaign ? { campaign: init.campaign } : {}),
     notes: init.notes ?? '',
     createdAt: init.at,
     updatedAt: init.at,

@@ -32,7 +32,7 @@ describe('a character with nothing filled in', () => {
 
   it('carries what is handed in, and no campaign when none is given', () => {
     const sheet = blankSheet();
-    const builtFor = { campaignId: 'camp', name: 'Greyford' } as Character['builtFor'];
+    const campaign = { campaignId: 'camp', name: 'Greyford' } as Character['campaign'];
     const made = blankCharacter({
       id: 'c2',
       name: 'Oren',
@@ -40,15 +40,15 @@ describe('a character with nothing filled in', () => {
       at,
       edition: '2014',
       sheet,
-      builtFor,
+      campaign,
       notes: 'Left-handed.',
     });
     expect(made.edition).toBe('2014');
     expect(made.sheet).toBe(sheet);
-    expect(made.builtFor).toBe(builtFor);
+    expect(made.campaign).toBe(campaign);
     expect(made.notes).toBe('Left-handed.');
-    const plain = blankCharacter({ id: 'c3', name: 'Oren', kind: 'trifold', at, builtFor: null });
-    expect('builtFor' in plain).toBe(false);
+    const plain = blankCharacter({ id: 'c3', name: 'Oren', kind: 'trifold', at, campaign: null });
+    expect('campaign' in plain).toBe(false);
     expect('sheet' in plain).toBe(false);
   });
 
@@ -59,7 +59,7 @@ describe('a character with nothing filled in', () => {
       kind: 'trifold',
       at,
       sheet: blankSheet(),
-      builtFor: { campaignId: 'camp', name: 'Greyford' } as Character['builtFor'],
+      campaign: { campaignId: 'camp', name: 'Greyford' } as Character['campaign'],
     });
     expect(Object.keys(made)).toEqual([
       'schemaVersion',
@@ -69,7 +69,7 @@ describe('a character with nothing filled in', () => {
       'edition',
       'numbers',
       'sheet',
-      'builtFor',
+      'campaign',
       'notes',
       'createdAt',
       'updatedAt',

@@ -355,7 +355,7 @@ Planned (ADR 0086): each campaign says what its players' characters are built fr
 A character built with shared content keeps working when it is unlinked or the campaign is left, like a paper sheet after the book is handed back (ground rule 6: nothing of the player's is deleted).
 
 - The sheet keeps the name of every option chosen and all its numbers.
-- A feature, spell or option from shared content shows its name and "from *campaign name*, no longer available" in place of its text. Built: the campaign is the character's `builtFor`, or the book's name when there is none; an option from the player's own copy of a book that is gone says so too.
+- A feature, spell or option from shared content shows its name and "from *book*, no longer available" in place of its text. Built: the book's name, or "shared content" when there is none, never a campaign, since a character can move (ADR 0091); an option from the player's own copy of a book that is gone says so too.
 - The builder and Level up will not advance through an option they no longer have, and say which source is missing.
 - Rejoining, or importing the player's own copy of the source, resolves the links again by name.
 
