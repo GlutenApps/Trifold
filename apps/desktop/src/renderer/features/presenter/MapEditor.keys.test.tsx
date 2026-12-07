@@ -88,7 +88,7 @@ describe('MapEditor: key names in its hints', () => {
     await userEvent.click(screen.getAllByTestId('console-token')[0]!);
     expect(screen.getByRole('button', { name: 'Remove token' })).toHaveAttribute(
       'title',
-      'Remove token from the map (<Delete>)',
+      'Remove token from the map (<Delete> or <Backspace>)',
     );
   });
 });

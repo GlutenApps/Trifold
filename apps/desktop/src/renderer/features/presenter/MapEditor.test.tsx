@@ -990,3 +990,115 @@ describe('MapEditor: token art (ADR 0033)', () => {
     expect(window.trifold.art.removeCreature).not.toHaveBeenCalled();
   });
 });
+
+describe('MapEditor: markers, the delete keys and changes made while a save waits', () => {
+  const lamp: Token = {
+    ...wolf,
+    id: 'lamp',
+    kind: 'marker',
+    ref: { kind: 'custom', name: 'Lamplighter' },
+    label: 'Lamplighter',
+    x: 4,
+    nameMasked: false,
+  };
+  const yard: Scene = { ...blank, tokens: [wolf, lamp] };
+
+  beforeEach(() => {
+    latest = yard;
+    useCampaignStore.setState({
+      current: {
+        campaign: { settings: { initiativeMode: 'perGroup' } },
+        pcs: [],
+        npcs: [],
+        encounters: [ambush],
+        scenes: [yard],
+      } as unknown as CampaignBundle,
+    });
+    useCombatStore.setState({ encounterId: null, state: null });
+  });
+
+  const token = (label: string) =>
+    screen.getAllByTestId('console-token')[latest.tokens.findIndex((t) => t.label === label)]!;
+  const labels = () => latest.tokens.map((t) => t.label);
+
+  it('offers no Mark dead for a marker, in the menu or the inspector', () => {
+    render(<Harness initial={yard} />);
+    fireEvent.contextMenu(token('Lamplighter'));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Hide from players' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: 'Mark dead' })).toBeNull();
+    const inspector = screen.getByTestId('token-inspector');
+    expect(within(inspector).queryByRole('button', { name: 'Mark dead' })).toBeNull();
+
+    fireEvent.contextMenu(token('Wolf'));
+    expect(screen.getByRole('menuitem', { name: 'Mark dead' })).toBeInTheDocument();
+  });
+
+  it('removes the selected token with Backspace as well as Delete', () => {
+    render(<Harness initial={yard} />);
+    const canvas = screen.getByTestId('map-canvas');
+    fireEvent.pointerDown(token('Wolf'), { button: 0 });
+    fireEvent.keyDown(canvas, { key: 'Backspace' });
+    expect(labels()).toEqual(['Lamplighter']);
+    fireEvent.pointerDown(token('Lamplighter'), { button: 0 });
+    fireEvent.keyDown(canvas, { key: 'Delete' });
+    expect(labels()).toEqual([]);
+  });
+
+  it('keeps the selected token when Backspace is typed in the creature search', async () => {
+    render(<Harness initial={yard} />);
+    fireEvent.pointerDown(token('Wolf'), { button: 0 });
+    await userEvent.click(screen.getByRole('button', { name: 'Add creature or marker' }));
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Find creature to place' }),
+      'og{Backspace}',
+    );
+    expect(labels()).toEqual(['Wolf', 'Lamplighter']);
+  });
+
+  it('keeps the selected token when Backspace is pressed in fog mode', async () => {
+    render(<Harness initial={yard} />);
+    const canvas = screen.getByTestId('map-canvas');
+    fireEvent.pointerDown(token('Wolf'), { button: 0 });
+    await userEvent.click(screen.getByRole('button', { name: 'Fog of war' }));
+    fireEvent.keyDown(canvas, { key: 'Backspace' });
+    expect(labels()).toEqual(['Wolf', 'Lamplighter']);
+  });
+
+  /** A save that waits until the test lets it finish. */
+  function holdSaves() {
+    let finish = () => {};
+    useCampaignStore.setState({
+      saveEncounter: (e: Encounter) =>
+        new Promise<Encounter | null>((done) => (finish = () => done(e))),
+    });
+    return () => finish();
+  }
+  async function placeMarker() {
+    await userEvent.click(screen.getByRole('button', { name: 'Add creature or marker' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Place marker token' }));
+    await userEvent.click(screen.getByTestId('map-canvas'));
+  }
+
+  it('keeps a token placed while Place encounter is saving', async () => {
+    const finish = holdSaves();
+    render(<Harness initial={yard} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Place encounter…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Place Bridge ambush' }));
+    await placeMarker();
+    expect(labels()).toContain('Marker');
+    finish();
+    await waitFor(() => expect(latest.encounterId).toBe('e1'));
+    expect(labels()).toEqual(['Wolf', 'Lamplighter', 'Marker', 'Bandit 1', 'Bandit 2']);
+  });
+
+  it('keeps a token placed while Start combat is saving', async () => {
+    const finish = holdSaves();
+    render(<Harness initial={yard} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Start combat from tokens' }));
+    await placeMarker();
+    finish();
+    await waitFor(() => expect(latest.encounterId).toBeDefined());
+    expect(labels()).toEqual(['Wolf', 'Lamplighter', 'Marker']);
+  });
+});

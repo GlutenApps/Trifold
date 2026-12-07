@@ -11,6 +11,7 @@ import {
 } from '@trifold/schema';
 import { creatureGroupNames, isHorde, withParty } from '../encounters/build';
 import { maskedLabelFor, newToken } from './tokenBuild';
+import type { ScenePatch } from './sceneUpdate';
 
 /**
  * A map's fight (ADR 0005, ADR 0012, ADR 0044): starting combat from the tokens on a map, and
@@ -26,7 +27,7 @@ export interface MapFightDeps {
   resume(encounter: Encounter): Promise<void>;
   /** Opens the tracker, away from the map. */
   openEncounters(): void;
-  patch(p: Partial<Scene>): void;
+  patch(p: ScenePatch): void;
 }
 
 /** A combat template for a creature token on this map, with its record's cached values. */
@@ -203,5 +204,6 @@ export async function placeEncounterOnMap(
     updatedAt: nowIso(),
   });
   if (!saved) return;
-  deps.patch({ tokens: [...scene.tokens, ...placed], encounterId: saved.id });
+  // Onto the tokens as they are now: some may have been added or moved during the waits.
+  deps.patch((latest) => ({ tokens: [...latest.tokens, ...placed], encounterId: saved.id }));
 }

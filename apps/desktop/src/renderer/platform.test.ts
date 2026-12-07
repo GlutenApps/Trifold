@@ -24,6 +24,8 @@ describe('hk', () => {
     expect(hk('Ctrl+Alt+ArrowRight')).toBe('⌘⌥→');
     expect(hk('Ctrl+Shift+B')).toBe('⌘⇧B');
     expect(hk('Ctrl+Enter')).toBe('⌘↩');
+    expect(hk('Backspace')).toBe('⌫');
+    expect(hk('Delete')).toBe('⌦');
   });
 
   it('marks the document with the platform', async () => {

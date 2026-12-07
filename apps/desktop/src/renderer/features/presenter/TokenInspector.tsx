@@ -132,22 +132,19 @@ export function TokenInspector({
               : npcs.find((n) => n.id === id)?.name) ?? ref.name;
           return <GiveTo kind={ref.kind} id={id} name={name} variant="icon" />;
         })()}
-        {a
-          .toggles(selectedToken)
-          .filter((toggle) => toggle.inInspector)
-          .map((toggle) => (
-            <button
-              key={toggle.key}
-              type="button"
-              className={`chrome-btn${toggle.on ? ' on' : ''}`}
-              aria-label={toggle.label}
-              aria-pressed={toggle.on}
-              title={toggle.title}
-              onClick={toggle.run}
-            >
-              <Icon name={toggle.icon} />
-            </button>
-          ))}
+        {a.toggles(selectedToken).map((toggle) => (
+          <button
+            key={toggle.key}
+            type="button"
+            className={`chrome-btn${toggle.on ? ' on' : ''}`}
+            aria-label={toggle.label}
+            aria-pressed={toggle.on}
+            title={toggle.title}
+            onClick={toggle.run}
+          >
+            <Icon name={toggle.icon} />
+          </button>
+        ))}
         {inPlay &&
           selectedToken.kind !== 'marker' &&
           (() => {
@@ -218,7 +215,7 @@ export function TokenInspector({
           type="button"
           className="chrome-btn"
           aria-label="Remove token"
-          title={`Remove token from the map (${hk('Delete')})`}
+          title={`Remove token from the map (${hk('Delete')} or ${hk('Backspace')})`}
           onClick={() => a.removeToken(selectedToken.id)}
         >
           <Icon name="close" />
