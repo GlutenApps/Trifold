@@ -257,6 +257,45 @@ describe('spells', () => {
     );
   });
 
+  it('undoes a long rest straight after it', async () => {
+    const seen = vi.fn();
+    const user = userEvent.setup();
+    render(<AtTheTable seen={seen} />);
+    await user.click(screen.getByRole('button', { name: 'Long rest' }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Take a long rest?' })).getByRole('button', {
+        name: 'Long rest',
+      }),
+    );
+    expect(seen.mock.lastCall![0].slotsUsed).toEqual([]);
+    const readout = screen.getByTestId('sheet-last-roll');
+    expect(readout).toHaveTextContent('Long rest');
+    await user.click(within(readout).getByRole('button', { name: 'Undo' }));
+    expect(seen.mock.lastCall![0].slotsUsed).toEqual([1]);
+  });
+
+  it('drops a long rest’s Undo once a slot is marked, and keeps the mark', async () => {
+    const seen = vi.fn();
+    const user = userEvent.setup();
+    render(<AtTheTable seen={seen} />);
+    await user.click(screen.getByRole('button', { name: 'Long rest' }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Take a long rest?' })).getByRole('button', {
+        name: 'Long rest',
+      }),
+    );
+    const readout = screen.getByTestId('sheet-last-roll');
+    expect(within(readout).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    // Undo would put the sheet from before the rest back, and take this mark with it.
+    await user.click(screen.getByRole('button', { name: 'Level 1 slot 1, available' }));
+    expect(seen.mock.lastCall![0].slotsUsed).toEqual([1]);
+    expect(readout).toHaveTextContent('Long rest');
+    expect(within(readout).queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(
+      within(screen.getByTestId('spell-level-1')).getByText('3 of 4 slots'),
+    ).toBeInTheDocument();
+  });
+
   it('casts a cantrip without spending anything, and says so', async () => {
     const seen = vi.fn();
     const user = userEvent.setup();
@@ -662,6 +701,7 @@ describe('changing spells and equipment in their tabs (ADR 0082)', () => {
     render(<AtTheTable start={bare} />);
     await user.click(screen.getByRole('tab', { name: 'Equipment' }));
     expect(screen.getByRole('button', { name: 'Add an item' })).toBeTruthy();
+    expect(screen.getByText('No equipment on this sheet yet.')).toBeInTheDocument();
   });
 
   it('adds an item, then moves it to a place and sets how many in place', async () => {
