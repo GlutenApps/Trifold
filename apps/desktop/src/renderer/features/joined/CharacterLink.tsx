@@ -3,6 +3,7 @@ import type { Character } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useShellStore } from '../../stores/shellStore';
+import { pickableCharacters, pickLabel } from '@trifold/rules';
 import { campaignLabel } from '../../format';
 import { NewCharacterPanel } from '../character/NewCharacterPanel';
 import { usePlayerTable, usePlayerTableIfAny } from './PlayerTable';
@@ -129,14 +130,15 @@ export function LinkFromLibrary({
   const current = useJoinedStore((s) => s.current);
   const campaignId = current?.campaignId;
   const taken = useTakenCharacters(pcId);
-  const free = characters.filter((c) => !taken.has(c.id));
+  // No archived characters, and the dead last with their mark (ADR 0091).
+  const free = pickableCharacters(characters).filter((c) => !taken.has(c.id));
   const here = free.filter((c) => c.campaign?.campaignId === campaignId);
   const rest = free.filter((c) => c.campaign?.campaignId !== campaignId);
   const option = (c: Character) => (
     <option key={c.id} value={c.id}>
       {c.campaign && c.campaign.campaignId !== campaignId
-        ? `${c.name} (in ${campaignLabel(c.campaign.name)}: moves here)`
-        : c.name}
+        ? `${pickLabel(c)} (in ${campaignLabel(c.campaign.name)}: moves here)`
+        : pickLabel(c)}
     </option>
   );
   return (

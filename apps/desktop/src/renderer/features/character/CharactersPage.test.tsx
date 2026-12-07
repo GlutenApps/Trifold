@@ -324,7 +324,7 @@ describe('CharactersPage (ADR 0068)', () => {
 describe('For which campaign? (ADR 0086)', () => {
   it('offers the campaigns played in and run, takes the campaign’s rules, and builds for it', async () => {
     vi.mocked(window.trifold.characters.list).mockResolvedValue([]);
-    vi.mocked(window.trifold.campaigns.list).mockResolvedValueOnce([
+    const running = [
       {
         id: 'gm1',
         name: 'Sunken Keep',
@@ -332,10 +332,10 @@ describe('For which campaign? (ADR 0086)', () => {
         updatedAt: now,
         pcCount: 0,
         encounterCount: 0,
-        preferredEdition: '2014',
+        preferredEdition: '2014' as const,
       },
-    ]);
-    vi.mocked(window.trifold.joined.list).mockResolvedValueOnce([
+    ];
+    const playing = [
       {
         campaignId: 'j1',
         campaignName: 'Greyford',
@@ -346,7 +346,14 @@ describe('For which campaign? (ADR 0086)', () => {
         openedAt: null,
         claimed: false,
       },
-    ]);
+    ];
+    // Read twice: by the page, for its campaign pills, and by New character.
+    vi.mocked(window.trifold.campaigns.list)
+      .mockResolvedValueOnce(running)
+      .mockResolvedValueOnce(running);
+    vi.mocked(window.trifold.joined.list)
+      .mockResolvedValueOnce(playing)
+      .mockResolvedValueOnce(playing);
     const user = userEvent.setup();
     render(<CharactersPage />);
     await user.click(await screen.findByRole('button', { name: 'New character' }));

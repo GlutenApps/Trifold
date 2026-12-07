@@ -32,6 +32,7 @@ export function AwayStatus({
   onChange,
   onHp,
   onDeathSave,
+  marked = false,
 }: {
   name: string;
   /** The sheet as drawn. */
@@ -47,6 +48,8 @@ export function AwayStatus({
   onHp(result: HpResult, change: SheetHpChange, amount: number): void;
   /** Rolls a death save. */
   onDeathSave?: (() => void) | null;
+  /** Marked dead by the player (ADR 0091): the mark beside the saves says so, not the saves. */
+  marked?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const hp = sheetHp(sheet, maxHp);
@@ -132,7 +135,7 @@ export function AwayStatus({
             count={saves.failures}
             onSet={held ? null : (n) => setDeathSaves({ failures: n })}
           />
-          {saves.failures >= 3 ? (
+          {marked ? null : saves.failures >= 3 ? (
             <span className="badge warn" role="status">
               Dead
             </span>

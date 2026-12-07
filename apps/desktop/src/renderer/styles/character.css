@@ -1593,6 +1593,52 @@ button.sh-vital.rolls:hover .sh-v-label {
   gap: 12px;
 }
 
+/* Library › Characters (ADR 0091): the campaign at a glance, leading a card's detail line. */
+.campaign-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--text);
+}
+
+.campaign-pill-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A campaign this Library no longer has: kept by name, muted. */
+.campaign-pill.missing {
+  border-style: dashed;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.at-table {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.at-table::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.character-filters {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .character-link {
   display: grid;
   gap: 6px;

@@ -7,6 +7,7 @@ import { usePlayerTableIfAny } from '../joined/PlayerTable';
 import { CharacterSaveError } from './CharacterSaveError';
 import { Icon } from '../shell/icons';
 import { TypedDeleteConfirm } from '../shell/TypedDeleteConfirm';
+import { ArchiveToggle } from './CharacterMarks';
 import { CharacterPicture } from './CharacterPicture';
 import { ExternalEditor } from './ExternalEditor';
 import { SheetEditor } from './SheetEditor';
@@ -95,6 +96,7 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
         </button>
         <span className="grow" />
         <span className="icon-toolbar">
+          <ArchiveToggle character={character} />
           <button
             type="button"
             className="chrome-btn"

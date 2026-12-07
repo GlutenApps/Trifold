@@ -150,7 +150,8 @@ export class CharactersRepository {
     const original = await this.read(id);
     if (!original) throw new Error('That character is no longer in the Library.');
     const at = nowIso();
-    const { portrait, ...rest } = original;
+    // A copy starts living and in the lists (ADR 0091).
+    const { portrait, dead: _dead, archived: _archived, ...rest } = original;
     let copied: string | null = null;
     if (portrait && PORTRAIT.test(portrait)) {
       copied = `${PORTRAITS}/${ulid()}.png`;
