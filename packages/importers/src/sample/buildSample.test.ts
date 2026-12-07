@@ -56,8 +56,6 @@ const icons: IconTableSet = {
   ancestry: {},
   nameKeywords: { wolf: 'wolf-head' },
   synonyms: {},
-  itemType: {},
-  spellSchool: {},
 };
 
 function input(overrides: Partial<SampleInput> = {}): SampleInput {

@@ -254,11 +254,6 @@ export const LibrarySettings = z.object({
   /** Bumped by the app when the derived SQLite index layout changes; a lower value forces a rebuild. */
   indexVersion: z.number().int().nonnegative().default(0),
   /**
-   * The campaign open when Trifold last closed. No longer written or read: every launch starts on
-   * the Library (ADR 0079). Kept so files that carry it parse as before.
-   */
-  lastOpenCampaignSlug: z.string().nullable().default(null),
-  /**
    * When each campaign this Library runs was last opened, by campaign id: the Campaigns page and
    * the top bar's switcher list the most recent first. Kept here, not in `campaign.json`, so
    * opening a campaign never changes its files or what an export carries. A joined campaign
@@ -268,12 +263,6 @@ export const LibrarySettings = z.object({
   theme: z.enum(['dark', 'light']).default('dark'),
   /** Electron display id the player window opens on. Null = pick the first non-primary display. */
   playerDisplayId: z.number().int().nullable().default(null),
-  /**
-   * Reserved before the update check was built and never read. The check's switch lives in the
-   * app's `config.json` (`AppConfig.updates`, ADR 0034), since it belongs to the computer, not
-   * a Library. Kept so existing `library.json` files parse unchanged.
-   */
-  checkForUpdates: z.boolean().default(false),
   /**
    * Source book names whose records count as 2024 rules even without a `[5.5e]` suffix
    * (DATA-FORMATS.md §2.10). Applied at import time; user-configured, empty by default.

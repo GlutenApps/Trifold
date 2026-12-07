@@ -10,11 +10,9 @@ export interface IconTableSet {
   nameKeywords: Record<string, string>;
   /** Word → replacement; an empty replacement drops the word (`dire`, `young`, …). */
   synonyms: Record<string, string>;
-  itemType: Record<string, string>;
-  spellSchool: Record<string, string>;
 }
 
-export type GlyphVia = 'ancestry' | 'keyword' | 'synonym' | 'type' | 'item' | 'school';
+export type GlyphVia = 'ancestry' | 'keyword' | 'synonym' | 'type';
 
 export interface GlyphMatch {
   icon: string;
@@ -89,38 +87,10 @@ export function glyphForCreature(
   return null;
 }
 
-/** Item chain: name keywords → item type code. */
-export function glyphForItem(
-  item: { name: string; typeCode?: string | null },
-  tables: IconTableSet,
-): GlyphMatch | null {
-  const name = normalize(item.name);
-  for (const keyword of keywordsByLength(tables.nameKeywords)) {
-    if (containsWord(name, keyword)) return { icon: tables.nameKeywords[keyword]!, via: 'keyword' };
-  }
-  const icon = item.typeCode ? tables.itemType[item.typeCode.toUpperCase()] : undefined;
-  return icon ? { icon, via: 'item' } : null;
-}
-
-/** Spell chain: school code. */
-export function glyphForSpell(
-  spell: { school?: string | null },
-  tables: IconTableSet,
-): GlyphMatch | null {
-  const icon = spell.school ? tables.spellSchool[spell.school.toUpperCase()] : undefined;
-  return icon ? { icon, via: 'school' } : null;
-}
-
 /** Every distinct icon name a table set refers to (for build-time verification). */
 export function iconNamesIn(tables: IconTableSet): Set<string> {
   const names = new Set<string>();
-  for (const table of [
-    tables.creatureType,
-    tables.ancestry,
-    tables.nameKeywords,
-    tables.itemType,
-    tables.spellSchool,
-  ]) {
+  for (const table of [tables.creatureType, tables.ancestry, tables.nameKeywords]) {
     for (const icon of Object.values(table)) if (icon) names.add(icon);
   }
   return names;

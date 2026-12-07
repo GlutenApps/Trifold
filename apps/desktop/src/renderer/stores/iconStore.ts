@@ -12,8 +12,6 @@ const EMPTY: IconTableSet = {
   ancestry: {},
   nameKeywords: {},
   synonyms: {},
-  itemType: {},
-  spellSchool: {},
 };
 
 /** The marker token's glyph, when the set has it. */

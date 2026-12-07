@@ -35,7 +35,9 @@ says nothing in the repo or the UI names a site, and an update check has to ask 
 - **Where the state lives.** `config.json` (`AppConfig.updates`): the switch, whether the question
   was answered, the last check, what it found, the dismissed version and the last error. It is the
   computer's choice, not a Library's; `LibrarySettings.checkForUpdates` stays in the schema unread
-  so existing files parse unchanged.
+  so existing files parse unchanged. *(2026-12-06: removed from the schema after audit finding
+  schema-api-importers#16. The bump to `library.json` version 6 made it safe: older builds already
+  refuse a version 6 file, and a file that still carries the key parses, the key dropped.)*
 
 ## Consequences
 

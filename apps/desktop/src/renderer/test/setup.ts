@@ -300,8 +300,6 @@ export function installBridgeMock(): TrifoldBridge {
         ancestry: {},
         nameKeywords: {},
         synonyms: {},
-        itemType: {},
-        spellSchool: {},
       })),
       available: vi.fn(async () => []),
       credits: vi.fn(async () => null),

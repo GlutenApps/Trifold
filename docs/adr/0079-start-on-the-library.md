@@ -16,7 +16,7 @@ Trifold also reopened the last open campaign at every launch. A campaign whose c
 
 ## Decision
 
-- **Every launch starts on Library › Campaigns.** Main no longer reopens the last campaign: `campaigns.current()` is the campaign opened in this run, or null. `lastOpenCampaignSlug` in `library.json` is no longer written or read; the field stays in the schema so files that carry it parse as before. Opening a campaign still restores its console as it was left (its saved layout), and opening another Library also starts on its Campaigns page. Joined campaigns already started closed.
+- **Every launch starts on Library › Campaigns.** Main no longer reopens the last campaign: `campaigns.current()` is the campaign opened in this run, or null. `lastOpenCampaignSlug` in `library.json` is no longer written or read; the field stays in the schema so files that carry it parse as before. *(2026-12-06: removed from the schema after audit finding schema-api-importers#16, made safe by the bump to `library.json` version 6, which older builds refuse. A file that still carries the key parses, the key dropped.)* Opening a campaign still restores its console as it was left (its saved layout), and opening another Library also starts on its Campaigns page. Joined campaigns already started closed.
 - **A console page that fails is logged and handled** (`consoleHealth.ts`, `WindowManager.watchConsole`):
   - Its process stopping is logged with the reason; the page is reloaded once. If it stops again within a minute, the window shows a page that says it stopped working and where the log is, instead of reloading again.
   - A page that fails to load gets the same page at once.
