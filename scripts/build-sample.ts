@@ -20,11 +20,7 @@ import {
   LIBRARY_SCHEMA_VERSION,
   type CompendiumRecord,
 } from '@trifold/schema';
-import {
-  buildSampleCampaign,
-  jpegSize,
-  SAMPLE_TIME,
-} from '../packages/importers/src/sample/buildSample';
+import { buildSampleCampaign, jpegSize, SAMPLE_TIME } from '@trifold/importers/sample';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const NAME = 'greyford';

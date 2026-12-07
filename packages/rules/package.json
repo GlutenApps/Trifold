@@ -2,7 +2,7 @@
   "name": "@trifold/rules",
   "version": "0.1.0",
   "private": true,
-  "description": "Pure, tested functions: keys, dice, CR/XP tables, 2024 encounter budgets.",
+  "description": "Pure, tested rules functions: dice, CR/XP and encounter maths, combat, maps and fog, character sheets, stat block parsers and keys.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -10,5 +10,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@trifold/schema": "workspace:*"
   }
 }

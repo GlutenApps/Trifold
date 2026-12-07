@@ -24,9 +24,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # Fetch before testing, so the suites that read the SRD snapshot or the sample campaign run;
+      # they skip only when the fetch fails. A game-icons outage alone still lets the smoke run.
       - run: pnpm fetch:content
         continue-on-error: true
+      - run: pnpm test
       - run: pnpm smoke
       - uses: actions/upload-artifact@v4
         if: failure()

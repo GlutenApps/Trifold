@@ -8,7 +8,7 @@
  * scaler shows (which drops when parts are left out), and how the fights feel next to real ones.
  */
 import { fileURLToPath } from 'node:url';
-import { SCALE_PARTS, scaleCr, type ScalePart } from '../../packages/rules/src/crScale';
+import { SCALE_PARTS, scaleCr, type ScalePart } from '@trifold/rules';
 import {
   CR,
   crIdx,

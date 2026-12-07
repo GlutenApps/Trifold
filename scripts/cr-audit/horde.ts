@@ -8,12 +8,7 @@
  * shows (`hordeCr`), and how the fights feel next to real monsters of that CR.
  */
 import { fileURLToPath } from 'node:url';
-import {
-  hordeDamageTaken,
-  hordeAttackGroups,
-  hordeCr,
-  hordeStanding,
-} from '../../packages/rules/src/combat/horde';
+import { hordeDamageTaken, hordeAttackGroups, hordeCr, hordeStanding } from '@trifold/rules';
 import {
   type Attack,
   CR,

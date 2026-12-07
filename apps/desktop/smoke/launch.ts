@@ -1,10 +1,11 @@
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
   _electron as electron,
   expect,
   type ElectronApplication,
+  test,
   type Locator,
   type Page,
 } from '@playwright/test';
@@ -24,6 +25,47 @@ export const appDir = resolve(__dirname, '..');
 /** A new empty folder in the OS temp folder, its name starting with `prefix`. */
 export function tempDir(prefix: string): Promise<string> {
   return mkdtemp(join(tmpdir(), prefix));
+}
+
+/**
+ * Deletes a spec's temp folders and files once its apps have closed. Windows can hold a handle on
+ * a file for a moment after the process that had it quits (EBUSY), so each removal retries; one
+ * that still fails is reported and left, rather than hiding the test's own result.
+ */
+export async function removeTemp(...paths: string[]): Promise<void> {
+  for (const path of paths) {
+    await rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(
+      (err: unknown) => console.warn(`could not remove ${path}:`, err),
+    );
+  }
+}
+
+/**
+ * For a spec that needs a private LAN address, given the text that says there is none: skips it
+ * on a machine without one, but fails on CI, where a missing address means a broken runner or a
+ * regression, not a test that may quietly pass.
+ */
+export async function requireLan(noLan: Locator): Promise<void> {
+  if (!(await noLan.isVisible())) return;
+  if (process.env['CI']) throw new Error('no private LAN address on CI: the LAN specs must run');
+  test.skip(true, 'this machine has no private LAN address');
+}
+
+/**
+ * Where `target` is once its layout has settled (a banner closing moves the map): its box, read
+ * every 50 ms until two reads agree, for at most a second.
+ */
+export async function settledBox(
+  target: Locator,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  let box = (await target.boundingBox())!;
+  for (let i = 0; i < 20; i++) {
+    await target.page().waitForTimeout(50);
+    const next = (await target.boundingBox())!;
+    if (next.x === box.x && next.y === box.y && next.width === box.width) return next;
+    box = next;
+  }
+  return box;
 }
 
 /**
