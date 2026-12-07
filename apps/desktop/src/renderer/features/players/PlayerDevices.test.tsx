@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialPresenterState, type TableStatus } from '@trifold/api';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useTableStore } from '../../stores/tableStore';
@@ -164,6 +164,148 @@ describe('Player devices pop-up', () => {
       fireEvent.change(select, { target: { value: 'pin' } });
     });
     expect(window.trifold.table.setReclaimMode).toHaveBeenCalledWith('pin');
+  });
+
+  it('locks and unlocks everyone’s movement', async () => {
+    useTableStore.setState({ status: ON });
+    render(<Pop />);
+    const box = screen.getByRole('checkbox', { name: 'Lock movement' });
+    expect(box).not.toBeChecked();
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    expect(window.trifold.table.setMovementLock).toHaveBeenCalledWith('all', true);
+
+    act(() =>
+      useTableStore.setState({ status: { ...ON, movement: { all: true, creatures: [] } } }),
+    );
+    expect(screen.getByRole('checkbox', { name: 'Lock movement' })).toBeChecked();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock movement' }));
+    });
+    expect(window.trifold.table.setMovementLock).toHaveBeenLastCalledWith('all', false);
+  });
+
+  it('locks one creature’s movement from its device row, and shows it locked', async () => {
+    useTableStore.setState({ status: ON });
+    render(<Pop />);
+    const lock = screen.getByRole('button', { name: "Lock Brannoc Hale's movement" });
+    expect(lock).toHaveAttribute('aria-pressed', 'false');
+    expect(lock).toHaveAttribute('title', 'Stop Brannoc Hale being moved from the phone');
+    await act(async () => {
+      fireEvent.click(lock);
+    });
+    expect(window.trifold.table.setMovementLock).toHaveBeenCalledWith(
+      { kind: 'pc', id: 'brannoc' },
+      true,
+    );
+
+    act(() =>
+      useTableStore.setState({
+        status: { ...ON, movement: { all: false, creatures: ['pc:brannoc'] } },
+      }),
+    );
+    const locked = screen.getByRole('button', { name: "Lock Brannoc Hale's movement" });
+    expect(locked).toHaveAttribute('aria-pressed', 'true');
+    expect(locked).toHaveClass('on');
+    expect(locked).toHaveAttribute(
+      'title',
+      "Brannoc Hale can't be moved from the phone. Click to unlock",
+    );
+    await act(async () => {
+      fireEvent.click(locked);
+    });
+    expect(window.trifold.table.setMovementLock).toHaveBeenLastCalledWith(
+      { kind: 'pc', id: 'brannoc' },
+      false,
+    );
+  });
+
+  it('a lock on another creature, or of another kind with the same id, leaves this one unlocked', () => {
+    useTableStore.setState({
+      status: { ...ON, movement: { all: false, creatures: ['npc:brannoc', 'pc:someone-else'] } },
+    });
+    render(<Pop />);
+    expect(screen.getByRole('button', { name: "Lock Brannoc Hale's movement" })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+});
+
+describe('Player summoning settings', () => {
+  beforeEach(() => {
+    openCampaign();
+    useTableStore.setState({ status: ON, error: null });
+  });
+
+  it('sets the mode and keeps the cap', async () => {
+    useTableStore.setState({ status: { ...ON, summoning: { mode: 'on', cap: 3 } } });
+    render(<Pop />);
+    const mode = screen.getByRole('combobox', { name: 'Player summoning' });
+    expect(mode).toHaveValue('on');
+    await act(async () => {
+      fireEvent.change(mode, { target: { value: 'approval' } });
+    });
+    expect(window.trifold.table.setSummoning).toHaveBeenCalledWith({ mode: 'approval', cap: 3 });
+  });
+
+  it('sets the cap, kept between 1 and 20, and keeps the mode', async () => {
+    useTableStore.setState({ status: { ...ON, summoning: { mode: 'off', cap: 8 } } });
+    // Main answers with the status the change made, as the real table does.
+    vi.mocked(window.trifold.table.setSummoning).mockImplementation(async (summoning) => ({
+      ...ON,
+      summoning,
+    }));
+    render(<Pop />);
+    const cap = screen.getByRole('spinbutton', { name: 'Most per character' });
+    expect(cap).toHaveValue(8);
+    await act(async () => {
+      fireEvent.change(cap, { target: { value: '5' } });
+    });
+    expect(window.trifold.table.setSummoning).toHaveBeenLastCalledWith({ mode: 'off', cap: 5 });
+    expect(cap).toHaveValue(5);
+    await act(async () => {
+      fireEvent.change(cap, { target: { value: '99' } });
+    });
+    expect(window.trifold.table.setSummoning).toHaveBeenLastCalledWith({ mode: 'off', cap: 20 });
+    await act(async () => {
+      fireEvent.change(cap, { target: { value: '0' } });
+    });
+    expect(window.trifold.table.setSummoning).toHaveBeenLastCalledWith({ mode: 'off', cap: 1 });
+  });
+
+  it('says where to add companions when the list is empty', () => {
+    render(<Pop />);
+    expect(screen.getByText(/No companions yet: add them in Campaign › Companions/)).toBeVisible();
+  });
+
+  it('counts the creatures on the companion list', () => {
+    const current = useCampaignStore.getState().current!;
+    useCampaignStore.setState({
+      current: {
+        ...current,
+        campaign: {
+          ...current.campaign,
+          settings: { ...current.campaign.settings, summonable: [{}] as never },
+        },
+      },
+    });
+    const { unmount } = render(<Pop />);
+    expect(screen.getByText(/^1 creature on the companion list\./)).toBeVisible();
+    unmount();
+
+    useCampaignStore.setState({
+      current: {
+        ...current,
+        campaign: {
+          ...current.campaign,
+          settings: { ...current.campaign.settings, summonable: [{}, {}] as never },
+        },
+      },
+    });
+    render(<Pop />);
+    expect(screen.getByText(/^2 creatures on the companion list\./)).toBeVisible();
   });
 });
 

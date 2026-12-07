@@ -30,7 +30,7 @@ describe('importXmlSource (files only, no index)', () => {
     const report = await importXmlSource(ctx, join(dir, 'Sample Compendium.xml'));
     expect(report.status).toBe('imported');
     expect(report.name).toBe('Sample Compendium');
-    expect(report.counts.monster).toBe(6);
+    expect(report.counts.monster).toBe(8);
     expect(report.warnings).toEqual([]);
 
     const sources = await ctx.sources.list();
@@ -43,7 +43,7 @@ describe('importXmlSource (files only, no index)', () => {
       license: { nonSrd: true },
     });
     const records = await ctx.sources.readAllRecords(report.sourceId);
-    expect(records).toHaveLength(17);
+    expect(records).toHaveLength(20);
     const original = await readFile(
       join(ctx.sources.dirFor(report.sourceId), 'original.xml'),
       'utf8',

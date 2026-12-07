@@ -35,10 +35,10 @@ beforeAll(() => {
 describe('fixture import', () => {
   it('imports every record kind with no warnings', () => {
     expect(counts).toEqual({
-      monster: 6,
+      monster: 8,
       spell: 2,
       item: 5,
-      feat: 1,
+      feat: 2,
       species: 1,
       background: 1,
       class: 1,
@@ -76,9 +76,31 @@ describe('fixture import', () => {
     expect(modern.edition).toBe('2024');
     expect(modern.displayName).toBe('Aboleth');
     expect(modern.key).toBe(legacy.key);
-    // 2024 by source book alone, without the suffix, would also work:
+    // The suffix alone makes a record 2024 (its book is also in edition2024Books).
     expect(monster('Goblin Warrior [5.5e]').edition).toBe('2024');
     expect(monster('Young Red Dragon').edition).toBe('2014');
+  });
+
+  it('makes a record 2024 by its source book alone, without the [5.5e] suffix', () => {
+    const wolf = monster('Wolf');
+    expect(wolf.sourceBook).toBe('System Reference Document 5.2.1');
+    expect(wolf.edition).toBe('2024');
+    expect(wolf.displayName).toBe('Wolf');
+    expect(wolf.tags).toEqual([]);
+    // The same record, with no 2024 books configured, takes the default edition.
+    const plain = parseCompendiumXml(readFileSync(FIXTURE, 'utf8'), {
+      ...options,
+      edition2024Books: [],
+    }).records.find((r) => r.name === 'Wolf');
+    expect(plain?.edition).toBe('2014');
+  });
+
+  it('strips (Legacy) from the display name and key, and tags the record', () => {
+    const grappler = records.find((r) => r.kind === 'feat' && r.name === 'Grappler (Legacy)');
+    expect(grappler?.displayName).toBe('Grappler');
+    expect(grappler?.key).toBe('grappler');
+    expect(grappler?.tags).toEqual(['legacy']);
+    expect(records.find((r) => r.name === "Lamplighter's Watch")?.tags).toEqual([]);
   });
 
   it('extracts the Source line into sourceBook and sourcePage', () => {
@@ -122,6 +144,24 @@ describe('fixture import', () => {
     expect(goblin.data.actions.map((f) => f.name)).toEqual(['Scimitar', 'Shortbow']);
     expect(goblin.data.bonusActions.map((f) => f.displayName)).toEqual(['Nimble Escape']);
     expect(goblin.data.bonusActions[0]?.tags).toContain('bonus-action');
+  });
+
+  it('reads the 1/DAY, SHORT and LONG recharge codes as uses', () => {
+    const warden = monster('Copper Ward Warden');
+    const uses = Object.fromEntries(warden.data.actions.map((f) => [f.name, f.uses]));
+    expect(uses).toEqual({
+      'Ward Flare': { count: 1, per: 'day' },
+      Rally: { count: 1, per: 'shortRest' },
+      'Hold the Line': { count: 1, per: 'longRest' },
+    });
+    expect(warden.data.actions.every((f) => f.recharge === undefined)).toBe(true);
+  });
+
+  it('tags a Variant: trait and drops the prefix from its display name', () => {
+    const [variant] = monster('Copper Ward Warden').data.traits;
+    expect(variant).toMatchObject({ name: 'Variant: Lamplighter', displayName: 'Lamplighter' });
+    expect(variant?.tags).toEqual(['variant']);
+    expect(monster('Wolf').data.traits[0]?.tags).toEqual([]);
   });
 
   it('parses attack triples in both editions, including blank to-hit and compound dice', () => {
@@ -266,10 +306,22 @@ describe('fixture import', () => {
       text: 'Contents: 1 × Backpack, 10 × Torch.',
     });
 
-    const feat = records.find((r) => r.kind === 'feat');
+    const feat = records.find((r) => r.kind === 'feat' && r.name === "Lamplighter's Watch");
     expect(feat?.kind === 'feat' && feat.data.modifiers).toEqual([
       { category: 'bonus', target: 'initiative', value: 5, raw: 'initiative +5' },
     ]);
+
+    // A feat's Source line (DATA-FORMATS.md §2.9) goes to its header and leaves its text.
+    const grappler = records.find((r) => r.kind === 'feat' && r.name === 'Grappler (Legacy)');
+    expect(grappler).toMatchObject({
+      sourceBook: 'System Reference Document 5.1',
+      sourcePage: 75,
+      edition: '2014',
+    });
+    expect(grappler?.kind === 'feat' && grappler.data.prerequisite).toBe('Strength 13 or higher');
+    expect(grappler?.kind === 'feat' && grappler.data.text).not.toMatch(/Source:/);
+    expect(grappler?.kind === 'feat' && grappler.data.text).toMatch(/you can try to pin it\.$/);
+    expect(feat?.sourceBook).toBeUndefined();
 
     const dwarf = records.find((r) => r.kind === 'species');
     expect(dwarf?.kind === 'species' && dwarf.data).toMatchObject({

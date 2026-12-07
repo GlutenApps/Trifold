@@ -45,11 +45,11 @@ describe('deleteBooks (ADR 0065)', () => {
     expect(await books(sourceId)).toContain(SRD51);
 
     const result = await deleteBooks({ sources: ctx.sources, index }, [SRD51], [sourceId]);
-    expect(result).toEqual({ records: 6, files: [sourceId], removedFiles: [] });
+    expect(result).toEqual({ records: 7, files: [sourceId], removedFiles: [] });
     expect(await books(sourceId)).not.toContain(SRD51);
     const source = (await ctx.sources.get(sourceId))!;
     expect(source.deletedBooks).toEqual([SRD51]);
-    expect(Object.values(source.recordCounts).reduce((a, b) => a + (b ?? 0), 0)).toBe(11);
+    expect(Object.values(source.recordCounts).reduce((a, b) => a + (b ?? 0), 0)).toBe(13);
     expect(index.replaceSource).toHaveBeenCalledTimes(1);
 
     // Re-parse, as after a parser update: the book stays deleted, the rest keep their ids.
@@ -78,7 +78,7 @@ describe('deleteBooks (ADR 0065)', () => {
     const every = [...(await books(sourceId))];
     expect(every).toContain(unnamedBookKey(sourceId));
     const result = await deleteBooks({ sources: ctx.sources, index }, every, [sourceId]);
-    expect(result).toEqual({ records: 17, files: [sourceId], removedFiles: [sourceId] });
+    expect(result).toEqual({ records: 20, files: [sourceId], removedFiles: [sourceId] });
     expect(await ctx.sources.get(sourceId)).toBeNull();
     expect(index.removeSource).toHaveBeenCalledWith(sourceId);
   });

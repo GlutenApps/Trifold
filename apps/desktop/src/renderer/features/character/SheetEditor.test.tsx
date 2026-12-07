@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
 import { CHARACTER_SCHEMA_VERSION, type Character, type Sheet } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
@@ -391,5 +391,74 @@ describe('tabs', () => {
       name: 'Second Wind',
       uses: { max: 1, used: 0, reset: 'short' },
     });
+  });
+});
+
+describe('Undo history: merging and its cap', () => {
+  let clock = 1_000_000;
+  let restore: () => void = () => undefined;
+  beforeEach(() => {
+    clock = 1_000_000;
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    restore = () => spy.mockRestore();
+  });
+  afterEach(() => restore());
+
+  const press = (name: string, after = 0) => {
+    clock += after;
+    fireEvent.click(screen.getByRole('button', { name }));
+  };
+  const undo = () => fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  const undoButton = () => screen.getByRole('button', { name: 'Undo' });
+
+  it('merges the same change within 1.5 s of the last one into one step', () => {
+    setup();
+    press('More Strength');
+    press('More Strength', 1000);
+    // Each press restarts the window: 2.4 s after the first, but 1.4 s after the last.
+    press('More Strength', 1400);
+    expect(sheet().abilities.str).toBe(19);
+    undo();
+    expect(sheet().abilities.str).toBe(16);
+    expect(undoButton()).toBeDisabled();
+  });
+
+  it('starts a new step once 1.5 s have passed', () => {
+    setup();
+    press('More Strength');
+    press('More Strength', 1499);
+    press('More Strength', 1500);
+    expect(sheet().abilities.str).toBe(19);
+    undo();
+    expect(sheet().abilities.str).toBe(18);
+    undo();
+    expect(sheet().abilities.str).toBe(16);
+    expect(undoButton()).toBeDisabled();
+  });
+
+  it('never merges two different changes, however close', () => {
+    setup();
+    press('More Strength');
+    press('More Dexterity', 10);
+    press('More Strength', 10);
+    undo();
+    expect(sheet().abilities).toMatchObject({ str: 17, dex: 15 });
+    undo();
+    expect(sheet().abilities).toMatchObject({ str: 17, dex: 14 });
+    undo();
+    expect(sheet().abilities).toMatchObject({ str: 16, dex: 14 });
+  });
+
+  it('keeps the last 50 steps and forgets the oldest', () => {
+    setup(make({ abilities: { str: 1, dex: 1, con: 14, int: 10, wis: 12, cha: 8 } }));
+    // 29 steps of Strength (1 to 30), then 26 of Dexterity (1 to 27): 55 steps, 2 s apart.
+    for (let i = 0; i < 29; i++) press('More Strength', 2000);
+    for (let i = 0; i < 26; i++) press('More Dexterity', 2000);
+    expect(sheet().abilities).toMatchObject({ str: 30, dex: 27 });
+    for (let i = 0; i < 50; i++) undo();
+    // The first five Strength steps fell off the end, so they stay.
+    expect(sheet().abilities).toMatchObject({ str: 6, dex: 1 });
+    expect(undoButton()).toBeDisabled();
+    expect(undoButton()).toHaveAttribute('title', 'Nothing to undo');
   });
 });
