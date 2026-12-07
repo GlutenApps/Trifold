@@ -71,6 +71,16 @@ describe('useCompendiumSearch', () => {
     expect(found()).toBe('Wolf');
   });
 
+  it('drops an answer that arrives after the box is cleared', async () => {
+    let done = (_: SearchResult) => {};
+    search().mockImplementation(() => new Promise<SearchResult>((resolve) => (done = resolve)));
+    const { rerender } = render(<Found text="wolf" options={{ limit: 8, asTyped: true }} />);
+    await wait(150);
+    rerender(<Found text="" options={{ limit: 8, asTyped: true }} />);
+    await act(async () => done(answer(row('Wolf'))));
+    expect(found()).toBe('');
+  });
+
   it('leaves no rows when the search fails, and tells whoever asked to know', async () => {
     search().mockResolvedValueOnce(answer(row('Wolf')));
     const onError = vi.fn();
