@@ -51,6 +51,7 @@ export * from './character/resources';
 export * from './character/build2014';
 export * from './character/buildSheet2014';
 export * from './recentCampaigns';
+export * from './npcFilter';
 export * from './character/proficiencies';
 export * from './character/play';
 export * from './character/sheetLists';
