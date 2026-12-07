@@ -167,7 +167,7 @@ describe('CampaignRepository', () => {
   it('starts each run with no campaign open, and remembers none in library.json (ADR 0079)', async () => {
     await repo.create('Persist');
     expect(repo.current).toBe('persist');
-    expect(store.getSettings().lastOpenCampaignSlug).toBeNull();
+    expect(store.getSettings()).not.toHaveProperty('lastOpenCampaignSlug');
     const nextRun = new CampaignRepository(store, logger);
     expect(nextRun.current).toBeNull();
     await repo.close();

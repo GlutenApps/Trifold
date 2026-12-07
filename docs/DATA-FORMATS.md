@@ -475,23 +475,21 @@ Conventions:
 
 ## 6. Token art mapping tables (`resources/icons/mapping.json`)
 
-Six tables map words to game-icons names (schema `IconTables` in `packages/schema/src/icons.ts`; matching in `packages/rules/src/art/glyph.ts`). An excerpt:
+Four tables map words to game-icons names for creature tokens (schema `IconTables` in `packages/schema/src/icons.ts`; matching in `glyphForCreature`, `packages/rules/src/art/glyph.ts`). An excerpt:
 
 ```json
 {
   "creatureType": { "undead": "skull", "fiend": "devil-mask", "humanoid": "cowled", "…": "…" },
   "ancestry": { "Dragon": "dragon-head", "Golem": "golem-head", "Lycanthrope": "werewolf", "…": "…" },
   "nameKeywords": { "goblin": "goblin-head", "wolf": "wolf-head", "animated armor": "armor-vest", "…": "…" },
-  "synonyms": { "ghoul": "zombie", "wraith": "ghost", "pit fiend": "devil", "young": "", "ancient": "", "…": "…" },
-  "itemType": { "LA": "leather-armor", "HA": "breastplate", "P": "potion-ball", "$": "coins", "…": "…" },
-  "spellSchool": { "A": "shield", "EV": "bright-explosion", "N": "death-skull", "…": "…" }
+  "synonyms": { "ghoul": "zombie", "wraith": "ghost", "pit fiend": "devil", "young": "", "ancient": "", "…": "…" }
 }
 ```
 
-- `creatureType` is keyed by the lowercase creature type, `ancestry` by the monster's `<ancestry>` label (§2.2), and `itemType` and `spellSchool` by the codes in §2.7 and §2.8.
+- `creatureType` is keyed by the lowercase creature type, and `ancestry` by the monster's `<ancestry>` label (§2.2).
 - `nameKeywords` keys are lowercase words or phrases matched as whole words in the name, plural `s`/`es` allowed, longest first.
 - `synonyms` rewrites words before a second keyword pass: `"ghoul": "zombie"` replaces the word, and an empty value removes it (`"young": ""`), so `Young Red Dragon` can still match.
 
-Matching order for a creature: `ancestry`, then name keywords, then name keywords after synonyms, then `creatureType`. Items try name keywords, then `itemType`; spells use `spellSchool`. Custom art and portraits always come first (§5.4); with no match, a token shows initials. Creatures that match nothing are logged to `Library/logs/icon-misses.txt` so the tables can grow.
+Matching order: `ancestry`, then name keywords, then name keywords after synonyms, then `creatureType`. Every caller passes only the creature's name and type, so the `ancestry` step does not run yet. Only creature tokens get a glyph this way: one placed from a compendium monster, a campaign NPC, an encounter's fight on the map or a summon (through the renderer's `iconStore`), and the bundled sample's fights (`buildSample.ts`, at build time). A marker token uses `position-marker` without the tables; PC tokens get no glyph, and items and spells have no icon. Custom art and portraits always come first (§5.4, ADR 0033); with no glyph, or with the plain token style, a token shows initials. A match must also be in the fetched icon set; creatures that match nothing, or match a name the set lacks, are logged to `Library/logs/icon-misses.txt` so the tables can grow.
 
 Every icon name must exist in the fetched set: `pnpm verify:mapping` (run by `pnpm fetch:content`) fails on a missing name.

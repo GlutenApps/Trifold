@@ -49,6 +49,9 @@ records the new campaign should not see.
    block share one copy. A stat block the campaign can see is left as it was. Nothing else from
    the old adventure comes along.
 8. `Campaign.enabledSourceIds` stays in the schema so older files parse, and is ignored.
+   *(2026-12-06: removed from the schema after audit finding schema-api-importers#16, made safe
+   by the bump to `library.json` version 6, which older builds refuse. A `campaign.json` that
+   still carries the key parses, the key dropped.)*
 
 ## Consequences
 

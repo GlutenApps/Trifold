@@ -14,7 +14,15 @@ import {
   webTabId,
   webTabKey,
 } from './library';
-import { clampQuantity, MAX_QUANTITY, NPC, PCCard, Scene } from './campaign';
+import {
+  Campaign,
+  CAMPAIGN_SCHEMA_VERSION,
+  clampQuantity,
+  MAX_QUANTITY,
+  NPC,
+  PCCard,
+  Scene,
+} from './campaign';
 import {
   Character,
   CharacterBuild,
@@ -30,11 +38,9 @@ describe('LibrarySettings', () => {
     expect(defaultLibrarySettings()).toEqual({
       schemaVersion: LIBRARY_SCHEMA_VERSION,
       indexVersion: 0,
-      lastOpenCampaignSlug: null,
       campaignOpenedAt: {},
       theme: 'dark',
       playerDisplayId: null,
-      checkForUpdates: false,
       edition2024Books: [],
       books: {},
       collections: [],
@@ -77,6 +83,34 @@ describe('LibrarySettings', () => {
     });
     expect(parsed.theme).toBe('light');
     expect(parsed.playerDisplayId).toBe(42);
+  });
+
+  it('reads a file that still carries the removed lastOpenCampaignSlug and checkForUpdates', () => {
+    const parsed = LibrarySettings.parse({
+      schemaVersion: LIBRARY_SCHEMA_VERSION,
+      lastOpenCampaignSlug: 'greyford',
+      checkForUpdates: true,
+      theme: 'light',
+    });
+    expect(parsed.theme).toBe('light');
+    expect(parsed).not.toHaveProperty('lastOpenCampaignSlug');
+    expect(parsed).not.toHaveProperty('checkForUpdates');
+  });
+});
+
+describe('Campaign', () => {
+  it('reads a file that still carries the removed enabledSourceIds', () => {
+    const parsed = Campaign.parse({
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+      id: '01J0000000000000000000000A',
+      name: 'Greyford',
+      slug: 'greyford',
+      enabledSourceIds: ['srd-2024'],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(parsed.name).toBe('Greyford');
+    expect(parsed).not.toHaveProperty('enabledSourceIds');
   });
 });
 

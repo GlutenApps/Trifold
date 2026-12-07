@@ -237,33 +237,5 @@
     "swarm of": "swarm",
     "greater": "",
     "lesser": ""
-  },
-  "itemType": {
-    "LA": "leather-armor",
-    "MA": "chain-mail",
-    "HA": "breastplate",
-    "S": "shield",
-    "M": "broadsword",
-    "R": "bow-arrow",
-    "A": "arrow-flights",
-    "P": "potion-ball",
-    "SC": "scroll-unfurled",
-    "W": "gem-pendant",
-    "ST": "wizard-staff",
-    "RD": "rod-of-asclepius",
-    "WD": "fairy-wand",
-    "RG": "ring",
-    "G": "backpack",
-    "$": "coins"
-  },
-  "spellSchool": {
-    "A": "shield",
-    "C": "portal",
-    "D": "crystal-ball",
-    "EN": "brain",
-    "EV": "bright-explosion",
-    "I": "mirror-mirror",
-    "N": "death-skull",
-    "T": "transform"
   }
 }
