@@ -16,11 +16,15 @@ import { FormToggle } from '../character/Forms';
 import { TablePage } from './TablePage';
 
 const now = '2026-11-23T00:00:00.000Z';
-const campaign = (characterId: string | null = null): JoinedSummary => ({
+/** The campaign, with a character paired with the PC `p1` (or with the next PC held). */
+const campaign = (
+  characterId: string | null = null,
+  pcId: string | null = 'p1',
+): JoinedSummary => ({
   campaignId: 'c1',
   campaignName: 'Greyford',
   displayName: 'Sam',
-  characterId,
+  sheets: characterId ? [{ pcId, characterId }] : [],
   joinedAt: now,
   lastLiveAt: null,
   openedAt: null,
@@ -132,8 +136,8 @@ describe('Sheets (ADR 0069)', () => {
     expect(
       within(setup).getByRole('combobox', { name: 'Use a character from your Library' }),
     ).toBeInTheDocument();
-    await act(() => useJoinedStore.getState().linkCharacter('K1'));
-    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', 'K1');
+    await act(() => useJoinedStore.getState().linkCharacter(null, 'K1'));
+    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', null, 'K1');
     expect(await screen.findByTestId('sheet-view')).toHaveTextContent('Bren');
   });
 
@@ -190,7 +194,8 @@ describe('Sheets (ADR 0069)', () => {
   it('opens the sheet link in a web tab, and edits on the sheet itself', async () => {
     const addWebTab = vi.fn();
     useShellStore.setState({ addWebTab } as never);
-    useJoinedStore.setState({ current: campaign('K1') });
+    // Holding nothing: the character for the next PC held shows.
+    useJoinedStore.setState({ current: campaign('K1', null) });
     const user = userEvent.setup();
     mount(<SheetsPage />);
     await user.click(await screen.findByRole('button', { name: 'Open character sheet' }));
@@ -210,7 +215,7 @@ describe('Sheets (ADR 0069)', () => {
     const save = vi.mocked(window.trifold.characters.save);
     save.mockReset();
     save.mockImplementation(async (c) => c);
-    useJoinedStore.setState({ current: campaign('K1') });
+    useJoinedStore.setState({ current: campaign('K1', null) });
     useCharacterStore.setState({ editingSheet: true });
     const user = userEvent.setup();
     mount(<SheetsPage />);
@@ -313,7 +318,7 @@ describe('My characters and Sheets (ADR 0069)', () => {
     expect(useCharacterStore.getState().editingSheet).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Unlink' }));
     await waitFor(() =>
-      expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', null),
+      expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', 'p1', null),
     );
   });
 
@@ -333,16 +338,97 @@ describe('My characters and Sheets (ADR 0069)', () => {
     await user.type(screen.getByRole('textbox', { name: 'Character name' }), 'Wren');
     await user.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(window.trifold.joined.linkCharacter).toHaveBeenCalled());
-    const [, linked] = vi.mocked(window.trifold.joined.linkCharacter).mock.calls[0]!;
+    const [, pcId, linked] = vi.mocked(window.trifold.joined.linkCharacter).mock.calls[0]!;
+    expect(pcId).toBe('p1');
     expect(useCharacterStore.getState().characters.find((c) => c.id === linked)?.name).toBe('Wren');
     await waitFor(() => expect(openMajor).toHaveBeenCalledWith('sheets'));
     expect(useCharacterStore.getState().editingSheet).toBe(true);
   });
 });
 
+describe('Two PCs held, each with its own sheet (ADR 0091)', () => {
+  const wren: Character = { ...bren, id: 'K2', name: 'Wren', sheetUrl: undefined };
+  const both = (): JoinedSummary => ({
+    ...campaign(),
+    sheets: [
+      { pcId: 'p1', characterId: 'K1' },
+      { pcId: 'p2', characterId: 'K2' },
+    ],
+  });
+  const ilsa = creature({ id: 'p2', name: 'Ilsa' });
+
+  it('gives each PC’s row its own sheet, named for the PC, and unlinks one alone', async () => {
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([bren, wren]);
+    useJoinedStore.setState({ current: both() });
+    const user = userEvent.setup();
+    mount(<MyCharactersTool />, view([creature(), ilsa]));
+    await waitFor(() =>
+      expect(screen.getAllByTestId('character-link').map((l) => l.textContent)).toEqual([
+        expect.stringContaining('Brannoc’s sheet: Bren'),
+        expect.stringContaining('Ilsa’s sheet: Wren'),
+      ]),
+    );
+    // Each PC held has Edit.
+    expect(screen.getByRole('button', { name: 'Edit Ilsa’s sheet' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Unlink Wren from Ilsa' }));
+    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', 'p2', null);
+  });
+
+  it('shows the sheet paired with the PC picked in the switcher', async () => {
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([bren, wren]);
+    useJoinedStore.setState({ current: both() });
+    const user = userEvent.setup();
+    mount(<SheetsPage />, view([creature(), ilsa]));
+    expect(await screen.findByTestId('sheet-view')).toHaveTextContent('Bren');
+    await user.click(screen.getByRole('tab', { name: 'Ilsa' }));
+    expect(await screen.findByTestId('sheet-view')).toHaveTextContent('Wren');
+  });
+
+  it('asks for the sheet of the PC that has none, and a pick from another campaign moves it here', async () => {
+    const marsh = { campaignId: 'm1', name: 'Marsh' };
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([
+      bren,
+      { ...wren, campaign: marsh },
+    ]);
+    vi.mocked(window.trifold.joined.linkCharacter).mockResolvedValueOnce(both());
+    useJoinedStore.setState({ current: campaign('K1') });
+    const user = userEvent.setup();
+    mount(<TablePage />, view([creature(), ilsa]));
+    const setup = await screen.findByRole('region', { name: 'Your sheet for Ilsa' });
+    const list = within(setup).getByRole('combobox', { name: 'Use a character from your Library' });
+    // Bren is Brannoc's sheet already: not offered for Ilsa.
+    expect(within(list).queryByRole('option', { name: 'Bren' })).toBeNull();
+    await user.selectOptions(list, 'Wren (in Marsh: moves here)');
+    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', 'p2', 'K2');
+    await waitFor(() =>
+      expect(useCharacterStore.getState().characters.find((c) => c.id === 'K2')?.campaign).toEqual({
+        campaignId: 'c1',
+        name: 'Greyford',
+      }),
+    );
+  });
+});
+
+describe('A pairing past a release (ADR 0091)', () => {
+  it('offers a character paired with a PC released for the next PC, not one paired with a PC held', async () => {
+    useJoinedStore.setState({ current: campaign('K1') });
+    const user = userEvent.setup();
+    mount(<TablePage />, {
+      ...view([]),
+      picker: [{ kind: 'pc', id: 'p1', name: 'Brannoc', inUse: false, holderOnline: false }],
+    });
+    const bring = await screen.findByRole('region', { name: 'Bringing a new character?' });
+    await user.selectOptions(
+      within(bring).getByRole('combobox', { name: 'Use a character from your Library' }),
+      'K1',
+    );
+    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', null, 'K1');
+  });
+});
+
 describe('New PC from player sheet, the player’s side (ADR 0072)', () => {
   it('asks the GM to add the linked character while holding nothing', async () => {
-    useJoinedStore.setState({ current: campaign('K1') });
+    useJoinedStore.setState({ current: campaign('K1', null) });
     const user = userEvent.setup();
     mount(<TablePage />, {
       ...view([]),
@@ -374,7 +460,7 @@ describe('New PC from player sheet, the player’s side (ADR 0072)', () => {
       within(bring).getByRole('combobox', { name: 'Use a character from your Library' }),
       'K1',
     );
-    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', 'K1');
+    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', null, 'K1');
   });
 });
 
@@ -388,7 +474,7 @@ describe('Setting up a sheet at the table (ADR 0078)', () => {
     mount(<TablePage />, view([creature()]));
     const setup = await screen.findByRole('region', { name: 'Your sheet for Brannoc' });
     await user.click(within(setup).getByRole('button', { name: 'Use Brannoc' }));
-    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', 'K2');
+    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('c1', 'p1', 'K2');
   });
 
   it('builds one with the PC’s name, or imports one, from the same card', async () => {
@@ -494,7 +580,7 @@ describe('Forms', () => {
   });
 
   it('pins a creature as a form from its compendium page, for the linked character only', async () => {
-    useJoinedStore.setState({ current: campaign('K1') });
+    useJoinedStore.setState({ current: campaign('K1', null) });
     useCharacterStore.setState({ characters: [bren], loaded: true });
     const user = userEvent.setup();
     const { unmount } = render(<FormToggle record={shrub()} />);

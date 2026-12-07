@@ -8,7 +8,7 @@ import { IsoDateTime, SafeId } from './common';
  * Trifold elsewhere. It is a local shell that points at the GM's table, never a copy of the
  * GM's campaign: `joined/<campaignId>/joined.json`, with the player's own notes beside it.
  */
-export const JOINED_SCHEMA_VERSION = 1;
+export const JOINED_SCHEMA_VERSION = 2;
 
 /**
  * The GM's campaign id, which also names the folder. It arrives from the network, so it is held
@@ -21,6 +21,23 @@ export const JoinedCampaignId = SafeId;
  * `trifold.local:80`. IPv6 hosts are in brackets.
  */
 export const TableAddress = z.string().regex(/^(\[[0-9A-Fa-f:.]+\]|[0-9A-Za-z.-]{1,253}):\d{1,5}$/);
+
+/**
+ * One of the player's characters paired with a PC at the table (ADR 0091): the sheet shared for
+ * it (ADR 0078) and whose numbers are offered for it (ADR 0071). `pcId` null is the character for
+ * the next PC this Library holds that has no pairing: one asked for with Ask your GM to add
+ * (ADR 0072), or one linked before a PC was held.
+ */
+export const SheetPairing = z.object({
+  pcId: z.string().min(1).max(64).nullable(),
+  characterId: z.string().min(1).max(64),
+  /**
+   * The last sheet update the GM answered for this PC (ADR 0071), accepted or dismissed, as the
+   * offer's key: the same numbers are not offered again.
+   */
+  answered: z.string().max(8000).nullable().default(null),
+});
+export type SheetPairing = z.infer<typeof SheetPairing>;
 
 export const JoinedCampaign = z.object({
   schemaVersion: z.literal(JOINED_SCHEMA_VERSION),
@@ -39,13 +56,11 @@ export const JoinedCampaign = z.object({
    * restored backup is the same device. Never logged.
    */
   deviceToken: z.string().min(1).max(64).optional(),
-  /** The player's character linked to the one they hold at this table (`characters/<id>.json`). */
-  characterId: z.string().nullable().default(null),
   /**
-   * The last sheet update the GM answered (ADR 0071), accepted or dismissed, as the offer's key:
-   * the same numbers are not offered again.
+   * Which of the player's characters is the sheet for which PC held here (ADR 0091). Each PC and
+   * each character has at most one pairing, and at most one has no PC yet.
    */
-  sheetAnswered: z.string().max(8000).nullable().default(null),
+  sheets: z.array(SheetPairing).max(64).default([]),
   joinedAt: IsoDateTime,
   /** When this Library was last connected to the campaign's table. */
   lastLiveAt: IsoDateTime.nullable().default(null),

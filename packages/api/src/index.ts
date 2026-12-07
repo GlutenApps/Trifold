@@ -1215,10 +1215,17 @@ export interface TrifoldApi {
     /** Leave campaign: removes the local shell, the player's notes in it included. */
     leave(campaignId: string): Promise<void>;
     /**
-     * Links one of the player's characters (ADR 0068) to a joined campaign, or unlinks with
-     * null. Resolves to the campaign; throws when it is not joined.
+     * Pairs one of the player's characters with a PC held at a joined campaign's table, or with
+     * the next PC it holds (`pcId` null), or takes the PC's pairing away with a null character
+     * (ADR 0068, ADR 0091). Pairing drops the character's pairings in other joined campaigns;
+     * the renderer moves the character itself. Resolves to the campaign; throws when it is not
+     * joined.
      */
-    linkCharacter(campaignId: string, characterId: string | null): Promise<JoinedSummary>;
+    linkCharacter(
+      campaignId: string,
+      pcId: string | null,
+      characterId: string | null,
+    ): Promise<JoinedSummary>;
     /**
      * The books a joined campaign builds from (its Only these books list, ADR 0086) that this
      * Library has neither as shared content nor as the player's own copy, by name. Empty for any
@@ -1890,7 +1897,11 @@ export interface JoinedSummary {
   campaignName: string;
   /** The name the GM's device list shows for this player. */
   displayName: string;
-  characterId: string | null;
+  /**
+   * Which of the player's characters is the sheet for which PC (ADR 0091); `pcId` null is the
+   * character for the next PC held.
+   */
+  sheets: { pcId: string | null; characterId: string }[];
   joinedAt: string;
   /** When this Library was last connected to the campaign's table. */
   lastLiveAt: string | null;
@@ -1994,6 +2005,11 @@ export interface TrifoldEvents {
     /** Of those, how many step aside for the player's own copies of the same books. */
     ownCopies?: number;
   };
+  /**
+   * A joined campaign's pairings changed without the console asking (ADR 0091): the pairing with
+   * no PC went to the PC just held, or a character paired in a more recent campaign left it.
+   */
+  joinedChanged: JoinedSummary;
 }
 
 export const EVENT_CHANNELS: { [E in keyof TrifoldEvents]: string } = {
@@ -2017,6 +2033,7 @@ export const EVENT_CHANNELS: { [E in keyof TrifoldEvents]: string } = {
   joinedLink: 'trifold:event:joined-link',
   joinedMessage: 'trifold:event:joined-message',
   joinedShared: 'trifold:event:joined-shared',
+  joinedChanged: 'trifold:event:joined-changed',
 };
 
 /** What `window.trifold` actually is: the API plus an event subscription. */

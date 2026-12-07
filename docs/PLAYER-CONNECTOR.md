@@ -188,7 +188,7 @@ a connection dot.
 | `closed` | The DM stopped the server or closed the campaign |
 | `rolled {roll}` | A roll made at the table, to every device holding a creature (ADR 0059). The phone page ignores it |
 | `shared {hash}` | What the campaign shares with its players now (ADR 0060), to every known device. A player's Trifold holding another hash fetches `GET /shared` with its device token as a bearer token. The phone page ignores it |
-| `sheetAnswer {accepted}` | The DM accepted or dismissed the device's last `sheetOffer` (ADR 0071) |
+| `sheetAnswer {accepted, creatureId?}` | The DM accepted or dismissed the device's last `sheetOffer` (ADR 0071) for the PC `creatureId` names (ADR 0091; absent from tables before it) |
 
 Main hands the console four kinds of event: `tableIntent` (a checked edit), token events
 (preview, preview end, move), summon events (spawn, dismiss, keep) and `tableSheet` (a sheet

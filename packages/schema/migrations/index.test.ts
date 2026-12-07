@@ -244,6 +244,29 @@ describe('migrate', () => {
     });
   });
 
+  it('turns a joined campaign’s link into a pairing with no PC yet (joined 1 → 2, ADR 0091)', () => {
+    expect(
+      migrate('joined', {
+        schemaVersion: 1,
+        campaignId: 'c1',
+        characterId: 'K1',
+        sheetAnswered: '{"pcId":"p1"}',
+      }),
+    ).toEqual({
+      schemaVersion: 2,
+      campaignId: 'c1',
+      sheets: [{ pcId: null, characterId: 'K1', answered: '{"pcId":"p1"}' }],
+    });
+    expect(
+      migrate('joined', {
+        schemaVersion: 1,
+        campaignId: 'c1',
+        characterId: null,
+        sheetAnswered: null,
+      }),
+    ).toEqual({ schemaVersion: 2, campaignId: 'c1', sheets: [] });
+  });
+
   it('refuses a character from a newer app as newer, not as damaged', () => {
     const refused = () => migrate('character', { schemaVersion: 4, id: 'C1' });
     expect(refused).toThrow(NewerFileError);

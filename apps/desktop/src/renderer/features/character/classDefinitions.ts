@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { classDefinitionsFrom, type ClassDefinitions } from '@trifold/rules';
-import type { JoinedSummary } from '@trifold/api';
 import type { Character, CharacterEdition, ClassRecord, CompendiumRecord } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCompendiumStore } from '../../stores/compendiumStore';
@@ -151,22 +150,17 @@ export function useClassDefinitions(
 }
 
 /**
- * The campaign whose Player Character Content a character follows (ADR 0086): the joined
- * campaign it is linked to, else the one it was built for; null for neither, which reads the
- * whole Library. A character is checked against the campaign it plays in, never refused.
+ * The campaign whose Player Character Content a character follows (ADR 0086): the one campaign
+ * it is in (ADR 0091), which pairing it at a table sets; null for none, which reads the whole
+ * Library. A character is checked against the campaign it plays in, never refused.
  */
-export function contentForCharacter(
-  character: Pick<Character, 'id' | 'campaign'>,
-  joined: readonly Pick<JoinedSummary, 'campaignId' | 'characterId'>[],
-): string | null {
-  const linked = joined.find((j) => j.characterId === character.id);
-  return linked?.campaignId ?? character.campaign?.campaignId ?? null;
+export function contentForCharacter(character: Pick<Character, 'campaign'>): string | null {
+  return character.campaign?.campaignId ?? null;
 }
 
-/** `contentForCharacter`, following the joined campaigns' links. */
-export function useContentFor(character: Pick<Character, 'id' | 'campaign'>): string | null {
-  const joined = useJoinedStore((s) => s.joined);
-  return contentForCharacter(character, joined);
+/** `contentForCharacter`, for a component. */
+export function useContentFor(character: Pick<Character, 'campaign'>): string | null {
+  return contentForCharacter(character);
 }
 
 /** The book to name beside a class or subclass: none for the bundled SRD's. */

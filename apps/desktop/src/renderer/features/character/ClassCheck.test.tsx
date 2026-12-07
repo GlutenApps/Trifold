@@ -254,15 +254,10 @@ describe('the rules check on the sheet (ADR 0085)', () => {
 });
 
 describe('the campaign a character follows (ADR 0086)', () => {
-  it('is the joined campaign it is linked to, else the one it was built for, else none', () => {
-    const joined = [
-      { campaignId: 'j1', characterId: 'c1' },
-      { campaignId: 'j2', characterId: null },
-    ];
+  it('is the campaign the character is in, else none (ADR 0091)', () => {
     const built = { campaignId: 'gm1', name: 'Sunken Keep' };
-    expect(contentForCharacter({ id: 'c1', campaign: built }, joined)).toBe('j1');
-    expect(contentForCharacter({ id: 'c2', campaign: built }, joined)).toBe('gm1');
-    expect(contentForCharacter({ id: 'c2' }, joined)).toBeNull();
+    expect(contentForCharacter({ campaign: built })).toBe('gm1');
+    expect(contentForCharacter({})).toBeNull();
   });
 
   it('checks a sheet in the content set it is given', async () => {
@@ -279,10 +274,10 @@ describe('a sheet checked before it is saved (ADR 0086)', () => {
 
   it('follows the campaign it is being made for, as the saved character will', () => {
     const sheet = character().sheet!;
-    expect(
-      contentForCharacter(previewCharacter('Wren', sheet, '2024', { campaign: built }), []),
-    ).toBe('gm7');
-    expect(contentForCharacter(previewCharacter('Wren', sheet, '2024'), [])).toBeNull();
+    expect(contentForCharacter(previewCharacter('Wren', sheet, '2024', { campaign: built }))).toBe(
+      'gm7',
+    );
+    expect(contentForCharacter(previewCharacter('Wren', sheet, '2024'))).toBeNull();
   });
 
   it('checks the builder’s review in the content set of the campaign it builds for', async () => {

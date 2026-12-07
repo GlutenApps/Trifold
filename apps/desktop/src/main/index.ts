@@ -313,6 +313,7 @@ async function main(): Promise<void> {
     onTables: (tables) => windows.sendToConsole(EVENT_CHANNELS.joinedTables, tables),
     onLink: (event) => windows.sendToConsole(EVENT_CHANNELS.joinedLink, event),
     onMessage: (event) => windows.sendToConsole(EVENT_CHANNELS.joinedMessage, event),
+    onChanged: (summary) => windows.sendToConsole(EVENT_CHANNELS.joinedChanged, summary),
     // A joined campaign's shared content changed on disk: the index follows the files.
     onShared: async (campaignId, records) => {
       const { index, catalog, store } = activeSession.require();

@@ -271,7 +271,8 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       peek: (address) => ctx.joined.peek(address),
       join: (input) => ctx.joined.join(input),
       leave: (campaignId) => ctx.joined.leave(campaignId),
-      linkCharacter: (campaignId, characterId) => ctx.joined.linkCharacter(campaignId, characterId),
+      linkCharacter: (campaignId, pcId, characterId) =>
+        ctx.joined.linkCharacter(campaignId, pcId, characterId),
       async booksMissing(campaignId) {
         const found = await ctx.joined.contentContext(String(campaignId));
         const content = found?.joined.characterContent;
@@ -378,7 +379,12 @@ export function createApi(ctx: ApiContext): TrifoldApi {
 
     ...createCampaignApi(ctx.session, ctx.logger, sourcesChanged),
     ...createNoteTemplatesApi(ctx.session, ctx.logger),
-    ...createCharactersApi(ctx.session, ctx.logger, (id) => ctx.joined.characterChanged(id)),
+    ...createCharactersApi(
+      ctx.session,
+      ctx.logger,
+      (id) => ctx.joined.characterChanged(id),
+      () => ctx.joined.pairedCampaigns(),
+    ),
     ...createMusicApi(ctx.session, ctx.windows),
     ...createArtApi(ctx.session),
     ...createPhoneAudioApi(ctx.phoneAudio, ctx.config, ctx.logger),

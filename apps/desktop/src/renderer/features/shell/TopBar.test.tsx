@@ -25,7 +25,7 @@ const playing = (n: number): JoinedSummary[] =>
     campaignId: `j${i + 1}`,
     campaignName: `Table ${i + 1}`,
     displayName: 'Sam',
-    characterId: null,
+    sheets: [],
     joinedAt: '2026-11-01T00:00:00.000Z',
     lastLiveAt: null,
     openedAt: null,

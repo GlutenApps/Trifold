@@ -340,7 +340,7 @@ describe('For which campaign? (ADR 0086)', () => {
         campaignId: 'j1',
         campaignName: 'Greyford',
         displayName: 'Sam',
-        characterId: null,
+        sheets: [],
         joinedAt: now,
         lastLiveAt: null,
         openedAt: null,

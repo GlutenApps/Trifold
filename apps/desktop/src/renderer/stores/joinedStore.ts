@@ -9,6 +9,7 @@ import {
 import type { FoundTableSummary, JoinedSummary, TablePeekResult } from '@trifold/api';
 import { useAppStore } from './appStore';
 import { useCampaignStore } from './campaignStore';
+import { useCharacterStore } from './characterStore';
 import { useCombatStore } from './combatStore';
 import { usePresenterStore } from './presenterStore';
 import { useShellStore } from './shellStore';
@@ -54,8 +55,12 @@ interface JoinedState {
   /** Joins the campaign at a table. Resolves to whether it worked. */
   join(table: FoundTableSummary, displayName: string): Promise<boolean>;
   leave(campaignId: string): Promise<void>;
-  /** Links one of the player's characters to the open campaign (ADR 0068), or unlinks. */
-  linkCharacter(characterId: string | null): Promise<void>;
+  /**
+   * Pairs one of the player's characters with a PC held in the open campaign, or with the next
+   * PC (`pcId` null), or takes the PC's pairing away with null (ADR 0068, ADR 0091). A character
+   * paired here moves to this campaign and leaves its pairings elsewhere.
+   */
+  linkCharacter(pcId: string | null, characterId: string | null): Promise<void>;
   /**
    * Opens a joined campaign's player console, or goes back to it when it is the open one. A
    * campaign this Library is running is closed first, unless something of it is live.
@@ -210,15 +215,30 @@ export const useJoinedStore = create<JoinedState>((set, get) => ({
     }
   },
 
-  async linkCharacter(characterId) {
+  async linkCharacter(pcId, characterId) {
     const current = get().current;
     if (!current) return;
     try {
-      const next = await window.trifold.joined.linkCharacter(current.campaignId, characterId);
+      const next = await window.trifold.joined.linkCharacter(current.campaignId, pcId, characterId);
+      // Main took the character's pairings in other campaigns away: the lists follow.
+      const elsewhere = (j: JoinedSummary): JoinedSummary =>
+        characterId && j.sheets.some((p) => p.characterId === characterId)
+          ? { ...j, sheets: j.sheets.filter((p) => p.characterId !== characterId) }
+          : j;
       set((s) => ({
         current: s.current?.campaignId === next.campaignId ? next : s.current,
-        joined: s.joined.map((j) => (j.campaignId === next.campaignId ? next : j)),
+        joined: s.joined.map((j) => (j.campaignId === next.campaignId ? next : elsewhere(j))),
       }));
+      // The character is in this campaign now (ADR 0091).
+      const characters = useCharacterStore.getState();
+      const character = characterId
+        ? characters.characters.find((c) => c.id === characterId)
+        : undefined;
+      if (character && character.campaign?.campaignId !== next.campaignId) {
+        characters.change(character.id, {
+          campaign: { campaignId: next.campaignId, name: next.campaignName },
+        });
+      }
     } catch (err) {
       fail(err);
     }
@@ -279,3 +299,14 @@ export const useJoinedStore = create<JoinedState>((set, get) => ({
     set({ error: null });
   },
 }));
+
+/**
+ * A joined campaign's pairings changed in main without the console asking (ADR 0091): the lists
+ * take the campaign as main has it now.
+ */
+export function joinedChanged(next: JoinedSummary): void {
+  useJoinedStore.setState((s) => ({
+    current: s.current?.campaignId === next.campaignId ? next : s.current,
+    joined: s.joined.map((j) => (j.campaignId === next.campaignId ? next : j)),
+  }));
+}

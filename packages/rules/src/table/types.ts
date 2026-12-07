@@ -423,8 +423,11 @@ export type ServerMessage =
    * a player's Trifold holding a different hash fetches `/shared`. Empty means nothing is shared.
    */
   | { type: 'shared'; hash: string }
-  /** The GM took (or kept their own) numbers a `sheetOffer` sent (ADR 0071). */
-  | { type: 'sheetAnswer'; accepted: boolean };
+  /**
+   * The GM took (or kept their own) numbers a `sheetOffer` sent (ADR 0071), for the PC it names
+   * (ADR 0091; absent from tables older than that).
+   */
+  | { type: 'sheetAnswer'; accepted: boolean; creatureId?: string };
 
 export type ClientMessage =
   | { type: 'hello'; token?: string }

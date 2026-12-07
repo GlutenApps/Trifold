@@ -143,8 +143,11 @@ export interface Connection {
   clearReleased(): void;
   /** The last drag that ended without a move (refused, lapsed, or taken by the DM). */
   dragEnded: { tokenId: string; n: number } | null;
-  /** The GM's answer to the last sheet update (ADR 0071); only a player's Trifold sends them. */
-  sheetAnswer: { accepted: boolean; at: number } | null;
+  /**
+   * The GM's answer to the last sheet update (ADR 0071), and the PC it was for when the table
+   * names it (ADR 0091); only a player's Trifold sends them.
+   */
+  sheetAnswer: { accepted: boolean; at: number; creatureId?: string } | null;
   send(msg: ClientMessage): void;
 }
 
@@ -207,7 +210,11 @@ export function useConnection(
               onRolled.current?.(msg.roll);
               break;
             case 'sheetAnswer':
-              setSheetAnswer({ accepted: msg.accepted, at: Date.now() });
+              setSheetAnswer({
+                accepted: msg.accepted,
+                at: Date.now(),
+                ...(msg.creatureId ? { creatureId: msg.creatureId } : {}),
+              });
               break;
           }
         },

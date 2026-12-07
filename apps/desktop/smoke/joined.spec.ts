@@ -398,7 +398,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
         async () =>
           JSON.parse(
             await readFile(join(playerLibrary, 'joined', campaign.id, 'joined.json'), 'utf8'),
-          ).characterId as string | null,
+          ).sheets?.[0]?.characterId as string | undefined,
       )
       .toBeTruthy();
     // Sheet updates (ADR 0071): linking offered the sheet's numbers for the PC held. The GM sees
@@ -445,14 +445,19 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await gmPage.keyboard.press(`${gmMod}+t`);
     await gmPage.getByRole('button', { name: 'Player devices', exact: true }).click();
 
-    // New PC from player sheet (ADR 0072): holding nothing, the player asks the GM to add their
-    // character; the GM adds it, and the new card is the player's at once.
+    // New PC from player sheet (ADR 0072): holding nothing, the player picks their character for
+    // the next PC (its pairing with the PC released moves, ADR 0091) and asks the GM to add it;
+    // the GM adds it, and the new card is the player's at once, with that sheet.
     await page.getByRole('tab', { name: 'VTT', exact: true }).click();
     await page
       .getByTestId('my-characters')
       .getByRole('button', { name: 'Switch character' })
       .click();
     await expect(table.getByRole('heading', { name: 'Pick your character' })).toBeVisible();
+    await table
+      .getByRole('region', { name: 'Bringing a new character?' })
+      .getByRole('combobox', { name: 'Use a character from your Library' })
+      .selectOption({ label: 'Brannoc Hale' });
     await page.getByRole('button', { name: 'Ask your GM to add Brannoc Hale' }).click();
     await expect(table.getByText('Asked the GM for Brannoc Hale…')).toBeVisible();
     await expect(offerRow).toContainText('asks to add Brannoc Hale as a new PC', {
@@ -736,9 +741,13 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(table.locator('.pc-map')).toBeVisible();
     const lastRow = page.getByTestId('my-characters').getByTestId('my-character');
     await expect(lastRow).toContainText('Brannoc Hale');
-    // Nothing to change while away; only opening its sheet (ADR 0069).
-    await expect(lastRow.getByRole('button')).toHaveCount(1);
-    await expect(lastRow.getByRole('button')).toHaveAccessibleName('Open Brannoc Hale’s sheet');
+    // Nothing to change at the table while away: only opening its sheet (ADR 0069), and its own
+    // sheet's pairing, which is the player's (ADR 0091).
+    await expect(lastRow.getByRole('button')).toHaveCount(2);
+    await expect(lastRow.getByRole('button').first()).toHaveAccessibleName(
+      'Open Brannoc Hale’s sheet',
+    );
+    await expect(lastRow.getByRole('button').last()).toHaveText('Unlink');
     // After closing and opening the campaign it comes from main's cache, the picture included.
     await page.getByRole('button', { name: 'Campaign: The Lantern at Greyford' }).click();
     await page.getByRole('menuitem', { name: 'Close campaign' }).click();

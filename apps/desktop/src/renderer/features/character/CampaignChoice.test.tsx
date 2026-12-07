@@ -11,7 +11,13 @@ const running = [
   { id: 'K1', name: 'Copper Ward', slug: 'k1', pcCount: 0, encounterCount: 0 },
 ] as CampaignSummary[];
 const joined = (characterId: string | null): JoinedSummary[] =>
-  [{ campaignId: 'J1', campaignName: 'Greyford', characterId }] as JoinedSummary[];
+  [
+    {
+      campaignId: 'J1',
+      campaignName: 'Greyford',
+      sheets: characterId ? [{ pcId: 'P1', characterId }] : [],
+    },
+  ] as JoinedSummary[];
 
 function choose(campaign: Character['campaign'], { linked = false }: { linked?: boolean } = {}) {
   const onChange = vi.fn();
@@ -85,7 +91,7 @@ describe('CampaignChoice', () => {
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith({ campaignId: 'K1', name: 'Copper Ward' }),
     );
-    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('J1', null);
+    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('J1', 'P1', null);
   });
 
   it('stays put and says so when the table cannot be left', async () => {

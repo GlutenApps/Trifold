@@ -81,7 +81,7 @@ describe('characterStore saves (ADR 0015)', () => {
 
   it('writes a built character once, whole', async () => {
     useCharacterStore.setState({ characters: [], openId: null });
-    store().startBuilding('Bryn', false);
+    store().startBuilding('Bryn', null);
     const sheet = { ...blankSheet(), species: 'Dwarf' };
     const made = await store().createBuilt('Bryn', sheet, { edition: '2024' } as never);
     expect(save()).toHaveBeenCalledTimes(1);
@@ -94,7 +94,7 @@ describe('characterStore saves (ADR 0015)', () => {
   it('keeps the builder open, with the reason, when a built character cannot be saved', async () => {
     useCharacterStore.setState({ characters: [], openId: null });
     save().mockRejectedValueOnce(new Error('disk full'));
-    store().startBuilding('Bryn', false);
+    store().startBuilding('Bryn', null);
     const made = await store().createBuilt('Bryn', blankSheet(), { edition: '2024' } as never);
     expect(made).toBeNull();
     expect(store().building?.name).toBe('Bryn');

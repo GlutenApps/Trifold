@@ -195,14 +195,14 @@ The two work as Scenes and the VTT tab do in the GM's console (ADR 0008): the do
 
 - Each row has a status line built like the GM's party rows (ADR 0055): HP is a button that opens the inline Damage / Heal / Temp HP editor, and conditions add from a plus. These are the same intents a phone sends. The phone page keeps its own tools.
 - A click selects a row. The Sheets tab shows the selection if it is open, and does not come forward by itself, so changing HP mid-fight never puts a sheet over the map. **Open sheet** on the row, a double-click or Enter brings Sheets forward.
-- The PC's row has a pencil that opens its sheet in Sheets, editing. Companions and summons have none: their stat blocks are the GM's.
+- Each PC's row has a pencil that opens its sheet in Sheets, editing. Companions and summons have none: their stat blocks are the GM's.
 - **Add a companion** and the move controls live here.
-- With no character linked: **Link a character** (one from the Library) and **New character** (which starts one in the Library and opens it in Sheets).
-- While the table is not up, the linked PC is still listed, without the live controls.
+- Under each PC's row, its sheet (ADR 0091): with none, **Link a character** (one from the Library, this campaign's first) and **New character** (which starts one in the Library and opens it in Sheets); with one, its name and **Unlink**. Holding two PCs, each row names whose sheet it is. Holding none, the same choices set the character for the next PC held.
+- While the table is not up, the PCs are still listed, with their sheets, without the live controls.
 
 **Sheets** (stage) shows the selected creature in full, with a switcher along its top that mirrors the dock's rows:
 
-- **The PC:** the sheet (Part 3). **Edit** is on the sheet itself; the dock's pencil is a shortcut to it.
+- **A PC:** the sheet paired with it (Part 3, ADR 0091). **Edit** is on the sheet itself; the dock's pencil is a shortcut to it.
 - **A companion or summon:** its stat block, read-only, with its live HP and conditions above. A stat block shows only when the player's Trifold has the creature: bundled SRD creatures always, the GM's own through shared content (Part 2). Until then it shows the name, type, AC and HP the table sends.
 - **Forms:** stat blocks the player pins from their compendium, for a wild shape or any other transformation, and flips to when they change. Reference only at first: the token and HP are untouched, which fits the 2024 rules, where the druid keeps their own hit points and gains temp HP. A separate HP pool for 2014 forms is left for later.
 
@@ -210,7 +210,7 @@ The HP and conditions shown on a sheet are the same live controls as the row's, 
 
 Order of building: My characters with its rows, and Sheets for the PC, first; companion stat blocks when shared content lands; forms after.
 
-Built: companion stat blocks. The view names a held NPC's or summon's stat block (`statBlock`, the GM's record id and key; `PLAYER-CONNECTOR.md`, Companions), and the Sheets tab shows it under the live HP and conditions, read from the shared source (`statBlockRecordId` in `packages/rules/src/table/statBlock.ts`) or the bundled SRD, then by key. One the player's Trifold does not have yet says so. Built too: forms. A character keeps them (`forms`, by kind, key and name); the character's editor has a Forms section with a creature search, and a creature's compendium page in the player console has **Pin as a form** for the linked character. Each form is a tab on the Sheets switcher after the creatures, showing its stat block under the character's own live HP and conditions, with a note that HP, conditions and the token stay the character's.
+Built: companion stat blocks. The view names a held NPC's or summon's stat block (`statBlock`, the GM's record id and key; `PLAYER-CONNECTOR.md`, Companions), and the Sheets tab shows it under the live HP and conditions, read from the shared source (`statBlockRecordId` in `packages/rules/src/table/statBlock.ts`) or the bundled SRD, then by key. One the player's Trifold does not have yet says so. Built too: forms. A character keeps them (`forms`, by kind, key and name); the character's editor has a Forms section with a creature search, and a creature's compendium page in the player console has **Pin as a form** for the character paired with the PC picked in My characters. Each form is a tab on the Sheets switcher after the creatures, showing its stat block under the character's own live HP and conditions, with a note that HP, conditions and the token stay the character's.
 
 ### Your turn and you're next
 
@@ -405,8 +405,8 @@ The GM's console stays the only writer of PC files (PLAYER-CONNECTOR.md, Stored 
 ## Sheet updates
 
 1. A joined campaign links one of the player's characters to the PC they claimed.
-2. When the linked sheet's table numbers change (a level-up, a new item), the player's Trifold sends a new client message, `sheetOffer`, with the new numbers: at once when connected, otherwise at the next connection. `joined.json` keeps the numbers the GM last accepted or dismissed, so the same offer is not sent twice. It follows the existing message naming (one camel-case word, like `keepSummon`), gets a Zod schema in the hub, and fits the 16 KiB cap. The hub checks it like an intent: the device holds that PC, and every number is in the range the PC card allows.
-3. The GM sees what changed (level 4 → 5, max HP 31 → 38) in the Player devices pop-up, with the same dot other requests put on the Player devices button, the VTT tab and the strip's VTT section, and chooses Accept or Dismiss. Accept goes to the console as an event and the console applies it to the PC card through its store, like any intent. The player gets `sheetAnswer {accepted}`.
+2. When the linked sheet's table numbers change (a level-up, a new item), the player's Trifold sends a new client message, `sheetOffer`, with the new numbers: at once when connected, otherwise at the next connection. `joined.json` keeps the numbers the GM last accepted or dismissed, by PC (ADR 0091), so the same offer is not sent twice. It follows the existing message naming (one camel-case word, like `keepSummon`), gets a Zod schema in the hub, and fits the 16 KiB cap. The hub checks it like an intent: the device holds that PC, and every number is in the range the PC card allows.
+3. The GM sees what changed (level 4 → 5, max HP 31 → 38) in the Player devices pop-up, with the same dot other requests put on the Player devices button, the VTT tab and the strip's VTT section, and chooses Accept or Dismiss. Accept goes to the console as an event and the console applies it to the PC card through its store, like any intent. The player gets `sheetAnswer {accepted}`, naming the PC since ADR 0091.
 4. A per-campaign setting, **Accept sheet updates automatically**, skips the prompt. Default off. It lives in `players.json` beside the reclaim mode and the summoning mode, since main enforces it and the Player devices pop-up already reads those from the hub's status. Additive, no bump.
 
 Built (ADR 0071): steps 1 to 4 as written, with the sheet link travelling in the offer too. Also built (ADR 0072): a GM can create a PC card from a player's offered sheet: **New PC from player sheet** on a request from a player who holds nothing yet. A portrait travels as a picture upload and is left for later (`DESIGN.md` §10 item 26). Also built (ADR 0090): HP, temporary HP and conditions changed on the Library sheet away from a table travel in the offer as `status`, for the GM to accept with the numbers; `joined.json` keeps the answer by the numbers alone.
