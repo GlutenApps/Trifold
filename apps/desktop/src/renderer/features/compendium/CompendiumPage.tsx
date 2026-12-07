@@ -8,7 +8,7 @@ import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
 import { itemTypeName, shortSourceName, SIZE_NAMES, spellLevelLabel } from './formatting';
-import { editionLabel } from '../../format';
+import { editionLabel, plural } from '../../format';
 import { CreatureEditor } from './CreatureEditor';
 import { KIND_NAMES } from './homebrew';
 import { RecordDetail } from './RecordDetail';
@@ -271,7 +271,7 @@ export function CompendiumPage() {
           <p className="muted list-status">
             {loading
               ? 'Searching…'
-              : `${rows.length < total ? `${rows.length} of ` : ''}${total} result${total === 1 ? '' : 's'} · ${tookMs} ms`}
+              : `${rows.length < total ? `${rows.length} of ` : ''}${plural(total, 'result')} · ${tookMs} ms`}
           </p>
           {rows.map((r) => (
             <button

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { UpdateStatus } from '@trifold/api';
 import { errorMessage } from '@trifold/schema';
+import { statusRunner } from './statusRunner';
 
 /**
  * The update check as the screens see it (ADR 0034, ADR 0045): main owns the check, the
@@ -22,13 +23,7 @@ interface UpdateState {
 }
 
 export const useUpdateStore = create<UpdateState>((set) => {
-  const run = async (task: () => Promise<UpdateStatus>) => {
-    try {
-      set({ status: await task(), error: null });
-    } catch (err) {
-      set({ error: errorMessage(err) });
-    }
-  };
+  const run = statusRunner<UpdateStatus>(set);
   return {
     status: null,
     error: null,

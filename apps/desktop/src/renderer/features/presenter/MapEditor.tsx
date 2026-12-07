@@ -29,7 +29,7 @@ import { useIconStore } from '../../stores/iconStore';
 import { useArtStore } from '../../stores/artStore';
 import { Icon } from '../shell/icons';
 import { AreaLayer, FogLayer, GridLines, RulerLayer } from '../../../playerUi/MapLayer';
-import { isTyping, registerHotkey } from '../../hotkeys';
+import { comboOf, isTyping, registerHotkey } from '../../hotkeys';
 import { hk } from '../../platform';
 import { activeFog, tokensInView } from './fog';
 import { MapActions } from './MapActions';
@@ -86,14 +86,24 @@ const NO_COMBATANTS: Combatant[] = [];
  * undoes the last fog change, see useFogTool), S the area shapes and R the ruler.
  */
 const TOOL_KEYS: { mode: ToolMode; id: string; combo: string; description: string }[] = [
-  { mode: 'fog', id: 'map.fog', combo: 'F', description: 'Fog of war tools on the map' },
+  {
+    mode: 'fog',
+    id: 'map.fog',
+    combo: comboOf('map.fog'),
+    description: 'Fog of war tools on the map',
+  },
   {
     mode: 'area',
     id: 'map.area',
-    combo: 'S',
+    combo: comboOf('map.area'),
     description: 'Area shapes (cone, sphere, cube, line) on the map',
   },
-  { mode: 'ruler', id: 'map.ruler', combo: 'R', description: 'Movement ruler on the map' },
+  {
+    mode: 'ruler',
+    id: 'map.ruler',
+    combo: comboOf('map.ruler'),
+    description: 'Movement ruler on the map',
+  },
 ];
 
 /**
@@ -558,7 +568,7 @@ export function MapEditor({
           className={`chrome-btn${mode === 'ruler' ? ' on' : ''}`}
           aria-pressed={mode === 'ruler'}
           aria-label="Ruler"
-          title={`Ruler: drag to measure in squares and feet; the TV shows it too (${hk('R')})`}
+          title={`Ruler: drag to measure in squares and feet; the TV shows it too (${hk(comboOf('map.ruler'))})`}
           onClick={() => toggleMode('ruler')}
         >
           <Icon name="ruler" />
@@ -568,7 +578,7 @@ export function MapEditor({
           className={`chrome-btn${mode === 'area' ? ' on' : ''}`}
           aria-pressed={mode === 'area'}
           aria-label="Area shapes"
-          title={`Area shapes: a cone, sphere, cube or line to see what an effect covers; the TV and phones show it too (${hk('S')})`}
+          title={`Area shapes: a cone, sphere, cube or line to see what an effect covers; the TV and phones show it too (${hk(comboOf('map.area'))})`}
           onClick={() => toggleMode('area')}
         >
           <Icon name="area" />
@@ -614,7 +624,7 @@ export function MapEditor({
           className={`chrome-btn${mode === 'fog' ? ' on' : ''}`}
           aria-pressed={mode === 'fog'}
           aria-label="Fog of war"
-          title={`Fog of war: reveal and hide parts of the map (${hk('F')})`}
+          title={`Fog of war: reveal and hide parts of the map (${hk(comboOf('map.fog'))})`}
           onClick={() => toggleMode('fog')}
         >
           <Icon name="fog" />

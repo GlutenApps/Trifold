@@ -14,6 +14,7 @@ import { Icon } from './icons';
 import { CounterTraySection, TimerTraySection, useTraySync } from './TrayItems';
 import { hk } from '../../platform';
 import { formatCountdown, useCountdown } from '../presenter/countdown';
+import { comboOf } from '../../hotkeys';
 
 /**
  * The live strip, or tray (ADR 0004, live strip): table-time state and the one-tap actions,
@@ -133,7 +134,7 @@ function TvSection() {
           toConsole();
           openMajor('map', { avoid: 'encounters' });
         }}
-        title={`VTT: the scene on the TV (${hk('Ctrl+T')})${playersWaiting ? '. A player is waiting for you' : ''}`}
+        title={`VTT: the scene on the TV (${hk(comboOf('tool.tv'))})${playersWaiting ? '. A player is waiting for you' : ''}`}
       >
         {!live ? (
           <span className="muted" data-testid="live-status">
@@ -162,7 +163,11 @@ function TvSection() {
         aria-pressed={blackout && !!scene}
         disabled={!scene}
         onClick={toggleBlackout}
-        title={scene ? `Blackout (${hk('Ctrl+Shift+B')})` : 'Nothing is on the TV to black out'}
+        title={
+          scene
+            ? `Blackout (${hk(comboOf('presenter.blackout'))})`
+            : 'Nothing is on the TV to black out'
+        }
       >
         Blackout
       </button>
@@ -174,7 +179,7 @@ function TvSection() {
         onClick={clearScene}
         title={
           scene
-            ? `Clear the active scene; overlays stay up (${hk('Ctrl+Shift+X')})`
+            ? `Clear the active scene; overlays stay up (${hk(comboOf('presenter.clearScene'))})`
             : 'No scene is active'
         }
       >
@@ -185,7 +190,7 @@ function TvSection() {
         className={`chrome-btn${live ? ' tally' : ''}`}
         aria-label={live ? 'End live (tray)' : 'Go live (tray)'}
         aria-pressed={live}
-        title={`${live ? `Live: the ${playerOpen ? 'TV and phones show' : 'phones show'} the table. Click to end` : 'Go live: the TV opens on a second display and phones see the table'} (${hk('Ctrl+Shift+P')})`}
+        title={`${live ? `Live: the ${playerOpen ? 'TV and phones show' : 'phones show'} the table. Click to end` : 'Go live: the TV opens on a second display and phones see the table'} (${hk(comboOf('player.toggle'))})`}
         onClick={() => void toggleLive()}
       >
         <Icon name="window" />
@@ -194,7 +199,7 @@ function TvSection() {
         type="button"
         className="chrome-btn"
         aria-label="Undo last scene"
-        title={`Undo last scene (${hk('Ctrl+Shift+Z')})`}
+        title={`Undo last scene (${hk(comboOf('presenter.undo'))})`}
         disabled={history === 0}
         onClick={undo}
       >
@@ -239,7 +244,7 @@ function CombatSection() {
         aria-label="Back a turn"
         disabled={!started}
         onClick={previous}
-        title={`Previous turn (${hk('P')})`}
+        title={`Previous turn (${hk(comboOf('combat.previous'))})`}
       >
         <Icon name="prev" />
       </button>
@@ -249,7 +254,7 @@ function CombatSection() {
         aria-label="Advance turn"
         disabled={!started}
         onClick={next}
-        title={`Next turn (${hk('N')})`}
+        title={`Next turn (${hk(comboOf('combat.next'))})`}
       >
         <Icon name="next" />
       </button>
@@ -290,7 +295,7 @@ function PhoneSection() {
           toConsole();
           openTool('music');
         }}
-        title={`Phone audio (${hk('Ctrl+M')})`}
+        title={`Phone audio (${hk(comboOf('tool.music'))})`}
       >
         {status.state === 'failed' ? <span className="warn-text">{text}</span> : text}
       </button>
@@ -347,7 +352,7 @@ function PlayerSection() {
           toConsole();
           openTool('music');
         }}
-        title={`Music (${hk('Ctrl+M')})`}
+        title={`Music (${hk(comboOf('tool.music'))})`}
       >
         {muted ? (
           <span className="warn-text">Muted</span>
@@ -366,7 +371,7 @@ function PlayerSection() {
         aria-label="Previous track"
         disabled={!hasQueue}
         onClick={() => void previous()}
-        title={`Previous track (${hk('Ctrl+Alt+ArrowLeft')})`}
+        title={`Previous track (${hk(comboOf('music.previous'))})`}
       >
         <Icon name="prev" />
       </button>
@@ -376,7 +381,7 @@ function PlayerSection() {
         aria-label={playing ? 'Pause music' : 'Play music'}
         disabled={!hasQueue}
         onClick={() => void togglePlay()}
-        title={`Play or pause (${hk('Ctrl+Alt+P')})`}
+        title={`Play or pause (${hk(comboOf('music.playPause'))})`}
       >
         <Icon name={playing ? 'pause' : 'play'} />
       </button>
@@ -386,7 +391,7 @@ function PlayerSection() {
         aria-label="Next track"
         disabled={!hasQueue}
         onClick={() => void next()}
-        title={`Next track (${hk('Ctrl+Alt+ArrowRight')})`}
+        title={`Next track (${hk(comboOf('music.next'))})`}
       >
         <Icon name="next" />
       </button>
@@ -396,7 +401,7 @@ function PlayerSection() {
         aria-label={muted ? 'Unmute all audio' : 'Mute all audio'}
         aria-pressed={muted}
         onClick={toggleMuted}
-        title={`Panic mute (${hk('Ctrl+Alt+M')})`}
+        title={`Panic mute (${hk(comboOf('music.panic'))})`}
       >
         <Icon name="mute" />
       </button>
@@ -417,7 +422,7 @@ function DiceSection() {
         aria-haspopup="dialog"
         aria-expanded={pop === 'dice'}
         data-pop="dice"
-        title={`Dice (${hk('Ctrl+D')})`}
+        title={`Dice (${hk(comboOf('tool.dice'))})`}
         onClick={() => togglePop('dice')}
       >
         <Icon name="dice" />

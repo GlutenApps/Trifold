@@ -17,6 +17,7 @@ import {
 import { bundleList, openCampaignId as campaignId } from './bundleList';
 import { cancelSave, flushSave, scheduleSave } from './pendingSaves';
 import { useShellStore } from './shellStore';
+import { summonable, type Summonable } from './summonable';
 
 /**
  * The Counters dock tool's actions (ADR 0019). The counters themselves live in the open
@@ -39,14 +40,10 @@ export function useCounters(): readonly CampaignCounter[] {
   return useList();
 }
 
-interface CountersState {
+/** `summon` (Ctrl+Alt+C) has the tool focus its first counter, or New counter. */
+interface CountersState extends Summonable {
   error: string | null;
   clearError(): void;
-  /** Set by `summon`: the tool focuses its first counter (or New counter) once on screen. */
-  pendingFocus: boolean;
-  /** Opens the tool, in the dock or as a flyout, and asks it to take the focus (Ctrl+Alt+C). */
-  summon(): void;
-  focusTaken(): void;
   /** Makes a counter at its initial value, last in the list. */
   create(fields: CounterFields): Promise<CampaignCounter | null>;
   /** New name, bounds or step; the value is kept, pulled inside the new bounds. */
@@ -80,12 +77,7 @@ export const useCountersStore = create<CountersState>((set, get) => {
   return {
     error: null,
     clearError: () => set({ error: null }),
-    pendingFocus: false,
-    summon() {
-      useShellStore.getState().showTool('counters');
-      set({ pendingFocus: true });
-    },
-    focusTaken: () => set({ pendingFocus: false }),
+    ...summonable(set, 'counters'),
 
     async create(fields) {
       const owner = campaignId();

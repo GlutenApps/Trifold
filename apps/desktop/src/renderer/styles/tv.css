@@ -64,22 +64,7 @@
   margin: 6px 0;
 }
 
-/* Player window: scenes and overlays */
-.backdrop-dark {
-  background: var(--tv-dark);
-  color: var(--tv-dark-ink);
-}
-
-.backdrop-parchment {
-  background: var(--tv-parchment);
-  color: var(--tv-parchment-ink);
-}
-
-.backdrop-stone {
-  background: var(--tv-stone);
-  color: var(--tv-stone-ink);
-}
-
+/* Player window: scenes and overlays (the backdrops are in map.css, which the phone page loads too) */
 .scene-layer {
   position: absolute;
   inset: 0;

@@ -250,6 +250,18 @@ export function presetsFor(
 }
 
 /**
+ * The index of the loaded console's named layout the screen matches, or -1. A selector, so a
+ * component that shows it re-renders when it changes.
+ */
+export function selectPresetIndex(
+  s: Pick<ShellState, 'role' | 'layout' | 'presets' | 'playerPresets'>,
+): number {
+  return presetsFor(s.role, s.presets, s.playerPresets).findIndex((p) =>
+    matchesPreset(s.layout, p.layout, ROLE_TOOLS[s.role]),
+  );
+}
+
+/**
  * A new web tab's first title: the site's host without a leading `www.`, until the page reports
  * its own. An address that does not parse gets the generic label rather than an error.
  */
@@ -292,6 +304,19 @@ export const useShellStore = create<ShellState>((set, get) => {
   const editPresets = (edit: <P extends { name: string }>(list: P[]) => P[]) => {
     if (get().role === 'player') set({ playerPresets: edit(get().playerPresets) });
     else set({ presets: edit(get().presets) });
+    persist(get);
+  };
+  /**
+   * Edits the loaded role's list of named layouts with the screen as that role saves it (a
+   * player's without a tray), then saves.
+   */
+  const editWithScreen = (
+    edit: <L>(list: { name: string; layout: L }[], layout: L) => { name: string; layout: L }[],
+  ) => {
+    const layout = snapshot();
+    if (get().role === 'player') {
+      set({ playerPresets: edit(get().playerPresets, toPlayerLayout(layout)) });
+    } else set({ presets: edit(get().presets, layout as ShellLayout) });
     persist(get);
   };
   const dockShowsSections = () => {
@@ -679,41 +704,12 @@ export const useShellStore = create<ShellState>((set, get) => {
 
     savePreset(name) {
       if (get().space !== 'console') return;
-      const layout = snapshot();
-      if (get().role === 'player') {
-        const list = get().playerPresets;
-        set({
-          playerPresets: list.concat({
-            name: uniqueName(name, list),
-            layout: toPlayerLayout(layout),
-          }),
-        });
-      } else {
-        const list = get().presets;
-        set({
-          presets: list.concat({ name: uniqueName(name, list), layout: layout as ShellLayout }),
-        });
-      }
-      persist(get);
+      editWithScreen((list, layout) => list.concat({ name: uniqueName(name, list), layout }));
     },
 
     updatePreset(index) {
       if (get().space !== 'console') return;
-      const layout = snapshot();
-      if (get().role === 'player') {
-        set({
-          playerPresets: get().playerPresets.map((p, i) =>
-            i === index ? { ...p, layout: toPlayerLayout(layout) } : p,
-          ),
-        });
-      } else {
-        set({
-          presets: get().presets.map((p, i) =>
-            i === index ? { ...p, layout: layout as ShellLayout } : p,
-          ),
-        });
-      }
-      persist(get);
+      editWithScreen((list, layout) => list.map((p, i) => (i === index ? { ...p, layout } : p)));
     },
 
     renamePreset(index, name) {
@@ -752,8 +748,7 @@ export const useShellStore = create<ShellState>((set, get) => {
     },
 
     currentPresetIndex() {
-      const { layout } = get();
-      return rolePresets().findIndex((p) => matchesPreset(layout, p.layout, tools()));
+      return selectPresetIndex(get());
     },
   };
 });

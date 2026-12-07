@@ -5,6 +5,7 @@ import { cancelSave, flushSave, scheduleSave } from '../../stores/pendingSaves';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { Icon } from '../shell/icons';
 import { NoteEditor } from './NoteEditor';
+import { SESSION_AUTOSAVE_MS } from './autosave';
 import {
   campaignXp,
   sessionName,
@@ -13,6 +14,7 @@ import {
   startSession,
   updateSession,
 } from './sessionLog';
+import { plural } from '../../format';
 
 /**
  * The Campaign tab's Sessions sub-tab (DESIGN.md §6.3, ADR 0040): the campaign's XP so far, then
@@ -20,7 +22,6 @@ import {
  * the NPCs who died, all recorded as they happened, and the DM's recap, autosaved like a note.
  */
 const NO_SESSIONS: Session[] = [];
-const AUTOSAVE_MS = 600;
 const slot = (id: string) => `session:${id}`;
 
 const fmt = (n: number) => n.toLocaleString();
@@ -135,7 +136,7 @@ function SessionCard({
         pending.current = {};
         return updateSession(session.id, next);
       },
-      AUTOSAVE_MS,
+      SESSION_AUTOSAVE_MS,
     );
   };
   useEffect(() => () => void flushSave(slot(session.id)), [session.id]);
@@ -224,8 +225,8 @@ function SessionCard({
                     <strong>{f.name}</strong>{' '}
                     <span className="muted">
                       {fmt(f.xp)} XP
-                      {f.pcs > 0 ? ` (${fmt(Math.floor(f.xp / f.pcs))} per PC)` : ''} · {f.rounds}{' '}
-                      {f.rounds === 1 ? 'round' : 'rounds'}
+                      {f.pcs > 0 ? ` (${fmt(Math.floor(f.xp / f.pcs))} per PC)` : ''} ·{' '}
+                      {plural(f.rounds, 'round')}
                       {f.casualties.length ? ` · fell: ${f.casualties.join(', ')}` : ''}
                     </span>
                   </li>

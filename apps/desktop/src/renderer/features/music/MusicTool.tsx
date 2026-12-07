@@ -9,6 +9,7 @@ import { PhoneAudio } from './PhoneAudio';
 import { SUGGESTED_TAGS, displayTags, withTags, withoutTag } from './tags';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { plural } from '../../format';
 
 const TAG_LIST_ID = 'music-tag-suggestions';
 
@@ -188,7 +189,7 @@ function PlaylistItem({
           <Icon name={open ? 'down' : 'right'} size={14} />
           <strong>{playlist.name}</strong>
           <span className="muted small">
-            {tracks.length} track{tracks.length === 1 ? '' : 's'} · {formatTime(totalSec)}
+            {plural(tracks.length, 'track')} · {formatTime(totalSec)}
           </span>
           {live && <span className="badge">playing</span>}
         </button>

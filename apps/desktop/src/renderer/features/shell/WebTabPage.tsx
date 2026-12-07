@@ -9,7 +9,7 @@ import {
   type WebTab,
   type WebTabIcon,
 } from '@trifold/schema';
-import { registerHotkey } from '../../hotkeys';
+import { comboOf, registerHotkey } from '../../hotkeys';
 import { useShellStore } from '../../stores/shellStore';
 import { Icon } from './icons';
 import { hk } from '../../platform';
@@ -206,25 +206,25 @@ export function WebTabPage({ tab }: { tab: WebTab }) {
     const offs = [
       registerHotkey({
         id: 'web.zoomIn',
-        combo: 'Ctrl+=',
+        combo: comboOf('web.zoomIn'),
         description: 'Zoom the web tab in',
         run: () => zoomBy(1),
       }),
       registerHotkey({
         id: 'web.zoomIn.plus',
-        combo: 'Ctrl+Shift++',
+        combo: comboOf('web.zoomIn.plus'),
         description: 'Zoom the web tab in',
         run: () => zoomBy(1),
       }),
       registerHotkey({
         id: 'web.zoomOut',
-        combo: 'Ctrl+-',
+        combo: comboOf('web.zoomOut'),
         description: 'Zoom the web tab out',
         run: () => zoomBy(-1),
       }),
       registerHotkey({
         id: 'web.zoomReset',
-        combo: 'Ctrl+0',
+        combo: comboOf('web.zoomReset'),
         description: 'Reset the web tab zoom',
         run: () => setZoom(1),
       }),
@@ -330,7 +330,7 @@ export function WebTabPage({ tab }: { tab: WebTab }) {
           type="button"
           className="chrome-btn"
           aria-label="Zoom out"
-          title={`Zoom out (${hk('Ctrl+-')})`}
+          title={`Zoom out (${hk(comboOf('web.zoomOut'))})`}
           disabled={tab.zoom <= stepZoom(tab.zoom, -1)}
           onClick={() => zoomBy(-1)}
         >
@@ -340,7 +340,7 @@ export function WebTabPage({ tab }: { tab: WebTab }) {
           type="button"
           className="web-zoom"
           aria-label={`Zoom ${formatZoom(tab.zoom)}, reset`}
-          title={`Reset zoom (${hk('Ctrl+0')})`}
+          title={`Reset zoom (${hk(comboOf('web.zoomReset'))})`}
           disabled={tab.zoom === 1}
           onClick={() => setZoom(1)}
         >
@@ -350,7 +350,7 @@ export function WebTabPage({ tab }: { tab: WebTab }) {
           type="button"
           className="chrome-btn"
           aria-label="Zoom in"
-          title={`Zoom in (${hk('Ctrl+=')})`}
+          title={`Zoom in (${hk(comboOf('web.zoomIn'))})`}
           disabled={tab.zoom >= stepZoom(tab.zoom, 1)}
           onClick={() => zoomBy(1)}
         >

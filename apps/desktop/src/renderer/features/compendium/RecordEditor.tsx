@@ -20,7 +20,7 @@ import {
   EditorHead,
   ListField,
   moved,
-  NamedTextRows,
+  NamedTextList,
   NumberField,
   RowActions,
   Section,
@@ -98,37 +98,6 @@ function EditorForm({
       <EditorHead title={title} saving={saving} canSave={canSave} onCancel={onCancel} />
       {children}
     </form>
-  );
-}
-
-/** A list of named entries with text: species and background traits, class features. */
-function NamedTextList<T extends { name: string; text: string }>({
-  label,
-  singular,
-  items,
-  blank,
-  onChange,
-  extra,
-}: {
-  label: string;
-  singular: string;
-  items: T[];
-  blank(): T;
-  onChange(items: T[]): void;
-  /** Controls beside the name, e.g. a class feature's Optional box. */
-  extra?(item: T, update: (patch: Partial<T>) => void): ReactNode;
-}) {
-  return (
-    <div className="named-list" aria-label={label} role="group">
-      <NamedTextRows
-        items={items}
-        blank={blank}
-        onChange={onChange}
-        field={singular}
-        noun={singular}
-        extra={extra}
-      />
-    </div>
   );
 }
 

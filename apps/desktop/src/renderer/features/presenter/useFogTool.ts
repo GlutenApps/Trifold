@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { DEFAULT_GRID, type Point } from '@trifold/rules';
 import type { FogShape, Scene, SceneFog } from '@trifold/schema';
-import { registerHotkey } from '../../hotkeys';
+import { comboOf, registerHotkey } from '../../hotkeys';
 import { addShape, dragRect, polyShape, rectShape, type FogMode } from './fog';
 
 /** The fog tool (ADR 0029): what a shape does, and how it is drawn. */
@@ -64,7 +64,7 @@ export function useFogTool(scene: Scene, patch: (p: Partial<Scene>) => void, act
     if (!active) return;
     return registerHotkey({
       id: 'map.fog.undo',
-      combo: 'Ctrl+Z',
+      combo: comboOf('map.fog.undo'),
       description: 'Undo the last fog change',
       run: () => fogUndoRef.current(),
     });

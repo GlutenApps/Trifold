@@ -9,7 +9,7 @@ import {
   quickNotesFolder,
   quickNoteTitle,
 } from '@trifold/rules';
-import { registerHotkey } from '../../hotkeys';
+import { comboOf, registerHotkey } from '../../hotkeys';
 import { landOn, navigate, navKey, useNavTarget } from '../../navigate';
 import { hk } from '../../platform';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -178,7 +178,7 @@ function CaptureForm({ capture: captureNote }: { capture: NotesSource['capture']
     () =>
       registerHotkey({
         id: 'quickNotes.save',
-        combo: 'Ctrl+S',
+        combo: comboOf('quickNotes.save'),
         description: 'Save the quick note',
         run: () => {
           // Only from inside the form; elsewhere Ctrl+S means nothing in Trifold.
@@ -213,7 +213,7 @@ function CaptureForm({ capture: captureNote }: { capture: NotesSource['capture']
           type="button"
           className="btn primary"
           disabled={!ready}
-          title={ready ? `Save (${hk('Ctrl+S')})` : 'Give the note a title first'}
+          title={ready ? `Save (${hk(comboOf('quickNotes.save'))})` : 'Give the note a title first'}
           onClick={() => void save()}
         >
           Save
@@ -232,7 +232,7 @@ function CaptureForm({ capture: captureNote }: { capture: NotesSource['capture']
         )}
         <span className="spacer" />
         <span className="muted small">
-          <kbd className="kbd">{hk('Ctrl+N')}</kbd> from anywhere
+          <kbd className="kbd">{hk(comboOf('quickNotes.open'))}</kbd> from anywhere
         </span>
       </div>
     </div>

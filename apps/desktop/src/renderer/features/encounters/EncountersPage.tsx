@@ -16,6 +16,7 @@ import { landOn, navKey, selectPhrase, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { cancelSave, encounterSlot, scheduleSave } from '../../stores/pendingSaves';
+import { BUILDER_AUTOSAVE_MS } from '../campaign/autosave';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { Icon } from '../shell/icons';
 import { AddPanel } from './AddPanel';
@@ -552,7 +553,7 @@ export function EncountersPage() {
     if (held === draft) return;
     // Each encounter has its own slot, so switching encounters, Back or closing the panel lets
     // the last edit land rather than dropping it (ADR 0015).
-    scheduleSave(encounterSlot(draft.id), () => saveBuilderDraft(draft), 400);
+    scheduleSave(encounterSlot(draft.id), () => saveBuilderDraft(draft), BUILDER_AUTOSAVE_MS);
   }, [draft]);
 
   if (!current) {

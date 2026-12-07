@@ -9,6 +9,7 @@ import {
 } from '@trifold/rules';
 import { creatureKey } from './creatures';
 import { Portrait } from './Portrait';
+import { Stepper } from './Stepper';
 
 /**
  * The player page's shared pieces and four tools (player UI handoff, 2026-11-15): Health,
@@ -198,44 +199,6 @@ export function TargetChips({
           {short(c.name)}
         </button>
       ))}
-    </div>
-  );
-}
-
-function Stepper({
-  label,
-  value,
-  onChange,
-  min,
-  max,
-  children,
-}: {
-  label: string;
-  value: number;
-  onChange(n: number): void;
-  min: number;
-  max: number;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="pc-stepper">
-      <button
-        type="button"
-        className="pc-step"
-        aria-label={`Lower ${label}`}
-        onClick={() => onChange(Math.max(min, value - 1))}
-      >
-        −
-      </button>
-      {children ?? <span className="pc-step-value">{value}</span>}
-      <button
-        type="button"
-        className="pc-step"
-        aria-label={`Raise ${label}`}
-        onClick={() => onChange(Math.min(max, value + 1))}
-      >
-        +
-      </button>
     </div>
   );
 }

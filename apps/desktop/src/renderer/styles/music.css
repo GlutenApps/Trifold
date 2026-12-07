@@ -340,7 +340,7 @@
 .tag-editor input[type='text'] {
   flex: 1 1 80px;
   min-width: 80px;
-  height: 22px;
+  height: var(--control-h-row);
   padding: 0 6px;
   border-color: transparent;
   background: transparent;
@@ -353,7 +353,7 @@
 }
 
 .tag-editor select.add-to-playlist {
-  height: 22px;
+  height: var(--control-h-row);
   padding: 0 4px;
   font-size: 12px;
 }

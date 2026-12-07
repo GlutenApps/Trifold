@@ -198,7 +198,6 @@ function sections(open: MinorKind[]): ShellLayout['dock']['sections'] {
   return MINOR_KINDS.map((tool) => ({ tool, open: open.includes(tool) }));
 }
 
-/** A fresh campaign: every major in one group, the dock wide with Scenes open. */
 /** A freshly joined campaign: every player major in one group, My characters and Initiative open. */
 export function defaultPlayerLayout(): Layout {
   return {
@@ -230,6 +229,7 @@ export function toPlayerLayout(layout: Layout): PlayerShellLayout {
   return { stage, dock } as PlayerShellLayout;
 }
 
+/** A fresh campaign: every major in one group, the dock wide with Scenes open. */
 export function defaultLayout(): ShellLayout {
   return {
     stage: {

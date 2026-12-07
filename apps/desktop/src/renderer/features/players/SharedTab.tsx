@@ -12,6 +12,7 @@ import { ExportForPlayers } from './ExportForPlayers';
 import { Icon } from '../shell/icons';
 import { RecordBody } from '../compendium/RecordDetail';
 import { usePlayerTableIfAny } from '../joined/PlayerTable';
+import { plural } from '../../format';
 
 /**
  * Campaign › Shared sources (ADR 0060; docs/PLAYER-MODE.md, "Shared content"): what this
@@ -191,11 +192,7 @@ export function SharedTab() {
               <li key={key} className="shared-row">
                 <span className="grow">{book ? name : <span className="muted">{name}</span>}</span>
                 {book && userContent(book) && <span className="badge">user content</span>}
-                {book && (
-                  <span className="muted small">
-                    {count} {count === 1 ? 'record' : 'records'} for players
-                  </span>
-                )}
+                {book && <span className="muted small">{plural(count, 'record')} for players</span>}
                 <span className="row-actions">
                   <button
                     type="button"
@@ -298,9 +295,7 @@ export function SharedTab() {
                 />
                 {c.name}
               </label>
-              <span className="muted small">
-                {c.bookKeys.length} {c.bookKeys.length === 1 ? 'book' : 'books'}
-              </span>
+              <span className="muted small">{plural(c.bookKeys.length, 'book')}</span>
             </li>
           ))}
         </ul>

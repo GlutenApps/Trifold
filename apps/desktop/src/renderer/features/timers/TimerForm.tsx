@@ -1,5 +1,12 @@
 import { useId, useState, type FormEvent } from 'react';
-import { formatClock, formatDurationLabel, parseDuration, TIMER_PRESETS_SEC } from '@trifold/rules';
+import {
+  formatClock,
+  formatDurationLabel,
+  parseDuration,
+  parseTimerDraft,
+  TIMER_PRESETS_SEC,
+  type TimerDraftErrors,
+} from '@trifold/rules';
 import type { TimerFields } from '../../stores/timersStore';
 
 /**
@@ -25,17 +32,14 @@ export function TimerForm({
     initial ? formatClock(initial.durationSec * 1000) : '1:00',
   );
   const [chime, setChime] = useState(initial?.chime ?? true);
-  const [errors, setErrors] = useState<{ name?: string; duration?: string }>({});
+  const [errors, setErrors] = useState<TimerDraftErrors>({});
   const picked = parseDuration(duration);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = name.replace(/\s+/g, ' ').trim();
-    const next: typeof errors = {};
-    if (!trimmed) next.name = 'Give the timer a name';
-    if (picked === null) next.duration = 'Like 90, 1:30 or 2m (up to a day)';
-    if (next.name || next.duration || picked === null) return setErrors(next);
-    onSubmit({ name: trimmed, durationSec: picked, chime });
+    const parsed = parseTimerDraft({ name, duration });
+    if (!parsed.ok) return setErrors(parsed.errors);
+    onSubmit({ ...parsed.fields, chime });
   };
 
   const field = (

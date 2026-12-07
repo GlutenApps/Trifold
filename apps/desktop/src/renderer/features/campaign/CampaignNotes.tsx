@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { CAMPAIGN_SCHEMA_VERSION, type Note, type NoteTemplate } from '@trifold/schema';
 import { ancestorsOf, descendantsOf, flattenTree, nextOrder, searchNotes } from '@trifold/rules';
 import { landOn, navKey, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
-import { cancelSave, scheduleSave } from '../../stores/pendingSaves';
 import { blankTemplate, useNoteTemplateStore } from '../../stores/noteTemplateStore';
 import { useTreeDnd } from '../../treeDnd';
 import { Icon } from '../shell/icons';
-import { AUTOSAVE_MS } from './autosave';
+import { useAutosavedDraft } from './autosave';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { hk } from '../../platform';
 import { useMenuAnchor } from '../shell/useDismiss';
 import { NoteEditor, type Highlight } from './NoteEditor';
 import { noteExists, useNotesSource } from './notesSource';
 import { TemplatesPane } from './TemplatesPane';
+import { plural } from '../../format';
 
 /**
  * The Notes sub-tab of the Campaign major (ADR 0010): a tree of notes and folders on the left
@@ -66,10 +66,8 @@ type Editable = Pick<Note, 'title' | 'body' | 'tags'>;
 
 /**
  * A draft of a note's editable fields that saves itself shortly after the last change (and at
- * once on unmount). The save merges the draft onto the note as the store holds it now, so a move
- * that lands while typing is not undone by the next flush. A note that is gone is never written:
- * main writes any note that has an id, so a late save would bring a deleted note back, or put
- * the last campaign's note into the one just opened.
+ * once on unmount) through useAutosavedDraft. Each save writes the whole draft onto the note as
+ * the store holds it now.
  */
 function useDraft(note: Note) {
   const saveNote = useNotesSource().save;
@@ -78,62 +76,32 @@ function useDraft(note: Note) {
     body: note.body,
     tags: note.tags,
   });
-  const [dirty, setDirty] = useState(false);
-  const latest = useRef(note);
-  latest.current = note;
-  const pending = useRef<Editable | null>(null);
-  /** This editor's slot in the pending-save registry. */
-  const timer = useRef({});
-  /** A delete of this note is with main: nothing is written until it answers. */
-  const removing = useRef(false);
-
-  const flush = useCallback(() => {
-    cancelSave(timer);
-    if (removing.current) return;
-    const patch = pending.current;
-    if (!patch) return;
-    pending.current = null;
-    setDirty(false);
-    if (!noteExists(latest.current.id)) return;
-    return saveNote({
-      ...latest.current,
+  const latestDraft = useRef(draft);
+  const autosave = useAutosavedDraft<Note, Editable>({
+    item: note,
+    exists: noteExists,
+    save: saveNote,
+    merge: (latest, patch) => ({
+      ...latest,
       ...patch,
-      title: patch.title.trim() || latest.current.title,
-    });
-  }, [saveNote]);
-
-  useEffect(
-    () => () => {
-      void flush();
-    },
-    [flush],
-  );
+      title: patch.title.trim() || latest.title,
+    }),
+  });
 
   const update = (patch: Partial<Editable>) => {
-    setDraft((d) => {
-      const next = { ...d, ...patch };
-      pending.current = next;
-      return next;
-    });
-    setDirty(true);
-    scheduleSave(timer, flush, AUTOSAVE_MS);
+    const next = { ...latestDraft.current, ...patch };
+    latestDraft.current = next;
+    setDraft(next);
+    autosave.update(next);
   };
 
-  /** Runs a delete of this note with its waiting save held back, then dropped with the note. */
-  const removeWith = async (remove: () => Promise<void>) => {
-    cancelSave(timer);
-    removing.current = true;
-    try {
-      await remove();
-    } finally {
-      removing.current = false;
-    }
-    // Still here: the delete failed, so an edit that was waiting waits again.
-    if (pending.current && noteExists(latest.current.id)) scheduleSave(timer, flush, AUTOSAVE_MS);
-    else pending.current = null;
+  return {
+    draft,
+    update,
+    dirty: autosave.dirty,
+    flush: autosave.flush,
+    removeWith: autosave.removeWith,
   };
-
-  return { draft, update, dirty, flush, removeWith };
 }
 
 function BackButton({ onBack, label = 'Back to notes' }: { onBack(): void; label?: string }) {
@@ -256,8 +224,8 @@ function FolderPane({
   const noteCount = contents.filter((n) => !isFolder(n)).length;
   const folderCount = contents.length - noteCount;
   const summary = [
-    noteCount ? `${noteCount} ${noteCount === 1 ? 'note' : 'notes'}` : '',
-    folderCount ? `${folderCount} ${folderCount === 1 ? 'folder' : 'folders'}` : '',
+    noteCount ? plural(noteCount, 'note') : '',
+    folderCount ? plural(folderCount, 'folder') : '',
   ]
     .filter(Boolean)
     .join(', ');

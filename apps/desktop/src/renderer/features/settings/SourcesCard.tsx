@@ -15,7 +15,7 @@ import { Icon } from '../shell/icons';
 import { SubTabs } from '../shell/SubTabs';
 import { BooksView } from './BooksView';
 import { DuplicatesView } from './DuplicatesView';
-import { formatWhen, plural } from '../../format';
+import { formatWhen, joinNames, kindCount, plural } from '../../format';
 
 /**
  * The Sources card, shown under Library › Compendium › Sources (DESIGN.md §6.1), with three tabs:
@@ -26,33 +26,13 @@ import { formatWhen, plural } from '../../format';
  * header, ADR 0025).
  */
 
-const NOUNS: Record<string, [string, string]> = {
-  monster: ['monster', 'monsters'],
-  spell: ['spell', 'spells'],
-  item: ['item', 'items'],
-  feat: ['feat', 'feats'],
-  species: ['species', 'species'],
-  background: ['background', 'backgrounds'],
-  class: ['class', 'classes'],
-  condition: ['condition', 'conditions'],
-  rule: ['rule', 'rules'],
-};
-
-/** "14 monsters", "1 class", "2 species": a count of records of one kind. */
-function kindCount(kind: string, n: number): string {
-  const [one, many] = NOUNS[kind] ?? [kind, `${kind}s`];
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 /** "14 monsters and 3 spells appear twice in this file…", or null when nothing clashes. */
 function clashLine(source: SourceSummary): string | null {
   const entries = Object.entries(source.review?.duplicates ?? {}).filter(([, n]) => (n ?? 0) > 0);
   if (entries.length === 0) return null;
   const total = entries.reduce((sum, [, n]) => sum + (n ?? 0), 0);
   const parts = entries.map(([kind, n]) => kindCount(kind, n ?? 0));
-  const list =
-    parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
-  return `${list} ${total === 1 ? 'appears' : 'appear'} twice in this file, and nothing marks which copy uses 2024 rules.`;
+  return `${joinNames(parts)} ${total === 1 ? 'appears' : 'appear'} twice in this file, and nothing marks which copy uses 2024 rules.`;
 }
 
 /** What the Library's homebrew is shared in, for its row. */
@@ -149,8 +129,7 @@ function SourceRow({
         {source.stale && <span className="badge warn">parser updated</span>}
         <span className="muted">
           {counts(source)}
-          {source.warnings.length > 0 &&
-            ` · ${source.warnings.length} warning${source.warnings.length === 1 ? '' : 's'}`}
+          {source.warnings.length > 0 && ` · ${plural(source.warnings.length, 'warning')}`}
         </span>
         <span className="spacer" />
         {confirmRemove ? (
@@ -181,7 +160,7 @@ function SourceRow({
                 title={
                   showWarnings
                     ? 'Hide the import warnings'
-                    : `${source.warnings.length} import ${source.warnings.length === 1 ? 'warning' : 'warnings'}: show`
+                    : `${plural(source.warnings.length, 'import warning')}: show`
                 }
                 aria-label={`Warnings for ${source.name}`}
                 aria-pressed={showWarnings}

@@ -14,6 +14,7 @@ import { MapEditor } from './MapEditor';
 import { MapPop } from './MapPop';
 import { PlayerDevicesPop } from '../players/PlayerDevices';
 import { flattenTree, sceneKindIcon, showableAt } from './sceneTree';
+import { comboOf } from '../../hotkeys';
 
 /**
  * The TV tab, the stage major under the `map` key (ADR 0008): the one screen where the DM sees
@@ -209,7 +210,7 @@ function ScenePicker({
           type="button"
           className="chrome-btn"
           aria-label="Previous scene"
-          title={`Previous scene (${hk('Ctrl+Alt+ArrowUp')})`}
+          title={`Previous scene (${hk(comboOf('scene.selectPrevious'))})`}
           disabled={!previous || !shown}
           onClick={() => previous && go(previous)}
         >
@@ -219,7 +220,7 @@ function ScenePicker({
           type="button"
           className="chrome-btn"
           aria-label="Next scene"
-          title={`Next scene (${hk('Ctrl+Alt+ArrowDown')})`}
+          title={`Next scene (${hk(comboOf('scene.selectNext'))})`}
           disabled={!next || !shown}
           onClick={() => next && go(next)}
         >
@@ -255,8 +256,8 @@ function TvControls({ shown }: { shown: Scene | null }) {
         aria-pressed={live.live}
         title={
           live.live
-            ? `Live: the ${playerOpen ? 'TV and phones show' : 'phones show'} the active scene. Click to end (${hk('Ctrl+Shift+P')})`
-            : `Go live: the TV opens on a second display and phones see the table (${hk('Ctrl+Shift+P')})`
+            ? `Live: the ${playerOpen ? 'TV and phones show' : 'phones show'} the active scene. Click to end (${hk(comboOf('player.toggle'))})`
+            : `Go live: the TV opens on a second display and phones see the table (${hk(comboOf('player.toggle'))})`
         }
         onClick={() => void toggleLive()}
       >
@@ -268,7 +269,7 @@ function TvControls({ shown }: { shown: Scene | null }) {
           <button
             type="button"
             className="btn"
-            title={`Clear the active scene; overlays stay up (${hk('Ctrl+Shift+X')})`}
+            title={`Clear the active scene; overlays stay up (${hk(comboOf('presenter.clearScene'))})`}
             onClick={presenter.clearScene}
           >
             Clear active scene
@@ -298,7 +299,7 @@ function TvControls({ shown }: { shown: Scene | null }) {
           disabled={!live.scene}
           title={
             live.scene
-              ? `Black the TV out; press again to bring the scene back (${hk('Ctrl+Shift+B')})`
+              ? `Black the TV out; press again to bring the scene back (${hk(comboOf('presenter.blackout'))})`
               : 'Nothing is on the TV to black out'
           }
           onClick={presenter.toggleBlackout}
@@ -378,7 +379,7 @@ function TvControls({ shown }: { shown: Scene | null }) {
           type="button"
           className="chrome-btn"
           aria-label="Undo the last scene"
-          title={`Undo last scene (${hk('Ctrl+Shift+Z')})`}
+          title={`Undo last scene (${hk(comboOf('presenter.undo'))})`}
           disabled={presenter.history.length === 0}
           onClick={presenter.undo}
         >

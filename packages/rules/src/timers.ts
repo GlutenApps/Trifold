@@ -84,6 +84,32 @@ export function parseDuration(text: string): number | null {
   return sec;
 }
 
+/** The timer form as typed: a name and a duration. */
+export interface TimerDraft {
+  name: string;
+  duration: string;
+}
+
+export type TimerDraftErrors = Partial<Record<keyof TimerDraft, string>>;
+
+export type TimerDraftResult =
+  | { ok: true; fields: { name: string; durationSec: number } }
+  | { ok: false; errors: TimerDraftErrors };
+
+/**
+ * Checks the timer form: a name (runs of spaces fold to one) and a duration `parseDuration`
+ * reads.
+ */
+export function parseTimerDraft(draft: TimerDraft): TimerDraftResult {
+  const errors: TimerDraftErrors = {};
+  const name = draft.name.replace(/\s+/g, ' ').trim();
+  if (!name) errors.name = 'Give the timer a name';
+  const durationSec = parseDuration(draft.duration);
+  if (durationSec === null) errors.duration = 'Like 90, 1:30 or 2m (up to a day)';
+  if (durationSec === null || errors.name) return { ok: false, errors };
+  return { ok: true, fields: { name, durationSec } };
+}
+
 /**
  * A clock reading for time left: `1:05`, `0:09`, `1:02:03`. Rounds up, so it shows `0:01` until
  * the moment it reaches zero.

@@ -35,6 +35,7 @@ import { useOutsideMouseDown } from './useDismiss';
 import { WebTabIconPicker, WebTabPage } from './WebTabPage';
 import { hk } from '../../platform';
 import { usePlayersWaiting } from '../../stores/tableStore';
+import { comboOf } from '../../hotkeys';
 
 /**
  * The stage (ADR 0004): one or two tab groups of majors and web tabs, each with its own tab
@@ -533,7 +534,7 @@ function TabStrip({
             className="chrome-btn"
             aria-label={maximized ? 'Restore groups' : 'Maximize group'}
             aria-pressed={maximized}
-            title={`${maximized ? 'Restore' : 'Maximize'} (${hk('Ctrl+Shift+M')})`}
+            title={`${maximized ? 'Restore' : 'Maximize'} (${hk(comboOf('stage.maximize'))})`}
             onClick={() => toggleMaximize(group)}
           >
             <Icon name={maximized ? 'restore' : 'maximize'} />

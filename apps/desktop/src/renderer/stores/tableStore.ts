@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { ReclaimMode, TableReleaseTarget, TableStatus } from '@trifold/api';
-import { errorMessage } from '@trifold/schema';
 import { useCampaignStore } from './campaignStore';
+import { statusRunner } from './statusRunner';
 
 /**
  * The player connector as the console sees it (ADR 0043). Main owns the server, the devices and
@@ -44,13 +44,7 @@ export function usePlayersWaiting(): number {
 }
 
 export const useTableStore = create<TableState>((set) => {
-  const run = async (task: () => Promise<TableStatus>) => {
-    try {
-      set({ status: await task(), error: null });
-    } catch (err) {
-      set({ error: errorMessage(err) });
-    }
-  };
+  const run = statusRunner<TableStatus>(set);
   return {
     status: null,
     joinOnTv: false,

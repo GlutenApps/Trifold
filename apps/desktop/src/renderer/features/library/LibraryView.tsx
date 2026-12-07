@@ -11,6 +11,7 @@ import { CampaignsPage } from './CampaignsPage';
 import { CompendiumLibraryPage } from './CompendiumLibraryPage';
 import { ImagesPage } from './ImagesPage';
 import { hk } from '../../platform';
+import { comboOf } from '../../hotkeys';
 
 /**
  * The Library space (ADR 0004, Spaces): what every campaign shares, outside the console. A nav
@@ -38,7 +39,7 @@ export function LibraryView() {
   const counts: Partial<Record<LibraryPage, string>> = {
     campaigns: String(campaigns),
     music: `${tracks} tracks`,
-    settings: hk('Ctrl+,'),
+    settings: hk(comboOf('nav.settings')),
   };
 
   return (

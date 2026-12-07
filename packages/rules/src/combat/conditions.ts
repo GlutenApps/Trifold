@@ -23,6 +23,20 @@ export function withCondition<T extends HeldCondition>(list: readonly T[], added
   return [...kept, added];
 }
 
+/** The highest Exhaustion level (2024 rules). */
+export const MAX_EXHAUSTION = 6;
+
+/**
+ * The level Exhaustion has once it is added again to `list`: one more than it has now, or 1, and
+ * never past 6.
+ */
+export function nextExhaustionLevel(
+  list: readonly Pick<HeldCondition, 'name' | 'level'>[],
+): number {
+  const now = list.find((c) => isExhaustion(c.name))?.level ?? 0;
+  return Math.min(MAX_EXHAUSTION, now + 1);
+}
+
 /** `list` without the condition `id`. */
 export function withoutCondition<T extends HeldCondition>(list: readonly T[], id: string): T[] {
   return list.filter((c) => c.id !== id);

@@ -336,6 +336,63 @@ export function NamedTextRows<T extends { name: string; text: string }>({
   );
 }
 
+/**
+ * A list of named entries with text in a labelled group: species and background traits, class
+ * features, a monster's traits and actions. `singular` names an entry and starts the inputs'
+ * accessible names unless `field` says otherwise. `group: false` leaves out the group, for a list
+ * whose section already names it; `setsDisplayName` writes a typed name to `displayName` too.
+ */
+export function NamedTextList<T extends { name: string; text: string }>({
+  label,
+  singular,
+  field = singular,
+  items,
+  blank,
+  onChange,
+  extra,
+  namePlaceholder,
+  textPlaceholder,
+  setsDisplayName = false,
+  group = true,
+}: {
+  label: string;
+  singular: string;
+  field?: string;
+  items: T[];
+  blank(): T;
+  onChange(items: T[]): void;
+  /** Controls beside the name, e.g. a class feature's Optional box. */
+  extra?(item: T, update: (patch: Partial<T>) => void): ReactNode;
+  namePlaceholder?: string;
+  textPlaceholder?: string;
+  setsDisplayName?: boolean;
+  group?: boolean;
+}) {
+  const rows = (
+    <NamedTextRows
+      items={items}
+      blank={blank}
+      onChange={onChange}
+      field={field}
+      noun={singular}
+      namePlaceholder={namePlaceholder}
+      textPlaceholder={textPlaceholder}
+      rename={
+        setsDisplayName
+          ? (name) => ({ name, displayName: name }) as unknown as Partial<T>
+          : undefined
+      }
+      extra={extra}
+    />
+  );
+  if (!group) return rows;
+  return (
+    <div className="named-list" aria-label={label} role="group">
+      {rows}
+    </div>
+  );
+}
+
 export const EditorHeadContext = createContext<{ title?: string; step?: ReactNode }>({});
 
 /** The pinned header of every editor: its title, Cancel and Save, or the Save step. */

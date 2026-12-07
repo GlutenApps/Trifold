@@ -7,6 +7,7 @@ import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { identityOf } from './creatureSave';
+import { useCompendiumRecord } from './useCompendiumRecord';
 
 /**
  * Replace references on a homebrew monster's page (DESIGN.md §6.2, Beta 4): use this copy in
@@ -20,7 +21,7 @@ export function ReplaceInCampaign({ record }: { record: CompendiumRecord }) {
   const fight = useCombatStore((s) => s.state);
   const basedOn = record.basedOn;
   // undefined while loading; null when the original is no longer in the compendium.
-  const [original, setOriginal] = useState<CompendiumRecord | null | undefined>(undefined);
+  const original = useCompendiumRecord(basedOn?.recordId);
   const [confirm, setConfirm] = useState<'replace' | 'restore' | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -28,18 +29,6 @@ export function ReplaceInCampaign({ record }: { record: CompendiumRecord }) {
   useEffect(() => {
     setConfirm(null);
     setDone(null);
-    if (!basedOn) return;
-    let live = true;
-    setOriginal(undefined);
-    void window.trifold.compendium
-      .get(basedOn.recordId)
-      .catch(() => null)
-      .then((found) => {
-        if (live) setOriginal(found);
-      });
-    return () => {
-      live = false;
-    };
   }, [basedOn, record.id]);
 
   if (record.kind !== 'monster' || !basedOn || !current || original === undefined) return null;

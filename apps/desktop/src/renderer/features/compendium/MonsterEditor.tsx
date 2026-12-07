@@ -16,7 +16,7 @@ import {
   Check,
   EditorHead,
   ListField,
-  NamedTextRows,
+  NamedTextList,
   NumberField,
   Section,
   SelectField,
@@ -61,15 +61,17 @@ function FeatureListEditor({
   return (
     <section className="editor-section" aria-label={label}>
       <h3>{label}</h3>
-      <NamedTextRows
+      <NamedTextList
+        label={label}
+        singular={label.toLowerCase().replace(/s$/, '')}
+        field={label}
         items={features}
         blank={blankFeature}
         onChange={onChange}
-        field={label}
-        noun={label.toLowerCase().replace(/s$/, '')}
         namePlaceholder="Name, e.g. Bite or Fire Breath (Recharge 5–6)"
         textPlaceholder="Text. Attack rolls, damage and saving throws are read from it."
-        rename={(name) => ({ name, displayName: name })}
+        setsDisplayName
+        group={false}
       />
     </section>
   );
