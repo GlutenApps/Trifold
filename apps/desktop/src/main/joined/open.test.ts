@@ -470,6 +470,48 @@ describe('JoinedService: an open campaign', () => {
     expect(sent('sheetShare')).toHaveLength(3);
   });
 
+  it('gives the character brought for a new card to the PC newly held, never one held already (ADR 0091)', async () => {
+    const { service, net, file } = await setup({});
+    await service.open('c1');
+    const ws = net.all[0]!;
+    const state = (mine: string[]): ServerMessage => ({
+      type: 'state',
+      campaignName: 'Greyford',
+      live: true,
+      mine: mine.map((id) => ({
+        kind: 'pc' as const,
+        id,
+        name: id,
+        hp: { current: 20, max: 24, temp: 0 },
+        ac: 16,
+        conditions: [],
+        inFight: false,
+        needsInitiative: false,
+        editable: { hp: true, maxHp: true, ac: true, conditions: true },
+        movementLocked: false,
+      })),
+      picker: [],
+      map: null,
+      reclaimMode: 'open',
+    });
+    ws.receive(campaign);
+    // Holding p1, with no sheet; the player brings K9 for a second character.
+    ws.receive(state(['p1']));
+    await service.linkCharacter('c1', null, 'K9');
+    ws.receive(state(['p1']));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(((await file()) as { sheets?: unknown }).sheets).toEqual([
+      { pcId: null, characterId: 'K9', answered: null },
+    ]);
+    // The GM made the card: p3 is newly held, and K9 is its sheet.
+    ws.receive(state(['p1', 'p3']));
+    await vi.waitFor(async () =>
+      expect(((await file()) as { sheets?: unknown }).sheets).toEqual([
+        { pcId: 'p3', characterId: 'K9', answered: null },
+      ]),
+    );
+  });
+
   it('goes where the search finds the table when the old address stops answering', async () => {
     const { service, net } = await setup();
     await service.open('c1');

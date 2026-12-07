@@ -955,7 +955,9 @@ export class JoinedService {
 
   /**
    * The PCs the table says this Library holds (ADR 0091): the pairing with no PC yet goes to the
-   * first that has none, and each PC newly held is offered its sheet's numbers and shared it.
+   * first PC newly held that has none, and each PC newly held is offered its sheet's numbers and
+   * shared it. Only a PC newly held: a player who holds one without a sheet and asks for a second
+   * character keeps the character they brought for the new card.
    */
   private holdPcs(current: OpenCampaign, pcIds: string[]): void {
     for (const [pcId, held] of current.held) {
@@ -963,12 +965,13 @@ export class JoinedService {
       if (held.timer) clearTimeout(held.timer);
       current.held.delete(pcId);
     }
-    const filled = fillPending(current.sheets, pcIds);
+    const fresh = pcIds.filter((id) => !current.held.has(id));
+    const filled = fillPending(current.sheets, fresh);
     if (filled !== current.sheets) {
       current.sheets = filled;
       this.save('the sheet’s PC', async (store) => {
         const next = await store.changeSheets(current.campaignId, (sheets) =>
-          fillPending(sheets, pcIds),
+          fillPending(sheets, fresh),
         );
         if (next) this.opts.onChanged?.(summarize(next));
       });

@@ -26,6 +26,8 @@ export interface SheetRollOptions {
   mode: RollMode;
   /** An initiative roll: whose initiative, at the table. */
   initiative?: TableRollExtra['initiative'];
+  /** At the table: which character rolled, when the player holds more than one (ADR 0091). */
+  as?: TableRollExtra['as'];
   /** A private initiative roll's total, to send as the creature's initiative. */
   onInitiative?(total: number): void;
   /** Rolled here even with a table connected: the Library's sheet (ADR 0090). */
@@ -54,7 +56,11 @@ export function rollFromSheet(
   if (toTable) {
     const problem = tableRollProblem(text);
     if (problem) return problem;
-    toTable(text, { for: label, ...(o.initiative ? { initiative: o.initiative } : {}) });
+    toTable(text, {
+      for: label,
+      ...(o.initiative ? { initiative: o.initiative } : {}),
+      ...(o.as ? { as: o.as } : {}),
+    });
     return null;
   }
   const request = parseRollRequest(text);

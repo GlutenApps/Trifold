@@ -137,7 +137,9 @@ Each device receives only:
   revealed area); other phones and the TV do not.
 
 Phones see every revealed area of the live map, not only what the TV's camera frames. A device
-holding nothing gets the picker and no map. Pictures are served under the server's own paths
+holding nothing gets the picker and no map. A device holding creatures gets the map and the
+picker without its own creatures, for a player's Trifold taking a second character (ADR 0091);
+the phone page shows the picker only while it holds nothing. Pictures are served under the server's own paths
 (`/map/…`, `/t/<tokenId>/art`, `/c/<kind>/<id>/portrait`, `/screen/<id>/image`), so no
 campaign path or file name reaches a browser. Token pictures are served only for tokens some
 connected device can see.
@@ -167,12 +169,12 @@ a connection dot.
 | `claim {creatureKind, creatureId, label?, pin?}` | A first claim, reclaim or takeover; the server decides which |
 | `intent {creatureKind, creatureId, intent}` | A change to one of its creatures (see below) |
 | `switch`, `undo` | Switch character, and take it back |
-| `cancel` | Stop waiting for the DM's approval |
+| `cancel` | Stop waiting for the DM's approval, or drop the new PC asked for; an update waiting for a PC the device holds stays |
 | `grab`, `preview`, `hold`, `drop`, `letGo` | Moving a token |
 | `releaseOne {creatureKind, creatureId}` | Release one companion |
 | `summon {…}`, `dismiss {tokenId}`, `keepSummon {tokenId}` | Summoning |
-| `roll {expression, for?, initiative?}` | A Table roll from a player's Trifold: the DM's Trifold makes it (ADR 0059). From a sheet (ADR 0075), `for` names it ("Stealth check"), and `initiative: {creatureKind, creatureId}` enters its total as that creature's initiative, checked like an `initiative` intent |
-| `sheetOffer {creatureId?, offer, label?}` | A player's Trifold offers its linked character's table numbers for the PC it holds (ADR 0071): checked like an intent, then held for the DM or accepted automatically. Without `creatureId`, a device holding nothing asks for a new PC from the sheet, which always waits for the DM (ADR 0072) |
+| `roll {expression, for?, initiative?, as?}` | A Table roll from a player's Trifold: the DM's Trifold makes it (ADR 0059). From a sheet (ADR 0075), `for` names it ("Stealth check"), and `initiative: {creatureKind, creatureId}` enters its total as that creature's initiative, checked like an `initiative` intent. `as: {creatureKind, creatureId}` names the roll for that creature when the device holds it (ADR 0091); otherwise, or without it, the roll is named for the device's first PC |
+| `sheetOffer {creatureId?, offer, label?}` | A player's Trifold offers its linked character's table numbers for the PC it holds (ADR 0071): checked like an intent, then held for the DM or accepted automatically. Without `creatureId`, the device asks for a new PC from the sheet, which always waits for the DM (ADR 0072); a device holding a PC may ask for a second (ADR 0091) |
 | `sheetShare {creatureId, character}` | A player's Trifold shares its linked character, without its private notes or builder choices, for the PC it holds (ADR 0078); null when unlinked. Only from the device holding that PC; kept on the PC card for the DM to read, never waiting for the DM and changing nothing else |
 | `homebrewOffer {record}` | Send to your GM (ADR 0086): one of a player's Trifold's homebrew records, never a creature, from a known device. Held in memory for the DM (at most 20; the same record sent again replaces the copy waiting) and listed in the status as `homebrewOffers`, to read on Shared sources; `table.answerHomebrew` takes it off. The console saves an accepted one as the DM's homebrew and shares it with the campaign |
 

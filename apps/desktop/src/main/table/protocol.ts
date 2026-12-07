@@ -97,6 +97,12 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
         creatureId: z.string().min(1).max(64),
       })
       .optional(),
+    as: z
+      .object({
+        creatureKind: z.enum(['pc', 'npc', 'summon']),
+        creatureId: z.string().min(1).max(64),
+      })
+      .optional(),
   }),
   // Checked like an intent (ADR 0071): every number in the range the PC card takes.
   z.object({

@@ -12,10 +12,15 @@ import { useRollLogStore } from './rollLogStore';
  */
 export type TableRollMode = 'table' | 'private';
 
-/** What a roll from a sheet adds (ADR 0075): what it is for, and whose initiative it is. */
+/**
+ * What a roll from a sheet adds (ADR 0075): what it is for, whose initiative it is, and which
+ * character it is (`as`, ADR 0091): a player holding two PCs rolls for the one whose sheet is
+ * on show, and the table names the roll for it.
+ */
 export interface TableRollExtra {
   for?: string;
   initiative?: { creatureKind: 'pc' | 'npc' | 'summon'; creatureId: string };
+  as?: { creatureKind: 'pc' | 'npc' | 'summon'; creatureId: string };
 }
 
 type TableRollSend = (expression: string, extra?: TableRollExtra) => void;

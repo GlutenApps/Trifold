@@ -198,6 +198,7 @@ The two work as Scenes and the VTT tab do in the GM's console (ADR 0008): the do
 - Each PC's row has a pencil that opens its sheet in Sheets, editing. Companions and summons have none: their stat blocks are the GM's.
 - **Add a companion** and the move controls live here.
 - Under each PC's row, its sheet (ADR 0091): with none, **Link a character** (one from the Library, this campaign's first) and **New character** (which starts one in the Library and opens it in Sheets); with one, its name and **Unlink**. Holding two PCs, each row names whose sheet it is. Holding none, the same choices set the character for the next PC held.
+- **Take another character** beside Switch character (ADR 0091): the VTT tab shows the picker and Bringing a new character? over what is held, with **Back to the map**, until a new PC is held. A roll from a PC's sheet is named for that PC (`roll.as`). The phone page keeps one PC.
 - While the table is not up, the PCs are still listed, with their sheets, without the live controls.
 
 **Sheets** (stage) shows the selected creature in full, with a switcher along its top that mirrors the dock's rows:

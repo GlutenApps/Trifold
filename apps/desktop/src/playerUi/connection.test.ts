@@ -73,6 +73,19 @@ describe('useConnection', () => {
     unmount();
     expect(fake.stop).toHaveBeenCalledOnce();
   });
+
+  it('keeps waiting while what is held stays, and stops when a creature is newly held (ADR 0091)', () => {
+    const fake = fakeClient();
+    const { result } = renderHook(() => useConnection(fake.client));
+    const pc = (id: string) => ({ kind: 'pc', id, name: id }) as ClientView['mine'][number];
+    fake.link('open');
+    fake.message({ type: 'state', ...view, mine: [pc('p1')] });
+    fake.message({ type: 'waiting', creatureName: 'Wren' });
+    fake.message({ type: 'state', ...view, mine: [pc('p1')] });
+    expect(result.current.waiting).toBe('Wren');
+    fake.message({ type: 'state', ...view, mine: [pc('p1'), pc('p2')] });
+    expect(result.current.waiting).toBeNull();
+  });
 });
 
 describe('createWebSocketClient', () => {

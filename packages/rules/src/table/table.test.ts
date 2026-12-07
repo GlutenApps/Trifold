@@ -159,7 +159,8 @@ describe('viewFor', () => {
 
   it('gives the owner its creature in full and its token', () => {
     const view = viewFor(snapshot([brannocToken(1)]), claims, 'd1', true);
-    expect(view.picker).toEqual([]);
+    // The picker still offers the others, never its own (ADR 0091).
+    expect(view.picker.map((e) => e.id)).toEqual(['wren']);
     expect(view.mine).toHaveLength(1);
     expect(view.mine[0]).toMatchObject({
       id: 'brannoc',

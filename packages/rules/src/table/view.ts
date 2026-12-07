@@ -161,7 +161,8 @@ export function visibleTokenIds(
  * What one device receives (docs/PLAYER-CONNECTOR.md, "Server-side filtering"): its own
  * creatures in full; other visible tokens' place, label, role and picture only; nothing hidden
  * and nothing under fog except its own tokens. A device holding nothing sees the picker and no
- * map. `hasImage` says whether the server holds the fogged map image for the scene's fog state.
+ * map; a device holding creatures sees the map and the picker without its own (ADR 0091), so a
+ * player can take a second character. `hasImage` says whether the server holds the fogged map image for the scene's fog state.
  */
 export function viewFor(
   snapshot: TableSnapshot,
@@ -186,23 +187,22 @@ export function viewFor(
   const mineKeys = heldBy(snapshot, claims, deviceId);
   const known = new Set(snapshot.creatures.map((c) => creatureKey(c.kind, c.id)));
   const holding = [...mineKeys].filter((k) => known.has(k));
+  const holder = new Map(
+    claims.map((c) => [creatureKey(c.creatureKind, c.creatureId), c.deviceId]),
+  );
+  const picker: PickerEntry[] = snapshot.creatures
+    .filter((c): c is TableCreature & { kind: 'pc' | 'npc' } => c.claimable && c.kind !== 'summon')
+    .filter((c) => !mineKeys.has(creatureKey(c.kind, c.id)))
+    .map((c) => ({
+      kind: c.kind,
+      id: c.id,
+      name: c.name,
+      ...(c.portraitSrc ? { portraitUrl: tablePaths.portrait(c.kind, c.id, c.portraitSrc) } : {}),
+      inUse: holder.has(creatureKey(c.kind, c.id)),
+      holderOnline: online.has(holder.get(creatureKey(c.kind, c.id)) ?? ''),
+    }));
 
   if (!holding.length) {
-    const holder = new Map(
-      claims.map((c) => [creatureKey(c.creatureKind, c.creatureId), c.deviceId]),
-    );
-    const picker: PickerEntry[] = snapshot.creatures
-      .filter(
-        (c): c is TableCreature & { kind: 'pc' | 'npc' } => c.claimable && c.kind !== 'summon',
-      )
-      .map((c) => ({
-        kind: c.kind,
-        id: c.id,
-        name: c.name,
-        ...(c.portraitSrc ? { portraitUrl: tablePaths.portrait(c.kind, c.id, c.portraitSrc) } : {}),
-        inUse: holder.has(creatureKey(c.kind, c.id)),
-        holderOnline: online.has(holder.get(creatureKey(c.kind, c.id)) ?? ''),
-      }));
     return {
       campaignName: snapshot.campaignName,
       live: snapshot.live !== false,
@@ -292,7 +292,7 @@ export function viewFor(
     campaignName: snapshot.campaignName,
     live: snapshot.live !== false,
     mine,
-    picker: [],
+    picker,
     map,
     ...(snapshot.overlays && snapshot.live !== false ? { overlays: snapshot.overlays } : {}),
     screen:

@@ -361,7 +361,10 @@ export interface ClientView {
   /** Whether the DM is live (ADR 0046); not live, the phone waits instead of showing the table. */
   live: boolean;
   mine: CreatureView[];
-  /** Empty while the device holds creatures; the picker is for devices with none. */
+  /**
+   * What the device can pick, without what it holds. A device holding creatures gets it too
+   * (ADR 0091), for a player taking a second character; an older GM sends it empty then.
+   */
   picker: PickerEntry[];
   map: ClientMap | null;
   /** The TV's other screens, when no map is up (title, image, break). */
@@ -462,12 +465,15 @@ export type ClientMessage =
    * A Table roll (ADR 0059): the roller's syntax; the DM's Trifold makes the roll. A roll from a
    * sheet (ADR 0075) says what it is for ("Stealth check"); an initiative roll names the creature
    * whose initiative it is, and the DM's Trifold enters the total as that creature's initiative.
+   * `as` names which of the device's creatures rolled (ADR 0091), for a player holding two PCs;
+   * without it, or naming one the device does not hold, the roll is named for its first PC.
    */
   | {
       type: 'roll';
       expression: string;
       for?: string;
       initiative?: { creatureKind: AnyCreatureKind; creatureId: string };
+      as?: { creatureKind: AnyCreatureKind; creatureId: string };
     }
   /**
    * The held PC's numbers from the player's linked character, for the GM to accept (ADR 0071).
