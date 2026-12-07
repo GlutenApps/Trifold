@@ -3,7 +3,16 @@ import { join } from 'node:path';
 import { keepLogs } from './keepLogs';
 import { expect, test } from '@playwright/test';
 import { chooseGameMaster } from './firstRun';
-import { launchTrifold, openTool, tempDir, openCampaignTab } from './launch';
+import {
+  collectRendererErrors,
+  launchTrifold,
+  openCampaignTab,
+  openTool,
+  removeTemp,
+  requireLan,
+  settledBox,
+  tempDir,
+} from './launch';
 
 /**
  * The player connector (ADR 0043, docs/PLAYER-CONNECTOR.md) inside real Electron: the
@@ -154,6 +163,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
   app = await launch(userData, library);
   try {
     const page = await app.firstWindow();
+    const rendererErrors = collectRendererErrors(page);
     await page
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })
@@ -182,7 +192,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     const ipText = pop.locator('.join-ip').first();
     const noLan = pop.getByText(/No private network address/);
     await expect(ipText.or(noLan)).toBeVisible({ timeout: 15_000 });
-    test.skip(await noLan.isVisible(), 'this machine has no private LAN address');
+    await requireLan(noLan);
     const url = (await ipText.textContent())!.trim();
     expect(url).toMatch(new RegExp(`^http://\\d+\\.\\d+\\.\\d+\\.\\d+:${PORT}$`));
 
@@ -320,20 +330,10 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
       consoleBrannoc.evaluate((el) => (el as unknown as { style: { left: string } }).style.left);
     const before = await consoleLeft();
     const phoneBrannoc = phone.locator('[data-token-id="tok-brannoc"]');
-    // Where Brannoc is once the phone's layout has settled (a banner closing moves the map).
-    const settledBox = async () => {
-      let box = (await phoneBrannoc.boundingBox())!;
-      for (let i = 0; i < 20; i++) {
-        await phone.waitForTimeout(50);
-        const next = (await phoneBrannoc.boundingBox())!;
-        if (next.x === box.x && next.y === box.y && next.width === box.width) return next;
-        box = next;
-      }
-      return box;
-    };
     const dragOnPhone = async (cells: number, release = true) => {
       await expect(phone.locator('.pc-banner')).toHaveCount(0);
-      const box = await settledBox();
+      // Where Brannoc is once the phone's layout has settled.
+      const box = await settledBox(phoneBrannoc);
       const cx = box.x + box.width / 2;
       const cy = box.y + box.height / 2;
       await phone.mouse.move(cx, cy);
@@ -551,11 +551,13 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     // The phone windows are the test's own; the app quits when its last window closes.
     await tablet.close();
     await phone.close();
+    expect(rendererErrors).toEqual([]);
   } catch (err) {
     // A failure on CI keeps what main logged (the table server, the map image it was sent).
     await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
     await app.close();
+    await removeTemp(userData, library);
   }
 });

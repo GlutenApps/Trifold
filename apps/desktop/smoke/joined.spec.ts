@@ -4,7 +4,15 @@ import { keepLogs } from './keepLogs';
 import { expect, test, type Page } from '@playwright/test';
 import { fieldPdf } from './fieldPdf';
 import { chooseGameMaster } from './firstRun';
-import { launchTrifold as launch, tempDir, openCampaignTab } from './launch';
+import {
+  collectRendererErrors,
+  launchTrifold as launch,
+  openCampaignTab,
+  removeTemp,
+  requireLan,
+  settledBox,
+  tempDir,
+} from './launch';
 
 /**
  * Join a campaign (docs/PLAYER-MODE.md) with two real copies of the app on one machine: a GM's
@@ -29,12 +37,15 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
   const gmLibrary = await tempDir('trifold-gm-library-');
   const playerData = await tempDir('trifold-player-data-');
   const playerLibrary = await tempDir('trifold-player-library-');
+  // Where the GM's player pack is written, beside the temp folders (ADR 0064).
+  const packPath = join(playerLibrary, '..', `greyford-${Date.now()}.trifold-players`);
 
   const gm = await launch(gmData, gmLibrary, { TRIFOLD_TABLE_PORT: String(PORT) });
   let player: Awaited<ReturnType<typeof launch>> | null = null;
   try {
     // The GM opens the sample campaign and lets players join.
     const gmPage = await gm.firstWindow();
+    const gmErrors = collectRendererErrors(gmPage);
     await chooseGameMaster(gmPage);
     await campaignsPage(gmPage);
     await expect(gmPage.getByRole('button', { name: 'Create campaign' })).toBeVisible();
@@ -50,7 +61,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     const ipText = pop.locator('.join-ip').first();
     const noLan = pop.getByText(/No private network address/);
     await expect(ipText.or(noLan)).toBeVisible({ timeout: 15_000 });
-    test.skip(await noLan.isVisible(), 'this machine has no private LAN address');
+    await requireLan(noLan);
     const url = (await ipText.textContent())!.trim();
     await gmPage.keyboard.press('Escape');
 
@@ -79,6 +90,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // The player's Trifold: its own computer's worth of user data and Library.
     player = await launch(playerData, playerLibrary);
     const page = await player.firstWindow();
+    const playerErrors = collectRendererErrors(page);
 
     // The first-run choice (ADR 0077): a new Library asks first. A player's
     // gets no sample campaign, and opens on Join a campaign.
@@ -328,13 +340,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // Moving the player's token is a plan until Move here, which a real click must reach.
     const myToken = table.locator('.pc-token.mine.movable').first();
     await expect(myToken).toBeVisible({ timeout: 15_000 });
-    let box = (await myToken.boundingBox())!;
-    for (let i = 0; i < 20; i++) {
-      await page.waitForTimeout(50);
-      const next = (await myToken.boundingBox())!;
-      if (next.x === box.x && next.y === box.y) break;
-      box = next;
-    }
+    const box = await settledBox(myToken);
     const startAt = await myToken.getAttribute('style');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
@@ -605,7 +611,6 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
     // Export for players (ADR 0064): while the lantern is shared, the GM writes a player pack.
     // The native save dialog answers with a set path.
-    const packPath = join(playerLibrary, '..', `greyford-${Date.now()}.trifold-players`);
     await gm.evaluate(({ dialog }, target) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
     }, packPath);
@@ -765,6 +770,8 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       const text = await readFile(join(own, 'shared', 'records.jsonl'), 'utf8');
       expect(text).toContain('Greyford Lantern');
     }).toPass({ timeout: 10_000 });
+    expect(gmErrors).toEqual([]);
+    expect(playerErrors).toEqual([]);
   } catch (err) {
     // A failure on CI keeps what both Trifolds' main processes logged.
     await keepLogs({ gmLibrary, gmData, playerLibrary, playerData }, { gm, player });
@@ -773,5 +780,6 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await player?.close();
     // Already closed when the test got as far as the offline view.
     await gm.close().catch(() => undefined);
+    await removeTemp(gmData, gmLibrary, playerData, playerLibrary, packPath);
   }
 });

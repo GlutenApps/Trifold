@@ -3,7 +3,7 @@
  * wording), and simulates a fight against a reference party of four.
  */
 import { readFileSync } from 'node:fs';
-import { CR_ORDER } from '../../packages/rules/src/tables';
+import { CR_ORDER } from '@trifold/rules';
 
 /** The app's own CR list, as plain strings for lookups. */
 export const CR: readonly string[] = CR_ORDER;

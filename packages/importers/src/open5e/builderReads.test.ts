@@ -22,16 +22,22 @@ import {
 } from '@trifold/rules';
 
 /**
- * The builder's readers against the bundled SRD 5.2.1 snapshot itself (docs/BUILDER.md), when it
- * has been fetched (`pnpm fetch:content`): every class, background and species reads.
+ * The builder's readers against the bundled SRD snapshots themselves (docs/BUILDER.md), when they
+ * have been fetched (`pnpm fetch:content`, which CI runs before the tests): every class,
+ * background and species reads. Each suite skips when its snapshot is missing.
  */
-const SNAPSHOT = join(__dirname, '..', '..', '..', '..', 'resources', 'srd-2024.jsonl');
-const records: CompendiumRecord[] = existsSync(SNAPSHOT)
-  ? readFileSync(SNAPSHOT, 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((l) => JSON.parse(l) as CompendiumRecord)
-  : [];
+function readSnapshot(file: string): CompendiumRecord[] {
+  const path = join(__dirname, '..', '..', '..', '..', 'resources', file);
+  return existsSync(path)
+    ? readFileSync(path, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as CompendiumRecord)
+    : [];
+}
+
+const records = readSnapshot('srd-2024.jsonl');
+const records2014 = readSnapshot('srd-2014.jsonl');
 
 describe.skipIf(records.length === 0)('the builder reads the bundled SRD 5.2.1', () => {
   it('reads all 12 classes, with skills, equipment and a subclass level', () => {
@@ -103,22 +109,14 @@ describe.skipIf(records.length === 0)('the builder reads the bundled SRD 5.2.1',
   });
 });
 
-const LEGACY = join(__dirname, '..', '..', '..', '..', 'resources', 'srd-2014.jsonl');
-const legacy: CompendiumRecord[] = existsSync(LEGACY)
-  ? readFileSync(LEGACY, 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((l) => JSON.parse(l) as CompendiumRecord)
-  : [];
-
-describe.skipIf(legacy.length === 0)(
+describe.skipIf(records2014.length === 0)(
   'the builder reads the bundled SRD 5.1 as legacy options',
   () => {
     it('reads every background, the base species with their speed, and leaves subraces out', () => {
-      for (const b of legacy.filter((r): r is BackgroundRecord => r.kind === 'background')) {
+      for (const b of records2014.filter((r): r is BackgroundRecord => r.kind === 'background')) {
         expect(readLegacyBackground(b).skills.length, b.displayName).toBeGreaterThan(0);
       }
-      const species = legacy.filter((r): r is SpeciesRecord => r.kind === 'species');
+      const species = records2014.filter((r): r is SpeciesRecord => r.kind === 'species');
       const read = species.flatMap((s) => {
         const option = readLegacySpecies(s);
         return option ? [option] : [];
@@ -141,14 +139,6 @@ describe.skipIf(legacy.length === 0)(
 );
 
 /** The 2014 builder's readers against the bundled SRD 5.1 snapshot (docs/BUILDER.md, phase 8). */
-const SNAPSHOT_2014 = join(__dirname, '..', '..', '..', '..', 'resources', 'srd-2014.jsonl');
-const records2014: CompendiumRecord[] = existsSync(SNAPSHOT_2014)
-  ? readFileSync(SNAPSHOT_2014, 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((l) => JSON.parse(l) as CompendiumRecord)
-  : [];
-
 describe.skipIf(records2014.length === 0)('the 2014 builder reads the bundled SRD 5.1', () => {
   const classes = () =>
     records2014.filter((r): r is ClassRecord => r.kind === 'class' && !r.data.extra['subclassOf']);
