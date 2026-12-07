@@ -1,9 +1,8 @@
 import { rename } from 'node:fs/promises';
-import yazl from 'yazl';
 import { z } from 'zod';
 import { CharacterContent, IsoDateTime, JoinedCampaignId } from '@trifold/schema';
 import { readAllEntries, ZipTooLarge } from '../campaign/campaignPackage';
-import { writeZipTo } from '../zipWrite';
+import { newZip, writeZipTo } from '../zipWrite';
 import type { SharedContent } from './sharedContent';
 
 /**
@@ -54,7 +53,7 @@ export async function writePlayerPack(
     hash: content.hash,
     records: content.records.length,
   };
-  const zip = new yazl.ZipFile();
+  const zip = newZip();
   zip.addBuffer(Buffer.from(JSON.stringify(full, null, 2), 'utf8'), 'manifest.json');
   const lines = content.records.map((r) => JSON.stringify(r));
   zip.addBuffer(Buffer.from(lines.length ? `${lines.join('\n')}\n` : '', 'utf8'), 'records.jsonl');

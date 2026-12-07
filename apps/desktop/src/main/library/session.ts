@@ -104,6 +104,8 @@ export class LibrarySession {
       );
       this.music = new MusicRepository(this.store, this.logger);
       this.backups = new BackupService(this.store, this.logger, this.backupOptions);
+      // A restore the app stopped during leaves its working folders; see what they say.
+      await this.backups.tidyRestoreLeftovers();
       this.error = null;
       this.logger.info(`Library opened: ${this.store.root}`);
     } catch (err) {
