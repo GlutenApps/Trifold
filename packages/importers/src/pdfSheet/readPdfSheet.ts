@@ -7,6 +7,7 @@ import {
   normalizeProficiencyText,
   scoreModifier,
 } from '@trifold/rules';
+import { fieldKey } from './fieldKey';
 import { fromSheet2024, isSheet2024 } from './sheet2024';
 import { ABILITIES, OVERRIDE_MAX, OVERRIDE_MIN } from '@trifold/schema';
 import type {
@@ -19,6 +20,8 @@ import type {
   SheetSpell,
   Skill,
 } from '@trifold/schema';
+
+export { fieldKey };
 
 /**
  * Import from PDF (docs/PLAYER-MODE.md, Way 2; ADR 0073): a character sheet another app exported,
@@ -99,11 +102,6 @@ const SKILL_FIELD: Record<Skill, string[]> = {
   stealth: ['stealth'],
   survival: ['survival'],
 };
-
-/** A field name as matched: lower case, runs of spaces made one, trimmed. */
-export function fieldKey(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, ' ').trim();
-}
 
 /** "+3", "-1", "−2", "–1": a signed number, or null. */
 function signed(text: string): number | null {
@@ -251,8 +249,50 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   if (pdfFields.length === 0) return { ok: false, problem: 'noFields', warnings };
   // The official 2024 sheet's generic names, translated into the ones read below.
   const is2024 = isSheet2024(new Set(pdfFields.map((f) => fieldKey(f.name))));
-  const fields = is2024 ? fromSheet2024(pdfFields) : pdfFields;
+  const page = pageOf(is2024 ? fromSheet2024(pdfFields) : pdfFields);
+  if (!CORE_FIELDS.some((k) => page.byKey.has(k))) {
+    return { ok: false, problem: 'unknownLayout', warnings };
+  }
+  const layout = layoutOf(page.byKey, is2024);
 
+  const sheet = blankSheet();
+  const name = page.text('charactername').slice(0, 80);
+  const classes = readIdentity(page, sheet, warnings);
+  readAbilityScores(page, sheet, warnings);
+  const { read, pb, maxHp } = readNumbers(page, sheet, layout, warnings);
+  readProficiencies(page, sheet, read, pb);
+  readSpellcasting(page, sheet, read, warnings);
+  readAttacks(page, sheet);
+  readGear(page, sheet, classes);
+  setOverrides(sheet, read);
+
+  // Scores alone are not enough: a blank template's dropdowns default to 10.
+  const filled = !!name || classes.length > 0 || maxHp !== null;
+  if (!filled) return { ok: false, problem: 'empty', warnings };
+  if (!name) warnings.push('No character name on the sheet.');
+
+  const allText = page.fields.map((f) => f.value).join('\n');
+  const edition: CharacterEdition = is2024 || /\b2024\b|XPHB/.test(allText) ? '2024' : '2014';
+
+  return {
+    ok: true,
+    imported: { name, edition, sheet, notes: readNotes(page.text), layout },
+    warnings,
+  };
+}
+
+/** A sheet's fields as read: by key, and the first filled one of several names. */
+interface PdfPage {
+  fields: readonly PdfField[];
+  /** Each field by its key: the first with a value; the export repeats the header on every page. */
+  byKey: Map<string, PdfField>;
+  /** The first of the keys with a value or a mark. */
+  field(...keys: string[]): PdfField | undefined;
+  /** The first of the keys' text, trimmed; a blank template's placeholder is no text. */
+  text(...keys: string[]): string;
+}
+
+function pageOf(fields: readonly PdfField[]): PdfPage {
   // The first field with a value wins a name; the export repeats the header on every page.
   const byKey = new Map<string, PdfField>();
   for (const f of fields) {
@@ -273,12 +313,12 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
     const v = field(...keys)?.value.trim() ?? '';
     return PLACEHOLDER.test(v) ? '' : v;
   };
+  return { fields, byKey, field, text };
+}
 
-  if (!CORE_FIELDS.some((k) => byKey.has(k))) {
-    return { ok: false, problem: 'unknownLayout', warnings };
-  }
-
-  const layout: PdfSheetLayout = is2024
+/** Which kind of sheet the fields come from. */
+function layoutOf(byKey: ReadonlyMap<string, PdfField>, is2024: boolean): PdfSheetLayout {
+  return is2024
     ? 'sheet2024'
     : byKey.has('spellname0') || byKey.has('class level')
       ? 'appExport'
@@ -287,11 +327,14 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
         : byKey.has('classlevel') && byKey.has('st strength')
           ? 'sheet2014'
           : 'other';
+}
 
-  const sheet = blankSheet();
-  const name = text('charactername').slice(0, 80);
-
-  // Classes.
+/** Classes, species and background; resolves to the classes read. */
+function readIdentity(
+  { text }: PdfPage,
+  sheet: Sheet,
+  warnings: string[],
+): ReturnType<typeof readClasses> {
   const classText = text('class level', 'classlevel', 'class & level', 'class');
   const classes = classText ? readClasses(classText) : [];
   if (classText && !classes.length) {
@@ -304,8 +347,11 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   sheet.classes = classes.map((c) => ({ ...c }));
   sheet.species = text('race', 'species').slice(0, 80);
   sheet.background = text('background').slice(0, 80);
+  return classes;
+}
 
-  // Ability scores.
+/** Ability scores: the score, else one worked out from the modifier, else left at 10. */
+function readAbilityScores({ byKey }: PdfPage, sheet: Sheet, warnings: string[]): void {
   const missingScores: string[] = [];
   for (const a of ABILITIES) {
     const values = [a, `${a}mod`, `${a}dropdown`, `${a} score`]
@@ -325,8 +371,19 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   } else if (missingScores.length) {
     warnings.push(`No score for ${missingScores.join(', ')}; left at 10.`);
   }
+}
 
-  // Numbers read off the page, kept as overrides where the sheet would work out something else.
+/**
+ * Numbers read off the page: speed and max HP onto the sheet, the rest (`read`) kept to become
+ * overrides where the sheet would work out something else. Also the proficiency bonus and max HP
+ * as written, or null.
+ */
+function readNumbers(
+  { text }: PdfPage,
+  sheet: Sheet,
+  layout: PdfSheetLayout,
+  warnings: string[],
+): { read: Partial<Record<DerivedKey, number>>; pb: number | null; maxHp: number | null } {
   const read: Partial<Record<DerivedKey, number>> = {};
   const pb = bonus(text('profbonus', 'proficiency bonus'));
   if (pb !== null) read.proficiencyBonus = pb;
@@ -350,8 +407,16 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   } else {
     passive('passivePerception', 'passive', 'passive perception', 'passiveperception');
   }
+  return { read, pb, maxHp };
+}
 
-  // Saves and skills: the value field, and the mark beside it (a check box, or P/E/H/•).
+/** Saves and skills: the value field, and the mark beside it (a check box, or P/E/H/•). */
+function readProficiencies(
+  { fields, byKey, field, text }: PdfPage,
+  sheet: Sheet,
+  read: Partial<Record<DerivedKey, number>>,
+  pb: number | null,
+): void {
   const marks = fields.filter(
     (f) =>
       (f.kind === 'check' && f.checked) ||
@@ -397,8 +462,15 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   sheet.otherProficiencies = normalizeProficiencyText(
     text('proficiencieslang', 'proficiencies & languages'),
   ).slice(0, 2000);
+}
 
-  // Spellcasting.
+/** The spellcasting ability, save DC and attack, and the spells and slots. */
+function readSpellcasting(
+  { fields, byKey, text }: PdfPage,
+  sheet: Sheet,
+  read: Partial<Record<DerivedKey, number>>,
+  warnings: string[],
+): void {
   const castWord = text(
     'spellcastingability0',
     'spellcastingability 2',
@@ -425,8 +497,10 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
       `${spells.unsure} spell${spells.unsure === 1 ? "'s" : "s'"} level could not be told from the page; check them on the sheet.`,
     );
   }
+}
 
-  // Attacks: Wpn Name, Wpn Name 2…, with Wpn1 AtkBonus and Wpn1 Damage.
+/** Attacks: Wpn Name, Wpn Name 2…, with Wpn1 AtkBonus and Wpn1 Damage. */
+function readAttacks({ byKey, text }: PdfPage, sheet: Sheet): void {
   const attackRows = [...byKey.keys()]
     .map((k) => /^wpn name(?: (\d+))?$/.exec(k))
     .filter((m): m is RegExpExecArray => !!m)
@@ -450,7 +524,14 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
       damage: damage.slice(0, 80),
     });
   }
+}
 
+/** Features, equipment and coins. */
+function readGear(
+  { byKey, text }: PdfPage,
+  sheet: Sheet,
+  classes: ReturnType<typeof readClasses>,
+): void {
   sheet.features = readFeatures(byKey, {
     className: classes[0]?.name ?? '',
     subclass: classes[0]?.subclass ?? '',
@@ -464,8 +545,10 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   if (coin('pp') || coin('ep') || coin('sp') || coin('cp')) {
     sheet.coins = { pp: coin('pp'), ep: coin('ep'), sp: coin('sp'), cp: coin('cp') };
   }
+}
 
-  // Overrides: what the page says, where the sheet would work out something else.
+/** Overrides: what the page says, where the sheet would work out something else. */
+function setOverrides(sheet: Sheet, read: Partial<Record<DerivedKey, number>>): void {
   const derived = deriveSheet(sheet);
   const base: Partial<Record<DerivedKey, number>> = {
     proficiencyBonus: derived.proficiencyBonus.base,
@@ -485,46 +568,28 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   if (read.proficiencyBonus !== undefined && read.proficiencyBonus !== base.proficiencyBonus) {
     sheet.overrides.proficiencyBonus = clamp(read.proficiencyBonus, OVERRIDE_MIN, OVERRIDE_MAX);
   }
-  return finish();
-
-  function finish(): PdfSheetResult {
-    const again = deriveSheet(sheet);
-    const now: Partial<Record<DerivedKey, number>> = {
-      ...base,
-      ...Object.fromEntries(ABILITIES.map((a) => [`save.${a}`, again.saves[a].base])),
-      ...Object.fromEntries(
-        (Object.keys(again.skills) as Skill[]).map((s) => [`skill.${s}`, again.skills[s].base]),
-      ),
-      ...(again.spellSaveDc ? { spellSaveDc: again.spellSaveDc.base } : {}),
-      ...(again.spellAttack ? { spellAttack: again.spellAttack.base } : {}),
-    };
-    for (const [k, v] of Object.entries(read) as Array<[DerivedKey, number]>) {
-      if (k === 'proficiencyBonus') continue;
-      // Passives follow their skills unless the page says otherwise.
-      const worked =
-        k === 'passivePerception'
-          ? 10 + (read['skill.perception'] ?? now['skill.perception'] ?? 0)
-          : k === 'passiveInsight'
-            ? 10 + (read['skill.insight'] ?? now['skill.insight'] ?? 0)
-            : k === 'passiveInvestigation'
-              ? 10 + (read['skill.investigation'] ?? now['skill.investigation'] ?? 0)
-              : now[k];
-      if (worked !== v) sheet.overrides[k] = clamp(v, OVERRIDE_MIN, OVERRIDE_MAX);
-    }
-
-    // Scores alone are not enough: a blank template's dropdowns default to 10.
-    const filled = !!name || classes.length > 0 || maxHp !== null;
-    if (!filled) return { ok: false, problem: 'empty', warnings };
-    if (!name) warnings.push('No character name on the sheet.');
-
-    const allText = fields.map((f) => f.value).join('\n');
-    const edition: CharacterEdition = is2024 || /\b2024\b|XPHB/.test(allText) ? '2024' : '2014';
-
-    return {
-      ok: true,
-      imported: { name, edition, sheet, notes: readNotes(text), layout },
-      warnings,
-    };
+  const again = deriveSheet(sheet);
+  const now: Partial<Record<DerivedKey, number>> = {
+    ...base,
+    ...Object.fromEntries(ABILITIES.map((a) => [`save.${a}`, again.saves[a].base])),
+    ...Object.fromEntries(
+      (Object.keys(again.skills) as Skill[]).map((s) => [`skill.${s}`, again.skills[s].base]),
+    ),
+    ...(again.spellSaveDc ? { spellSaveDc: again.spellSaveDc.base } : {}),
+    ...(again.spellAttack ? { spellAttack: again.spellAttack.base } : {}),
+  };
+  for (const [k, v] of Object.entries(read) as Array<[DerivedKey, number]>) {
+    if (k === 'proficiencyBonus') continue;
+    // Passives follow their skills unless the page says otherwise.
+    const worked =
+      k === 'passivePerception'
+        ? 10 + (read['skill.perception'] ?? now['skill.perception'] ?? 0)
+        : k === 'passiveInsight'
+          ? 10 + (read['skill.insight'] ?? now['skill.insight'] ?? 0)
+          : k === 'passiveInvestigation'
+            ? 10 + (read['skill.investigation'] ?? now['skill.investigation'] ?? 0)
+            : now[k];
+    if (worked !== v) sheet.overrides[k] = clamp(v, OVERRIDE_MIN, OVERRIDE_MAX);
   }
 }
 

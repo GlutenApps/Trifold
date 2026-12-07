@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import yazl from 'yazl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CompendiumRecord } from '@trifold/schema';
 import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
@@ -10,6 +10,7 @@ import { packIsOlder, JoinedService } from '../joined/service';
 import { JoinedStore } from '../joined/store';
 import { writeZipTo } from '../zipWrite';
 import { readPlayerPack, writePlayerPack } from './playerPack';
+import { testLogger } from '../test/support';
 
 const feat = (id: string, name: string) =>
   ({
@@ -89,7 +90,7 @@ describe('opening a player pack', () => {
     const shared: Array<[string, number]> = [];
     const service = new JoinedService({
       session: { store } as unknown as LibrarySession,
-      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
+      logger: testLogger(),
       enabled: true,
       onTables: () => undefined,
       onShared: (id, n) => void shared.push([id, n]),

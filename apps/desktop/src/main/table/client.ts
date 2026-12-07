@@ -19,3 +19,6 @@ export interface Client {
 export function isOpen(client: Client): boolean {
   return client.socket.readyState === client.socket.OPEN;
 }
+
+/** What a device is called on the GM's side when it has no name of its own. */
+export const DEVICE_LABEL_FALLBACK = 'A player';

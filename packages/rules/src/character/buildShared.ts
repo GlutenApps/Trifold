@@ -2,7 +2,7 @@ import type { CharacterBuild, Sheet, SheetRef, Skill } from '@trifold/schema';
 import type { BackgroundOption } from './build2024';
 import type { ClassOption } from './definitions';
 import { skillKey } from './derive';
-import { rowId } from './rowId';
+import { newRowId, type NewRowId } from './rowId';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 
@@ -44,16 +44,22 @@ export function proficiencyLines(
 }
 
 /** A feature row for a sheet, with a new id. */
-export function featureRow(name: string, from: string, text: string): Sheet['features'][number] {
-  return { id: rowId('feature'), name, from, text };
+export function featureRow(
+  name: string,
+  from: string,
+  text: string,
+  newId?: NewRowId,
+): Sheet['features'][number] {
+  return { id: newRowId('feature', newId), name, from, text };
 }
 
 /** A spell row for a sheet, with a new id: prepared unless it is a cantrip, or as `prepared` says. */
 export function spellRow(
   s: { ref: SheetRef; level: number },
   prepared = s.level > 0,
+  newId?: NewRowId,
 ): Sheet['spells'][number] {
-  return { id: rowId('spell'), name: s.ref.name, level: s.level, prepared, ref: s.ref };
+  return { id: newRowId('spell', newId), name: s.ref.name, level: s.level, prepared, ref: s.ref };
 }
 
 /** The class's 1st-level choice features' picks on the sheet, then its limited uses (ADR 0085). */
@@ -61,8 +67,9 @@ export function applyFirstLevel(
   sheet: Sheet,
   cls: Pick<ClassOption, 'name' | 'uses'>,
   picks: readonly ChoicePick[] | undefined,
+  newId?: NewRowId,
 ): void {
-  applyPicks(sheet, picks ?? [], `${cls.name} 1`, () => rowId('feature'));
+  applyPicks(sheet, picks ?? [], `${cls.name} 1`, () => newRowId('feature', newId));
   applyUses(sheet.features, cls.uses?.(1, sheet.abilities) ?? []);
 }
 

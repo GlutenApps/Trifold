@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseCompendiumXml } from '@trifold/importers';
 import {
+  CAMPAIGN_ENTITIES,
+  CAMPAIGN_SCHEMA_VERSION,
   CampaignExportOptions,
   defaultLibrarySettings,
   nowIso,
@@ -16,7 +18,7 @@ import { goblinWarrior, sampleXml, testLogger } from '../test/support';
 import { campaignCreatures, HomebrewRepository } from '../sources/homebrew';
 import yazl from 'yazl';
 import { writeZipTo } from '../zipWrite';
-import { CampaignPackager, readAllEntries, ZipTooLarge } from './campaignPackage';
+import { CampaignPackager, readAllEntries, readPackage, ZipTooLarge } from './campaignPackage';
 import { CampaignRepository } from './repository';
 
 const logger = testLogger();
@@ -64,7 +66,7 @@ describe('CampaignPackager', () => {
     a = await library();
     b = await library((ref) => ref.sourceId === 'src');
     out = await mkdtemp(join(tmpdir(), 'trifold-exports-'));
-    wolf = await a.homebrew.duplicate(goblin);
+    wolf = await a.homebrew.save(a.homebrew.copyOf(goblin));
     const bundle = await a.campaigns.create('Sunken Keep');
     campaignId = bundle.campaign.id;
     const slug = bundle.campaign.slug;
@@ -551,5 +553,63 @@ describe('CampaignPackager', () => {
       /Library backup/,
     );
     expect(await b.campaigns.list()).toEqual([]);
+  });
+});
+
+describe('readPackage', () => {
+  const now = '2026-12-01T00:00:00.000Z';
+  const json = (value: unknown) => Buffer.from(JSON.stringify(value));
+  const campaign = {
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+    id: 'C1',
+    name: 'Greyford',
+    slug: 'greyford',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  it('reads every entity group, empty for a folder an older export lacks', () => {
+    const warn = vi.fn();
+    const { parts, creatures } = readPackage(
+      new Map([['campaign/campaign.json', json(campaign)]]),
+      warn,
+    );
+    expect(parts.campaign.id).toBe('C1');
+    for (const { folder } of CAMPAIGN_ENTITIES) expect(parts[folder]).toEqual([]);
+    expect(creatures).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('skips an entry that does not read, or whose id is not a plain id, with a warning', () => {
+    const warn = vi.fn();
+    const counter = (id: string) => ({
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+      id,
+      name: 'Torches',
+      initial: 3,
+      value: 3,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const { parts } = readPackage(
+      new Map([
+        ['campaign/campaign.json', json(campaign)],
+        ['campaign/counters/a.json', json(counter('K1'))],
+        ['campaign/counters/b.json', json(counter('../K2'))],
+        ['campaign/counters/c.json', Buffer.from('{"torn')],
+      ]),
+      warn,
+    );
+    expect(parts.counters.map((c) => c.id)).toEqual(['K1']);
+    expect(warn.mock.calls.map(([m]) => m)).toEqual([
+      'campaign import: campaign/counters/b.json skipped: its id is not a plain id',
+      expect.stringMatching(/^campaign import: campaign\/counters\/c\.json skipped: /),
+    ]);
+  });
+
+  it('throws when the campaign file does not read', () => {
+    expect(() =>
+      readPackage(new Map([['campaign/campaign.json', Buffer.from('nope')]]), vi.fn()),
+    ).toThrow('The campaign file in this export could not be read');
   });
 });

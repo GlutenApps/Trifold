@@ -23,9 +23,6 @@ export const TIMER_PRESETS_SEC = [30, 60, 300] as const;
 /** The longest timer: a day. */
 export const MAX_TIMER_SEC = 24 * 60 * 60;
 
-/** How many timers the TV shows at once. */
-export const MAX_TV_TIMERS = 1;
-
 export function idleRun(durationSec: number): TimerRun {
   return { status: 'idle', leftMs: durationSec * 1000 };
 }

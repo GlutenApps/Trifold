@@ -9,6 +9,12 @@ import type { CompendiumRecord, RecordKind, RecordRef } from '@trifold/schema';
 /** The id of the Library's homebrew source. */
 export const HOMEBREW_SOURCE_ID = 'homebrew';
 
+/**
+ * The homebrew source's name: what it is called in the Library, and the source name homebrew
+ * shared with a joined campaign carries, by which the player's side tells it apart.
+ */
+export const HOMEBREW_SOURCE_NAME = 'Homebrew';
+
 /** The start of the id of a campaign's own creature source. */
 export const CAMPAIGN_SOURCE_PREFIX = 'campaign:';
 
@@ -30,9 +36,17 @@ export const sharedSourceId = (campaignId: string): string =>
 export const isSharedSource = (sourceId: string): boolean =>
   sourceId.startsWith(SHARED_SOURCE_PREFIX);
 
+/** The start of every bundled source's id, and of every record id in one. */
+const BUNDLED_PREFIX = 'srd-';
+
 /** Bundled sources: they ship with every Trifold, so their records always resolve. */
 export function isBundledSource(sourceId: string): boolean {
-  return sourceId.startsWith('srd-');
+  return sourceId.startsWith(BUNDLED_PREFIX);
+}
+
+/** True for the id of a record in a bundled source, which every Trifold has. */
+export function isBundledRecordId(recordId: string): boolean {
+  return recordId.startsWith(BUNDLED_PREFIX);
 }
 
 /** What a record id of the DM's own records may hold, so it is safe as a file name. */

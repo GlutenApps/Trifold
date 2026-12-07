@@ -25,7 +25,7 @@ import {
   type ClassAtLevel,
   type OutsideCaster,
 } from './multiclass';
-import { rowId as id } from './rowId';
+import { newRowId, type NewRowId } from './rowId';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 
@@ -116,6 +116,8 @@ export interface LevelUpChoices {
    * feature that asks for two has two.
    */
   picks?: readonly ChoicePick[];
+  /** Makes the ids of the sheet's new rows; Trifold passes `ulid` (see `NewRowId`). */
+  newId?: NewRowId;
 }
 
 /**
@@ -481,22 +483,24 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   ) => featureIsNew(features, f, featuresBelow(from, level));
   for (const f of c.cls.features(level)) {
     if (isChoiceFeature(f.name) || !fresh(f, c.cls.features)) continue;
-    features.push(featureRow(f.name, `${c.cls.name} ${level}`, f.text));
+    features.push(featureRow(f.name, `${c.cls.name} ${level}`, f.text, c.newId));
   }
   if (c.subclass) {
     for (const f of c.subclass.option.features(level)) {
       if (!fresh(f, c.subclass.option.features)) continue;
-      features.push(featureRow(f.name, `${c.subclass.option.name} ${level}`, f.text));
+      features.push(featureRow(f.name, `${c.subclass.option.name} ${level}`, f.text, c.newId));
     }
   }
   if (imp?.kind === 'feat') {
     features.push({
-      ...featureRow(imp.feat.name, `${c.cls.name} ${level}`, imp.text),
+      ...featureRow(imp.feat.name, `${c.cls.name} ${level}`, imp.text, c.newId),
       ref: imp.feat,
     });
   }
   const skills = { ...c.sheet.skills };
-  applyPicks({ features, skills }, c.picks ?? [], `${c.cls.name} ${level}`, () => id('feature'));
+  applyPicks({ features, skills }, c.picks ?? [], `${c.cls.name} ${level}`, () =>
+    newRowId('feature', c.newId),
+  );
   // Limited uses at the new level, from a book that writes them (ADR 0085).
   applyUses(features, c.cls.uses?.(level, abilities) ?? []);
   if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
@@ -516,7 +520,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     })(),
     features,
     ...slotsAfter(c, classes, levelled, level),
-    spells: [...c.sheet.spells, ...(c.spells ?? []).map((s) => spellRow(s, s.level > 0))],
+    spells: [...c.sheet.spells, ...(c.spells ?? []).map((s) => spellRow(s, s.level > 0, c.newId))],
   };
   // The classes after the starting one, with this one added the first time (ADR 0085 item 6).
   const others = c.build.classes ?? [];

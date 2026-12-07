@@ -10,8 +10,9 @@ import type { FoundTable } from '../table/mdns';
 import type { LanSocket } from './lanClient';
 import { JoinedService, readLimited } from './service';
 import { JoinedStore } from './store';
+import { testLogger } from '../test/support';
 
-const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+const logger = testLogger();
 
 /** Sockets the test drives: each one opened is kept, with what was sent on it. */
 function sockets() {

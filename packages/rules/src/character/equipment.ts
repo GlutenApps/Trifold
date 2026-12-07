@@ -7,9 +7,10 @@ import type {
   SheetItem,
 } from '@trifold/schema';
 import { signed } from '../numbers';
+import { capitalize } from '../text';
 import { splitOutsideBrackets } from './brackets';
 import { scoreModifier } from './derive';
-import { rowId as id } from './rowId';
+import { newRowId, type NewRowId } from './rowId';
 
 /**
  * Starting equipment for the guided builder (docs/BUILDER.md): an option's text read into items
@@ -22,33 +23,100 @@ export interface EquipmentLine {
   quantity: number;
 }
 
-/** Splits on commas that are not inside brackets: "Book (prayers), Robe" → two. */
-function splitTop(text: string): string[] {
-  return splitOutsideBrackets(text)
-    .map((s) => s.trim().replace(/^and\s+/i, ''))
-    .filter(Boolean);
+/**
+ * How a book writes its equipment text. `2024`: a lettered option of items and gold, "A: Chain
+ * Mail, 8 Javelins, Dungeoneer's Pack, and 4 GP", counts in digits. `2014`: SRD 5.1 prose,
+ * "leather armor, longbow, and 20 arrows" or "a pouch containing 15 gp", counts in digits or
+ * words, each name capitalised.
+ */
+export type EquipmentTextStyle = '2024' | '2014';
+
+/** The style a piece of equipment text is written in: a lettered option is 2024's. */
+export function equipmentTextStyle(text: string): EquipmentTextStyle {
+  return /^[A-Z]:\s/.test(text) ? '2024' : '2014';
 }
 
+const NUMBER: Readonly<Record<string, number>> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  ten: 10,
+  twenty: 20,
+};
+
+/** Each style's parts, gold and lines (see `EquipmentTextStyle`). */
+const STYLES: Readonly<
+  Record<
+    EquipmentTextStyle,
+    {
+      /** The text as its parts: "Book (prayers), Robe" → two. */
+      parts(text: string): string[];
+      /** The gold a part is, or null for an item. */
+      gold(part: string): number | null;
+      line(part: string): EquipmentLine;
+    }
+  >
+> = {
+  '2024': {
+    // Commas that are not inside brackets; the option's letter first taken off.
+    parts: (text) =>
+      splitOutsideBrackets(text.replace(/^[A-Z]:\s*/, ''))
+        .map((s) => s.trim().replace(/^and\s+/i, ''))
+        .filter(Boolean),
+    gold: (part) => {
+      const gold = /^(\d+)\s*GP$/i.exec(part);
+      return gold ? Number(gold[1]) : null;
+    },
+    line: (part) => {
+      const counted = /^(\d+)\s+(.+)$/.exec(part);
+      return counted
+        ? { name: counted[2]!.trim(), quantity: Number(counted[1]) }
+        : { name: part, quantity: 1 };
+    },
+  },
+  '2014': {
+    // Commas and "and" outside brackets: "leather armor, longbow, and 20 arrows" → 3.
+    parts: (text) =>
+      splitOutsideBrackets(text)
+        .flatMap((p) => p.split(/\s+and\s+(?![^(]*\))/i))
+        .map((p) => p.trim().replace(/^and\s+/i, ''))
+        .filter(Boolean),
+    // "a pouch containing 15 gp".
+    gold: (part) => {
+      const gold = /(\d+)\s*gp\b/i.exec(part);
+      return gold && /pouch|purse|gp$/i.test(part) ? Number(gold[1]) : null;
+    },
+    // "two handaxes" → 2 handaxes; "20 arrows" → 20; "a dungeoneer's pack" → 1.
+    line: (part) => {
+      const m = /^(\d+|a|an|one|two|three|four|five|ten|twenty)\s+(.+)$/i.exec(part.trim());
+      if (!m) return { name: capitalize(part.trim()), quantity: 1 };
+      const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : (NUMBER[m[1]!.toLowerCase()] ?? 1);
+      return { name: capitalize(m[2]!.trim()), quantity: n };
+    },
+  },
+};
+
 /**
- * One equipment option's items and gold: "A: Chain Mail, 8 Javelins, Dungeoneer's Pack, and
- * 4 GP" → three items (8 Javelins) and 4 gold; "B: 75 GP" → no items and 75 gold.
+ * A piece of equipment text's items and gold, read the way its book writes it: "A: Chain Mail,
+ * 8 Javelins, Dungeoneer's Pack, and 4 GP" (2024) → three items (8 Javelins) and 4 gold; "B: 75
+ * GP" → no items and 75 gold; "5 sticks of incense, vestments, and a pouch containing 15 gp"
+ * (2014) → two items and 15 gold.
  */
-export function optionItems(option: string): { items: EquipmentLine[]; gp: number } {
-  const body = option.replace(/^[A-Z]:\s*/, '');
+export function readEquipmentText(
+  text: string,
+  style: EquipmentTextStyle,
+): { items: EquipmentLine[]; gp: number } {
+  const { parts, gold, line } = STYLES[style];
   const items: EquipmentLine[] = [];
   let gp = 0;
-  for (const part of splitTop(body)) {
-    const gold = /^(\d+)\s*GP$/i.exec(part);
-    if (gold) {
-      gp += Number(gold[1]);
-      continue;
-    }
-    const counted = /^(\d+)\s+(.+)$/.exec(part);
-    items.push(
-      counted
-        ? { name: counted[2]!.trim(), quantity: Number(counted[1]) }
-        : { name: part, quantity: 1 },
-    );
+  for (const part of parts(text)) {
+    const coins = gold(part);
+    if (coins !== null) gp += coins;
+    else items.push(line(part));
   }
   return { items, gp };
 }
@@ -101,6 +169,7 @@ export function equipmentToSheet(
   lines: readonly EquipmentLine[],
   byName: ReadonlyMap<string, ItemRecord>,
   abilities: Readonly<Record<Ability, number>>,
+  newId?: NewRowId,
 ): { equipment: SheetItem[]; armor: Sheet['armor'] | null; attacks: SheetAttack[] } {
   const equipment: SheetItem[] = [];
   const attacks: SheetAttack[] = [];
@@ -116,7 +185,7 @@ export function equipmentToSheet(
     if (wear && worn.kind === 'shield') shield = true;
     else if (wear && worn.kind !== 'shield') body = { kind: worn.kind, base: worn.base };
     equipment.push({
-      id: id('item'),
+      id: newRowId('item', newId),
       name: item?.displayName ?? line.name,
       quantity: line.quantity,
       ...(item ? { ref: { kind: 'item' as const, key: item.key, name: item.displayName } } : {}),
@@ -131,7 +200,7 @@ export function equipmentToSheet(
         d.typeCode === 'R' ? 'dex' : props.includes('F') && dex > str ? 'dex' : 'str';
       const mod = ability === 'dex' ? dex : str;
       attacks.push({
-        id: id('attack'),
+        id: newRowId('attack', newId),
         name: item.displayName,
         ability,
         proficient: true,

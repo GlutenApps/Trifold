@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { SummonOption } from '@trifold/api';
-import { initials } from '@trifold/rules';
+import { capitalize, initials } from '@trifold/rules';
 
 /**
  * Add a companion (player UI handoff; ADR 0043): the DM's summon list, searchable by name
@@ -29,7 +29,6 @@ const DEFAULTS: SummonOptions = {
 const storeKey = (key: string) => `trifold:summon:${key}`;
 
 /** Creature types come lower case from the SRD ("beast"). */
-export const capitalise = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 export function rememberedOptions(key: string): SummonOptions {
   try {
@@ -118,7 +117,7 @@ export function AddCompanion({
                 <span className="pc-comp-text">
                   <span className="pc-comp-name">{o.name}</span>
                   <span className="pc-comp-meta">
-                    {capitalise(o.type) || 'Creature'}, AC {o.ac ?? '—'}, HP {o.hp ?? '—'}
+                    {capitalize(o.type) || 'Creature'}, AC {o.ac ?? '—'}, HP {o.hp ?? '—'}
                     {remembered.count > 1 ? ` · ×${remembered.count}` : ''}
                   </span>
                 </span>

@@ -1,4 +1,10 @@
-import { abilityModifier, normalizeKey, proficiencyBonusForCr, signed } from '@trifold/rules';
+import {
+  abilityModifier,
+  capitalize,
+  normalizeKey,
+  proficiencyBonusForCr,
+  signed,
+} from '@trifold/rules';
 import type { Feature, MonsterData } from '@trifold/schema';
 
 /** Pure display helpers for the 2024-layout stat block (DESIGN.md §7.2 conversions). */
@@ -29,11 +35,7 @@ export function spellLevelLabel(level: number): string {
   return level === 0 ? 'Cantrip' : `Level ${level}`;
 }
 
-export { signed };
-
-export function capitalize(s: string): string {
-  return s.length === 0 ? s : s[0]!.toUpperCase() + s.slice(1);
-}
+export { capitalize, signed };
 
 /** `init` when present, else the Dex modifier (legacy conversion). */
 export function initiativeBonus(data: MonsterData): number {

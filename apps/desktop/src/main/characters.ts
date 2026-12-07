@@ -88,8 +88,15 @@ export class CharactersRepository {
     return { characters: out, skipped };
   }
 
+  /**
+   * One character, by id: its own file, `<id>.json`, the name every save gives it. Null when
+   * there is none, it cannot be read (written by a newer Trifold, or damaged) or it holds
+   * another id, as `list` would leave it out.
+   */
   async get(id: string): Promise<Character | null> {
-    return (await this.list()).find((c) => c.id === id) ?? null;
+    if (!Character.shape.id.safeParse(id).success) return null;
+    const character = await this.read(id);
+    return character?.id === id ? character : null;
   }
 
   async save(input: Character): Promise<Character> {

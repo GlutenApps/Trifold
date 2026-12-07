@@ -36,21 +36,3 @@ export function sourceOrder(
     .map((s) => s.id);
   return [...head, ...rest];
 }
-
-/** `order` with `id` moved one place up (-1) or down (+1); unchanged at either end. */
-export function moveInOrder(order: readonly string[], id: string, step: -1 | 1): string[] {
-  const i = order.indexOf(id);
-  const j = i + step;
-  if (i < 0 || j < 0 || j >= order.length) return [...order];
-  const next = [...order];
-  [next[i], next[j]] = [next[j]!, next[i]!];
-  return next;
-}
-
-/** `order` with `id` taken out and put back at `index` among the others (clamped), for a drag. */
-export function placeInOrder(order: readonly string[], id: string, index: number): string[] {
-  if (!order.includes(id)) return [...order];
-  const rest = order.filter((o) => o !== id);
-  const at = Math.max(0, Math.min(index, rest.length));
-  return [...rest.slice(0, at), id, ...rest.slice(at)];
-}

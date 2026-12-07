@@ -36,6 +36,7 @@ import {
   SpellsStep,
   useAbilityScores,
 } from './builderParts';
+import { ulid } from 'ulid';
 
 /**
  * The guided builder (docs/BUILDER.md): a 2024-rules character by choosing, in the SRD's order:
@@ -199,6 +200,7 @@ function BuilderSteps({
   const built =
     cls && background && species && baseScores && increase
       ? buildSheet2024({
+          newId: ulid,
           edition: '2024',
           cls: cls.option,
           classRef: cls.ref,

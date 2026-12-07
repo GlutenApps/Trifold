@@ -1,10 +1,8 @@
 import { ABILITIES, type Ability, type SpeciesRecord } from '@trifold/schema';
 import { abilityByName } from '../abilities';
 import { clampLevel } from '../numbers';
-import { splitOutsideBrackets } from './brackets';
 import type { ClassOption } from './definitions';
 import { scoreModifier } from './derive';
-import type { EquipmentLine } from './equipment';
 import { raceSizes, raceSpeed, raceTrait as trait, raceTraitsKept as traitsOf } from './raceTraits';
 
 /**
@@ -130,35 +128,6 @@ export function withRaceIncrease(
 
 // ---------- equipment ----------
 
-const NUMBER: Readonly<Record<string, number>> = {
-  a: 1,
-  an: 1,
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  ten: 10,
-  twenty: 20,
-};
-
-/** Splits on commas and "and" outside brackets: "leather armor, longbow, and 20 arrows" → 3. */
-function parts(text: string): string[] {
-  return splitOutsideBrackets(text)
-    .flatMap((p) => p.split(/\s+and\s+(?![^(]*\))/i))
-    .map((p) => p.trim().replace(/^and\s+/i, ''))
-    .filter(Boolean);
-}
-
-/** "two handaxes" → 2 handaxes; "20 arrows" → 20; "a dungeoneer's pack" → 1. */
-function line(text: string): EquipmentLine {
-  const m = /^(\d+|a|an|one|two|three|four|five|ten|twenty)\s+(.+)$/i.exec(text.trim());
-  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-  if (!m) return { name: cap(text.trim()), quantity: 1 };
-  const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : (NUMBER[m[1]!.toLowerCase()] ?? 1);
-  return { name: cap(m[2]!.trim()), quantity: n };
-}
-
 /**
  * A class's equipment line as choices: "(a) chain mail or (b) leather armor, longbow, and 20
  * arrows" → two; "A spellbook" → one (no choice).
@@ -174,21 +143,6 @@ export function equipmentChoices2014(text: string): string[] {
         .trim(),
     )
     .filter(Boolean);
-}
-
-/** A choice's items and the gold in it ("a pouch containing 15 gp"). */
-export function equipmentItems2014(text: string): { items: EquipmentLine[]; gp: number } {
-  const items: EquipmentLine[] = [];
-  let gp = 0;
-  for (const p of parts(text)) {
-    const gold = /(\d+)\s*gp\b/i.exec(p);
-    if (gold && /pouch|purse|gp$/i.test(p)) {
-      gp += Number(gold[1]);
-      continue;
-    }
-    items.push(line(p));
-  }
-  return { items, gp };
 }
 
 // ---------- spells ----------

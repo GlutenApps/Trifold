@@ -107,13 +107,13 @@ describe('BackupService', () => {
     const victim = join(root, 'campaigns', 'one', 'gone.json');
     await writeFile(victim, '{"soon":"deleted"}');
     const listing = service as unknown as {
-      walk: (root: string, rel: string) => Promise<string[]>;
+      walk: (root: string) => Promise<string[]>;
     };
     const walk = listing.walk.bind(service);
     let first = true;
-    listing.walk = async (dir, rel) => {
-      const files = await walk(dir, rel);
-      if (first && rel === '') {
+    listing.walk = async (dir) => {
+      const files = await walk(dir);
+      if (first) {
         first = false;
         await rm(victim);
       }
@@ -128,13 +128,10 @@ describe('BackupService', () => {
 
   it('rejects, leaving no partial zip, when a file cannot be read on any attempt', async () => {
     const listing = service as unknown as {
-      walk: (root: string, rel: string) => Promise<string[]>;
+      walk: (root: string) => Promise<string[]>;
     };
     const walk = listing.walk.bind(service);
-    listing.walk = async (dir, rel) => {
-      const files = await walk(dir, rel);
-      return rel === '' ? [...files, join('campaigns', 'one', 'never.json')] : files;
-    };
+    listing.walk = async (dir) => [...(await walk(dir)), 'campaigns/one/never.json'];
     await expect(service.create('manual')).rejects.toThrow(/never\.json|ENOENT/);
     expect(await readdir(join(root, 'backups'))).toEqual([]);
     // The failure leaves the service usable.

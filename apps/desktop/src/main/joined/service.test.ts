@@ -8,8 +8,9 @@ import type { LibrarySession } from '../library/session';
 import type { FoundTable } from '../table/mdns';
 import { peekTable, type LanSocket } from './lanClient';
 import { campaignRules, JoinedService } from './service';
+import { testLogger } from '../test/support';
 
-const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+const logger = testLogger();
 
 /** A socket that opens and, when told to, says what a table says first. */
 function fakeOpen(reply: object | string | null, remote = '192.168.1.23') {

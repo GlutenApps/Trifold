@@ -9,6 +9,7 @@ import {
 import { ABILITY_NAMES, abilitiesInText } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { signedProse as signed } from '../numbers';
+import { ordinal } from '../text';
 import {
   classSlots,
   findClass,
@@ -68,7 +69,6 @@ export interface Finding {
   target?: FindingTarget;
 }
 
-const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 const andList = (xs: readonly string[]) =>
   xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
 
@@ -163,9 +163,29 @@ const trimmed = (slots: readonly number[]) => {
   return out;
 };
 
+/** A sheet's class rows with a definition, each with its definition. */
+type KnownClass = { row: Sheet['classes'][number]; cls: ClassOption };
+
+/** What every part of the check reads: the sheet, its class rows and the definitions found. */
+interface CheckContext {
+  sheet: Sheet;
+  defs: ClassDefinitions;
+  edition: CharacterEdition;
+  /** The class rows with a name. */
+  rows: Sheet['classes'];
+  /** Each row with its definition, when there is one. */
+  matched: Array<{ row: Sheet['classes'][number]; cls: ClassOption | undefined }>;
+  known: KnownClass[];
+  /** Every row has a definition. */
+  allKnown: boolean;
+}
+
 /**
  * What a sheet has that its classes' rules do not give, with a note for each class Trifold has
  * no definition for. Nothing when there are no definitions at all (the SRD switched off).
+ * Findings come in a fixed order (unknown classes, hit points, saves, slots, each class's
+ * subclass and missing features, later features, improvements): their ids are kept in
+ * `sheet.kept` and the GM's approvals.
  */
 export function checkSheet(
   sheet: Sheet,
@@ -175,11 +195,37 @@ export function checkSheet(
   build?: CharacterBuild,
 ): Finding[] {
   if (!defs.classes.length) return [];
-  const out: Finding[] = [];
   const rows = sheet.classes.filter((c) => c.name.trim());
   if (!rows.length) return [];
   const matched = rows.map((c) => ({ row: c, cls: findClass(c, defs) }));
+  const known = matched.filter((m): m is KnownClass => !!m.cls);
+  const ctx: CheckContext = {
+    sheet,
+    defs,
+    edition,
+    rows,
+    matched,
+    known,
+    allKnown: known.length === matched.length,
+  };
+  const sheetKeys = sheet.features
+    .filter((f) => f.ref?.kind !== 'feat')
+    .map((f) => normalizeKey(f.name))
+    .filter(Boolean);
+  return [
+    ...unknownClassFindings(ctx),
+    ...(ctx.allKnown ? hitPointFindings(ctx) : []),
+    ...saveFindings(ctx),
+    ...slotFindings(ctx),
+    ...classFeatureFindings(ctx, sheetKeys),
+    ...laterFeatureFindings(ctx, sheetKeys),
+    ...(build && ctx.allKnown ? improvementFindings(ctx, build) : []),
+  ];
+}
 
+/** A note for each class with no definition: its class rules are not checked. */
+function unknownClassFindings({ matched }: CheckContext): Finding[] {
+  const out: Finding[] = [];
   for (const { row, cls } of matched) {
     if (cls) continue;
     out.push({
@@ -190,50 +236,52 @@ export function checkSheet(
       outside: false,
     });
   }
-  const known = matched.filter(
-    (m): m is { row: Sheet['classes'][number]; cls: ClassOption } => !!m.cls,
-  );
-  const allKnown = known.length === matched.length;
+  return out;
+}
+
+/** Hit points: between every later level's 1 and every level's maximum, with Constitution. */
+function hitPointFindings({ sheet, rows, known }: CheckContext): Finding[] {
+  const out: Finding[] = [];
   const level = characterLevel(sheet);
   const con = scoreModifier(sheet.abilities.con);
   const line = classLine({ classes: rows.map((r) => ({ ...r, subclass: '' })) });
-
-  // Hit points: between every later level's 1 and every level's maximum, with Constitution.
-  if (allKnown) {
-    let max = 0;
-    let min = 0;
-    known.forEach(({ row, cls }, i) => {
-      for (let l = 1; l <= row.level; l += 1) {
-        const first = i === 0 && l === 1;
-        max += cls.hitDie + con;
-        min += first ? Math.max(1, cls.hitDie + con) : Math.max(1, 1 + con);
-      }
-    });
-    max += hitPointAllowance(sheet, level);
-    const hp = deriveSheet(sheet).maxHp.value;
-    const withCon = `Constitution ${signed(con)}`;
-    if (hp > max) {
-      out.push({
-        id: `hp.${hp}.${max}`,
-        kind: 'hitPoints',
-        about: `Max HP ${hp}`,
-        rules: `A ${line} with ${withCon} has at most ${max}.`,
-        outside: true,
-        target: { type: 'maxHp' },
-      });
-    } else if (hp < min) {
-      out.push({
-        id: `hp.${hp}.${min}`,
-        kind: 'hitPoints',
-        about: `Max HP ${hp}`,
-        rules: `A ${line} with ${withCon} has at least ${min}.`,
-        outside: true,
-        target: { type: 'maxHp' },
-      });
+  let max = 0;
+  let min = 0;
+  known.forEach(({ row, cls }, i) => {
+    for (let l = 1; l <= row.level; l += 1) {
+      const first = i === 0 && l === 1;
+      max += cls.hitDie + con;
+      min += first ? Math.max(1, cls.hitDie + con) : Math.max(1, 1 + con);
     }
+  });
+  max += hitPointAllowance(sheet, level);
+  const hp = deriveSheet(sheet).maxHp.value;
+  const withCon = `Constitution ${signed(con)}`;
+  if (hp > max) {
+    out.push({
+      id: `hp.${hp}.${max}`,
+      kind: 'hitPoints',
+      about: `Max HP ${hp}`,
+      rules: `A ${line} with ${withCon} has at most ${max}.`,
+      outside: true,
+      target: { type: 'maxHp' },
+    });
+  } else if (hp < min) {
+    out.push({
+      id: `hp.${hp}.${min}`,
+      kind: 'hitPoints',
+      about: `Max HP ${hp}`,
+      rules: `A ${line} with ${withCon} has at least ${min}.`,
+      outside: true,
+      target: { type: 'maxHp' },
+    });
   }
+  return out;
+}
 
-  // Saves come from the first class only; features can add more.
+/** Saves come from the first class only; features can add more. */
+function saveFindings({ sheet, matched }: CheckContext): Finding[] {
+  const out: Finding[] = [];
   const first = matched[0];
   if (first?.cls && first.cls.saves.length) {
     const classSaves = first.cls.saves;
@@ -268,7 +316,12 @@ export function checkSheet(
     }
   }
 
-  // Spell slots: one class's own table, or the multiclass rules for several.
+  return out;
+}
+
+/** Spell slots: one class's own table, or the multiclass rules for several. */
+function slotFindings({ sheet, defs, edition, rows, known }: CheckContext): Finding[] {
+  const out: Finding[] = [];
   if (known.length === 1 && rows.length === 1) {
     const { row, cls } = known[0]!;
     let expected = trimmed(classSlots(cls, row.level, edition));
@@ -323,11 +376,15 @@ export function checkSheet(
     }
   }
 
-  const sheetKeys = sheet.features
-    .filter((f) => f.ref?.kind !== 'feat')
-    .map((f) => normalizeKey(f.name))
-    .filter(Boolean);
+  return out;
+}
 
+/** Each class's subclass taken before its level, then the features its levels give that the sheet does not list. */
+function classFeatureFindings(
+  { defs, known }: CheckContext,
+  sheetKeys: readonly string[],
+): Finding[] {
+  const out: Finding[] = [];
   for (const { row, cls } of known) {
     // A subclass taken before its level.
     const subclassName = row.subclass.trim();
@@ -366,7 +423,15 @@ export function checkSheet(
     }
   }
 
-  // A class feature from a later level than the class has, by its exact name.
+  return out;
+}
+
+/** A class feature from a later level than the class has, by its exact name. */
+function laterFeatureFindings(
+  { defs, known }: CheckContext,
+  sheetKeys: readonly string[],
+): Finding[] {
+  const out: Finding[] = [];
   const earliest = new Map<string, { name: string; cls: ClassOption; level: number }>();
   const dueSomewhere = new Set<string>();
   for (const { row, cls } of known) {
@@ -401,23 +466,26 @@ export function checkSheet(
     });
   }
 
-  if (build && allKnown) {
-    const counted = improvementsCounted(sheet, build, known);
-    if (counted && counted.taken > counted.allowed) {
-      const what = (n: number) =>
-        `${n} ability score improvement${n === 1 ? '' : 's'} or feat${n === 1 ? '' : 's'}`;
-      out.push({
-        id: `asi.${counted.taken}.${counted.allowed}`,
-        kind: 'improvements',
-        about: `${what(counted.taken)} taken`,
-        rules: counted.allowed
-          ? `The levels in the build log give ${what(counted.allowed)}${counted.at.length ? ` (${andList(counted.at)})` : ''}.`
-          : 'The levels in the build log give none.',
-        outside: true,
-      });
-    }
-  }
+  return out;
+}
 
+/** More ability score improvements or feats in the build log than its classes' levels give. */
+function improvementFindings({ sheet, known }: CheckContext, build: CharacterBuild): Finding[] {
+  const out: Finding[] = [];
+  const counted = improvementsCounted(sheet, build, known);
+  if (counted && counted.taken > counted.allowed) {
+    const what = (n: number) =>
+      `${n} ability score improvement${n === 1 ? '' : 's'} or feat${n === 1 ? '' : 's'}`;
+    out.push({
+      id: `asi.${counted.taken}.${counted.allowed}`,
+      kind: 'improvements',
+      about: `${what(counted.taken)} taken`,
+      rules: counted.allowed
+        ? `The levels in the build log give ${what(counted.allowed)}${counted.at.length ? ` (${andList(counted.at)})` : ''}.`
+        : 'The levels in the build log give none.',
+      outside: true,
+    });
+  }
   return out;
 }
 
