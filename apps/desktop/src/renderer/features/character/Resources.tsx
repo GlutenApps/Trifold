@@ -13,6 +13,7 @@ import {
   type RestResult,
 } from '@trifold/rules';
 import type { CharacterEdition, Sheet } from '@trifold/schema';
+import { Section } from './sheetParts';
 import { rollOnSheet } from './sheetRolls';
 
 /**
@@ -195,8 +196,7 @@ export function ResourcesSection({
   };
 
   return (
-    <section className="sheet-section resources" aria-label="Resources" data-testid="resources">
-      <h2>Resources</h2>
+    <Section title="Resources" className="resources" testId="resources">
       <div className="res-rows">
         <ResourceRow
           name="Heroic Inspiration"
@@ -348,6 +348,6 @@ export function ResourcesSection({
           </button>
         </div>
       )}
-    </section>
+    </Section>
   );
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Ability, IsoDateTime, RecordKind, SafeId } from './common';
+import { isWebUrl } from './library';
 
 /**
  * A player's character (docs/PLAYER-MODE.md, Part 3; ADR 0068): `Library/characters/<id>.json`.
@@ -399,11 +400,30 @@ export const Sheet = z.object({
 });
 export type Sheet = z.infer<typeof Sheet>;
 
-/** A link the player opens their sheet from: a web address, never anything else. */
+/**
+ * A link the player opens their sheet from: a web address, never anything else. It accepts
+ * exactly what a web tab will open (`isWebUrl`), so a link that saves always opens.
+ */
 export const SheetUrl = z
   .string()
   .max(2000)
-  .regex(/^https?:\/\/\S+$/i);
+  .refine((url) => url === url.trim() && isWebUrl(url), 'Not a web address');
+
+/**
+ * A sheet link as files keep it. A link saved under the older, looser rule (any `http(s)://`
+ * with no spaces, such as `https://user:pw@host/`) reads as no link rather than refusing the
+ * whole file; anything else that is not a web address is still refused.
+ */
+export const StoredSheetUrl = z
+  .union([
+    SheetUrl,
+    z
+      .string()
+      .max(2000)
+      .regex(/^https?:\/\/\S+$/i)
+      .transform(() => undefined),
+  ])
+  .optional();
 
 /**
  * The choices the guided builder made (docs/BUILDER.md), kept so Level up can follow them; or,
@@ -489,7 +509,7 @@ export const Character = z.object({
   kind: z.enum(['external', 'trifold']),
   edition: CharacterEdition.default('2024'),
   /** The character sheet link (Way 1); a Trifold character may carry one too. */
-  sheetUrl: SheetUrl.optional(),
+  sheetUrl: StoredSheetUrl,
   /** An External character's table numbers, as entered. */
   numbers: TableNumbers.prefault({}),
   /** A Trifold character's sheet; absent on an External one. */

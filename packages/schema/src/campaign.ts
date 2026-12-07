@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Ability, Edition, IsoDateTime } from './common';
-import { PlayerSheet, SheetUrl } from './character';
+import { PlayerSheet, StoredSheetUrl } from './character';
 import { RecordRef } from './record';
 import type { FileKind } from '../migrations/index';
 
@@ -208,7 +208,7 @@ export const PCCard = z.object({
    * The player's character sheet, as a web address (ADR 0070; PLAYER-MODE.md, Way 1): it opens
    * as a web tab. Was `dndBeyondUrl`, which nothing read.
    */
-  sheetUrl: SheetUrl.optional(),
+  sheetUrl: StoredSheetUrl,
   /**
    * The player's character sheet as their Trifold last shared it (ADR 0078), to read here. The
    * player owns it and it changes nothing on the card: its table numbers still reach the card

@@ -232,14 +232,7 @@ describe('CopyFromCampaign', () => {
       bundle('c2', 'Greyford', [thora]),
     ]);
     const onCopy = vi.fn();
-    render(
-      <CopyFromCampaign
-        kind="pc"
-        currentCampaignId="here"
-        onCopy={onCopy}
-        onBack={() => undefined}
-      />,
-    );
+    render(<CopyFromCampaign currentCampaignId="here" onCopy={onCopy} onBack={() => undefined} />);
     const rows = await screen.findAllByTestId('copy-row');
     expect(rows).toHaveLength(1);
     expect(within(rows[0]!).getByText('Thora')).toBeInTheDocument();
@@ -253,14 +246,13 @@ describe('CopyFromCampaign', () => {
     vi.mocked(window.trifold.campaigns.bundles).mockResolvedValue([bundle('here', 'Mine', [])]);
     render(
       <CopyFromCampaign
-        kind="npc"
         currentCampaignId="here"
         onCopy={() => undefined}
         onBack={() => undefined}
       />,
     );
     await waitFor(() =>
-      expect(screen.getByText('No other campaign has NPCs yet.')).toBeInTheDocument(),
+      expect(screen.getByText('No other campaign has PC cards yet.')).toBeInTheDocument(),
     );
   });
 });

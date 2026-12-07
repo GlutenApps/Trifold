@@ -389,6 +389,12 @@ input.narrow {
   gap: 2px;
 }
 
+/* The chip's close mark, the size of a tab's. */
+.condition-chip .icon {
+  width: 12px;
+  height: 12px;
+}
+
 .combatant-drawer {
   display: grid;
   grid-template-rows: 1fr;

@@ -110,8 +110,11 @@ export const useTimersStore = create<TimersState>((set, get) => {
     );
   };
 
-  /** Writes one timer definition and puts main's copy in the bundle. */
-  const write = async (owner: string, timer: CampaignTimer) => {
+  /**
+   * Writes one timer definition and puts main's copy in the bundle. If the write fails, the
+   * timer as it was (`before`) goes back, so the panel never shows a value the file does not hold.
+   */
+  const write = async (owner: string, timer: CampaignTimer, before: CampaignTimer) => {
     try {
       const saved = await window.trifold.timers.save(timer);
       put(
@@ -119,6 +122,10 @@ export const useTimersStore = create<TimersState>((set, get) => {
         list().map((t) => (t.id === saved.id ? saved : t)),
       );
     } catch (err) {
+      put(
+        owner,
+        list().map((t) => (t.id === before.id ? before : t)),
+      );
       fail(err);
     }
   };
@@ -209,7 +216,7 @@ export const useTimersStore = create<TimersState>((set, get) => {
         owner,
         list().map((t) => (t.id === id ? next : t)),
       );
-      await write(owner, next);
+      await write(owner, next, timer);
     },
 
     async remove(id) {
@@ -249,18 +256,18 @@ export const useTimersStore = create<TimersState>((set, get) => {
       const owner = campaignId();
       const timer = list().find((t) => t.id === id);
       if (!owner || !timer || !!timer.showOnTv === on) return;
-      const changed: CampaignTimer[] = [];
+      const changed: { copy: CampaignTimer; before: CampaignTimer }[] = [];
       const next = list().map((t) => {
         const want = t.id === id ? on : on ? false : !!t.showOnTv;
         if (want === !!t.showOnTv) return t;
         const copy = { ...t };
         if (want) copy.showOnTv = true;
         else delete copy.showOnTv;
-        changed.push(copy);
+        changed.push({ copy, before: t });
         return copy;
       });
       put(owner, next);
-      for (const t of changed) await write(owner, t);
+      for (const { copy, before } of changed) await write(owner, copy, before);
     },
 
     async setChime(id, on) {
@@ -272,7 +279,7 @@ export const useTimersStore = create<TimersState>((set, get) => {
         owner,
         list().map((t) => (t.id === id ? next : t)),
       );
-      await write(owner, next);
+      await write(owner, next, timer);
     },
   };
 });

@@ -98,6 +98,13 @@ afterEach(() => {
 });
 
 describe('Resources', () => {
+  it('is a sheet section like the others: an h3 heading on the sheet’s rule', () => {
+    render(<Harness seen={vi.fn()} />);
+    const section = screen.getByTestId('resources');
+    expect(section).toHaveClass('sh-sec');
+    expect(within(section).getByRole('heading', { name: 'Resources' }).tagName).toBe('H3');
+  });
+
   it('spends slots and uses with their pips, and gives one back', async () => {
     const seen = vi.fn();
     const user = userEvent.setup();

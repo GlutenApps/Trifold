@@ -156,5 +156,6 @@ The owner looked at these after the December 2026 audit and chose to keep them. 
 - **Four colours** are written as literals because no token fits them.
 - **Two labels go under 12 px**, both badge-like: the initials in the picker's 28 px portrait in the player console (11 px), and a token's name under its disc on the map, which follows the token's size down to a floor of 10 px.
 - **Hotkey combos** are written once in `hotkeys.ts` and again where a hint shows them.
-- **Blackout, go live, the turn keys, the music keys and panic mute** also work in the Library, with no console on screen.
+- **Back in Library › Characters** (one character's bar) is a worded `btn`, the `left` icon and **Characters**, not the icon-only `chrome-btn`: the word says where it goes on a Library page that has no header to name it. Its accessible name is "Back to characters".
+- **Blackout, go live, the music keys and panic mute** also work in the Library, with no console on screen. The turn keys do not: they act only while the console is showing.
 

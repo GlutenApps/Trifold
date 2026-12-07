@@ -126,7 +126,7 @@ function LevelUpBody({
 
   if (!startRow && named.length > 1) {
     return (
-      <section className="edit-source level-up" aria-label="Level up" data-testid="level-up">
+      <section className="inset-panel level-up" aria-label="Level up" data-testid="level-up">
         <fieldset className="builder-increase">
           <legend>Which class did this character start in?</legend>
           <p className="muted small">
@@ -250,11 +250,11 @@ function LevelUpBody({
 
   return (
     <section
-      className="edit-source level-up"
+      className="inset-panel level-up"
       aria-label={`Level up to ${level}`}
       data-testid="level-up"
     >
-      <div className="books-panel-head">
+      <div className="panel-head">
         <strong>
           Level up to {option.name} {level}
         </strong>

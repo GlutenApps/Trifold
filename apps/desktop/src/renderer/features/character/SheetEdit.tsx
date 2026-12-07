@@ -83,7 +83,7 @@ export function AddPanel({
                 aria-label={`Add ${r.displayName}`}
                 onClick={() => add({ row: r })}
               >
-                <Icon name="plus" size={14} />
+                <Icon name="plus" />
                 <span className="sh-name">{r.displayName}</span>
                 <span className="sh-src">
                   {kind === 'spell'

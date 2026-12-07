@@ -51,7 +51,7 @@ export function CampaignDetails({
         if (e.key === 'Escape') onClose();
       }}
     >
-      <div className="books-panel-head">
+      <div className="panel-head">
         <strong>Edit details</strong>
         <span className="spacer" />
         <button

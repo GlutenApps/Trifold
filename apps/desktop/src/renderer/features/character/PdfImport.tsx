@@ -82,12 +82,8 @@ export function PdfImport({
     : null;
 
   return (
-    <section
-      className="guided-builder pdf-import"
-      aria-label="Import from PDF"
-      data-testid="pdf-import"
-    >
-      <div className="books-panel-head">
+    <section className="pdf-import" aria-label="Import from PDF" data-testid="pdf-import">
+      <div className="panel-head">
         <strong>{mode === 'create' ? 'Import from PDF' : 'Update from PDF'}</strong>
       </div>
       {!preview && (

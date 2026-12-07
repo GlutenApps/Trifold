@@ -617,7 +617,7 @@ export function CampaignNotes({ notes }: { notes: readonly Note[] }) {
                     aria-label={`Open ${note.title}`}
                     onClick={() => land({ noteId: h.noteId, occurrence: 0 })}
                   >
-                    <Icon name="card" size={14} />
+                    <Icon name="card" />
                     <span className="tree-name">{note.title}</span>
                     {h.count > 0 && <span className="badge">{h.count}</span>}
                   </button>

@@ -5,6 +5,7 @@ import type { CampaignBundle } from '@trifold/api';
 import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { usePresenterStore } from '../../stores/presenterStore';
+import { useCombatStore } from '../../stores/combatStore';
 import { useSceneStore } from '../../stores/sceneStore';
 import { useTimersStore } from '../../stores/timersStore';
 import { useShellStore } from '../../stores/shellStore';
@@ -384,6 +385,23 @@ describe('AppShell', () => {
     await userEvent.keyboard('{Control>}{Alt>}{ArrowDown}{/Alt}{/Control}');
     expect(useShellStore.getState().layout).toBe(before);
     expect(useSceneStore.getState().selectedId).toBeNull();
+
+    // A fight's turn keys wait for the console too.
+    const next = vi.fn();
+    const previous = vi.fn();
+    const combatBefore = useCombatStore.getState();
+    act(() =>
+      useCombatStore.setState({
+        state: { round: 1, turnIndex: 0, combatants: [], log: [] } as never,
+        next,
+        previous,
+      }),
+    );
+    await userEvent.keyboard('n');
+    await userEvent.keyboard('p');
+    expect(next).not.toHaveBeenCalled();
+    expect(previous).not.toHaveBeenCalled();
+    act(() => useCombatStore.setState(combatBefore, true));
 
     // With the dock at icons, the Music key would open a flyout over the Library.
     act(() => useShellStore.getState().setDockMode('icons'));

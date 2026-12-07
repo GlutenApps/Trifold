@@ -1,6 +1,7 @@
 import { sendIntent } from '../../../playerUi/connection';
 import { creatureKey } from '../../../playerUi/creatures';
 import { InitiativeCard } from '../../../playerUi/InitiativeCard';
+import { TurnBadge } from './CreatureStatus';
 import { linkSentence, usePlayerTable } from './PlayerTable';
 import '../../../playerUi/web.css';
 
@@ -42,8 +43,8 @@ export function InitiativeTool() {
         </div>
       )}
       {(acting || next) && (
-        <p className="initiative-turn" role="status">
-          <strong>{acting ? 'Your turn' : 'You’re next'}</strong>
+        <p className="initiative-turn">
+          <TurnBadge turn={acting ? 'now' : 'next'} />
           {view.mine.length > 1 ? `: ${(acting ?? next)!.name}` : ''}
         </p>
       )}

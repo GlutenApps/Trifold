@@ -67,7 +67,8 @@
   background: var(--bg-panel);
 }
 
-.books-panel-head {
+/* A panel's head line: its title and what goes beside it (books, images, Level up, PDF import). */
+.panel-head {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -333,8 +334,9 @@
   color: var(--accent);
 }
 
-/* Edit source on Library › Compendium › Sources: its books, where it shows, and sharing. */
-.edit-source {
+/* A recessed panel opened in place under its row or page: Edit source and Share books on
+   Library › Compendium › Sources, a collection's editor, Level up. */
+.inset-panel {
   display: flex;
   flex-direction: column;
   gap: 12px;

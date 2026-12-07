@@ -95,7 +95,7 @@ export function ShareBooksPanel({
   };
   return (
     <section
-      className="edit-source share-books"
+      className="inset-panel share-books"
       aria-label={`Share ${label} with players`}
       data-testid="share-books"
       onKeyDown={(e) => {
@@ -105,7 +105,7 @@ export function ShareBooksPanel({
         }
       }}
     >
-      <div className="books-panel-head">
+      <div className="panel-head">
         <strong>Share {label} with players</strong>
         <span className="spacer" />
         <button

@@ -4,8 +4,19 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Changed
+
+- **A sheet's Skills and passives no longer shift when you press Edit.** The editor now uses the sheet's own columns and its smaller proficiency diamond, so names, abilities and numbers stay where they were.
+- **Companions' compendium results add with a quiet + button at the end of the row**, like the other row actions, where they had an **Add** text button. A creature already on the list shows a tick that says **On the list**.
+- **The Music panel's Tracks and Playlists tabs** are the same sub-tabs as the rest of the app, and fold into **More** when the panel is narrow.
+- **Your turn and You're next in the player console** show as the same badge everywhere: the player strip, the Initiative tool and the character rows.
+- **A screen reader names whose request Accept and Deny answer** in the Players tool ("Accept Wren’s request for Brannoc"); the buttons still read Accept and Deny.
+
 ### Fixed
 
+- **The next-turn and previous-turn keys do nothing in the Library**, where they moved the fight on with no tracker on screen.
+- **A counter or timer edit that can't be saved goes back to what was saved**, with the error banner, where the panel kept showing the change: a counter's name, start and step, a timer's name and length, its chime, and which timer shows on the TV.
+- **A sheet link that Trifold can't open is no longer accepted.** An address such as one with a user name and password in it saved and then opened an empty tab; now the form shows its web address banner and keeps it out. A link like that saved before reads as no link, and the character or PC card still opens.
 - **Two quick clicks on the sheet's pips both count.** Marking a hit die and then Heroic Inspiration, two uses of a feature, a spell slot, an item's charges or a death save in quick succession could put the first one back. A rest or a spent hit die straight after a pip keeps the pip too.
 - **Backspace removes the selected map token as well as Delete**, so the key labelled delete on a Mac works; the inspector's tooltip shows ⌦ or ⌫ there. It leaves the token alone while you type in a box, and in the fog tools, where it undoes a polygon's last corner.
 - **A marker's right-click menu no longer offers Mark dead.** A marker is scenery; the inspector already left it out.

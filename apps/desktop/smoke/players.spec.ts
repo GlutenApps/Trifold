@@ -432,7 +432,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
       .getByRole('list', { name: 'Compendium creatures' })
       .getByRole('listitem')
       .filter({ hasText: /^Wolf ·/ })
-      .getByRole('button', { name: 'Add' })
+      .getByRole('button', { name: 'Add Wolf to the list' })
       .click();
     await expect(page.getByRole('list', { name: 'Companions' })).toContainText('Wolf');
     await expect(page.getByRole('tab', { name: /^Companions/ })).toHaveText('Companions (2)');
@@ -479,7 +479,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await expect(phone.getByText(/Asked the GM to summon Owl/)).toBeVisible();
     await phone.getByRole('button', { name: 'OK', exact: true }).click();
     await expect(pop.getByText('Smoke phone wants to summon Owl for Brannoc Hale')).toBeVisible();
-    await pop.getByRole('button', { name: 'Accept' }).click();
+    await pop.getByRole('button', { name: /^Accept / }).click();
     await expect(phone.getByRole('button', { name: 'Remove Owl 4 from play' })).toBeVisible();
     await tools.getByRole('button', { name: 'Companions' }).click();
 
@@ -513,7 +513,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await expect(page.getByTestId('players-waiting')).toBeVisible();
     await openPop();
     await expect(pop.getByText('Smoke tablet wants to take over Brannoc Hale')).toBeVisible();
-    await pop.getByRole('button', { name: 'Accept' }).click();
+    await pop.getByRole('button', { name: /^Accept / }).click();
     await expect(tablet.getByRole('button', { name: 'Brannoc Hale, open health' })).toBeVisible();
     await tablet
       .getByRole('navigation', { name: 'Character tools' })

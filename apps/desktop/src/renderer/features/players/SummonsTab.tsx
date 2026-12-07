@@ -215,17 +215,32 @@ export function SummonsTab() {
                   · {r.type ?? 'creature'} · {r.sourceName}
                 </span>
               </span>
-              <button
-                type="button"
-                className="btn"
-                disabled={listed.has(r.id)}
-                onClick={() => {
-                  void add(r);
-                  setQuery('');
-                }}
-              >
-                {listed.has(r.id) ? 'On the list' : 'Add'}
-              </button>
+              <span className="row-actions">
+                {listed.has(r.id) ? (
+                  <button
+                    type="button"
+                    className="chrome-btn xs"
+                    disabled
+                    aria-label="On the list"
+                    title="On the list"
+                  >
+                    <Icon name="check" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="chrome-btn xs"
+                    aria-label={`Add ${r.displayName} to the list`}
+                    title={`Add ${r.displayName} to the list`}
+                    onClick={() => {
+                      void add(r);
+                      setQuery('');
+                    }}
+                  >
+                    <Icon name="plus" />
+                  </button>
+                )}
+              </span>
             </li>
           ))}
         </ul>

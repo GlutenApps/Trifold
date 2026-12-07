@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { CreatureView, TableIntent } from '@trifold/api';
 import type { ConditionInstance } from '@trifold/schema';
+import { TURN_TEXT } from '../../../playerUi/creatures';
 import { HeldConditions } from '../campaign/HeldConditions';
 import { HpChip, HpEditor, type HpChange } from '../campaign/HpBetweenFights';
 
@@ -55,7 +56,7 @@ export function conditionIntents(
 export function TurnBadge({ turn }: { turn: NonNullable<CreatureView['turn']> }) {
   return (
     <span className={`badge${turn === 'now' ? ' on' : ''}`} role="status">
-      {turn === 'now' ? 'Your turn' : 'You’re next'}
+      {TURN_TEXT[turn]}
     </span>
   );
 }

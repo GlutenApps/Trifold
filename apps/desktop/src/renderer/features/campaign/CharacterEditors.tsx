@@ -3,6 +3,7 @@ import type { CompendiumRow } from '@trifold/api';
 import { ABILITIES, CAMPAIGN_SCHEMA_VERSION, PC_SCHEMA_VERSION, SheetUrl } from '@trifold/schema';
 import type { MonsterRecord, NPC, PCCard, RecordRef } from '@trifold/schema';
 import { MonsterFields } from '../compendium/MonsterEditor';
+import { useCompendiumRecord } from '../compendium/useCompendiumRecord';
 import { recordRefOfRow } from '../encounters/templates';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import {
@@ -386,26 +387,9 @@ function StatBlockPicker({
   onChange(ref: RecordRef | undefined): void;
 }) {
   const [confirmUnlink, setConfirmUnlink] = useState(false);
-  const [name, setName] = useState<string | null>(null);
+  const name = useCompendiumRecord(value?.recordId)?.name ?? null;
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<CompendiumRow[]>([]);
-
-  useEffect(() => {
-    if (!value) {
-      setName(null);
-      return;
-    }
-    let live = true;
-    void window.trifold.compendium
-      .get(value.recordId)
-      .catch(() => null)
-      .then((record) => {
-        if (live) setName(record ? record.name : null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [value]);
 
   useEffect(() => {
     if (!query.trim()) {
@@ -506,25 +490,10 @@ export interface StatBlockEdit {
 
 /** The linked stat block, loaded for the form: undefined while loading, null when not found. */
 function useLinkedMonster(recordId: string | undefined): MonsterRecord | null | undefined {
-  const [record, setRecord] = useState<MonsterRecord | null | undefined>(undefined);
-  useEffect(() => {
-    if (!recordId) {
-      setRecord(null);
-      return;
-    }
-    let live = true;
-    setRecord(undefined);
-    void window.trifold.compendium
-      .get(recordId)
-      .catch(() => null)
-      .then((found) => {
-        if (live) setRecord(found?.kind === 'monster' ? found : null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [recordId]);
-  return record;
+  const found = useCompendiumRecord(recordId);
+  if (!recordId) return null;
+  if (found === undefined) return undefined;
+  return found?.kind === 'monster' ? found : null;
 }
 
 /**
@@ -693,13 +662,18 @@ export interface CopyRow {
   detail: string;
 }
 
-/** Every PC or NPC in the Library's other campaigns, by name; null while loading. */
+/**
+ * Every PC or NPC in the Library's other campaigns, by name; null while loading. Nothing is read
+ * until `active` (every campaign's bundle is a heavy read for a list not on screen).
+ */
 export function useOtherCampaignRows(
   kind: 'pc' | 'npc',
   currentCampaignId: string,
+  active = true,
 ): CopyRow[] | null {
   const [rows, setRows] = useState<CopyRow[] | null>(null);
   useEffect(() => {
+    if (!active) return;
     let live = true;
     void window.trifold.campaigns
       .bundles()
@@ -726,7 +700,7 @@ export function useOtherCampaignRows(
     return () => {
       live = false;
     };
-  }, [kind, currentCampaignId]);
+  }, [kind, currentCampaignId, active]);
   return rows;
 }
 
@@ -783,56 +757,47 @@ export function OtherCampaignList({
 }
 
 /**
- * Lists the PCs or NPCs of every other campaign in the Library, to copy one into this campaign.
- * The copy is made in main (a new id, its portrait copied) and is independent afterwards.
+ * Lists the PCs of every other campaign in the Library, to copy one into this campaign's party.
+ * The copy is made in main (a new id, its portrait copied) and is independent afterwards. NPCs
+ * are copied from Add NPC's own list (AddNpcPanel).
  */
 export function CopyFromCampaign({
-  kind,
   currentCampaignId,
   onCopy,
   onBack,
 }: {
-  kind: 'pc' | 'npc';
   currentCampaignId: string;
   onCopy(campaignId: string, id: string): void;
   onBack(): void;
 }) {
-  const rows = useOtherCampaignRows(kind, currentCampaignId);
+  const rows = useOtherCampaignRows('pc', currentCampaignId);
   const [query, setQuery] = useState('');
-  const what = kind === 'pc' ? 'PC' : 'NPC';
-  const back = kind === 'pc' ? 'Back to party' : 'Back to NPCs';
 
   return (
-    <div className="copy-from-campaign" aria-label={`Copy a ${what} from another campaign`}>
+    <div className="copy-from-campaign" aria-label="Copy a PC from another campaign">
       <div className="row">
         <button
           type="button"
           className="chrome-btn"
-          aria-label={back}
-          title={back}
+          aria-label="Back to party"
+          title="Back to party"
           onClick={onBack}
         >
           <Icon name="left" />
         </button>
-        <h2>Copy a {what} from another campaign</h2>
+        <h2>Copy a PC from another campaign</h2>
       </div>
       <p className="muted">
-        The copy is independent: changing it here leaves the original alone.
-        {kind === 'npc' ? ' It comes back alive, with full HP.' : ' It starts at full HP.'}
+        The copy is independent: changing it here leaves the original alone. It starts at full HP.
       </p>
       <input
         type="text"
-        aria-label={`Find a ${what}`}
+        aria-label="Find a PC"
         placeholder="Find by name or campaign…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <OtherCampaignList
-        rows={rows}
-        query={query}
-        none={kind === 'pc' ? 'PC cards' : 'NPCs'}
-        onCopy={onCopy}
-      />
+      <OtherCampaignList rows={rows} query={query} none="PC cards" onCopy={onCopy} />
     </div>
   );
 }

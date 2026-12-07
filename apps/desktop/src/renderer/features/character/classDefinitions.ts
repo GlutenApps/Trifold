@@ -6,6 +6,7 @@ import { useCampaignStore } from '../../stores/campaignStore';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
+import { searchAll } from '../compendium/searchAll';
 
 /**
  * The classes and subclasses a character may use (ADR 0085), for the rules check, the builder
@@ -49,19 +50,15 @@ async function classRecords(
   contentFor: string | null | undefined,
 ): Promise<{ books: ClassRecord[]; srd: ClassRecord[]; booksFailed: boolean }> {
   const srdId = edition === '2014' ? 'srd-2014' : 'srd-2024';
-  const read = async (q: Parameters<typeof window.trifold.compendium.search>[0]) => {
-    const found = await window.trifold.compendium.search(
-      contentFor === undefined ? q : { ...q, contentFor },
-    );
-    return found.rows;
-  };
+  const read = (q: Parameters<typeof searchAll>[0]) =>
+    searchAll(contentFor === undefined ? q : { ...q, contentFor });
   let booksFailed = false;
   const [listed, srdRows] = await Promise.all([
-    read({ kind: 'class', edition, limit: 500 }).catch(() => {
+    read({ kind: 'class', edition }).catch(() => {
       booksFailed = true;
       return [];
     }),
-    read({ kind: 'class', edition, sourceIds: [srdId], limit: 500 }),
+    read({ kind: 'class', edition, sourceIds: [srdId] }),
   ]);
   const get = (rows: Array<{ id: string }>) =>
     Promise.all(rows.map((r) => window.trifold.compendium.get(r.id)));

@@ -105,7 +105,7 @@ export function AddNpcPanel({
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [namedOnly, setNamedOnly] = useState(false);
-  const npcs = useOtherCampaignRows('npc', currentCampaignId);
+  const npcs = useOtherCampaignRows('npc', currentCampaignId, mode === 'campaigns');
   const found = useCompendiumCreatures(query, namedOnly, mode === 'compendium');
   const creatures = found.rows;
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { FoundTableSummary, PlayerPackInfo } from '@trifold/api';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { errorMessage } from '@trifold/schema';
-import { formatDate } from '../../format';
+import { campaignLabel, formatDate } from '../../format';
 
 /**
  * Join a campaign (docs/PLAYER-MODE.md, "Joining"): the tables on the local network, each with
@@ -233,7 +233,7 @@ export function JoinCampaignPanel({ onClose }: { onClose: () => void }) {
           <ul className="join-tables" aria-label="Tables on this network">
             {tables.map((t) => (
               <li key={t.campaignId} className="row">
-                <span className="join-table-name">{t.campaignName || 'Unnamed campaign'}</span>
+                <span className="join-table-name">{campaignLabel(t.campaignName)}</span>
                 <span className="muted small">{t.address}</span>
                 <span className="spacer" />
                 {t.update ? (

@@ -144,13 +144,24 @@ describe('Player devices pop-up', () => {
     render(<Pop />);
     expect(screen.getByText('Wren’s tablet wants to take over Brannoc Hale')).toBeInTheDocument();
     expect(screen.getByTestId('devices-waiting')).toBeInTheDocument();
+    // The visible words stay; the names say whose request it is.
+    expect(screen.getByText('Accept')).toBeInTheDocument();
+    expect(screen.getByText('Deny')).toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Accept Wren’s tablet’s request to take over Brannoc Hale',
+        }),
+      );
     });
     expect(window.trifold.table.answer).toHaveBeenCalledWith('r1', true);
     act(() => useTableStore.setState({ status: waiting }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Deny Wren’s tablet’s request to take over Brannoc Hale',
+        }),
+      );
     });
     expect(window.trifold.table.answer).toHaveBeenCalledWith('r1', false);
   });
