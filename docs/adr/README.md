@@ -95,6 +95,8 @@ An architecture decision record (ADR) is a short file about one choice that refi
 | [0088](0088-everything-not-built-in-one-list.md) | Everything planned and not built is a numbered item in DESIGN §10, in seven groups; ADRs' Not done lines and other docs point to it by number. |
 | [0089](0089-cast-at.md) | One row per spell: the upcast menu gives way to Cast at in the opened spell, a line per slot level the sheet has with its dice (a book's SPELL filled in with the caster's modifier), slots left and Cast. |
 | [0090](0090-playing-from-the-library.md) | The Library sheet is a play sheet: private rolls with Recent rolls, and HP, conditions and death saves kept on the sheet; changed away from a table, they are offered with the sheet's numbers for the GM to accept, and at a table the sheet follows it. |
+| [0091](0091-a-characters-campaign-and-the-table.md) | A character has one campaign (`campaign`, replacing `builtFor`) and many can share one; in a joined campaign each held PC is paired with its own character in place of the single `characterId`; Dead and Archived marks; Library › Characters gains a campaign filter. |
+| [0092](0092-finding-npcs.md) | The NPCs tab gains a filter row: find, location and role lists built from the NPCs' own values, status, and group by location or role. |
 
 ## Decision log
 
@@ -160,6 +162,8 @@ Product-level decisions by area, as they were settled. Rationale is in the ADRs 
 | Spells at the table | Upcast from Cast at in the opened spell (ADR 0089); concentration held in the turn bar with its save and End; time, range and C/R marks on linked spell rows. See ADR 0083. |
 | Cast at | one row per spell; an opened spell lists each slot level the sheet has with its dice, the caster's modifier filled in for a book's SPELL, slots left and Cast. See ADR 0089. |
 | Playing from the Library | a Trifold character rolls (privately) and keeps its HP, conditions and death saves on its sheet away from a table; a Trifold table is offered them with the numbers and the sheet follows it after. See ADR 0090. |
+| A character's campaign | a character belongs to one campaign, set in New character, at a table or by hand, and many can share one; each PC a player holds at a table has its own character, so backups, open tables and two at once work; Dead (offered at 0 HP, kept until Mark alive) and Archive, both private; Library › Characters filters by campaign. See ADR 0091. |
+| Finding NPCs | the NPCs tab filters by name, location, role and status, and groups by location or role, from the values the NPCs already have; no tags. See ADR 0092. |
 | Editing a character | Edit turns the sheet into its editing state and Done back; Library › Characters opens the sheet, with Edit; every value is changed where it is read, saved at once, with Undo. See ADR 0084. |
 | Character rules from any book | the builder, Level up and a rules check read class definitions from every book a character may use; imported and hand-made characters can level up once their class is known. See ADR 0085. |
 | Player Character Content | each campaign says what its players build from, asked when it is started or imported, with per-option approvals and an only-these-books list. See ADR 0086. |
