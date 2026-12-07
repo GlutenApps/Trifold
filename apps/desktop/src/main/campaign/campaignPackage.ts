@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os';
 import { basename, join, posix } from 'node:path';
 import { ulid } from 'ulid';
 import yauzl from 'yauzl';
-import yazl from 'yazl';
 import type { ZodType } from 'zod';
-import { addFileLazily, writeZipTo } from '../zipWrite';
+import { addFileLazily, newZip, writeZipTo } from '../zipWrite';
 import type {
   BackupManifest,
   CampaignExportPreview,
@@ -227,7 +226,7 @@ export class CampaignPackager {
     const options = CampaignExportOptions.parse(input);
     const { slug, parts } = await this.read(campaignId);
     const prepared = prepareExport(parts, options);
-    const zip = new yazl.ZipFile();
+    const zip = newZip();
     const json = (path: string, value: unknown) =>
       zip.addBuffer(Buffer.from(JSON.stringify(value, null, 2)), path);
 

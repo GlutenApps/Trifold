@@ -11,10 +11,12 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **A marker's right-click menu no longer offers Mark dead.** A marker is scenery; the inspector already left it out.
 - **Buttons that hand off to your computer say when it fails**, where they did nothing: **Identify** in Settings › Table display, **Open backups folder**, and **Open in system browser** in a web tab.
 - **The player console says when it can't open a campaign's connection** ("Couldn’t open this campaign’s connection."), where it kept saying it was looking for your GM's table. A request that doesn't reach the table says so too.
+- **A backup made while a file is being removed** tries again rather than stopping Trifold with an error box. It could happen when a save took a file away at just the wrong moment.
 - **Finishing a fight where a PC or NPC ended below 0 hit points** saves them at 0. Before, a PC below 0 stopped the fight from finishing.
 - **A character sheet PDF keeps numbers above 99 as written**, up to 999, for the page's AC, saves, skills and the rest; they were cut to 99.
 - **The rules check no longer calls a 2014 class's subclass heading a feature from a later level** (the class's archetype, domain or origin heading) on a sheet that lists it early, as it already didn't for the 2024 heading.
 - **A token added or moved while the map is busy stays put.** Placing an encounter, starting combat from the map, adding or replacing a background and setting a token's art each wait on a save or a file dialog; a token you or a player placed or moved meanwhile could vanish or jump back when they finished.
+- **A restore that fails partway leaves your Library as it was**, where it could leave part of the backup in place. The backup is unpacked beside the Library first and swapped in only once all of it is there; if the swap itself fails, everything already moved goes back.
 
 ## [0.5.0-beta.6] - 2026-12-06
 

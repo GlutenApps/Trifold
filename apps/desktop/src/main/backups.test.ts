@@ -1,7 +1,17 @@
 import { createWriteStream } from 'node:fs';
-import { mkdtemp, mkdir, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import yauzl from 'yauzl';
 import yazl from 'yazl';
@@ -40,6 +50,23 @@ async function makeZip(target: string, files: Record<string, string>): Promise<s
   zip.end();
   await pipeline(zip.outputStream, createWriteStream(target));
   return target;
+}
+
+/** Every file under the Library except backups, with its contents: the Library's state. */
+async function snapshot(root: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  for (const entry of entries) {
+    const path = join(entry.parentPath, entry.name);
+    const rel = relative(root, path).split(sep).join('/');
+    if (!entry.isFile() || rel.startsWith('backups/') || rel.endsWith('.zip')) continue;
+    out[rel] = await readFile(path, 'utf8');
+  }
+  return out;
+}
+
+async function restoreFolders(root: string): Promise<string[]> {
+  return (await readdir(root)).filter((n) => n.startsWith('.restore')).sort();
 }
 
 describe('BackupService', () => {
@@ -161,6 +188,7 @@ describe('BackupService', () => {
     const result = await service.restore(backup!.name);
     expect(result.restored).toBe(3);
     expect(result.safety).toMatch(/-pre-restore\.zip$/);
+    expect(await restoreFolders(root)).toEqual([]);
     expect(await readFile(join(root, 'campaigns', 'one', 'campaign.json'), 'utf8')).toBe(
       '{"name":"one"}',
     );
@@ -186,7 +214,8 @@ describe('BackupService', () => {
     expect(await readFile(join(root, 'my-own-notes.txt'), 'utf8')).toBe('mine');
   });
 
-  it('names the copy of the Library as it was when a restore stops part-way', async () => {
+  it('leaves the Library exactly as it was when the backup fails to unpack part-way', async () => {
+    const before = await snapshot(root);
     // An entry that is a file where a later entry needs a folder: extraction fails half done.
     const broken = await makeZip(join(root, 'broken.zip'), {
       'library.json': await readFile(join(root, 'library.json'), 'utf8'),
@@ -194,18 +223,80 @@ describe('BackupService', () => {
       'homebrew/a.json': '{}',
     });
     const failure = await service.restoreFile(broken).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBeInstanceOf(RestoreInterrupted);
+    expect((failure as Error).message).toMatch(/Library is unchanged/);
+    expect(await snapshot(root)).toEqual(before);
+    expect(await restoreFolders(root)).toEqual([]);
+  });
+
+  it('moves every swapped entry back when a move fails part-way through the swap', async () => {
+    const backup = await service.create('manual');
+    await writeFile(join(root, 'campaigns', 'one', 'campaign.json'), '{"name":"changed"}');
+    await mkdir(join(root, 'characters'), { recursive: true });
+    await writeFile(join(root, 'characters', 'later.json'), '{}');
+    const before = await snapshot(root);
+    let moves = 0;
+    const flaky = new BackupService(store, logger, {
+      appVersion: '',
+      rename: async (from, to) => {
+        // The first entries swap; then a file held open stops the next move.
+        moves += 1;
+        if (moves === 4)
+          throw Object.assign(new Error('held by another program'), { code: 'EBUSY' });
+        await rename(from, to);
+      },
+    });
+    const failure = await flaky.restore(backup!.name).catch((err: unknown) => err);
+    expect(moves).toBeGreaterThan(4);
+    expect(failure).not.toBeInstanceOf(RestoreInterrupted);
+    expect((failure as Error).message).toMatch(/Library is unchanged.*held by another program/);
+    expect(await snapshot(root)).toEqual(before);
+    expect(await restoreFolders(root)).toEqual([]);
+  });
+
+  it('keeps what it replaced, and names the safety zip, when a move back fails too', async () => {
+    const backup = await service.create('manual');
+    let moves = 0;
+    const stuck = new BackupService(store, logger, {
+      appVersion: '',
+      rename: async (from, to) => {
+        moves += 1;
+        if (moves >= 4) throw new Error('disk gone');
+        await rename(from, to);
+      },
+    });
+    const failure = await stuck.restore(backup!.name).catch((err: unknown) => err);
     expect(failure).toBeInstanceOf(RestoreInterrupted);
-    const safety = /saved as (\S+-pre-restore\.zip);/.exec((failure as Error).message)?.[1];
-    expect(safety).toBeDefined();
-    // The Library is part old, part backup now; the named copy brings it back.
-    await expect(stat(join(root, 'campaigns', 'one', 'campaign.json'))).rejects.toThrow();
-    // (From a copy: a second restore in the same second would name its own safety zip the same.)
-    const kept = join(root, 'kept.zip');
-    await writeFile(kept, await readFile(join(root, 'backups', safety!)));
-    await service.restoreFile(kept);
-    expect(await readFile(join(root, 'campaigns', 'one', 'campaign.json'), 'utf8')).toBe(
-      '{"name":"one"}',
-    );
+    expect((failure as Error).message).toMatch(/saved as \S+-pre-restore\.zip;/);
+    // The only copy of what did not move back stays in the old folder.
+    const left = await restoreFolders(root);
+    expect(left.some((n) => n.startsWith('.restore-old-'))).toBe(true);
+  });
+
+  it('leaves no working folder after a restore, and never backs one up', async () => {
+    await mkdir(join(root, '.restore-old-x', 'campaigns'), { recursive: true });
+    await writeFile(join(root, '.restore-old-x', 'campaigns', 'stale.json'), '{}');
+    const backup = await service.create('manual');
+    const names = await entriesOf(join(root, 'backups', backup!.name));
+    expect(names.some((n) => n.startsWith('.restore'))).toBe(false);
+    await rm(join(root, '.restore-old-x'), { recursive: true });
+    await service.restore(backup!.name);
+    expect(await restoreFolders(root)).toEqual([]);
+  });
+
+  it('at open, clears what a restore left unless its swap stopped part-way', async () => {
+    const make = async (name: string) => {
+      await mkdir(join(root, name, 'campaigns'), { recursive: true });
+      await writeFile(join(root, name, 'campaigns', 'x.json'), '{}');
+    };
+    await make('.restore-a'); // extract never finished
+    await make('.restore-old-b'); // swap finished, clean-up did not
+    await make('.restore-c'); // swap stopped part-way
+    await make('.restore-old-c');
+    await service.tidyRestoreLeftovers();
+    expect(await restoreFolders(root)).toEqual(['.restore-c', '.restore-old-c']);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('.restore-old-c holds'));
   });
 
   it('restores a zip from anywhere on disk', async () => {

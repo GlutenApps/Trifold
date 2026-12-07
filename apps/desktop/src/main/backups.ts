@@ -1,9 +1,9 @@
 import { createWriteStream } from 'node:fs';
-import { copyFile, mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { copyFile, lstat, mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import yauzl from 'yauzl';
-import yazl from 'yazl';
 import type { BackupFileInfo, BackupInfo, BackupManifest } from '@trifold/api';
 import {
   CAMPAIGN_SCHEMA_VERSION,
@@ -14,7 +14,7 @@ import {
 import { renameWithRetry } from './library/atomicWrite';
 import type { LibraryStore } from './library/LibraryStore';
 import { errorMessage, type Logger } from './log';
-import { addFileLazily, writeZipTo } from './zipWrite';
+import { addFileLazily, newZip, writeZipTo } from './zipWrite';
 
 /** Attempts at one backup before it fails (see `createNow`). */
 const ZIP_ATTEMPTS = 3;
@@ -28,6 +28,17 @@ const SKIP_TOP_LEVEL = new Set([
   'index.sqlite-shm',
   'index.sqlite-journal',
 ]);
+/**
+ * A restore's working folders in the Library root (see `restoreFile`): `.restore-<id>` holds the
+ * extracted backup, `.restore-old-<id>` the entries it replaced. Never Library content.
+ */
+const RESTORE_PREFIX = '.restore-';
+const RESTORE_OLD_PREFIX = '.restore-old-';
+
+/** Whether a top-level Library entry stays out of backups and restores. */
+function skippedTopLevel(name: string): boolean {
+  return SKIP_TOP_LEVEL.has(name) || name.startsWith(RESTORE_PREFIX);
+}
 /**
  * The Library's own folders (DESIGN.md §4.2). A restore clears them even when the zip holds
  * nothing under them: a folder that was empty when the backup was made is empty afterwards.
@@ -68,6 +79,13 @@ const WEEKLY_KEEP_DAYS = 56;
 export const COPY_SUBFOLDER = 'Trifold backups';
 
 type Kind = BackupInfo['kind'];
+
+function exists(path: string): Promise<boolean> {
+  return lstat(path).then(
+    () => true,
+    () => false,
+  );
+}
 
 /**
  * Backup names are in UTC, date and time alike. UTC never repeats: a local clock does when the
@@ -237,6 +255,8 @@ export interface BackupCopyTarget {
 export interface BackupOptions {
   appVersion: string;
   copy?: BackupCopyTarget;
+  /** How a restore moves a top-level entry; tests inject a failing one. Retries by default. */
+  rename?: (from: string, to: string) => Promise<void>;
 }
 
 /**
@@ -356,7 +376,7 @@ export class BackupService {
     const name = await this.freeName(kind);
     const target = join(this.dir, name);
     const partial = `${target}.partial`;
-    const zip = new yazl.ZipFile();
+    const zip = newZip();
     const files = await this.walk(this.store.root, '');
     for (const file of files) {
       addFileLazily(zip, join(this.store.root, file), file.split(sep).join('/'));
@@ -428,7 +448,7 @@ export class BackupService {
     const out: string[] = [];
     const entries = await readdir(join(root, rel), { withFileTypes: true });
     for (const entry of entries) {
-      if (!rel && SKIP_TOP_LEVEL.has(entry.name)) continue;
+      if (!rel && skippedTopLevel(entry.name)) continue;
       if (entry.name.endsWith('.tmp') || entry.name.endsWith('.partial')) continue;
       const next = rel ? join(rel, entry.name) : entry.name;
       if (entry.isDirectory()) out.push(...(await this.walk(root, next)));
@@ -490,45 +510,149 @@ export class BackupService {
   }
 
   /**
-   * Replaces the Library with a backup's contents: a safety zip is written first, then the
-   * Library's own folders and every top-level entry the zip holds are cleared and the zip is
-   * extracted. The result is the backup's state for those; anything else in the Library root
-   * that the zip does not name is left as it was. Entries that would escape the Library are
-   * refused; `backups/` and `logs/` are never touched. A failure once the clearing has begun
-   * is a `RestoreInterrupted`.
+   * Replaces the Library with a backup's contents, all or nothing. A safety zip is written first,
+   * then the whole backup is extracted into `.restore-<id>/` in the Library root (the same
+   * volume, so renames work; the root's parent may not be writable). A failed extract changes
+   * nothing. Then each of the Library's own folders and every top-level entry the backup holds is
+   * swapped: the current one moves into `.restore-old-<id>/`, the backup's moves into place. If a
+   * move fails, every entry already swapped moves back and the Library is as it was; only a
+   * failed move back is a `RestoreInterrupted`. The result is the backup's state for those
+   * entries; anything else in the Library root that the backup does not name is left as it was.
+   * Entries that would escape the Library are refused; `backups/` and `logs/` are never touched.
+   * The caller reopens the Library afterwards, so the index is rebuilt from the restored files.
    */
   async restoreFile(zipPath: string): Promise<{ restored: number; safety: string | null }> {
     const checked = await this.inspect(zipPath);
     if (checked.problem) throw new Error(checked.problem);
-    const { names } = await readZipSummary(zipPath);
     const safety = await this.create('preRestore');
     const root = resolve(this.store.root);
+    const id = `${stamp()}-${randomBytes(3).toString('hex')}`;
+    const staging = join(root, `${RESTORE_PREFIX}${id}`);
+    const old = join(root, `${RESTORE_OLD_PREFIX}${id}`);
 
-    const topLevel = new Set([
-      ...LIBRARY_FOLDERS,
-      ...names
-        .map((n) => posix.normalize(n).split('/')[0] ?? '')
-        .filter((n) => n && n !== '..' && n !== MANIFEST && !SKIP_TOP_LEVEL.has(n)),
-    ]);
     let restored: number;
+    let topLevel: string[];
     try {
-      // Sync clients and antivirus hold files for a moment on Windows; wait them out.
-      for (const name of topLevel) {
-        await rm(join(root, name), {
-          recursive: true,
-          force: true,
-          maxRetries: 5,
-          retryDelay: 100,
-        });
+      await mkdir(staging);
+      restored = await this.extract(zipPath, staging);
+      // One name per entry even where the backup spells a folder in another case: Windows and
+      // macOS treat `Campaigns` and `campaigns` as the same folder.
+      const byKey = new Map<string, string>();
+      for (const name of [...LIBRARY_FOLDERS, ...(await readdir(staging))]) {
+        if (!byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
       }
-      restored = await this.extract(zipPath, root);
+      topLevel = [...byKey.values()];
     } catch (err) {
-      const stopped = new RestoreInterrupted(errorMessage(err), safety?.name ?? null);
-      this.logger.error(`restore of ${zipPath}: ${stopped.message}`);
-      throw stopped;
+      await this.removeQuietly(staging);
+      const message = `The backup could not be unpacked, so nothing was restored and the Library is unchanged (${errorMessage(err)})`;
+      this.logger.error(`restore of ${zipPath}: ${message}`);
+      throw new Error(message);
     }
+
+    const move = this.options.rename ?? renameWithRetry;
+    const swapped: { name: string; outgoing: boolean; incoming: boolean }[] = [];
+    try {
+      await mkdir(old);
+      for (const name of topLevel) {
+        const step = { name, outgoing: false, incoming: false };
+        swapped.push(step);
+        if (await exists(join(root, name))) {
+          await move(join(root, name), join(old, name));
+          step.outgoing = true;
+        }
+        if (await exists(join(staging, name))) {
+          await move(join(staging, name), join(root, name));
+          step.incoming = true;
+        }
+      }
+    } catch (err) {
+      const reason = errorMessage(err);
+      // Back out in reverse: what came in returns to staging, what went out returns home.
+      const stuck: string[] = [];
+      for (const step of [...swapped].reverse()) {
+        try {
+          if (step.incoming) await move(join(root, step.name), join(staging, step.name));
+          if (step.outgoing) await move(join(old, step.name), join(root, step.name));
+        } catch (backErr) {
+          stuck.push(`${step.name} (${errorMessage(backErr)})`);
+        }
+      }
+      if (stuck.length) {
+        // The folders hold the only copies of what did not move back: keep them.
+        const stopped = new RestoreInterrupted(
+          `${reason}; these could not be put back: ${stuck.join(', ')}. ` +
+            `What was replaced is in ${basename(old)} in the Library folder`,
+          safety?.name ?? null,
+        );
+        this.logger.error(`restore of ${zipPath}: ${stopped.message}`);
+        throw stopped;
+      }
+      await this.removeQuietly(staging);
+      await this.removeQuietly(old);
+      const message = `The restore could not finish, so the Library is unchanged (${reason})`;
+      this.logger.error(`restore of ${zipPath}: ${message}`);
+      throw new Error(message);
+    }
+    // Done. Staging goes first: it is empty now, so it goes in one step, and an old folder found
+    // without it at the next open is known to be from a restore that finished.
+    await this.removeQuietly(staging);
+    await this.removeQuietly(old);
     this.logger.info(`restored ${restored} files from ${zipPath}`);
     return { restored, safety: safety?.name ?? null };
+  }
+
+  /**
+   * At open: what a restore left behind when the app stopped during it. Staging alone is from
+   * an extract that never reached the swap, and an old folder alone from a swap that finished
+   * (staging is removed first); both are deleted. Staging beside its old folder means the swap
+   * itself stopped part-way: the Library may be part old, part backup, and the old folder holds
+   * the only copy of what it replaced. Those are kept and the log says so; the pre-restore zip
+   * brings the Library back. Never throws.
+   */
+  async tidyRestoreLeftovers(): Promise<void> {
+    const root = resolve(this.store.root);
+    let names: string[];
+    try {
+      names = (await readdir(root)).filter((n) => n.startsWith(RESTORE_PREFIX));
+    } catch {
+      return;
+    }
+    const staged = new Set(
+      names
+        .filter((n) => !n.startsWith(RESTORE_OLD_PREFIX))
+        .map((n) => n.slice(RESTORE_PREFIX.length)),
+    );
+    const olds = new Set(
+      names
+        .filter((n) => n.startsWith(RESTORE_OLD_PREFIX))
+        .map((n) => n.slice(RESTORE_OLD_PREFIX.length)),
+    );
+    for (const id of new Set([...staged, ...olds])) {
+      if (staged.has(id) && olds.has(id)) {
+        this.logger.warn(
+          `a restore stopped part-way (${id}): the Library may be part old, part backup. ` +
+            `${RESTORE_OLD_PREFIX}${id} holds what it replaced and ${RESTORE_PREFIX}${id} what had not ` +
+            'yet moved in; both are kept. Restore the pre-restore zip from that time to go back, ' +
+            'then delete the two folders.',
+        );
+        continue;
+      }
+      const leftover = staged.has(id) ? `${RESTORE_PREFIX}${id}` : `${RESTORE_OLD_PREFIX}${id}`;
+      await this.removeQuietly(join(root, leftover));
+      this.logger.info(
+        `removed ${leftover}, left by a restore that ${staged.has(id) ? 'never began' : 'finished'}`,
+      );
+    }
+  }
+
+  /** Deletes a restore's working folder; a failure only logs, since nothing depends on it. */
+  private async removeQuietly(path: string): Promise<void> {
+    try {
+      // Sync clients and antivirus hold files for a moment on Windows; wait them out.
+      await rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch (err) {
+      this.logger.warn(`could not remove ${path}: ${errorMessage(err)}`);
+    }
   }
 
   /** Writes every entry of a backup under `root`; resolves to how many files it wrote. */
@@ -545,7 +669,7 @@ export class BackupService {
           if (
             /\/$/.test(entry.fileName) ||
             relPath === MANIFEST ||
-            SKIP_TOP_LEVEL.has(top) ||
+            skippedTopLevel(top) ||
             relPath.startsWith('..') ||
             posix.isAbsolute(relPath)
           ) {
