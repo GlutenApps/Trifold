@@ -109,6 +109,7 @@ function ResourceRow({ name, sub, pips }: { name: string; sub: string; pips: Rea
 
 export function ResourcesSection({
   sheet,
+  latest,
   edition,
   onChange,
   onHeal,
@@ -117,7 +118,13 @@ export function ResourcesSection({
   dieOf,
   actor,
 }: {
+  /** The sheet as drawn. */
   sheet: Sheet;
+  /**
+   * The sheet as it is now, which every change is made to: two quick changes before the sheet is
+   * drawn again would otherwise both start from the drawn sheet, and the second would undo the first.
+   */
+  latest(): Sheet;
   edition: CharacterEdition;
   onChange(next: Sheet): void;
   /** At the table: sends a hit die's healing as an HP change. */
@@ -139,11 +146,12 @@ export function ResourcesSection({
   const pools = hitDice(sheet, dieOf);
 
   const rest = (kind: 'short' | 'long') => {
-    const out: RestResult = kind === 'short' ? shortRest(sheet) : longRest(sheet, edition, dieOf);
+    const now = latest();
+    const out: RestResult = kind === 'short' ? shortRest(now) : longRest(now, edition, dieOf);
     let next = out.sheet;
     const restored = [...out.restored];
     if (kind === 'long' && hpAway !== undefined) {
-      const hurt = sheetHp(sheet, hpAway).current < hpAway || !!sheet.status?.tempHp;
+      const hurt = sheetHp(now, hpAway).current < hpAway || !!now.status?.tempHp;
       next = restStatus(next);
       if (hurt) restored.unshift('HP');
     }
@@ -151,20 +159,21 @@ export function ResourcesSection({
     onSaid({
       label: kind === 'short' ? 'Short rest' : 'Long rest',
       detail: restored.length ? `${restored.join(', ')} back` : 'nothing was spent',
-      undo: sheet,
+      undo: now,
     });
   };
 
   const spend = (die: HitDie) => {
     // The die is rolled here and logged here, never at the table, even with Table rolls on: the
     // sheet needs the number at once. The log row shows the healing, the Constitution modifier in.
-    const con = scoreModifier(sheet.abilities.con);
+    const now = latest();
+    const con = scoreModifier(now.abilities.con);
     const rollDie = (sides: number) =>
       rollOnSheet('Hit die', `1d${sides}${con === 0 ? '' : con > 0 ? `+${con}` : con}`, {
         actor,
         atLeast: 1,
       }).dice[0]!.rolls[0]!;
-    const out = spendHitDie(sheet, die, rollDie, dieOf);
+    const out = spendHitDie(now, die, rollDie, dieOf);
     if (!out) return;
     const healed =
       hpAway !== undefined && !onHeal
@@ -197,7 +206,7 @@ export function ResourcesSection({
               label="Heroic Inspiration"
               max={1}
               used={sheet.inspiration ? 0 : 1}
-              onChange={(used) => onChange({ ...sheet, inspiration: used === 0 })}
+              onChange={(used) => onChange({ ...latest(), inspiration: used === 0 })}
             />
           }
         />
@@ -214,14 +223,15 @@ export function ResourcesSection({
                   label={`${f.name || 'Feature'} use`}
                   max={uses.max}
                   used={used}
-                  onChange={(n) =>
+                  onChange={(n) => {
+                    const now = latest();
                     onChange({
-                      ...sheet,
-                      features: sheet.features.map((x) =>
+                      ...now,
+                      features: now.features.map((x) =>
                         x.id === f.id && x.uses ? { ...x, uses: { ...x.uses, used: n } } : x,
                       ),
-                    })
-                  }
+                    });
+                  }}
                 />
               }
             />
@@ -244,14 +254,15 @@ export function ResourcesSection({
                     label={`${item.name || 'Item'} charge`}
                     max={uses.max}
                     used={used}
-                    onChange={(n) =>
+                    onChange={(n) => {
+                      const now = latest();
                       onChange({
-                        ...sheet,
-                        equipment: sheet.equipment.map((x) =>
+                        ...now,
+                        equipment: now.equipment.map((x) =>
                           x.id === item.id && x.uses ? { ...x, uses: { ...x.uses, used: n } } : x,
                         ),
-                      })
-                    }
+                      });
+                    }}
                   />
                 }
               />
@@ -267,9 +278,10 @@ export function ResourcesSection({
                 label={`Hit die d${p.die}`}
                 max={p.total}
                 used={p.total - p.left}
-                onChange={(n) =>
-                  onChange({ ...sheet, hitDiceUsed: { ...sheet.hitDiceUsed, [p.die]: n } })
-                }
+                onChange={(n) => {
+                  const now = latest();
+                  onChange({ ...now, hitDiceUsed: { ...now.hitDiceUsed, [p.die]: n } });
+                }}
               />
             }
           />

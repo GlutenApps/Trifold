@@ -25,6 +25,7 @@ import { Icon } from '../shell/icons';
 export function AwayStatus({
   name,
   sheet,
+  latest,
   maxHp,
   edition,
   heldAt,
@@ -33,7 +34,10 @@ export function AwayStatus({
   onDeathSave,
 }: {
   name: string;
+  /** The sheet as drawn. */
   sheet: Sheet;
+  /** The sheet as it is now, which every change is made to (see ResourcesSection). */
+  latest(): Sheet;
   maxHp: number;
   edition: CharacterEdition;
   /** The joined campaign holding the character at a connected table; null when away. */
@@ -50,6 +54,11 @@ export function AwayStatus({
   const saves = sheetDeathSaves(sheet, maxHp);
   const held = heldAt !== null;
   const asInstances: ConditionInstance[] = conditions.map((c) => ({ ...c, appliedRound: 0 }));
+  const setDeathSaves = (patch: { successes: number } | { failures: number }) => {
+    const now = latest();
+    const was = sheetDeathSaves(now, maxHp);
+    if (was) onChange(setSheetDeathSaves(now, { ...was, ...patch }));
+  };
 
   return (
     <div className="sheet-live" data-testid="sheet-status">
@@ -87,7 +96,7 @@ export function AwayStatus({
               onChange={(next) =>
                 onChange(
                   setSheetConditions(
-                    sheet,
+                    latest(),
                     next.map((c) => ({
                       id: c.id,
                       name: c.name,
@@ -105,7 +114,7 @@ export function AwayStatus({
           name={name}
           hp={hp}
           onChange={(change, amount) =>
-            onHp(changeSheetHp(sheet, maxHp, change, amount, edition), change, amount)
+            onHp(changeSheetHp(latest(), maxHp, change, amount, edition), change, amount)
           }
           onClose={() => setOpen(false)}
         />
@@ -116,16 +125,12 @@ export function AwayStatus({
           <DeathPips
             label="Success"
             count={saves.successes}
-            onSet={
-              held ? null : (n) => onChange(setSheetDeathSaves(sheet, { ...saves, successes: n }))
-            }
+            onSet={held ? null : (n) => setDeathSaves({ successes: n })}
           />
           <DeathPips
             label="Failure"
             count={saves.failures}
-            onSet={
-              held ? null : (n) => onChange(setSheetDeathSaves(sheet, { ...saves, failures: n }))
-            }
+            onSet={held ? null : (n) => setDeathSaves({ failures: n })}
           />
           {saves.failures >= 3 ? (
             <span className="badge warn" role="status">

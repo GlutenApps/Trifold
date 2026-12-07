@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankSheet, setSlotsUsed } from '@trifold/rules';
 import type { Sheet } from '@trifold/schema';
@@ -40,8 +40,10 @@ function Harness({
   said?(event: SheetEvent): void;
 }) {
   const [sheet, setSheet] = useState(start);
+  const latest = useRef(start);
   const [last, setLast] = useState<SheetEvent | null>(null);
   const change = (next: Sheet) => {
+    latest.current = next;
     setSheet(next);
     seen(next);
   };
@@ -55,6 +57,7 @@ function Harness({
       />
       <ResourcesSection
         sheet={sheet}
+        latest={() => latest.current}
         edition="2024"
         actor="Maren"
         onChange={change}
@@ -197,6 +200,33 @@ describe('Resources', () => {
     // Marking a die used by its pip is not a roll.
     await user.click(screen.getByRole('button', { name: 'Hit die d8 1, available' }));
     expect(useRollLogStore.getState().entries).toHaveLength(1);
+  });
+
+  it('keeps both of two quick changes made before the sheet is drawn again', async () => {
+    const seen = vi.fn();
+    const user = userEvent.setup();
+    // The store has the change at once, but the section is not drawn again between the clicks.
+    let now = start;
+    render(
+      <ResourcesSection
+        sheet={start}
+        latest={() => now}
+        edition="2024"
+        actor="Maren"
+        onChange={(next) => {
+          now = next;
+          seen(next);
+        }}
+        onSaid={() => undefined}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Hit die d8 1, available' }));
+    await user.click(screen.getByRole('button', { name: 'Heroic Inspiration 1, used' }));
+    await user.click(screen.getByRole('button', { name: 'Channel Divinity use 1, available' }));
+    const last = seen.mock.lastCall![0] as Sheet;
+    expect(last.hitDiceUsed).toEqual({ 8: 1 });
+    expect(last.inspiration).toBe(true);
+    expect(last.features[0]!.uses!.used).toBe(1);
   });
 
   it('draws inert pips for a sheet that only reads', () => {

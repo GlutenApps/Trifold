@@ -4,6 +4,10 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two quick clicks on the sheet's pips both count.** Marking a hit die and then Heroic Inspiration, two uses of a feature, a spell slot, an item's charges or a death save in quick succession could put the first one back. A rest or a spent hit die straight after a pip keeps the pip too.
+
 ## [0.5.0-beta.6] - 2026-12-06
 
 Errors that show where they happen, older copies of Trifold that refuse newer files rather than drop what they don’t know, Pact Magic short rests on multiclass sheets, and the tidying from the code review: one way to write dates, key hints for your keyboard, and the console saying GM.
