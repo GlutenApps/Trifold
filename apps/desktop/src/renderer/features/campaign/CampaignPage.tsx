@@ -25,7 +25,19 @@ import { useSourcesStore } from '../../stores/sourcesStore';
 import { AddMenu } from './AddMenu';
 import { HeldConditions } from './HeldConditions';
 import { HpChip, HpEditor } from './HpBetweenFights';
-import { afterLongRest, isCampaignSource, reviewFindings, withAnswer } from '@trifold/rules';
+import {
+  FILTER_FROM,
+  NO_NPC_FILTER,
+  afterLongRest,
+  groupNpcs,
+  isCampaignSource,
+  matchesNpcFilter,
+  npcFilterIsOn,
+  reviewFindings,
+  withAnswer,
+} from '@trifold/rules';
+import { npcFilterOf, useNpcFilterStore } from '../../stores/npcFilterStore';
+import { NO_VALUE, NpcFilterRow } from './NpcFilters';
 import { useClassCheck } from '../character/classCheck';
 import { AddNpcPanel, type AddNpcMode } from './AddNpcPanel';
 import { blankNpc, blankPc, CopyFromCampaign, NpcEditor, PcEditor } from './CharacterEditors';
@@ -479,6 +491,10 @@ function NpcsTab() {
   const [hpOpen, setHpOpen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const campaignId = current?.campaign.id ?? '';
+  const chosen = useNpcFilterStore((s) => npcFilterOf(s, campaignId));
+  const setFilter = useNpcFilterStore((s) => s.set);
+  const clearFilter = useNpcFilterStore((s) => s.clear);
   const hasSources = sources.length > 0;
   useEffect(() => {
     if (!hasSources) void loadSources();
@@ -490,7 +506,7 @@ function NpcsTab() {
   const toList = (landId?: string) => {
     setSaveError(null);
     setView({ kind: 'list' });
-    if (landId) landOn(navKey('npc', landId));
+    if (landId) landOnNpc(landId);
   };
 
   if (view.kind === 'edit') {
@@ -583,6 +599,127 @@ function NpcsTab() {
     );
   }
 
+  // The filter row shows once there are enough NPCs to need it; below that nothing is hidden.
+  const filterable = current.npcs.length > FILTER_FROM;
+  const filter = filterable ? chosen : NO_NPC_FILTER;
+  const filtering = npcFilterIsOn(filter);
+  const shown = current.npcs.filter((n) => matchesNpcFilter(n, filter));
+
+  const npcRow = (n: NPC) => (
+    <div key={n.id} className="entity-row" data-testid="npc-row" data-nav={navKey('npc', n.id)}>
+      <div className="row">
+        <ArtThumb
+          url={tokenArtUrl(
+            { ref: { kind: 'npc', npcId: n.id, name: n.name } },
+            current.campaign.slug,
+          )}
+        />
+        <strong>{n.name}</strong>
+        {n.role && <span className="muted">{n.role}</span>}
+        {n.location && <span className="muted">· {n.location}</span>}
+        {!n.isAlive && <span className="badge">dead</span>}
+        {n.recordRef && (
+          <span
+            className="badge source-pill npc-home"
+            data-testid="npc-statblock-home"
+            title={`Stat block: ${statBlockHome(n.recordRef.sourceId, sourceNames)}`}
+          >
+            {statBlockHome(n.recordRef.sourceId, sourceNames)}
+          </span>
+        )}
+        <span className="spacer" />
+        {confirmId === n.id ? (
+          <InlineConfirm
+            name={n.name}
+            question={deleteNpcQuestion(n)}
+            onConfirm={() => {
+              setConfirmId(null);
+              // The NPC may be gone and its stat block left: said in the page's banner.
+              void removeNpcEverywhere(n).catch(showError);
+            }}
+            onKeep={() => setConfirmId(null)}
+          />
+        ) : (
+          <span className="row-actions">
+            {n.recordRef && (
+              <button
+                type="button"
+                className="chrome-btn xs"
+                aria-label={`Stat block for ${n.name}`}
+                aria-pressed={shownId === n.id}
+                title={shownId === n.id ? 'Hide stat block' : 'Show stat block'}
+                onClick={() => setShownId((id) => (id === n.id ? null : n.id))}
+              >
+                <Icon name="tome" />
+              </button>
+            )}
+            {n.hp && (n.hp.current < n.hp.max || n.hp.temp > 0 || !n.isAlive) && (
+              <button
+                type="button"
+                className="chrome-btn xs"
+                aria-label={`Restore ${n.name}`}
+                title="Restore: back to full HP and alive"
+                onClick={() =>
+                  void saveNpc({
+                    ...n,
+                    hp: { current: n.hp!.max, max: n.hp!.max, temp: 0 },
+                    isAlive: true,
+                  })
+                }
+              >
+                <Icon name="refresh" />
+              </button>
+            )}
+            <button
+              type="button"
+              className="chrome-btn xs"
+              aria-label={`Edit ${n.name}`}
+              title="Edit"
+              onClick={() => setView({ kind: 'edit', item: n, key: 0 })}
+            >
+              <Icon name="pencil" />
+            </button>
+            <button
+              type="button"
+              className="chrome-btn xs danger"
+              aria-label={`Delete ${n.name}`}
+              title="Delete"
+              onClick={() => setConfirmId(n.id)}
+            >
+              <Icon name="trash" />
+            </button>
+          </span>
+        )}
+      </div>
+      {(n.recordRef || n.hp || (n.conditions?.length ?? 0) > 0) && (
+        <div className="status-line">
+          {(n.recordRef || n.hp) && (
+            <HpChip
+              name={n.name}
+              hp={n.hp ?? null}
+              open={hpOpen === n.id}
+              onToggle={() => setHpOpen((id) => (id === n.id ? null : n.id))}
+            />
+          )}
+          <HeldConditions
+            name={n.name}
+            conditions={n.conditions}
+            onChange={(conditions) => void saveNpc({ ...n, conditions })}
+          />
+        </div>
+      )}
+      {hpOpen === n.id && (
+        <NpcHpEditor
+          npc={n}
+          onApply={(hp) => void saveNpc({ ...n, hp })}
+          onClose={() => setHpOpen(null)}
+        />
+      )}
+      {n.notes && <p className="muted">{n.notes}</p>}
+      {shownId === n.id && <NpcStatBlock npc={n} />}
+    </div>
+  );
+
   return (
     <div className="card">
       <div className="row">
@@ -609,123 +746,41 @@ function NpcsTab() {
           ]}
         />
       </div>
+      {filterable && (
+        <NpcFilterRow
+          npcs={current.npcs}
+          filter={filter}
+          shown={shown.length}
+          on={filtering}
+          onChange={(patch) => setFilter(campaignId, patch)}
+          onClear={() => clearFilter(campaignId)}
+        />
+      )}
       {current.npcs.length === 0 && <p className="muted">No NPCs yet.</p>}
-      {current.npcs.map((n) => (
-        <div key={n.id} className="entity-row" data-testid="npc-row" data-nav={navKey('npc', n.id)}>
-          <div className="row">
-            <ArtThumb
-              url={tokenArtUrl(
-                { ref: { kind: 'npc', npcId: n.id, name: n.name } },
-                current.campaign.slug,
-              )}
-            />
-            <strong>{n.name}</strong>
-            {n.role && <span className="muted">{n.role}</span>}
-            {n.location && <span className="muted">· {n.location}</span>}
-            {!n.isAlive && <span className="badge">dead</span>}
-            {n.recordRef && (
-              <span
-                className="badge source-pill npc-home"
-                data-testid="npc-statblock-home"
-                title={`Stat block: ${statBlockHome(n.recordRef.sourceId, sourceNames)}`}
-              >
-                {statBlockHome(n.recordRef.sourceId, sourceNames)}
-              </span>
-            )}
-            <span className="spacer" />
-            {confirmId === n.id ? (
-              <InlineConfirm
-                name={n.name}
-                question={deleteNpcQuestion(n)}
-                onConfirm={() => {
-                  setConfirmId(null);
-                  // The NPC may be gone and its stat block left: said in the page's banner.
-                  void removeNpcEverywhere(n).catch(showError);
-                }}
-                onKeep={() => setConfirmId(null)}
-              />
-            ) : (
-              <span className="row-actions">
-                {n.recordRef && (
-                  <button
-                    type="button"
-                    className="chrome-btn xs"
-                    aria-label={`Stat block for ${n.name}`}
-                    aria-pressed={shownId === n.id}
-                    title={shownId === n.id ? 'Hide stat block' : 'Show stat block'}
-                    onClick={() => setShownId((id) => (id === n.id ? null : n.id))}
-                  >
-                    <Icon name="tome" />
-                  </button>
-                )}
-                {n.hp && (n.hp.current < n.hp.max || n.hp.temp > 0 || !n.isAlive) && (
-                  <button
-                    type="button"
-                    className="chrome-btn xs"
-                    aria-label={`Restore ${n.name}`}
-                    title="Restore: back to full HP and alive"
-                    onClick={() =>
-                      void saveNpc({
-                        ...n,
-                        hp: { current: n.hp!.max, max: n.hp!.max, temp: 0 },
-                        isAlive: true,
-                      })
-                    }
-                  >
-                    <Icon name="refresh" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="chrome-btn xs"
-                  aria-label={`Edit ${n.name}`}
-                  title="Edit"
-                  onClick={() => setView({ kind: 'edit', item: n, key: 0 })}
-                >
-                  <Icon name="pencil" />
-                </button>
-                <button
-                  type="button"
-                  className="chrome-btn xs danger"
-                  aria-label={`Delete ${n.name}`}
-                  title="Delete"
-                  onClick={() => setConfirmId(n.id)}
-                >
-                  <Icon name="trash" />
-                </button>
-              </span>
-            )}
-          </div>
-          {(n.recordRef || n.hp || (n.conditions?.length ?? 0) > 0) && (
-            <div className="status-line">
-              {(n.recordRef || n.hp) && (
-                <HpChip
-                  name={n.name}
-                  hp={n.hp ?? null}
-                  open={hpOpen === n.id}
-                  onToggle={() => setHpOpen((id) => (id === n.id ? null : n.id))}
-                />
-              )}
-              <HeldConditions
-                name={n.name}
-                conditions={n.conditions}
-                onChange={(conditions) => void saveNpc({ ...n, conditions })}
-              />
-            </div>
-          )}
-          {hpOpen === n.id && (
-            <NpcHpEditor
-              npc={n}
-              onApply={(hp) => void saveNpc({ ...n, hp })}
-              onClose={() => setHpOpen(null)}
-            />
-          )}
-          {n.notes && <p className="muted">{n.notes}</p>}
-          {shownId === n.id && <NpcStatBlock npc={n} />}
-        </div>
-      ))}
+      {current.npcs.length > 0 && shown.length === 0 && <p className="muted">No NPCs match.</p>}
+      {filter.groupBy === 'none'
+        ? shown.map(npcRow)
+        : groupNpcs(shown, filter.groupBy, NO_VALUE[filter.groupBy]).map((g) => (
+            <section key={g.key} className="npc-group" aria-label={g.label}>
+              <h3>
+                {g.label} <span className="muted">{g.npcs.length}</span>
+              </h3>
+              {g.npcs.map(npcRow)}
+            </section>
+          ))}
     </div>
   );
+}
+
+/**
+ * Lands on an NPC row (ADR 0017), first clearing the NPCs tab's filters if they would hide it
+ * (ADR 0092).
+ */
+function landOnNpc(id: string): void {
+  const current = useCampaignStore.getState().current;
+  const npc = current?.npcs.find((n) => n.id === id);
+  if (current && npc) useNpcFilterStore.getState().reveal(current.campaign.id, npc);
+  landOn(navKey('npc', id));
 }
 
 /**
@@ -750,7 +805,11 @@ export function CampaignPage() {
   // landed by the Notes sub-tab once it is showing.
   useNavTarget(['note', 'folder', 'npc', 'pc'], (target) => {
     setTab(target.type === 'npc' ? 'npcs' : target.type === 'pc' ? 'party' : 'notes');
-    if (target.type === 'npc' || target.type === 'pc') {
+    if (target.type === 'npc') {
+      landOnNpc(target.id);
+      return true;
+    }
+    if (target.type === 'pc') {
       landOn(navKey(target.type, target.id));
       return true;
     }

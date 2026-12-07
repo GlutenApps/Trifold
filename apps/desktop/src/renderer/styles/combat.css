@@ -263,6 +263,17 @@ input.narrow {
   white-space: nowrap;
 }
 
+/* The NPCs tab's filter row (ADR 0092): wraps in a narrow panel, never scrolls sideways. */
+.npc-filters {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.npc-group + .npc-group {
+  margin-top: 12px;
+}
+
 /* Above the editor when Save to compendium opened it: what Save does next, one choice. */
 /* The Save step (ADR 0035): it takes the editor's pinned header once Save is pressed. */
 .editor-head.save-step-head {
