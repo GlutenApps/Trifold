@@ -9,6 +9,11 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **Two quick clicks on the sheet's pips both count.** Marking a hit die and then Heroic Inspiration, two uses of a feature, a spell slot, an item's charges or a death save in quick succession could put the first one back. A rest or a spent hit die straight after a pip keeps the pip too.
 - **Backspace removes the selected map token as well as Delete**, so the key labelled delete on a Mac works; the inspector's tooltip shows ⌦ or ⌫ there. It leaves the token alone while you type in a box, and in the fog tools, where it undoes a polygon's last corner.
 - **A marker's right-click menu no longer offers Mark dead.** A marker is scenery; the inspector already left it out.
+- **Buttons that hand off to your computer say when it fails**, where they did nothing: **Identify** in Settings › Table display, **Open backups folder**, and **Open in system browser** in a web tab.
+- **The player console says when it can't open a campaign's connection** ("Couldn’t open this campaign’s connection."), where it kept saying it was looking for your GM's table. A request that doesn't reach the table says so too.
+- **Finishing a fight where a PC or NPC ended below 0 hit points** saves them at 0. Before, a PC below 0 stopped the fight from finishing.
+- **A character sheet PDF keeps numbers above 99 as written**, up to 999, for the page's AC, saves, skills and the rest; they were cut to 99.
+- **The rules check no longer calls a 2014 class's subclass heading a feature from a later level** (the class's archetype, domain or origin heading) on a sheet that lists it early, as it already didn't for the 2024 heading.
 - **A token added or moved while the map is busy stays put.** Placing an encounter, starting combat from the map, adding or replacing a background and setting a token's art each wait on a save or a file dialog; a token you or a player placed or moved meanwhile could vanish or jump back when they finished.
 
 ## [0.5.0-beta.6] - 2026-12-06

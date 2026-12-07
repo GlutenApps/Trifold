@@ -198,6 +198,7 @@ describe('what a fight leaves behind (ADR 0012)', () => {
   it('carries HP to PC cards and tracked NPCs when the encounter finishes', async () => {
     await repo.create('Carry');
     const thora = await repo.savePc(card('Thora'));
+    const pell = await repo.savePc(card('Pell'));
     const grak = await new CampaignEntities(repo).saveNpc({
       schemaVersion: 1,
       id: '',
@@ -271,11 +272,17 @@ describe('what a fight leaves behind (ADR 0012)', () => {
             },
           ],
         },
+        // A fight's HP may go below 0; the cards keep 0.
         fighter(
           'b',
           { kind: 'npc', npcId: grak.id, name: 'Grak' },
-          { current: 0, max: 20, temp: 0 },
+          { current: -5, max: 20, temp: 0 },
           true,
+        ),
+        fighter(
+          'd',
+          { kind: 'pc', pcId: pell.id, name: 'Pell' },
+          { current: -3, max: 30, temp: 0 },
         ),
         fighter('c', { kind: 'pc', pcId: 'gone', name: 'Nobody' }, { current: 1, max: 1, temp: 0 }),
       ],
@@ -290,8 +297,10 @@ describe('what a fight leaves behind (ADR 0012)', () => {
       log: [],
     });
     const bundle = await repo.bundle();
-    expect(bundle.pcs[0]).toMatchObject({ name: 'Thora', maxHp: 30, currentHp: 12, tempHp: 2 });
-    expect(bundle.pcs[0]!.conditions).toEqual([{ id: 'fr', name: 'Frightened', appliedRound: 0 }]);
+    const byName = (name: string) => bundle.pcs.find((p) => p.name === name)!;
+    expect(byName('Thora')).toMatchObject({ maxHp: 30, currentHp: 12, tempHp: 2 });
+    expect(byName('Pell')).toMatchObject({ currentHp: 0 });
+    expect(byName('Thora').conditions).toEqual([{ id: 'fr', name: 'Frightened', appliedRound: 0 }]);
     expect(bundle.npcs[0]).toMatchObject({
       name: 'Grak',
       isAlive: false,

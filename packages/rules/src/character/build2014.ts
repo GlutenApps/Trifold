@@ -225,7 +225,7 @@ export function spellCounts2014(
   castingScore: number,
 ): SpellCounts2014 {
   const l = clampLevel(level);
-  const name = cls.name.toLowerCase();
+  const name = cls.name.trim().toLowerCase();
   const cantrips = Number(cls.column('Cantrips Known', l)) || 0;
   const wizard = name === 'wizard';
   const prepare = PREPARES_2014[name];

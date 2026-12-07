@@ -4,6 +4,7 @@ import { clampLevel } from '../numbers';
 import { extractSourceLine } from '../statblock/sourceLine';
 import { trailingGroup } from './brackets';
 import {
+  isSubclassHeading,
   readClass,
   readSubclass,
   type CasterType,
@@ -164,9 +165,7 @@ function readImportedClass(record: ClassRecord): ClassDefinitions | null {
       }
     }
     if (headingLevel === null) {
-      const heading = al.features.find(
-        (f) => !f.optional && /\bsubclass(es)?$/i.test(strip(f.name)),
-      );
+      const heading = al.features.find((f) => !f.optional && isSubclassHeading(strip(f.name)));
       if (heading) headingLevel = al.level;
     }
   }

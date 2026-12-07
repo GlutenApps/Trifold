@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientView, ServerMessage } from '@trifold/api';
-import { createBridgeClient, withTableUrls } from './bridgeClient';
+import { createBridgeClient, OPEN_FAILED, SEND_FAILED, withTableUrls } from './bridgeClient';
 
 const view: ClientView = {
   campaignName: 'Greyford',
@@ -115,5 +115,45 @@ describe('createBridgeClient', () => {
     stop();
     expect(window.trifold.joined.close).toHaveBeenCalledWith('c1');
     expect(listeners.size).toBe(0);
+  });
+
+  it('says so when main cannot open the campaign or pass a request on', async () => {
+    const got: ServerMessage[] = [];
+    vi.mocked(window.trifold.joined.open).mockRejectedValueOnce(new Error('disk'));
+    vi.mocked(window.trifold.joined.send).mockRejectedValueOnce(new Error('gone'));
+    const client = createBridgeClient('c1');
+    const stop = client.start({ onLink: () => undefined, onMessage: (m) => got.push(m) });
+    client.send({ type: 'switch' });
+    await vi.waitFor(() => expect(got).toHaveLength(2));
+    expect(got).toEqual(
+      expect.arrayContaining([
+        { type: 'error', message: OPEN_FAILED },
+        { type: 'error', message: SEND_FAILED },
+      ]),
+    );
+    stop();
+  });
+
+  it('says so when the campaign is not joined, and nothing after it is closed', async () => {
+    const got: ServerMessage[] = [];
+    vi.mocked(window.trifold.joined.open).mockResolvedValueOnce(null);
+    const first = createBridgeClient('c1');
+    const stopFirst = first.start({ onLink: () => undefined, onMessage: (m) => got.push(m) });
+    await vi.waitFor(() => expect(got).toEqual([{ type: 'error', message: OPEN_FAILED }]));
+    stopFirst();
+
+    const late: ServerMessage[] = [];
+    let fail!: (err: Error) => void;
+    vi.mocked(window.trifold.joined.open).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const second = createBridgeClient('c1');
+    second.start({ onLink: () => undefined, onMessage: (m) => late.push(m) })();
+    fail(new Error('disk'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(late).toEqual([]);
   });
 });

@@ -38,10 +38,24 @@ function DisplaySection({ hasLibrary }: { hasLibrary: boolean }) {
   const refreshDisplays = useAppStore((s) => s.refreshDisplays);
   const chosen = library?.settings?.playerDisplayId ?? null;
   const ordered = [...displays].sort((a, b) => a.number - b.number);
+  const [identifyError, setIdentifyError] = useState<string | null>(null);
 
   return (
     <SettingsSection id="display" icon="tv" title="Table display">
-      <SettingRow label="TV screen" hint="Where the TV opens when you go live.">
+      <SettingRow
+        label="TV screen"
+        hint="Where the TV opens when you go live."
+        status={
+          identifyError ? (
+            <div className="banner error wraps" role="alert">
+              <span>Could not identify the screens: {identifyError}</span>
+              <button type="button" className="btn small" onClick={() => setIdentifyError(null)}>
+                Dismiss
+              </button>
+            </div>
+          ) : null
+        }
+      >
         <div className="settings-choices" role="radiogroup" aria-label="TV screen">
           {ordered.map((d) => (
             <label key={d.id}>
@@ -80,7 +94,12 @@ function DisplaySection({ hasLibrary }: { hasLibrary: boolean }) {
             <button
               type="button"
               className="btn"
-              onClick={() => void window.trifold.displays.identify()}
+              onClick={() => {
+                setIdentifyError(null);
+                void window.trifold.displays
+                  .identify()
+                  .catch((err) => setIdentifyError(errorMessage(err)));
+              }}
             >
               Identify
             </button>
@@ -128,11 +147,7 @@ function AppearanceSection({ hasLibrary }: { hasLibrary: boolean }) {
           id="settings-role"
           disabled={!hasLibrary}
           value={library?.settings?.role ?? 'gm'}
-          onChange={(e) =>
-            void setRole(e.target.value === 'player' ? 'player' : 'gm').catch((err: unknown) =>
-              useAppStore.setState({ error: errorMessage(err) }),
-            )
-          }
+          onChange={(e) => void setRole(e.target.value === 'player' ? 'player' : 'gm')}
         >
           <option value="gm">Game master</option>
           <option value="player">Player</option>

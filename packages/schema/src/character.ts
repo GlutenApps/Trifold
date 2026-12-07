@@ -93,6 +93,10 @@ export const TableNumbers = z.object({
 });
 export type TableNumbers = z.infer<typeof TableNumbers>;
 
+/** The range a number set by hand over the sheet's own (`Sheet.overrides`) may take. */
+export const OVERRIDE_MIN = -20;
+export const OVERRIDE_MAX = 999;
+
 /** Numbers a Trifold sheet works out, each of which the player can override. */
 export const DerivedKey = z.enum([
   'proficiencyBonus',
@@ -386,7 +390,7 @@ export const Sheet = z.object({
     })
     .optional(),
   /** Numbers the player set by hand over what the sheet works out. */
-  overrides: z.partialRecord(DerivedKey, int.min(-20).max(999)).default({}),
+  overrides: z.partialRecord(DerivedKey, int.min(OVERRIDE_MIN).max(OVERRIDE_MAX)).default({}),
   /**
    * Rules check findings (ADR 0085) kept as they are, by finding id: no longer shown as Outside
    * of class rules. A finding whose number changes gets a new id and shows again.

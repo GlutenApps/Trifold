@@ -165,6 +165,13 @@ describe('the official 2014 field set', () => {
     expect(ok(fields).imported.sheet.skills).toMatchObject({ athletics: 'proficient' });
   });
 
+  it('keeps a page number above 99 as written, up to what a sheet allows', () => {
+    const withAc = (value: string) =>
+      ok(fighter().map((f) => (f.name === 'AC' ? { ...f, value } : f))).imported.sheet.overrides;
+    expect(withAc('120').ac).toBe(120);
+    expect(withAc('1500').ac).toBe(999);
+  });
+
   it('keeps the page numbers the sheet would not work out as overrides, and no others', () => {
     const s = ok(fighter()).imported.sheet;
     // Chain mail and a shield are not modelled: AC is the page's. Everything else agrees.

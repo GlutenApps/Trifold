@@ -181,7 +181,17 @@ export function installBridgeMock(): TrifoldBridge {
         claimed: false,
       })),
       booksMissing: vi.fn(async () => [] as string[]),
-      open: vi.fn(async () => null),
+      // A joined campaign opens; a test of one that is not mocks null.
+      open: vi.fn(async (campaignId: string) => ({
+        campaignId,
+        campaignName: '',
+        displayName: '',
+        characterId: null,
+        joinedAt: '2026-11-23T18:00:00.000Z',
+        lastLiveAt: null,
+        openedAt: null,
+        claimed: false,
+      })),
       close: vi.fn(async () => undefined),
       send: vi.fn(async () => undefined),
       choosePack: vi.fn(async () => null),

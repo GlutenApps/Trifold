@@ -276,7 +276,14 @@ export function BackupsSection() {
           type="button"
           className="btn"
           disabled={!hasLibrary}
-          onClick={() => void window.trifold.backups.openFolder()}
+          onClick={() => {
+            setMessage(null);
+            void window.trifold.backups
+              .openFolder()
+              .catch((err) =>
+                setMessage(`Could not open the backups folder: ${errorMessage(err)}`),
+              );
+          }}
         >
           Open backups folder
         </button>

@@ -1,7 +1,7 @@
 // The source files are imported one by one: `src/index.ts` re-exports this module.
 import { APP_CONFIG_SCHEMA_VERSION } from '../src/appConfig';
 import { CAMPAIGN_SCHEMA_VERSION, PC_SCHEMA_VERSION } from '../src/campaign';
-import { CHARACTER_SCHEMA_VERSION } from '../src/character';
+import { CHARACTER_SCHEMA_VERSION, SheetUrl } from '../src/character';
 import { JOINED_SCHEMA_VERSION } from '../src/joined';
 import { LIBRARY_SCHEMA_VERSION } from '../src/library';
 import { MUSIC_SCHEMA_VERSION } from '../src/music';
@@ -135,11 +135,10 @@ export const MIGRATIONS: MigrationRegistry = {
       from: 1,
       to: 2,
       // ADR 0070: the sheet link is any sheet's, not one site's. A value that is not a web
-      // address is dropped rather than kept where nothing could open it.
+      // address (or is too long to be one, by the shared rule) is dropped rather than kept where
+      // nothing could open it.
       migrate: ({ dndBeyondUrl, ...doc }) =>
-        typeof dndBeyondUrl === 'string' && /^https?:\/\/\S+$/i.test(dndBeyondUrl)
-          ? { ...doc, sheetUrl: dndBeyondUrl }
-          : doc,
+        SheetUrl.safeParse(dndBeyondUrl).success ? { ...doc, sheetUrl: dndBeyondUrl } : doc,
     },
   ],
   encounter: [],

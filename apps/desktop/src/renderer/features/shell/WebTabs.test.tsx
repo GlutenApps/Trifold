@@ -211,4 +211,18 @@ describe('web tab zoom', () => {
       );
     });
   });
+
+  it('says so in the tab when the system browser cannot be opened', async () => {
+    vi.mocked(window.trifold.app.openExternal).mockRejectedValueOnce(new Error('No browser'));
+    const user = userEvent.setup();
+    render(<Stage />);
+    await user.click(strip(1).getByRole('button', { name: 'Add a tab to group 1' }));
+    await user.click(screen.getByRole('menuitem', { name: 'New web tab…' }));
+    await user.type(screen.getByRole('textbox', { name: 'Web address' }), 'example.com/notes');
+    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Open in system browser' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not open the system browser: No browser',
+    );
+  });
 });

@@ -587,7 +587,8 @@ export class CampaignRepository {
         if (pc) {
           await this.savePc({
             ...pc,
-            currentHp: c.hp.current,
+            // A fight's HP is unbounded (Combatant.hp); the card's is not.
+            currentHp: Math.max(0, c.hp.current),
             tempHp: c.hp.temp,
             conditions: carriedOut(c.conditions),
           });
@@ -604,7 +605,7 @@ export class CampaignRepository {
             npc.id,
             NPC.parse({
               ...npc,
-              hp: { current: c.hp.current, max: c.hp.max, temp: c.hp.temp },
+              hp: { current: Math.max(0, c.hp.current), max: c.hp.max, temp: c.hp.temp },
               isAlive: !c.dead,
               conditions: carriedOut(c.conditions),
               updatedAt: nowIso(),

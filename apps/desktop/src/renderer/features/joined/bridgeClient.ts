@@ -38,9 +38,19 @@ export function withTableUrls<V extends ClientView>(view: V, campaignId: string)
   };
 }
 
+/** Shown in the table's error banner when main cannot open the campaign or pass a request on. */
+export const OPEN_FAILED = 'Couldn’t open this campaign’s connection.';
+export const SEND_FAILED = 'That didn’t reach your GM’s table.';
+
 export function createBridgeClient(campaignId: string): TableClient {
+  /** The open link's way to report a failure, through the table's own error messages. */
+  let report: ((message: string) => void) | null = null;
   return {
     start({ onLink, onMessage }) {
+      let live = true;
+      report = (message) => {
+        if (live) onMessage({ type: 'error', message });
+      };
       const offs = [
         window.trifold.on('joinedLink', (event) => {
           if (event.campaignId !== campaignId) return;
@@ -57,14 +67,23 @@ export function createBridgeClient(campaignId: string): TableClient {
         }),
       ];
       onLink('connecting');
-      void window.trifold.joined.open(campaignId);
+      // A campaign that is not joined (null) or could not be opened would otherwise sit on
+      // "Looking for your GM's table…" with nothing said.
+      void window.trifold.joined
+        .open(campaignId)
+        .then((opened) => {
+          if (!opened) report?.(OPEN_FAILED);
+        })
+        .catch(() => report?.(OPEN_FAILED));
       return () => {
+        live = false;
+        report = null;
         for (const off of offs) off();
         void window.trifold.joined.close(campaignId);
       };
     },
     send(message) {
-      void window.trifold.joined.send(campaignId, message);
+      void window.trifold.joined.send(campaignId, message).catch(() => report?.(SEND_FAILED));
     },
   };
 }

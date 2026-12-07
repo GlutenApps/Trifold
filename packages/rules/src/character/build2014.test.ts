@@ -5,6 +5,7 @@ import {
   equipmentItems2014,
   readRaceIncrease,
   readRaces2014,
+  spellCounts2014,
   spellSlots2014,
   withRaceIncrease,
 } from './build2014';
@@ -141,5 +142,17 @@ describe('2014 spell slots', () => {
       column: (n: string) => (n === 'Spell Slots' ? '2' : ''),
     };
     expect(spellSlots2014(warlock, 5, [])).toEqual([0, 0, 2]);
+  });
+});
+
+describe('2014 spell counts', () => {
+  it('reads a class name with stray spaces as the class it names', () => {
+    const cleric = { name: ' Cleric ', column: () => '3' };
+    // A cleric prepares Wisdom modifier + level: +2 and 1st level.
+    expect(spellCounts2014(cleric, 1, 14)).toMatchObject({
+      cantrips: 3,
+      spells: 3,
+      prepares: true,
+    });
   });
 });

@@ -9,12 +9,12 @@ import {
 import { abilitiesInText } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { clamp } from '../numbers';
-import { SUBCLASS_FEATURE_2014 } from './build2014';
 import { featureRow, spellRow } from './buildShared';
 import {
   classSlots,
   findClass,
   findSubclass,
+  isSubclassHeading,
   type ClassOption,
   type SubclassOption,
 } from './definitions';
@@ -118,15 +118,13 @@ export interface LevelUpChoices {
   picks?: readonly ChoicePick[];
 }
 
-const CHOICE_FEATURE = /^(ability score improvement|.* subclass(es)?)$/i;
-
 /**
  * Whether a feature a level lists is a choice made here and not a feature to keep on a sheet:
  * the ability score improvement, and the heading that says to pick a subclass, by its 2024 name
  * ("Fighter Subclass") or its SRD 5.1 one ("Martial Archetype"). The sheet names what was chosen.
  */
 export const isChoiceFeature = (name: string): boolean =>
-  CHOICE_FEATURE.test(name.trim()) || SUBCLASS_FEATURE_2014.test(name.trim());
+  /^ability score improvement$/i.test(name.trim()) || isSubclassHeading(name);
 
 /**
  * The log Level up keeps, for a character that has none (ADR 0085 §4): the class and subclass

@@ -25,7 +25,14 @@ export function FirstRunChoice() {
     setPage('campaigns');
     if (role === 'player') useJoinedStore.setState({ wantsJoin: true });
     try {
-      await setRole(role);
+      // A failed save is shown here rather than in the app's banner, beside the choice to retry.
+      if (!(await setRole(role))) {
+        const app = useAppStore.getState();
+        useJoinedStore.setState({ wantsJoin: false });
+        setError(app.error);
+        app.clearError();
+        return;
+      }
       if (role === 'gm') await useCampaignStore.getState().load();
     } catch (err) {
       useJoinedStore.setState({ wantsJoin: false });

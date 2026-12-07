@@ -64,6 +64,22 @@ describe('SettingsPage', () => {
     expect(window.trifold.displays.identify).toHaveBeenCalledOnce();
   });
 
+  it('shows why Identify failed in the Table display section', async () => {
+    vi.mocked(window.trifold.displays.identify).mockRejectedValueOnce(new Error('No screens'));
+    render(<SettingsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Identify' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not identify the screens: No screens',
+    );
+  });
+
+  it('a failed role change lands in the app banner instead of rejecting', async () => {
+    useAppStore.setState({ error: null });
+    vi.mocked(window.trifold.library.setRole).mockRejectedValueOnce(new Error('Disk is full'));
+    await expect(useAppStore.getState().setRole('player')).resolves.toBe(false);
+    expect(useAppStore.getState().error).toBe('Disk is full');
+  });
+
   it('changes the text size on this computer', async () => {
     render(<SettingsPage />);
     const select = screen.getByRole('combobox', { name: 'Text size' });

@@ -398,6 +398,28 @@ describe('the rules check (ADR 0085)', () => {
     ]);
   });
 
+  it('does not call an SRD 5.1 subclass heading a feature from a later level', () => {
+    // The 2014 Fighter names its 3rd-level heading Martial Archetype; a sheet may list it early.
+    const fighter2014: ClassOption = {
+      ...fighter,
+      features: byLevel({ 1: ['Fighting Style', 'Second Wind'], 3: ['Martial Archetype'] }),
+    };
+    const found = checkSheet(
+      sheet({
+        classes: [{ name: 'Fighter', level: 1 }],
+        maxHp: 12,
+        features: [
+          feature('Fighting Style: Defense'),
+          feature('Second Wind'),
+          feature('Martial Archetype'),
+        ],
+      }),
+      { classes: [fighter2014], subclasses: [] },
+      '2014',
+    );
+    expect(found.map((f) => f.kind)).not.toContain('laterFeature');
+  });
+
   it('notes a class it has no definition for, and checks nothing without definitions', () => {
     const tinkerer = sheet({ classes: [{ name: 'Tinkerer', level: 3 }], saves: ['con', 'int'] });
     const found = checkSheet(tinkerer, defs, '2024');

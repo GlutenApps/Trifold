@@ -10,10 +10,10 @@ import {
   sharedSourceId,
   type BookCollection,
   type BookReview,
-  type ContentClause,
 } from '@trifold/rules';
 import type { Campaign, JoinedCampaign, Source } from '@trifold/schema';
 import type { ApiContext } from '../api';
+import type { QueryScope } from '../index/query';
 import { errorMessage } from '../log';
 import type { ImportContext } from './importXml';
 
@@ -25,12 +25,7 @@ import type { ImportContext } from './importXml';
  */
 
 /** A search's scope for a content set (ADR 0086), worked out from the campaign it is for. */
-export interface ContentSearchScope {
-  contentClauses: ContentClause[] | null;
-  campaignSourceId: string | null;
-  campaignId: string | null;
-  campaignBookKeys: string[] | null;
-}
+export type ContentSearchScope = Required<QueryScope>;
 
 /** The whole Library: no campaign's sources, every book. */
 export const WHOLE_LIBRARY: ContentSearchScope = {
