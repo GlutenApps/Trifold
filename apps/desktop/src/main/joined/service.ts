@@ -21,6 +21,7 @@ import {
   type Note,
   type PinnedRoll,
   type PlayerSheet,
+  type SheetPairing,
 } from '@trifold/schema';
 import {
   bookKey,
@@ -35,6 +36,7 @@ import type { LibrarySession } from '../library/session';
 import { errorMessage, type Logger } from '../log';
 import type { FoundTable } from '../table/mdns';
 import { TableDiscovery } from './discovery';
+import { answer, fillPending, pair, pairingOf, unpairCharacter } from './pairings';
 import {
   formatTableAddress,
   LanClient,
@@ -73,6 +75,8 @@ export interface JoinedServiceOptions {
    * how many records the campaign holds.
    */
   onShared?(campaignId: string, records: number): void | Promise<void>;
+  /** A joined campaign's pairings changed without the console asking (ADR 0091). */
+  onChanged?(summary: JoinedSummary): void;
   /**
    * The table numbers of one of the Library's characters (ADR 0071), offered to the GM for the
    * PC the player holds; null when the character is gone.
@@ -122,7 +126,7 @@ export function summarize(joined: JoinedCampaign): JoinedSummary {
     campaignId: joined.campaignId,
     campaignName: joined.campaignName,
     displayName: joined.displayName,
-    characterId: joined.characterId,
+    sheets: joined.sheets.map((s) => ({ pcId: s.pcId, characterId: s.characterId })),
     joinedAt: joined.joinedAt,
     lastLiveAt: joined.lastLiveAt,
     openedAt: joined.openedAt,
@@ -230,15 +234,22 @@ interface OpenCampaign {
   /** Addresses that worked before, from `joined.json`. */
   saved: TableEndpoint[];
   token: string | undefined;
-  /** The character linked here, and the last sheet update the GM answered (ADR 0071). */
-  characterId: string | null;
-  sheetAnswered: string | null;
-  /** The PC this connection holds, and the update sent for it and not answered yet. */
-  offerPc: string | null;
+  /**
+   * Which character is the sheet for which PC (ADR 0091), each with the last sheet update the
+   * GM answered for it (ADR 0071), as `joined.json` keeps them.
+   */
+  sheets: readonly SheetPairing[];
+  /** The PCs this connection holds, each with what was sent for it on this connection. */
+  held: Map<string, HeldSheet>;
+}
+
+/** What a connection sent for one PC it holds (ADR 0071, ADR 0078). */
+interface HeldSheet {
+  /** The update sent and not answered yet. */
   offered: string | null;
-  /** The last sheet shared on this connection (ADR 0078), and the share waiting to go. */
+  /** The last sheet shared, and the share waiting to go. */
   shared: string | null;
-  shareTimer: ReturnType<typeof setTimeout> | null;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 /** A sheet is shared this long after its last change, so one being edited goes once. */
@@ -487,85 +498,177 @@ export class JoinedService {
     return summarize(joined);
   }
 
-  /** A character of the Library changed (ADR 0071): if it is the one linked, offer its numbers. */
+  /**
+   * A character of the Library changed (ADR 0071): for each PC held that it is paired with, its
+   * numbers are offered and its sheet shared.
+   */
   characterChanged(characterId: string): void {
     const current = this.current;
-    if (current && current.characterId === characterId) {
-      void this.offerSheet(current);
-      this.queueShare(current);
+    if (!current) return;
+    for (const pcId of current.held.keys()) {
+      if (pairingOf(current.sheets, pcId)?.characterId !== characterId) continue;
+      void this.offerSheet(current, pcId);
+      this.queueShare(current, pcId);
     }
   }
 
   /**
-   * Shares the linked character's sheet for the PC held (ADR 0078), a moment after the last
-   * change; when the player unlinks it, takes it back.
+   * Shares the sheet paired with a PC held (ADR 0078), a moment after the last change; when the
+   * player unpairs it, takes it back.
    */
-  private queueShare(current: OpenCampaign): void {
-    if (current.shareTimer) clearTimeout(current.shareTimer);
-    current.shareTimer = setTimeout(() => {
-      current.shareTimer = null;
-      void this.shareSheet(current);
+  private queueShare(current: OpenCampaign, pcId: string): void {
+    const held = current.held.get(pcId);
+    if (!held) return;
+    if (held.timer) clearTimeout(held.timer);
+    held.timer = setTimeout(() => {
+      held.timer = null;
+      void this.shareSheet(current, pcId);
     }, this.opts.shareDelayMs ?? SHARE_DELAY_MS);
   }
 
-  private async shareSheet(current: OpenCampaign): Promise<void> {
-    const pcId = current.offerPc;
-    const characterId = current.characterId;
-    if (this.current !== current || current.link !== 'open' || !pcId) return;
+  private async shareSheet(current: OpenCampaign, pcId: string): Promise<void> {
+    const held = current.held.get(pcId);
+    const characterId = pairingOf(current.sheets, pcId)?.characterId ?? null;
+    if (this.current !== current || current.link !== 'open' || !held) return;
     if (!this.opts.characterSheet) return;
     const whole = characterId
       ? await this.opts.characterSheet(characterId).catch(() => null)
       : null;
-    if (this.current !== current || current.offerPc !== pcId) return;
-    if (current.characterId !== characterId) return;
+    if (this.current !== current || current.held.get(pcId) !== held) return;
+    if ((pairingOf(current.sheets, pcId)?.characterId ?? null) !== characterId) return;
     const character = whole ? fitSheetShare(whole) : null;
     if (whole && !character) {
       this.opts.logger.warn(`joined: the sheet for pc ${pcId} is too large to share`);
       return;
     }
     // Nothing shared on this connection and nothing to share: nothing to take back either.
-    if (!character && current.shared === null) return;
+    if (!character && held.shared === null) return;
     const key = JSON.stringify({ pcId, character });
-    if (key === current.shared) return;
-    current.shared = key;
+    if (key === held.shared) return;
+    held.shared = key;
     current.client?.send({ type: 'sheetShare', creatureId: pcId, character });
     this.opts.logger.info(`joined: ${character ? 'shared' : 'took back'} the sheet for pc ${pcId}`);
   }
 
   /**
-   * Offers the linked character's table numbers for the PC held at the table (PLAYER-MODE.md,
-   * Sheet updates): only connected, holding a PC, and when they differ from what the GM last
-   * answered and from what is waiting for an answer.
+   * Offers the paired character's table numbers for a PC held at the table (PLAYER-MODE.md,
+   * Sheet updates): only connected, and when they differ from what the GM last answered for that
+   * PC and from what is waiting for an answer.
    */
-  private async offerSheet(current: OpenCampaign): Promise<void> {
-    const pcId = current.offerPc;
-    const characterId = current.characterId;
-    if (current.link !== 'open' || !pcId || !characterId || !this.opts.characterOffer) return;
+  private async offerSheet(current: OpenCampaign, pcId: string): Promise<void> {
+    const held = current.held.get(pcId);
+    const characterId = pairingOf(current.sheets, pcId)?.characterId;
+    if (current.link !== 'open' || !held || !characterId || !this.opts.characterOffer) return;
     const offer = await this.opts.characterOffer(characterId).catch(() => null);
-    if (!offer || this.current !== current || current.offerPc !== pcId) return;
+    if (!offer || this.current !== current || current.held.get(pcId) !== held) return;
+    const pairing = pairingOf(current.sheets, pcId);
+    if (pairing?.characterId !== characterId) return;
     // The answer is kept by the numbers alone (ADR 0090): a status the GM answered is followed
     // from the table after, and is no longer offered, so the same numbers then match it.
     const key = JSON.stringify({ pcId, offer });
-    if (key === current.offered) return;
-    if (!offer.status && key === current.sheetAnswered) return;
-    current.offered = key;
+    if (key === held.offered) return;
+    if (!offer.status && key === pairing.answered) return;
+    held.offered = key;
     current.client?.send({ type: 'sheetOffer', creatureId: pcId, offer });
     this.opts.logger.info(`joined: offered sheet numbers for pc ${pcId}`);
   }
 
-  /** Links a character of the Library to a joined campaign (ADR 0068), or unlinks with null. */
-  async linkCharacter(campaignId: string, characterId: string | null): Promise<JoinedSummary> {
+  /**
+   * Pairs a character of the Library with a PC held in a joined campaign, or with the next PC
+   * (`pcId` null), or takes the PC's pairing away with null (ADR 0068, ADR 0091). A character
+   * paired here leaves its pairings in the other joined campaigns.
+   */
+  async linkCharacter(
+    campaignId: string,
+    pcId: string | null,
+    characterId: string | null,
+  ): Promise<JoinedSummary> {
     // In the same queue as the connection's saves to the file, so neither undoes the other.
-    const next = await this.queued((store) => store.update(campaignId, { characterId }));
+    const next = await this.queued(async (store) => {
+      const made = await store.changeSheets(campaignId, (sheets) =>
+        pair(sheets, pcId, characterId),
+      );
+      if (made && characterId) {
+        for (const other of await store.list()) {
+          if (other.campaignId === campaignId) continue;
+          if (!other.sheets.some((s) => s.characterId === characterId)) continue;
+          await store.changeSheets(other.campaignId, (sheets) =>
+            unpairCharacter(sheets, characterId),
+          );
+        }
+      }
+      return made;
+    });
     if (!next) throw new Error('This campaign is not joined.');
     const current = this.current;
     if (current?.campaignId === campaignId) {
-      current.characterId = characterId;
-      current.offered = null;
-      void this.offerSheet(current);
-      this.queueShare(current);
+      const before = current.sheets;
+      current.sheets = next.sheets;
+      this.serveHeld(current, before);
+    } else if (current && characterId) {
+      // Paired elsewhere: it is no longer the sheet for a PC held in the open campaign.
+      const before = current.sheets;
+      current.sheets = unpairCharacter(current.sheets, characterId);
+      if (current.sheets.length !== before.length) this.serveHeld(current, before);
     }
     return summarize(next);
+  }
+
+  /**
+   * Which joined campaign each paired character is in (ADR 0091). The pairing wins over the
+   * character's own campaign, which the characters list then brings in line. A character paired
+   * in two joined campaigns stays with the one opened most recently and leaves the other.
+   */
+  async pairedCampaigns(): Promise<Map<string, { campaignId: string; name: string }>> {
+    return this.queued(async (store) => {
+      const recent = (await store.list()).sort(
+        (a, b) =>
+          (b.openedAt ?? '').localeCompare(a.openedAt ?? '') ||
+          b.joinedAt.localeCompare(a.joinedAt),
+      );
+      const found = new Map<string, { campaignId: string; name: string }>();
+      for (const joined of recent) {
+        const twice = new Set(
+          joined.sheets.flatMap((s) => (found.has(s.characterId) ? [s.characterId] : [])),
+        );
+        if (twice.size > 0) {
+          const keep = (sheets: readonly SheetPairing[]) =>
+            sheets.filter((s) => !twice.has(s.characterId));
+          const next = await store.changeSheets(joined.campaignId, keep);
+          if (next) this.opts.onChanged?.(summarize(next));
+          const current = this.current;
+          if (current?.campaignId === joined.campaignId) {
+            const before = current.sheets;
+            current.sheets = keep(before);
+            this.serveHeld(current, before);
+          }
+          this.opts.logger.info(
+            `joined: ${twice.size} character(s) paired in a more recent campaign left ${joined.campaignId}`,
+          );
+        }
+        for (const s of joined.sheets) {
+          if (!found.has(s.characterId)) {
+            found.set(s.characterId, { campaignId: joined.campaignId, name: joined.campaignName });
+          }
+        }
+      }
+      return found;
+    });
+  }
+
+  /**
+   * The open campaign's pairings changed: each PC held whose character changed is offered the
+   * new one's numbers, and its sheet is shared again (or taken back).
+   */
+  private serveHeld(current: OpenCampaign, before: readonly SheetPairing[]): void {
+    for (const [pcId, held] of current.held) {
+      if (pairingOf(before, pcId)?.characterId === pairingOf(current.sheets, pcId)?.characterId) {
+        continue;
+      }
+      held.offered = null;
+      void this.offerSheet(current, pcId);
+      this.queueShare(current, pcId);
+    }
   }
 
   async leave(campaignId: string): Promise<void> {
@@ -699,12 +802,8 @@ export class JoinedService {
       failures: 0,
       saved: joined.addresses.flatMap((a) => parseTableAddress(a) ?? []),
       token: joined.deviceToken,
-      characterId: joined.characterId,
-      sheetAnswered: joined.sheetAnswered,
-      offerPc: null,
-      offered: null,
-      shared: null,
-      shareTimer: null,
+      sheets: joined.sheets,
+      held: new Map(),
     };
     // What the campaign's GM shared last time is here before the table is found.
     this.sharedSync = this.sharedSync
@@ -751,7 +850,7 @@ export class JoinedService {
     const current = this.current;
     if (!current || current.campaignId !== campaignId) return;
     this.current = null;
-    if (current.shareTimer) clearTimeout(current.shareTimer);
+    this.dropHeld(current);
     current.client?.stop();
     this.flushView();
     this.syncDiscovery();
@@ -827,25 +926,12 @@ export class JoinedService {
         if (message.type === 'shared') return this.syncShared(current, message.hash);
         if (message.type === 'state') {
           this.rememberView(current.campaignId, message);
-          // The PC held here: a new one (or the first) is offered the linked sheet's numbers.
-          const pc = message.mine.find((c) => c.kind === 'pc')?.id ?? null;
-          if (pc !== current.offerPc) {
-            current.offerPc = pc;
-            current.offered = null;
-            current.shared = null;
-            void this.offerSheet(current);
-            this.queueShare(current);
-          }
-        }
-        if (message.type === 'sheetAnswer' && current.offered) {
-          // Accepted or dismissed, the same numbers are not offered again.
-          const answered = numbersKey(current.offered);
-          current.sheetAnswered = answered;
-          current.offered = null;
-          this.save('the sheet answer', (store) =>
-            store.update(current.campaignId, { sheetAnswered: answered }),
+          this.holdPcs(
+            current,
+            message.mine.flatMap((c) => (c.kind === 'pc' ? [c.id] : [])),
           );
         }
+        if (message.type === 'sheetAnswer') this.answered(current, message.creatureId);
         this.opts.onMessage?.({ campaignId: current.campaignId, message });
       },
       onToken: (token) => {
@@ -867,16 +953,68 @@ export class JoinedService {
     client.start();
   }
 
+  /**
+   * The PCs the table says this Library holds (ADR 0091): the pairing with no PC yet goes to the
+   * first that has none, and each PC newly held is offered its sheet's numbers and shared it.
+   */
+  private holdPcs(current: OpenCampaign, pcIds: string[]): void {
+    for (const [pcId, held] of current.held) {
+      if (pcIds.includes(pcId)) continue;
+      if (held.timer) clearTimeout(held.timer);
+      current.held.delete(pcId);
+    }
+    const filled = fillPending(current.sheets, pcIds);
+    if (filled !== current.sheets) {
+      current.sheets = filled;
+      this.save('the sheet’s PC', async (store) => {
+        const next = await store.changeSheets(current.campaignId, (sheets) =>
+          fillPending(sheets, pcIds),
+        );
+        if (next) this.opts.onChanged?.(summarize(next));
+      });
+    }
+    for (const pcId of pcIds) {
+      if (current.held.has(pcId)) continue;
+      current.held.set(pcId, { offered: null, shared: null, timer: null });
+      void this.offerSheet(current, pcId);
+      this.queueShare(current, pcId);
+    }
+  }
+
+  /**
+   * The GM answered a sheet update, accepted or dismissed: the same numbers are not offered again
+   * for that PC. A table from before ADR 0091 does not name the PC; the answer then goes to the
+   * one update waiting, and with several waiting it is not kept.
+   */
+  private answered(current: OpenCampaign, creatureId: string | undefined): void {
+    const waiting = [...current.held].filter(([, h]) => h.offered);
+    const hit = creatureId
+      ? waiting.find(([pcId]) => pcId === creatureId)
+      : waiting.length === 1
+        ? waiting[0]
+        : undefined;
+    if (!hit) return;
+    const [pcId, held] = hit;
+    const characterId = pairingOf(current.sheets, pcId)?.characterId;
+    const keyed = numbersKey(held.offered!);
+    held.offered = null;
+    if (!characterId) return;
+    current.sheets = answer(current.sheets, pcId, characterId, keyed);
+    this.save('the sheet answer', (store) =>
+      store.changeSheets(current.campaignId, (sheets) => answer(sheets, pcId, characterId, keyed)),
+    );
+  }
+
+  /** Forgets what was sent for the PCs held, so the next connection sends it again. */
+  private dropHeld(current: OpenCampaign): void {
+    for (const held of current.held.values()) if (held.timer) clearTimeout(held.timer);
+    current.held.clear();
+  }
+
   private setLink(current: OpenCampaign, link: PlayerLink): void {
     current.link = link;
     // An update not answered before the link dropped is offered again at the next connection.
-    if (link !== 'open') {
-      current.offerPc = null;
-      current.offered = null;
-      current.shared = null;
-      if (current.shareTimer) clearTimeout(current.shareTimer);
-      current.shareTimer = null;
-    }
+    if (link !== 'open') this.dropHeld(current);
     this.opts.onLink?.({
       campaignId: current.campaignId,
       link,
@@ -1045,7 +1183,7 @@ export class JoinedService {
   }
 }
 
-/** An offer's key without its status (ADR 0090): what `sheetAnswered` keeps. */
+/** An offer's key without its status (ADR 0090): what a pairing's `answered` keeps. */
 export function numbersKey(key: string): string {
   try {
     const parsed = JSON.parse(key) as { pcId: string; offer: SheetOffer };

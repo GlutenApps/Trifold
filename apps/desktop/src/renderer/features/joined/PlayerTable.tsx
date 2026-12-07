@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { JoinedSummary, LastTableView } from '@trifold/api';
 import { formatDate, formatTime, isToday } from '../../format';
 import { useCompendiumStore } from '../../stores/compendiumStore';
-import { useJoinedStore } from '../../stores/joinedStore';
+import { joinedChanged, useJoinedStore } from '../../stores/joinedStore';
 import { useShellStore } from '../../stores/shellStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
 import { logTableRoll, useTableRollStore } from '../../stores/tableRollStore';
@@ -93,6 +93,9 @@ export function PlayerTableProvider({
       }),
     [campaignId],
   );
+
+  // A pairing given the PC just held (ADR 0091): My characters and Sheets show it at once.
+  useEffect(() => window.trifold.on('joinedChanged', joinedChanged), []);
 
   // What the table last showed: the newest view of this run, else what main kept from the last.
   const [kept, setKept] = useState<LastTableView | null>(null);

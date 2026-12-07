@@ -240,7 +240,11 @@ export class SheetDesk {
     const key = JSON.stringify(offer);
     const before = this.sheetAnswers.get(pcId);
     if (before?.key === key) {
-      return host.send(client, { type: 'sheetAnswer', accepted: before.accepted });
+      return host.send(client, {
+        type: 'sheetAnswer',
+        accepted: before.accepted,
+        creatureId: pcId,
+      });
     }
     const request: SheetOfferRequest = {
       requestId: ulid(),
@@ -295,7 +299,7 @@ export class SheetDesk {
       await this.host.grant(client, 'pc', pcId, request.label ?? '');
       // The device will offer the same numbers for its new PC: they are already on the card.
       this.sheetAnswers.set(pcId, { key: request.key, accepted: true });
-      this.host.send(client, { type: 'sheetAnswer', accepted: true });
+      this.host.send(client, { type: 'sheetAnswer', accepted: true, creatureId: pcId });
     }
   }
 
@@ -343,7 +347,9 @@ export class SheetDesk {
       `table server: sheet update for pc ${request.pcId} ${accepted ? 'accepted' : 'dismissed'}`,
     );
     for (const c of host.clients()) {
-      if (c.deviceId === request.deviceId) host.send(c, { type: 'sheetAnswer', accepted });
+      if (c.deviceId === request.deviceId) {
+        host.send(c, { type: 'sheetAnswer', accepted, creatureId: request.pcId });
+      }
     }
   }
 }

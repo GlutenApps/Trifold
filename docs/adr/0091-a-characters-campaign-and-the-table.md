@@ -58,7 +58,7 @@ An option whose shared text is gone (`PLAYER-MODE.md`, "A character that leaves 
   - **My characters**, on each held PC's row: **Link a character**, or "Your sheet: <name>" with **Unlink**, as ADR 0069 has them for the one row today.
   - **The prompt above the map** for a held PC with no sheet (ADR 0078).
 - **A pairing outlives the claim.** Switch character or a release by the GM leaves it in place, so claiming the same PC next session brings the same sheet back. Claiming a PC with no pairing asks, as today.
-- **Every held PC is served.** The player's Trifold shares the paired sheet and offers its numbers for each PC it holds: `offerPc` becomes one entry per held PC. The Sheets switcher shows each held PC's own sheet. The GM's side does not change.
+- **Every held PC is served.** The player's Trifold shares the paired sheet and offers its numbers for each PC it holds: `offerPc` becomes one entry per held PC. The Sheets switcher shows each held PC's own sheet. The GM's side changes in one place: `sheetAnswer` names the PC it answers for in an optional `creatureId`. A player's Trifold talking to a table from before this gives an unnamed answer to the one update waiting, and keeps none when several wait.
 - **Taking a second PC.** My characters gains **Take another character**, which opens the picker without releasing what is held. The campaign's reclaim mode applies as for any claim.
   - A roll names the creature it is for: `roll` gains an optional `as`, checked against what the device holds.
   - A Trifold table from before this ignores the field and names the roll for the first PC, so `TABLE_PROTOCOL` stays at 1.
@@ -101,7 +101,7 @@ Two marks, kept apart because they mean different things: a dead character can s
 
 - **Character, version 3.** The migration renames `builtFor` to `campaign`. The version goes up because an older build would drop `campaign`, `dead` and `archived` when it saves.
 - **Joined, version 2.** The migration turns `characterId` into one pairing with `pcId: null`, with `sheetAnswered` as its `answered`. That pairing means what the link meant before: the character for the PC this Library holds or asks for. The first connection fills in the PC, where `offerPc` is found today.
-- **The link wins, once.** When `JoinedStore` reads a version 1 file with a `characterId`, that character's `campaign` is set to this campaign if it differs, as `contentForCharacter` decides today. If two joined campaigns link the same character, the one opened most recently keeps it and the other's pairing is dropped. After this step the character's campaign and its pairings cannot disagree.
+- **The pairing wins.** Whenever the Library's characters are listed, a character paired in a joined campaign whose `campaign` says otherwise is moved to that campaign, as `contentForCharacter` decided before. If two joined campaigns pair the same character, the one opened most recently keeps it and the other's pairing is dropped. This brings version 1 links in line once, and any file restored or copied in later the same way, so the character's campaign and its pairings cannot disagree.
 
 ## Consequences
 
@@ -109,7 +109,7 @@ Two marks, kept apart because they mean different things: a dead character can s
 - **Several characters per campaign work.** Backups, open-table stables and two characters at once are all supported, and a pairing comes back with its PC.
 - **Characters no longer played can be set aside** without deleting them, by marking them dead or archiving them.
 - **"Built for A, playing in B" is no longer kept.** Pairing with B moves the character to B, and unpairing leaves it there. Picking A again moves it back.
-- **The files and messages change.** Two schema versions go up, each with a migration, and the table protocol gains one optional field.
+- **The files and messages change.** Two schema versions go up, each with a migration, and the table protocol gains two optional fields: `sheetAnswer.creatureId` and `roll.as`.
 - **A GM on an older Trifold** reads a sheet shared by a player on this version as too new until they update, as after the last character version change. The sheet's content for the GM is the same; only its version moves.
 
 ## Order of work

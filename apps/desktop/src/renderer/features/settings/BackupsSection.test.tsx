@@ -108,7 +108,7 @@ describe('BackupsSection', () => {
         campaignId: 'c1',
         campaignName: 'Greyford',
         displayName: 'Sam',
-        characterId: null,
+        sheets: [],
         joinedAt: '2026-11-23T18:00:00.000Z',
         lastLiveAt: null,
         openedAt: null,

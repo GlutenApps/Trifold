@@ -21,12 +21,17 @@ import { SheetView } from './SheetView';
  * except while a connected table holds it.
  */
 
-/** The joined campaign whose connected table holds this character now, or null (ADR 0090). */
+/**
+ * The joined campaign whose connected table holds this character now, or null (ADR 0090): a PC
+ * held there is paired with it (ADR 0091).
+ */
 function useHeldAt(characterId: string): string | null {
   const table = usePlayerTableIfAny();
-  const linked = useJoinedStore((s) => s.current?.characterId ?? null);
-  if (!table || linked !== characterId || table.conn.link !== 'open') return null;
-  const holds = table.conn.view?.mine.some((c) => c.kind === 'pc') ?? false;
+  const sheets = useJoinedStore((s) => s.current?.sheets);
+  if (!table || table.conn.link !== 'open') return null;
+  const pcId = sheets?.find((p) => p.characterId === characterId)?.pcId;
+  const holds =
+    !!pcId && (table.conn.view?.mine.some((c) => c.kind === 'pc' && c.id === pcId) ?? false);
   return holds ? table.campaign.campaignName : null;
 }
 

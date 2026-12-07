@@ -3,6 +3,8 @@ import type { CompendiumRow } from '@trifold/api';
 import type { Character, CompendiumRecord, SheetRef } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { creatureKey } from '../../../playerUi/creatures';
+import { usePlayerTableIfAny } from '../joined/PlayerTable';
 import { useCompendiumSearch } from '../compendium/useCompendiumSearch';
 import { Icon } from '../shell/icons';
 import { Chip } from './editorParts';
@@ -128,11 +130,21 @@ export function FormsSection({
 }
 
 /**
- * Pin as a form, on a creature's compendium page in the player console: for the character linked
- * to the open joined campaign. Nowhere else: in the Library there is no one character to pin to.
+ * Pin as a form, on a creature's compendium page in the player console: for the character paired
+ * with the PC picked in My characters, else the first PC held (ADR 0091). Nowhere else: in the
+ * Library there is no one character to pin to.
  */
 export function FormToggle({ record }: { record: CompendiumRecord }) {
-  const characterId = useJoinedStore((s) => s.current?.characterId ?? null);
+  const table = usePlayerTableIfAny();
+  const mine =
+    (table?.conn.link === 'open' ? table.conn.view?.mine : undefined) ??
+    table?.last?.view.mine ??
+    [];
+  const picked = mine.find((c) => creatureKey(c) === table?.selected);
+  const pcId = (picked?.kind === 'pc' ? picked : mine.find((c) => c.kind === 'pc'))?.id ?? null;
+  const characterId = useJoinedStore(
+    (s) => s.current?.sheets.find((p) => p.pcId === pcId)?.characterId ?? null,
+  );
   const character = useCharacterStore((s) => s.characters.find((c) => c.id === characterId));
   const change = useCharacterStore((s) => s.change);
   if (record.kind !== 'monster' || !character) return null;

@@ -14,6 +14,7 @@ import {
   SOURCE_SCHEMA_VERSION,
   TableAddress,
   type FileKind,
+  type SheetPairing,
 } from '@trifold/schema';
 import {
   compareRecent,
@@ -122,8 +123,6 @@ export class JoinedStore {
         | 'campaignName'
         | 'displayName'
         | 'deviceToken'
-        | 'characterId'
-        | 'sheetAnswered'
         | 'preferredEdition'
         | 'allowLegacy'
         | 'characterContent'
@@ -143,6 +142,17 @@ export class JoinedStore {
     const next = JoinedCampaign.parse({ ...existing, ...change(existing) });
     await this.store.writeJson(this.file(campaignId), next);
     return next;
+  }
+
+  /**
+   * Changes a joined campaign's pairings (ADR 0091) from what the file holds now, so a change
+   * made elsewhere in the meantime is kept. Null when not joined.
+   */
+  async changeSheets(
+    campaignId: string,
+    change: (sheets: readonly SheetPairing[]) => readonly SheetPairing[],
+  ): Promise<JoinedCampaign | null> {
+    return this.change(campaignId, (existing) => ({ sheets: [...change(existing.sheets)] }));
   }
 
   /** Records that the player opened the campaign now. Null when not joined. */

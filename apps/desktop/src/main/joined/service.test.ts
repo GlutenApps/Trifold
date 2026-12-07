@@ -8,6 +8,7 @@ import type { LibrarySession } from '../library/session';
 import type { FoundTable } from '../table/mdns';
 import { peekTable, type LanSocket } from './lanClient';
 import { campaignRules, JoinedService } from './service';
+import { JoinedStore } from './store';
 import { testLogger } from '../test/support';
 
 const logger = testLogger();
@@ -190,7 +191,7 @@ describe('JoinedService', () => {
       campaignId: 'c1',
       campaignName: 'Greyford',
       displayName: 'Sam',
-      characterId: null,
+      sheets: [],
       joinedAt: expect.any(String),
       lastLiveAt: null,
       openedAt: null,
@@ -216,12 +217,44 @@ describe('JoinedService', () => {
       displayName: 'Sam',
       address: '192.168.1.23:8130',
     });
-    expect((await joined.linkCharacter('c1', 'K1')).characterId).toBe('K1');
+    expect((await joined.linkCharacter('c1', 'p1', 'K1')).sheets).toEqual([
+      { pcId: 'p1', characterId: 'K1' },
+    ]);
     const file = JSON.parse(await readFile(join(root, 'joined', 'c1', 'joined.json'), 'utf8'));
-    expect(file.characterId).toBe('K1');
-    expect((await joined.list())[0]?.characterId).toBe('K1');
-    expect((await joined.linkCharacter('c1', null)).characterId).toBeNull();
-    await expect(joined.linkCharacter('nope', 'K1')).rejects.toThrow('not joined');
+    expect(file.sheets).toEqual([{ pcId: 'p1', characterId: 'K1', answered: null }]);
+    expect((await joined.list())[0]?.sheets).toEqual([{ pcId: 'p1', characterId: 'K1' }]);
+    // One pairing per character: paired with another PC, it leaves the first.
+    expect((await joined.linkCharacter('c1', 'p2', 'K1')).sheets).toEqual([
+      { pcId: 'p2', characterId: 'K1' },
+    ]);
+    expect((await joined.linkCharacter('c1', 'p2', null)).sheets).toEqual([]);
+    await expect(joined.linkCharacter('nope', null, 'K1')).rejects.toThrow('not joined');
+  });
+
+  it('keeps a character paired in one joined campaign, the latest opened winning (ADR 0091)', async () => {
+    const joined = await service();
+    const store = new JoinedStore(await LibraryStore.open(root));
+    for (const [id, name] of [
+      ['c1', 'Greyford'],
+      ['c2', 'Marsh'],
+    ] as const) {
+      await store.join({ campaignId: id, campaignName: name, displayName: 'Sam' });
+    }
+    // Two files that disagree, as two links from before pairings could: c2 was opened last.
+    await store.changeSheets('c1', () => [{ pcId: null, characterId: 'K1', answered: null }]);
+    await store.changeSheets('c2', () => [{ pcId: null, characterId: 'K1', answered: null }]);
+    await store.opened('c1', new Date('2026-12-01T00:00:00Z'));
+    await store.opened('c2', new Date('2026-12-02T00:00:00Z'));
+    expect(await joined.pairedCampaigns()).toEqual(
+      new Map([['K1', { campaignId: 'c2', name: 'Marsh' }]]),
+    );
+    expect((await store.get('c1'))?.sheets).toEqual([]);
+    // Pairing it in c1 takes it out of c2.
+    await joined.linkCharacter('c1', 'p1', 'K1');
+    expect((await store.get('c2'))?.sheets).toEqual([]);
+    expect(await joined.pairedCampaigns()).toEqual(
+      new Map([['K1', { campaignId: 'c1', name: 'Greyford' }]]),
+    );
   });
 
   it('refuses to join at an address that is not on the local network', async () => {

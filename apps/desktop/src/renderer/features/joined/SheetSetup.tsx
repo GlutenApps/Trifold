@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { normalizeKey } from '@trifold/rules';
 import { useJoinedStore } from '../../stores/joinedStore';
-import { LinkFromLibrary, NewLinkedCharacter, useLinkedCharacter } from './CharacterLink';
+import {
+  LinkFromLibrary,
+  NewLinkedCharacter,
+  useLibraryCharacters,
+  useTakenCharacters,
+} from './CharacterLink';
 
 /**
  * Setting up a character at the table (ADR 0078). Holding a PC with no sheet linked, the player
@@ -13,24 +18,30 @@ import { LinkFromLibrary, NewLinkedCharacter, useLinkedCharacter } from './Chara
  * on the PC card (ADR 0078); nothing else is needed from the player.
  */
 export function SheetSetup({
+  pcId = null,
   pcName,
   onNotNow,
 }: {
+  /** The PC held whose sheet this sets up; null (or absent) for the character brought. */
+  pcId?: string | null;
   /** The PC held; absent while the player holds nothing and brings a new character. */
   pcName?: string;
   onNotNow?(): void;
 }) {
-  const { characters, loaded } = useLinkedCharacter();
+  const { characters, loaded } = useLibraryCharacters();
   const linkCharacter = useJoinedStore((s) => s.linkCharacter);
   const [making, setMaking] = useState<'guided' | 'pdf' | null>(null);
+  // One already the sheet for another PC held here is not offered by name (ADR 0091).
+  const taken = useTakenCharacters(pcId);
   const match = pcName
-    ? characters.find((c) => normalizeKey(c.name) === normalizeKey(pcName))
+    ? characters.find((c) => normalizeKey(c.name) === normalizeKey(pcName) && !taken.has(c.id))
     : undefined;
 
   if (making) {
     return (
       <div className="sheet-setup" data-testid="sheet-setup">
         <NewLinkedCharacter
+          pcId={pcId}
           initialName={pcName ?? ''}
           initialStart={making}
           onClose={() => setMaking(null)}
@@ -53,13 +64,14 @@ export function SheetSetup({
           <button
             type="button"
             className="btn primary"
-            onClick={() => void linkCharacter(match.id)}
+            onClick={() => void linkCharacter(pcId, match.id)}
           >
             Use {match.name}
           </button>
         )}
         {loaded && characters.length > 0 && (
           <LinkFromLibrary
+            pcId={pcId}
             characters={characters}
             label="Use a character from your Library"
             placeholder={match ? 'Another from your Library…' : 'From your Library…'}

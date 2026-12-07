@@ -60,12 +60,12 @@ interface CharacterState {
   ): Promise<Character | null>;
   /**
    * A new Trifold character being made (docs/BUILDER.md), by the name it was given: in the
-   * guided builder, or by Import from PDF (ADR 0073). `forJoined` links the result to the open
-   * joined campaign. Null when none is.
+   * guided builder, or by Import from PDF (ADR 0073). `forJoined` pairs the result with a PC in the
+   * open joined campaign (ADR 0091), or with the next PC held (`pcId` null). Null when none is.
    */
   building: {
     name: string;
-    forJoined: boolean;
+    forJoined: { pcId: string | null } | null;
     way: 'guided' | 'pdf';
     /** The rules the guided builder follows (docs/BUILDER.md): 2024, or 2014 from SRD 5.1. */
     edition: CharacterEdition;
@@ -76,7 +76,7 @@ interface CharacterState {
   } | null;
   startBuilding(
     name: string,
-    forJoined: boolean,
+    forJoined: { pcId: string | null } | null,
     way?: 'guided' | 'pdf',
     edition?: CharacterEdition,
     campaign?: Character['campaign'] | null,

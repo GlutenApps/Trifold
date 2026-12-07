@@ -12,7 +12,7 @@ const campaign: JoinedSummary = {
   campaignId: 'c1',
   campaignName: 'Greyford',
   displayName: 'Sam',
-  characterId: null,
+  sheets: [],
   joinedAt: '2026-11-23T18:00:00.000Z',
   lastLiveAt: null,
   openedAt: null,
@@ -132,7 +132,7 @@ describe('MyCharactersTool', () => {
     // Nothing that changes the table: only opening a sheet, and linking one (ADR 0069).
     expect(
       screen.queryAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Open Brannoc’s sheet', 'Open Wolf’s sheet', 'New character']);
+    ).toEqual(['Open Brannoc’s sheet', 'New character', 'Open Wolf’s sheet']);
 
     // The table comes up: the live rows take over by themselves.
     table.link('open');

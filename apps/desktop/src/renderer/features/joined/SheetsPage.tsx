@@ -14,7 +14,7 @@ import { CharacterSaveError } from '../character/CharacterSaveError';
 import { SheetSetup } from './SheetSetup';
 import { FormSheet } from '../character/Forms';
 import { useJoinedStore } from '../../stores/joinedStore';
-import { useLinkedCharacter } from './CharacterLink';
+import { usePairedCharacter } from './CharacterLink';
 import { CreatureStatus, TurnBadge } from './CreatureStatus';
 import { sendIntent } from '../../../playerUi/connection';
 import { creatureKey, orderMine } from '../../../playerUi/creatures';
@@ -120,7 +120,6 @@ function CompanionSheet({ creature, live }: { creature: CreatureView; live: bool
 
 export function SheetsPage() {
   const { conn, selected, select, last } = usePlayerTable();
-  const { character, characterId, loaded } = useLinkedCharacter();
   const editing = useCharacterStore((s) => s.editingSheet);
   const setEditing = useCharacterStore((s) => s.setEditingSheet);
   const change = useCharacterStore((s) => s.change);
@@ -132,13 +131,16 @@ export function SheetsPage() {
     () => orderMine(view?.mine ?? last?.view.mine ?? []),
     [view?.mine, last?.view.mine],
   );
-  const me = mine[0];
-  const shown = mine.find((c) => creatureKey(c) === selected) ?? me;
+  const shown = mine.find((c) => creatureKey(c) === selected) ?? mine[0];
+  // The PC whose sheet shows (ADR 0091): the one picked, else the first held. Holding none, the
+  // character for the next PC held.
+  const me = shown?.kind === 'pc' ? shown : mine.find((c) => c.kind === 'pc');
+  const { character, characterId, loaded } = usePairedCharacter(me?.id ?? null);
   /** A form picked on the switcher (by key); a creature's tab puts it away. */
   const [formKey, setFormKey] = useState<string | null>(null);
   const forms = character?.forms ?? [];
   const form = forms.find((f) => f.key === formKey) ?? null;
-  const ownShown = !shown || shown === me;
+  const ownShown = !shown || shown === me || (!me && shown === mine[0]);
 
   // Leaving the tab, or another character, writes what is pending.
   useEffect(() => {
@@ -151,7 +153,10 @@ export function SheetsPage() {
   if (building?.forJoined) {
     return (
       <div className="sheets-page" data-testid="sheets-page">
-        <BuildingCharacter building={building} onMade={(made) => void linkCharacter(made.id)} />
+        <BuildingCharacter
+          building={building}
+          onMade={(made) => void linkCharacter(building.forJoined?.pcId ?? null, made.id)}
+        />
       </div>
     );
   }
@@ -248,7 +253,7 @@ export function SheetsPage() {
             live={view && me ? <LiveStatus creature={me} /> : undefined}
             tableHp={view && me?.hp ? { max: me.hp.max } : undefined}
             // The GM's answers to the rules check (ADR 0086) come with the PC the player holds.
-            approvals={mine.find((c) => c.kind === 'pc')?.approvals}
+            approvals={me?.approvals}
             // Rolling (ADR 0075): an initiative roll while the fight waits for it is entered there.
             rolls={{
               actor: me?.name ?? character.name,
@@ -279,7 +284,7 @@ export function SheetsPage() {
             </p>
           ) : (
             // The same choices as above the map (ADR 0078), for the PC held if there is one.
-            <SheetSetup pcName={mine.find((c) => c.kind === 'pc')?.name} />
+            <SheetSetup key={me?.id ?? ''} pcId={me?.id ?? null} pcName={me?.name} />
           )}
         </div>
       )}

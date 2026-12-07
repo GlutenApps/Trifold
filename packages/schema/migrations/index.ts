@@ -154,7 +154,31 @@ export const MIGRATIONS: MigrationRegistry = {
   pinnedRoll: [],
   session: [],
   players: [],
-  joined: [],
+  joined: [
+    {
+      from: 1,
+      to: 2,
+      // ADR 0091: the one linked character becomes a pairing with no PC yet, which the first
+      // connection gives the PC held; the GM's last answer goes with it.
+      migrate: (doc) => {
+        const { characterId, sheetAnswered, ...rest } = doc;
+        if (Array.isArray(rest['sheets'])) return rest;
+        return {
+          ...rest,
+          sheets:
+            typeof characterId === 'string' && characterId
+              ? [
+                  {
+                    pcId: null,
+                    characterId,
+                    answered: typeof sheetAnswered === 'string' ? sheetAnswered : null,
+                  },
+                ]
+              : [],
+        };
+      },
+    },
+  ],
   character: [
     {
       from: 1,

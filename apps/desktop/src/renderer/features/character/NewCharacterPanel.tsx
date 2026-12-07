@@ -84,7 +84,7 @@ export function NewCharacterPanel({
   onCreated,
   onGuided,
   onClose,
-  forJoined = false,
+  forJoined,
   initialName = '',
   initialStart,
 }: {
@@ -92,8 +92,11 @@ export function NewCharacterPanel({
   /** The guided builder or the PDF check-over was chosen and opened (docs/BUILDER.md). */
   onGuided?(): void;
   onClose(): void;
-  /** Made from a joined campaign: the builder's result is linked to it. */
-  forJoined?: boolean;
+  /**
+   * Made from a joined campaign: the builder's result is paired with this PC there (ADR 0091),
+   * or with the next PC held.
+   */
+  forJoined?: { pcId: string | null };
   /** The name to start with: the PC the player holds, when they set up its sheet (ADR 0078). */
   initialName?: string;
   /** A Trifold character's start, already chosen (Set up a sheet's Build or Import from PDF). */
@@ -113,7 +116,7 @@ export function NewCharacterPanel({
   // From a joined campaign it is that campaign, without asking.
   const joinedOpen = useJoinedStore((s) => s.current);
   const gmOpen = useCampaignStore((s) => s.current?.campaign ?? null);
-  const { running, playing } = useCampaignLists(forJoined);
+  const { running, playing } = useCampaignLists(!!forJoined);
   const [campaignFilter, setCampaignFilter] = useState('');
   const [forId, setForId] = useState(() =>
     forJoined ? (joinedOpen?.campaignId ?? '') : (gmOpen?.id ?? joinedOpen?.campaignId ?? ''),
@@ -188,13 +191,19 @@ export function NewCharacterPanel({
     }
     if (trifold && start === 'pdf' && pdf) {
       // Import from PDF (ADR 0073): the sheet read here opens to check over.
-      startBuilding('', forJoined, 'pdf', pdf.edition, campaign, pdf);
+      startBuilding('', forJoined ?? null, 'pdf', pdf.edition, campaign, pdf);
       onGuided?.();
       onClose();
       return;
     }
     if (trifold && start === 'guided') {
-      startBuilding(name.trim() || 'Unnamed character', forJoined, 'guided', rules, campaign);
+      startBuilding(
+        name.trim() || 'Unnamed character',
+        forJoined ?? null,
+        'guided',
+        rules,
+        campaign,
+      );
       onGuided?.();
       onClose();
       return;

@@ -26,6 +26,11 @@ import '../../../playerUi/web.css';
 
 export { conditionIntents, hpIntent } from './CreatureStatus';
 
+/** A PC's name for its sheet's row, when the player holds more than one PC (ADR 0091). */
+function named(mine: readonly CreatureView[], pc: CreatureView): string | undefined {
+  return mine.filter((c) => c.kind === 'pc').length > 1 ? pc.name : undefined;
+}
+
 export function MyCharactersTool() {
   const { conn, selected, select, last } = usePlayerTable();
   const view = conn.link === 'open' ? conn.view : null;
@@ -82,10 +87,10 @@ export function MyCharactersTool() {
                 </span>
               </div>
               <CreatureStatus creature={c} />
+              {c.kind === 'pc' && <CharacterLink pcId={c.id} pcName={named(last.view.mine, c)} />}
             </li>
           ))}
         </ul>
-        <CharacterLink />
       </div>
     );
   }
@@ -99,7 +104,7 @@ export function MyCharactersTool() {
             ? `${linkSentence(conn.link)} Your characters show here when you are at the table.`
             : 'Pick your character on the VTT tab.'}
         </p>
-        <CharacterLink />
+        <CharacterLink pcId={null} />
       </div>
     );
   }
@@ -168,7 +173,7 @@ export function MyCharactersTool() {
                   >
                     <Icon name="card" />
                   </button>
-                  {c === me && (
+                  {c.kind === 'pc' && (
                     <button
                       type="button"
                       className="chrome-btn xs"
@@ -217,6 +222,7 @@ export function MyCharactersTool() {
                   send: (intent) => send(c, intent),
                 }}
               />
+              {c.kind === 'pc' && <CharacterLink pcId={c.id} pcName={named(view.mine, c)} />}
               {c.summon?.concentrationLost && (
                 <div className="banner warn" role="alert">
                   <span>Your concentration broke. Take {c.name} out of play?</span>
@@ -257,7 +263,6 @@ export function MyCharactersTool() {
           Switch character
         </button>
       </div>
-      <CharacterLink />
     </div>
   );
 }

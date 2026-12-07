@@ -246,6 +246,11 @@ export function createCharactersApi(
   logger: Logger,
   /** A character was written (ADR 0071): a joined campaign linked to it may offer its numbers. */
   onSaved: (characterId: string) => void = () => undefined,
+  /**
+   * The joined campaign each paired character is in (ADR 0091): listing the characters moves
+   * any whose own campaign says otherwise, so the two never disagree.
+   */
+  pairedCampaigns?: () => Promise<ReadonlyMap<string, { campaignId: string; name: string }>>,
 ): Pick<TrifoldApi, 'characters'> {
   const repo = () => {
     return new CharactersRepository(session.requireStore(), logger);
@@ -253,7 +258,24 @@ export function createCharactersApi(
   return {
     characters: {
       async list() {
-        return repo().list();
+        const characters = await repo().list();
+        if (!pairedCampaigns) return characters;
+        const paired = await pairedCampaigns().catch((err: unknown) => {
+          logger.warn(
+            `characters: could not read the joined campaigns' pairings: ${errorMessage(err)}`,
+          );
+          return new Map<string, { campaignId: string; name: string }>();
+        });
+        return Promise.all(
+          characters.map(async (character) => {
+            const campaign = paired.get(character.id);
+            if (!campaign || character.campaign?.campaignId === campaign.campaignId) {
+              return character;
+            }
+            logger.info(`characters: ${character.id} moved to the campaign it is paired in`);
+            return repo().save({ ...character, campaign });
+          }),
+        );
       },
       async skipped() {
         return repo().skipped();

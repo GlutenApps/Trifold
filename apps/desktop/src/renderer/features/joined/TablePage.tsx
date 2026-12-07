@@ -9,7 +9,8 @@ import { useMovePlan } from '../../../playerUi/useMovePlan';
 import { offeredStatus, rulerLabel, tableNumbers } from '@trifold/rules';
 import { ChangeAddress } from './ChangeAddress';
 import { useState } from 'react';
-import { useLinkedCharacter } from './CharacterLink';
+import { usePairedCharacter } from './CharacterLink';
+import { useJoinedStore } from '../../stores/joinedStore';
 import { SheetSetup } from './SheetSetup';
 import { lastSeenText, linkSentence, linkText, usePlayerTable } from './PlayerTable';
 import '../../../playerUi/web.css';
@@ -89,15 +90,19 @@ function skippedSetup(campaignId: string): boolean {
 
 /**
  * Holding a PC with no sheet linked (ADR 0078): the player is asked for one above the map, until
- * they link one or say Not now. My characters keeps the same choices for later.
+ * they link one or say Not now. With several PCs held, each without a sheet is asked for in turn
+ * (ADR 0091). My characters keeps the same choices for later.
  */
 function SetUpSheet({ campaignId, view }: { campaignId: string; view: ClientView }) {
-  const { characterId, loaded } = useLinkedCharacter();
+  const sheets = useJoinedStore((s) => s.current?.sheets);
   const [skipped, setSkipped] = useState(() => skippedSetup(campaignId));
-  const pc = view.mine.find((c) => c.kind === 'pc');
-  if (!pc || !loaded || characterId || skipped) return null;
+  const pc = view.mine.find((c) => c.kind === 'pc' && !sheets?.some((p) => p.pcId === c.id));
+  const { loaded } = usePairedCharacter(pc?.id ?? null);
+  if (!pc || !loaded || skipped) return null;
   return (
     <SheetSetup
+      key={pc.id}
+      pcId={pc.id}
       pcName={pc.name}
       onNotNow={() => {
         try {
@@ -117,7 +122,8 @@ function SetUpSheet({ campaignId, view }: { campaignId: string; view: ClientView
  * over.
  */
 function BringNewCharacter({ conn, label }: { conn: Connection; label: string }) {
-  const { character, loaded } = useLinkedCharacter();
+  // The character for the next PC held (ADR 0091): the card the GM makes from it gets it.
+  const { character, loaded } = usePairedCharacter(null);
   if (!character) return loaded ? <SheetSetup /> : null;
   return (
     <div className="row ask-new-pc" data-testid="ask-new-pc">

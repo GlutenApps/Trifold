@@ -60,8 +60,9 @@ export function CampaignChoice({
     !current ||
     playing.some((j) => j.campaignId === current.campaignId) ||
     running.some((c) => c.id === current.campaignId);
-  // Where it is the sheet now: a joined campaign that links it (ADR 0069).
-  const linkedAt = joined.filter((j) => j.characterId === character.id);
+  // Where it is the sheet now: a joined campaign that pairs it with a PC (ADR 0091).
+  const pairingAt = (j: JoinedSummary) => j.sheets.find((s) => s.characterId === character.id);
+  const linkedAt = joined.filter((j) => pairingAt(j));
 
   const pick = (id: string): Character['campaign'] | undefined => {
     if (!id) return undefined;
@@ -76,7 +77,9 @@ export function CampaignChoice({
   const move = async (to: Character['campaign'] | undefined) => {
     setProblem(null);
     try {
-      for (const j of leaving(to)) await window.trifold.joined.linkCharacter(j.campaignId, null);
+      for (const j of leaving(to)) {
+        await window.trifold.joined.linkCharacter(j.campaignId, pairingAt(j)?.pcId ?? null, null);
+      }
     } catch (err) {
       // Still at that table: the campaign stays as it was.
       setProblem(`Couldn’t take ${character.name} off that table: ${errorMessage(err)}`);
