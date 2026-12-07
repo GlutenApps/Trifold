@@ -379,6 +379,22 @@ describe('MapEditor: placing a campaign NPC', () => {
       dead: true,
     });
   });
+  it('leaves an NPC token without art of its own, so it follows the NPC’s portrait', async () => {
+    useCampaignStore.setState({
+      current: {
+        ...useCampaignStore.getState().current!,
+        npcs: [{ ...gorm, portrait: 'portraits/gorm.png' }],
+      },
+    });
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add creature or marker' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Place Gorm Tallow' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByTestId('map-canvas'));
+    expect(npcTokens()).toHaveLength(1);
+    expect(npcTokens()[0]).not.toHaveProperty('art');
+  });
+
   it('offers a friendly NPC token to players from the inspector, and not an enemy one', async () => {
     render(<Harness />);
     await userEvent.click(screen.getByRole('button', { name: 'Add creature or marker' }));
