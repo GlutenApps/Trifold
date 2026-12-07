@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useShellStore } from './shellStore';
+import { summonable, type Summonable } from './summonable';
 
 /**
  * Where Quick notes (ADR 0018) sends focus back to. The DM may be typing in a note, a search
@@ -8,12 +9,7 @@ import { useShellStore } from './shellStore';
  * moves, so a mouse click on the dock button (which takes focus itself) still knows where the
  * DM was. `pendingFocus` asks the tool to focus its title field once it is on screen.
  */
-interface QuickNotesState {
-  pendingFocus: boolean;
-  /** Opens the tool, in the dock or as a flyout, and focuses its title field. */
-  summon(): void;
-  /** The tool took the focus request. */
-  focusTaken(): void;
+interface QuickNotesState extends Summonable {
   /** Ends a capture: closes the flyout if that is where the tool is, and refocuses. */
   finish(): void;
 }
@@ -30,20 +26,13 @@ if (typeof document !== 'undefined') {
 }
 
 export const useQuickNotesStore = create<QuickNotesState>((set) => ({
-  pendingFocus: false,
-
-  summon() {
+  // Summoning remembers where the DM was first, for Save and Escape to return to.
+  ...summonable(set, 'quickNotes', () => {
     const active = document.activeElement;
     if (active instanceof HTMLElement && active !== document.body && !insideTool(active)) {
       lastOutside = active;
     }
-    useShellStore.getState().showTool('quickNotes');
-    set({ pendingFocus: true });
-  },
-
-  focusTaken() {
-    set({ pendingFocus: false });
-  },
+  }),
 
   finish() {
     const shell = useShellStore.getState();

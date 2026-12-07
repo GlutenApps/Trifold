@@ -1,12 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  nowIso,
-  type Character,
-  type MonsterRecord,
-  type NPC,
-  type PCCard,
-  errorMessage,
-} from '@trifold/schema';
+import { nowIso, type Character, type NPC, type PCCard, errorMessage } from '@trifold/schema';
 import { landOn, navKey, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { CampaignErrorBanner } from './CampaignErrorBanner';
@@ -40,6 +33,7 @@ import { describePlan } from '../encounters/replaceReferences';
 import { planNpcRemoval, removeNpcEverywhere } from './npcRemoval';
 import { editsInPlace, refreshNpcRows, saveStatBlock } from './npcStatBlock';
 import { formatDate, formatTime, isToday } from '../../format';
+import { useCompendiumRecord } from '../compendium/useCompendiumRecord';
 
 /** A PC card's HP as the tracker counts it: what it carries, else full. */
 function pcHp(pc: PCCard) {
@@ -413,20 +407,9 @@ function NpcHpEditor({
   onClose(): void;
 }) {
   const recordId = npc.hp ? undefined : npc.recordRef?.recordId;
-  const [max, setMax] = useState<number | null>(null);
-  useEffect(() => {
-    if (!recordId) return;
-    let live = true;
-    void window.trifold.compendium
-      .get(recordId)
-      .then((r) => {
-        if (live) setMax(r?.kind === 'monster' ? (r.data.hp?.average ?? 0) : 0);
-      })
-      .catch(() => live && setMax(0));
-    return () => {
-      live = false;
-    };
-  }, [recordId]);
+  const record = useCompendiumRecord(recordId);
+  const max =
+    record === undefined ? null : record?.kind === 'monster' ? (record.data.hp?.average ?? 0) : 0;
   const hp = npc.hp ?? (max !== null ? { current: max, max, temp: 0 } : null);
   if (!hp) return <p className="muted small">Reading the stat block…</p>;
   return <HpEditor name={npc.name} hp={hp} onApply={onApply} onClose={onClose} />;
@@ -438,24 +421,11 @@ function NpcHpEditor({
  */
 function NpcStatBlock({ npc }: { npc: NPC }) {
   const recordId = npc.recordRef?.recordId;
-  const [record, setRecord] = useState<MonsterRecord | null | undefined>(undefined);
+  const found = useCompendiumRecord(recordId);
+  const record = found === undefined ? undefined : found?.kind === 'monster' ? found : null;
   const openRecord = useCompendiumStore((s) => s.openRecord);
   const openByKey = useCompendiumStore((s) => s.openByKey);
   const openMajor = useShellStore((s) => s.openMajor);
-  useEffect(() => {
-    if (!recordId) return;
-    let live = true;
-    setRecord(undefined);
-    void window.trifold.compendium
-      .get(recordId)
-      .catch(() => null)
-      .then((found) => {
-        if (live) setRecord(found?.kind === 'monster' ? found : null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [recordId]);
   if (!recordId) return null;
   if (record === undefined) return <p className="muted npc-statblock">Loading stat block…</p>;
   if (record === null) {

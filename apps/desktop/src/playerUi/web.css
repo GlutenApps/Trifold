@@ -411,6 +411,10 @@ main.pc-center,
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* The table's dark when a screen has no map; a map's backdrop class (map.css) wins over it. */
+:where(.pc-map) {
   background: var(--tv-dark);
 }
 
@@ -466,21 +470,6 @@ main.pc-center,
 .pc-map-art {
   display: block;
   -webkit-user-drag: none;
-}
-
-.backdrop-dark {
-  background: var(--tv-dark);
-  color: var(--tv-dark-ink);
-}
-
-.backdrop-parchment {
-  background: var(--tv-parchment);
-  color: var(--tv-parchment-ink);
-}
-
-.backdrop-stone {
-  background: var(--tv-stone);
-  color: var(--tv-stone-ink);
 }
 
 .pc-mapbtns {

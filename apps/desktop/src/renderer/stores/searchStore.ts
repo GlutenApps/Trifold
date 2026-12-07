@@ -22,6 +22,7 @@ import { navigate, navKey, type NavTarget } from '../navigate';
 import { useCampaignStore } from './campaignStore';
 import { useJoinedStore } from './joinedStore';
 import { useShellStore } from './shellStore';
+import { plural } from '../format';
 
 /**
  * Global search (ADR 0017): names and titles across the open campaign, the shell's web tabs and
@@ -235,7 +236,7 @@ export function searchLocal(
         key: navKey('encounter', m.item.id),
         group: 'encounters',
         title: m.item.name,
-        detail: `${count} combatant${count === 1 ? '' : 's'}`,
+        detail: plural(count, 'combatant'),
         tier: m.tier,
         icon: 'encounters',
         target: { type: 'encounter', id: m.item.id },
@@ -331,7 +332,7 @@ function plainBody(note: Note): { text: string; lower: string } {
 }
 
 const mentionDetail = (count: number, where: string) =>
-  joinDetail([`${count} mention${count === 1 ? '' : 's'}`, where]);
+  joinDetail([plural(count, 'mention'), where]);
 
 /**
  * The phrase in the campaign's text (ADR 0017): note bodies, encounter DM notes, and the notes

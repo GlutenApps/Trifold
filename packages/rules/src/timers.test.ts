@@ -5,6 +5,7 @@ import {
   formatDurationLabel,
   idleRun,
   parseDuration,
+  parseTimerDraft,
   pauseRun,
   remainingMs,
   secondsLeft,
@@ -123,5 +124,29 @@ describe('the break countdown', () => {
     expect(formatCountdown(59)).toBe('0:59');
     expect(formatCountdown(0)).toBe('0:00');
     expect(formatCountdown(3_700)).toBe('61:40');
+  });
+});
+
+describe('the timer form', () => {
+  it('folds the name and reads the duration', () => {
+    expect(parseTimerDraft({ name: '  Torch   light ', duration: '1:30' })).toEqual({
+      ok: true,
+      fields: { name: 'Torch light', durationSec: 90 },
+    });
+  });
+
+  it('refuses a missing name and a duration it cannot read, each under its field', () => {
+    expect(parseTimerDraft({ name: ' ', duration: 'soon' })).toEqual({
+      ok: false,
+      errors: { name: 'Give the timer a name', duration: 'Like 90, 1:30 or 2m (up to a day)' },
+    });
+    expect(parseTimerDraft({ name: 'Torch', duration: '0' })).toEqual({
+      ok: false,
+      errors: { duration: 'Like 90, 1:30 or 2m (up to a day)' },
+    });
+    expect(parseTimerDraft({ name: '', duration: '2m' })).toEqual({
+      ok: false,
+      errors: { name: 'Give the timer a name' },
+    });
   });
 });

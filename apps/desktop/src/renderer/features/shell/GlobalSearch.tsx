@@ -11,6 +11,7 @@ import {
 } from '../../stores/searchStore';
 import { useShellStore } from '../../stores/shellStore';
 import { Icon } from './icons';
+import { comboOf } from '../../hotkeys';
 
 /**
  * Global search (ADR 0017): `GlobalSearch` is the field in the middle of the top bar, or a
@@ -85,7 +86,7 @@ export const SearchField = forwardRef<HTMLInputElement, { autoFocus?: boolean }>
           aria-controls={RESULTS_ID}
           aria-autocomplete="list"
           aria-activedescendant={open && active ? optionId(active.key) : undefined}
-          placeholder={`${library ? 'Search every campaign' : 'Search'} ${hk('Ctrl+F')}`}
+          placeholder={`${library ? 'Search every campaign' : 'Search'} ${hk(comboOf('nav.search'))}`}
           autoFocus={autoFocus}
           value={query}
           onChange={(e) => {
@@ -155,7 +156,7 @@ export function GlobalSearch() {
         aria-haspopup="dialog"
         aria-expanded={open}
         data-pop="search"
-        title={`${library ? 'Search every campaign' : what} (${hk('Ctrl+F')})`}
+        title={`${library ? 'Search every campaign' : what} (${hk(comboOf('nav.search'))})`}
         onClick={() => togglePop('search')}
       >
         <Icon name="search" />

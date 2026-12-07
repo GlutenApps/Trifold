@@ -13,6 +13,60 @@ export interface Hotkey {
   run(): void;
 }
 
+/**
+ * Every fixed combo, by hotkey id, written once: the registration takes its combo from here and
+ * a tooltip names it with `hk(comboOf(id))`, so the two never disagree.
+ */
+const COMBOS = {
+  'presenter.blackout': 'Ctrl+Shift+B',
+  'presenter.clearScene': 'Ctrl+Shift+X',
+  'presenter.undo': 'Ctrl+Shift+Z',
+  'player.toggle': 'Ctrl+Shift+P',
+  'scene.selectPrevious': 'Ctrl+Alt+ArrowUp',
+  'scene.selectNext': 'Ctrl+Alt+ArrowDown',
+  'nav.compendium': 'Ctrl+K',
+  'nav.search': 'Ctrl+F',
+  'nav.settings': 'Ctrl+,',
+  'quickNotes.open': 'Ctrl+N',
+  'quickNotes.save': 'Ctrl+S',
+  'timers.open': 'Ctrl+Alt+T',
+  'counters.open': 'Ctrl+Alt+C',
+  'combat.next': 'N',
+  'combat.previous': 'P',
+  'combat.add': 'A',
+  'combat.applyDamage': 'Ctrl+Enter',
+  'music.playPause': 'Ctrl+Alt+P',
+  'music.next': 'Ctrl+Alt+ArrowRight',
+  'music.previous': 'Ctrl+Alt+ArrowLeft',
+  'music.loop': 'Ctrl+Alt+L',
+  'music.panic': 'Ctrl+Alt+M',
+  'tool.dice': 'Ctrl+D',
+  'tool.music': 'Ctrl+M',
+  'tool.tv': 'Ctrl+T',
+  'tool.keys': 'Ctrl+/',
+  'flyout.close': 'Escape',
+  'stage.maximize': 'Ctrl+Shift+M',
+  'scene.next': 'Alt+ArrowDown',
+  'scene.previous': 'Alt+ArrowUp',
+  'scene.parent': 'Alt+ArrowLeft',
+  'scene.child': 'Alt+ArrowRight',
+  'map.fog': 'F',
+  'map.area': 'S',
+  'map.ruler': 'R',
+  'map.fog.undo': 'Ctrl+Z',
+  'web.zoomIn': 'Ctrl+=',
+  'web.zoomIn.plus': 'Ctrl+Shift++',
+  'web.zoomOut': 'Ctrl+-',
+  'web.zoomReset': 'Ctrl+0',
+} as const;
+
+export type HotkeyId = keyof typeof COMBOS;
+
+/** The combo of a hotkey with a fixed one, written `Ctrl+…` (show it through `hk()`). */
+export function comboOf(id: HotkeyId): string {
+  return COMBOS[id];
+}
+
 const registry = new Map<string, Hotkey>();
 
 export function registerHotkey(hotkey: Hotkey): () => void {

@@ -15,6 +15,7 @@ import { bundleList, openCampaignId as campaignId } from './bundleList';
 import { useCampaignStore } from './campaignStore';
 import { useMusicStore } from './musicStore';
 import { useShellStore } from './shellStore';
+import { summonable, type Summonable } from './summonable';
 
 /**
  * The Timers dock tool (ADR 0021). Definitions (name, duration, chime, show on TV) live in the
@@ -51,15 +52,12 @@ export function useNow(active: boolean, everyMs = 250): number {
   return active ? now : Date.now();
 }
 
-interface TimersState {
+/** `summon` (Ctrl+Alt+T) has the tool focus its first timer. */
+interface TimersState extends Summonable {
   /** Runs that are not idle, by timer id. A timer with no entry is idle at its full duration. */
   runs: Record<string, TimerRun>;
   error: string | null;
   clearError(): void;
-  pendingFocus: boolean;
-  /** Opens the tool and asks it to focus the first timer (Ctrl+Alt+T). */
-  summon(): void;
-  focusTaken(): void;
 
   /** The run of a timer now: its entry, or idle at its full duration. */
   runOf(timer: CampaignTimer): TimerRun;
@@ -129,12 +127,7 @@ export const useTimersStore = create<TimersState>((set, get) => {
     runs: {},
     error: null,
     clearError: () => set({ error: null }),
-    pendingFocus: false,
-    summon() {
-      useShellStore.getState().showTool('timers');
-      set({ pendingFocus: true });
-    },
-    focusTaken: () => set({ pendingFocus: false }),
+    ...summonable(set, 'timers'),
 
     runOf(timer) {
       return get().runs[timer.id] ?? idleRun(timer.durationSec);

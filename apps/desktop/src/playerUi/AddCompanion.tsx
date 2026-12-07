@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { SummonOption } from '@trifold/api';
 import { capitalize, initials } from '@trifold/rules';
+import { Stepper } from './Stepper';
 
 /**
  * Add a companion (player UI handoff; ADR 0043): the DM's summon list, searchable by name
@@ -189,25 +190,16 @@ function SummonOptionsForm({
     <div className="pc-summon-options">
       <div className="pc-optrow">
         <span>How many</span>
-        <div className="pc-stepper small">
-          <button
-            type="button"
-            className="pc-step"
-            aria-label="Fewer"
-            onClick={() => set({ count: Math.max(1, value.count - 1) })}
-          >
-            −
-          </button>
-          <span className="pc-step-value">{value.count}</span>
-          <button
-            type="button"
-            className="pc-step"
-            aria-label="More"
-            onClick={() => set({ count: Math.min(8, value.count + 1) })}
-          >
-            +
-          </button>
-        </div>
+        <Stepper
+          label="companions"
+          value={value.count}
+          onChange={(count) => set({ count })}
+          min={1}
+          max={8}
+          small
+          lowerLabel="Fewer"
+          raiseLabel="More"
+        />
       </div>
       <div className="pc-segment" role="group" aria-label="Initiative">
         <button
@@ -227,27 +219,20 @@ function SummonOptionsForm({
       </div>
       <div className="pc-optrow">
         <span>Lasts</span>
-        <div className="pc-stepper small">
-          <button
-            type="button"
-            className="pc-step"
-            aria-label="Fewer rounds"
-            onClick={() => set({ rounds: Math.max(0, value.rounds - 1) })}
-          >
-            −
-          </button>
+        <Stepper
+          label="rounds"
+          value={value.rounds}
+          onChange={(rounds) => set({ rounds })}
+          min={0}
+          max={100}
+          small
+          lowerLabel="Fewer rounds"
+          raiseLabel="More rounds"
+        >
           <span className="pc-step-value wide">
             {value.rounds ? `${value.rounds} rounds` : 'Until dismissed'}
           </span>
-          <button
-            type="button"
-            className="pc-step"
-            aria-label="More rounds"
-            onClick={() => set({ rounds: Math.min(100, value.rounds + 1) })}
-          >
-            +
-          </button>
-        </div>
+        </Stepper>
       </div>
       <label className="pc-check">
         <input

@@ -8,6 +8,7 @@ import { useCompendiumStore } from '../../stores/compendiumStore';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { errorMessage } from '@trifold/schema';
+import { plural } from '../../format';
 
 /**
  * Collections on the Books tab (ADR 0062): named groups of books. A campaign that uses a
@@ -135,7 +136,7 @@ export function CollectionsSection({
                   {c.name}
                 </button>
                 <span className="muted small">
-                  {count} {count === 1 ? 'book' : 'books'} · {usedLine(c, campaigns)}
+                  {plural(count, 'book')} · {usedLine(c, campaigns)}
                   {sharedIn.length > 0 &&
                     ` · shared in ${campaigns
                       .filter((x) => sharedIn.includes(x.id))

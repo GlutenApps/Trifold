@@ -14,7 +14,7 @@ import { flushPendingSaves } from '../../stores/pendingSaves';
 import { useShellStore } from '../../stores/shellStore';
 import { CharacterContentPicker } from '../campaign/CharacterContentPicker';
 import { InlineConfirm } from '../shell/InlineConfirm';
-import { plural } from '../../format';
+import { joinNames, plural } from '../../format';
 
 /**
  * Campaign export and import (ADR 0015). `CampaignExportPanel` sits inline in a campaign's card;
@@ -22,12 +22,6 @@ import { plural } from '../../format';
  * campaign… action (`pick`) and the panel that shows what a picked file holds before anything is written, offering Replace or
  * Import as a copy when the Library already has the campaign.
  */
-/** "Book A", "Book A and Book B", "Book A, Book B and Book C". */
-const joinNames = (names: readonly string[]) =>
-  names.length < 2
-    ? (names[0] ?? '')
-    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-
 /**
  * Export campaign (ADR 0015), inline in the campaign's card: the state to keep, what to include,
  * what stays behind, then the OS save dialog.

@@ -2,6 +2,7 @@ import { hk } from '../../platform';
 import { Icon } from '../shell/icons';
 import { allShape, dragRect, svgPoints } from './fog';
 import type { FogToolState } from './useFogTool';
+import { comboOf } from '../../hotkeys';
 
 /** The fog tools under the map while fog mode is on (ADR 0029): brush, shape, undo and hint. */
 export function FogTools({ fog: f, onDone }: { fog: FogToolState; onDone(): void }) {
@@ -64,7 +65,7 @@ export function FogTools({ fog: f, onDone }: { fog: FogToolState; onDone(): void
         type="button"
         className="chrome-btn"
         aria-label="Undo fog"
-        title={`Undo the last fog change (${hk('Ctrl+Z')})`}
+        title={`Undo the last fog change (${hk(comboOf('map.fog.undo'))})`}
         disabled={f.fogUndo.length === 0}
         onClick={f.undoFog}
       >

@@ -2,6 +2,7 @@ import { AREA_DEFAULT_FT, AREA_KINDS } from '@trifold/rules';
 import { hk } from '../../platform';
 import { capitalize } from '../compendium/formatting';
 import type { AreaToolState } from './useAreaTool';
+import { plural } from '../../format';
 
 /** The area tools under the map while area mode is on (ADR 0050): shape, size, hint. */
 export function AreaTools({ area: a, onDone }: { area: AreaToolState; onDone(): void }) {
@@ -42,7 +43,7 @@ export function AreaTools({ area: a, onDone }: { area: AreaToolState; onDone(): 
       </label>
       <p className="muted small fog-hint" role="status" data-testid="area-hint">
         {areaDrawn
-          ? `${areaDrawn.label}: ${areaDrawn.squares.length} square${areaDrawn.squares.length === 1 ? '' : 's'}. Drag again to move it; ${hk('Escape')} clears.`
+          ? `${areaDrawn.label}: ${plural(areaDrawn.squares.length, 'square')}. Drag again to move it; ${hk('Escape')} clears.`
           : areaTool.kind === 'sphere'
             ? 'Click where it centres (it snaps to a grid corner). Right-drag pans.'
             : 'Drag from the point of origin to aim it. Right-drag pans.'}

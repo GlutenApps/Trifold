@@ -3,6 +3,8 @@ import { useMusicStore } from '../../stores/musicStore';
 import { Icon } from '../shell/icons';
 import { formatTime, loopMode, type LoopMode } from './queue';
 import { hk } from '../../platform';
+import { plural } from '../../format';
+import { comboOf } from '../../hotkeys';
 
 /**
  * The Music tool's transport (DESIGN.md §6.6): now playing, play/pause, previous and next,
@@ -52,7 +54,7 @@ export function MusicTransport() {
             aria-label="Previous"
             onClick={() => void music.previous()}
             disabled={!track}
-            title={`Previous (${hk('Ctrl+Alt+ArrowLeft')})`}
+            title={`Previous (${hk(comboOf('music.previous'))})`}
           >
             <Icon name="prev" />
           </button>
@@ -62,7 +64,7 @@ export function MusicTransport() {
             aria-label={music.playing ? 'Pause' : 'Play'}
             onClick={() => void music.togglePlay()}
             disabled={!track && music.order.length === 0}
-            title={`${music.playing ? 'Pause' : 'Play'} (${hk('Ctrl+Alt+P')})`}
+            title={`${music.playing ? 'Pause' : 'Play'} (${hk(comboOf('music.playPause'))})`}
           >
             <Icon name={music.playing ? 'pause' : 'play'} />
           </button>
@@ -72,7 +74,7 @@ export function MusicTransport() {
             aria-label="Next"
             onClick={() => void music.next()}
             disabled={!track}
-            title={`Next (${hk('Ctrl+Alt+ArrowRight')})`}
+            title={`Next (${hk(comboOf('music.next'))})`}
           >
             <Icon name="next" />
           </button>
@@ -91,7 +93,7 @@ export function MusicTransport() {
             className={`chrome-btn loop-btn${loop === 'off' ? '' : ' on'}`}
             aria-label={LOOP_LABELS[loop]}
             onClick={() => void music.cycleLoop()}
-            title={`${LOOP_LABELS[loop]} (${hk('Ctrl+Alt+L')})`}
+            title={`${LOOP_LABELS[loop]} (${hk(comboOf('music.loop'))})`}
           >
             <Icon name="loop" />
             {loop === 'track' && <span className="loop-badge">1</span>}
@@ -102,7 +104,7 @@ export function MusicTransport() {
           className={`btn${music.muted ? ' danger' : ''}`}
           aria-pressed={music.muted}
           onClick={music.toggleMuted}
-          title={hk('Ctrl+Alt+M')}
+          title={hk(comboOf('music.panic'))}
         >
           {music.muted ? 'Unmute' : 'Panic mute'}
         </button>
@@ -181,8 +183,7 @@ export function MusicTransport() {
       </div>
       {music.measuring && (
         <p className="muted small">
-          Measuring loudness: {music.measuring.remaining} track
-          {music.measuring.remaining === 1 ? '' : 's'} left
+          Measuring loudness: {plural(music.measuring.remaining, 'track')} left
         </p>
       )}
     </div>

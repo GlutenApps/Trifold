@@ -3,6 +3,7 @@ import type { CombatantTemplate } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { templateXp } from './build';
 import { canQuickScale, crOf, enemyXp, stepAll, xpOf, type PendingCrs } from './quickScale';
+import { plural } from '../../format';
 
 /**
  * The encounter's difficulty at the top of the builder (DESIGN.md §6.4, ADR 0038 §7): one row
@@ -189,11 +190,7 @@ export function DifficultyBar({
               disabled={changes === 0 || busy}
               onClick={onApply}
             >
-              {busy
-                ? 'Scaling…'
-                : changes
-                  ? `Apply ${changes} ${changes === 1 ? 'change' : 'changes'}`
-                  : 'Apply'}
+              {busy ? 'Scaling…' : changes ? `Apply ${plural(changes, 'change')}` : 'Apply'}
             </button>
           </div>
         </div>

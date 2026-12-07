@@ -6,6 +6,7 @@ import { Icon } from '../shell/icons';
 import { MapPop } from '../presenter/MapPop';
 import { JoinQr } from './JoinQr';
 import { sheetChanges } from './sheetOffer';
+import { plural } from '../../format';
 
 /** How long with nobody connected before the pop-up suggests the firewall or the Wi-Fi. */
 const QUIET_MS = 60_000;
@@ -451,7 +452,7 @@ function SummoningSettings({ status }: { status: TableStatus }) {
       </div>
       <p className="muted">
         {list.length
-          ? `${list.length} ${list.length === 1 ? 'creature' : 'creatures'} on the companion list. Change it in Campaign › Companions.`
+          ? `${plural(list.length, 'creature')} on the companion list. Change it in Campaign › Companions.`
           : 'No companions yet: add them in Campaign › Companions, or press Available as a companion on a creature’s compendium page.'}
       </p>
     </div>

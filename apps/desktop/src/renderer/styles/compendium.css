@@ -406,10 +406,3 @@ button.link {
 .mt {
   margin-top: 12px;
 }
-
-/* The rest of a text area's look is the shared field's, in global.css. */
-textarea {
-  width: 100%;
-  max-width: 720px;
-  border-radius: var(--radius);
-}

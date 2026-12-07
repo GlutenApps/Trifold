@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { mediaUrl } from '@trifold/api';
 import type { Scene } from '@trifold/schema';
-import { registerHotkey } from '../../hotkeys';
+import { comboOf, registerHotkey } from '../../hotkeys';
 import { landOn, navKey, useNavTarget } from '../../navigate';
 import { hk } from '../../platform';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -85,7 +85,7 @@ export function ScenesTool() {
     const offs = [
       registerHotkey({
         id: 'scene.next',
-        combo: 'Alt+ArrowDown',
+        combo: comboOf('scene.next'),
         description: 'Next scene',
         run: () => {
           const a = anchor();
@@ -94,7 +94,7 @@ export function ScenesTool() {
       }),
       registerHotkey({
         id: 'scene.previous',
-        combo: 'Alt+ArrowUp',
+        combo: comboOf('scene.previous'),
         description: 'Previous scene',
         run: () => {
           const a = anchor();
@@ -103,7 +103,7 @@ export function ScenesTool() {
       }),
       registerHotkey({
         id: 'scene.parent',
-        combo: 'Alt+ArrowLeft',
+        combo: comboOf('scene.parent'),
         description: 'Parent scene',
         run: () => {
           const a = anchor();
@@ -112,7 +112,7 @@ export function ScenesTool() {
       }),
       registerHotkey({
         id: 'scene.child',
-        combo: 'Alt+ArrowRight',
+        combo: comboOf('scene.child'),
         description: 'First child scene',
         run: () => {
           const a = anchor();
@@ -248,7 +248,7 @@ export function ScenesTool() {
                       type="button"
                       className="chrome-btn xs"
                       aria-label={`Clear ${scene.title} as the active scene`}
-                      title={`Clear the active scene (${hk('Ctrl+Shift+X')})`}
+                      title={`Clear the active scene (${hk(comboOf('presenter.clearScene'))})`}
                       onClick={(e) => {
                         e.stopPropagation();
                         clearScene();

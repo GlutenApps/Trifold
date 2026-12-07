@@ -6,6 +6,7 @@ import {
   checkSheet,
   combatantFor,
   hpUnderMax,
+  signed,
   type Finding,
   type SheetOfferStatus,
 } from '@trifold/rules';
@@ -22,7 +23,8 @@ import { classDefinitions } from '../character/classDefinitions';
  * The console is the only writer of PC files; main hands it accepted offers as events.
  */
 
-const signed = (n: number | undefined) => (n === undefined ? '—' : n >= 0 ? `+${n}` : String(n));
+/** A bonus as the diff shows it: signed, or a dash when the card has none. */
+const bonus = (n: number | undefined) => (n === undefined ? '—' : signed(n));
 
 /**
  * The PC card with an offer's numbers in it. Play state (HP, conditions) is left alone, unless the
@@ -98,13 +100,12 @@ export function sheetChanges(pc: PCCard, offer: SheetOffer): string[] {
   diff('Level', pc.level, n.level);
   diff('Max HP', pc.maxHp, n.maxHp);
   diff('AC', pc.ac, n.ac);
-  diff('Initiative', signed(pc.initiativeBonus), signed(n.initiativeBonus));
+  diff('Initiative', bonus(pc.initiativeBonus), bonus(n.initiativeBonus));
   diff('Speed', pc.speed, n.speed);
   diff('Passive Perception', pc.passives.perception, n.passives.perception);
   diff('Passive Insight', pc.passives.insight, n.passives.insight);
   diff('Passive Investigation', pc.passives.investigation, n.passives.investigation);
-  for (const a of ABILITIES)
-    diff(`${a.toUpperCase()} save`, signed(pc.saves[a]), signed(n.saves[a]));
+  for (const a of ABILITIES) diff(`${a.toUpperCase()} save`, bonus(pc.saves[a]), bonus(n.saves[a]));
   diff('Spell save DC', pc.spellSaveDc ?? '—', n.spellSaveDc ?? '—');
   if (offer.sheetUrl && offer.sheetUrl !== pc.sheetUrl) out.push('A new character sheet link');
   // Played away from the table (ADR 0090): HP and conditions as the player's sheet has them.

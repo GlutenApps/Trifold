@@ -3,7 +3,7 @@
  * registered once by AppShell through the one registry (`hotkeys.ts`). Each says for itself when
  * it acts: only for the GM, only while the console (not the Library) is showing, or always.
  */
-import { registerHotkey } from '../../hotkeys';
+import { comboOf, registerHotkey } from '../../hotkeys';
 import { toggleLive } from '../../stores/live';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
@@ -56,43 +56,43 @@ export function registerGlobalHotkeys(): () => void {
   const cleanups = [
     registerHotkey({
       id: 'presenter.blackout',
-      combo: 'Ctrl+Shift+B',
+      combo: comboOf('presenter.blackout'),
       description: 'Toggle blackout on the TV',
       run: gm(() => usePresenterStore.getState().toggleBlackout()),
     }),
     registerHotkey({
       id: 'presenter.clearScene',
-      combo: 'Ctrl+Shift+X',
+      combo: comboOf('presenter.clearScene'),
       description: 'Clear the active scene',
       run: gm(() => usePresenterStore.getState().clearScene()),
     }),
     registerHotkey({
       id: 'presenter.undo',
-      combo: 'Ctrl+Shift+Z',
+      combo: comboOf('presenter.undo'),
       description: 'Undo the last scene change',
       run: gm(() => usePresenterStore.getState().undo()),
     }),
     registerHotkey({
       id: 'player.toggle',
-      combo: 'Ctrl+Shift+P',
+      combo: comboOf('player.toggle'),
       description: 'Go live, or end it',
       run: gm(() => void toggleLive()),
     }),
     registerHotkey({
       id: 'scene.selectPrevious',
-      combo: 'Ctrl+Alt+ArrowUp',
+      combo: comboOf('scene.selectPrevious'),
       description: 'Select the previous scene on the TV tab (does not set it active)',
       run: gm(inConsole(() => stepScene(-1))),
     }),
     registerHotkey({
       id: 'scene.selectNext',
-      combo: 'Ctrl+Alt+ArrowDown',
+      combo: comboOf('scene.selectNext'),
       description: 'Select the next scene on the TV tab (does not set it active)',
       run: gm(inConsole(() => stepScene(1))),
     }),
     registerHotkey({
       id: 'nav.compendium',
-      combo: 'Ctrl+K',
+      combo: comboOf('nav.compendium'),
       description: 'Jump to the compendium search',
       run: () => {
         if (shell().space !== 'console') return;
@@ -108,7 +108,7 @@ export function registerGlobalHotkeys(): () => void {
     }),
     registerHotkey({
       id: 'nav.search',
-      combo: 'Ctrl+F',
+      combo: comboOf('nav.search'),
       description: 'Search the campaign and compendium; in the Library, every campaign',
       run: () => {
         if (shell().space === 'console' || useCampaignStore.getState().campaigns.length > 0) {
@@ -118,7 +118,7 @@ export function registerGlobalHotkeys(): () => void {
     }),
     registerHotkey({
       id: 'quickNotes.open',
-      combo: 'Ctrl+N',
+      combo: comboOf('quickNotes.open'),
       description: 'Quick note: jot something down without leaving your place',
       // Both consoles have Quick notes; a player's are their own.
       run: () => {
@@ -127,7 +127,7 @@ export function registerGlobalHotkeys(): () => void {
     }),
     registerHotkey({
       id: 'timers.open',
-      combo: 'Ctrl+Alt+T',
+      combo: comboOf('timers.open'),
       description: 'Timers: open the tool and focus the first timer',
       run: () => {
         if (shell().space === 'console' && shell().role === 'gm') {
@@ -137,7 +137,7 @@ export function registerGlobalHotkeys(): () => void {
     }),
     registerHotkey({
       id: 'counters.open',
-      combo: 'Ctrl+Alt+C',
+      combo: comboOf('counters.open'),
       description: 'Counters: open the tool and focus the first counter',
       run: () => {
         if (shell().space === 'console' && shell().role === 'gm') {
@@ -147,7 +147,7 @@ export function registerGlobalHotkeys(): () => void {
     }),
     registerHotkey({
       id: 'combat.next',
-      combo: 'N',
+      combo: comboOf('combat.next'),
       description: 'Next turn',
       run: () => {
         const combat = useCombatStore.getState();
@@ -156,7 +156,7 @@ export function registerGlobalHotkeys(): () => void {
     }),
     registerHotkey({
       id: 'combat.previous',
-      combo: 'P',
+      combo: comboOf('combat.previous'),
       description: 'Previous turn',
       run: () => {
         const combat = useCombatStore.getState();
@@ -165,49 +165,49 @@ export function registerGlobalHotkeys(): () => void {
     }),
     registerHotkey({
       id: 'music.playPause',
-      combo: 'Ctrl+Alt+P',
+      combo: comboOf('music.playPause'),
       description: 'Play or pause music',
       run: gm(() => void useMusicStore.getState().togglePlay()),
     }),
     registerHotkey({
       id: 'music.next',
-      combo: 'Ctrl+Alt+ArrowRight',
+      combo: comboOf('music.next'),
       description: 'Next track',
       run: gm(() => void useMusicStore.getState().next()),
     }),
     registerHotkey({
       id: 'music.previous',
-      combo: 'Ctrl+Alt+ArrowLeft',
+      combo: comboOf('music.previous'),
       description: 'Previous track',
       run: gm(() => void useMusicStore.getState().previous()),
     }),
     registerHotkey({
       id: 'music.loop',
-      combo: 'Ctrl+Alt+L',
+      combo: comboOf('music.loop'),
       description: 'Cycle music loop: off, playlist, track',
       run: gm(() => void useMusicStore.getState().cycleLoop()),
     }),
     registerHotkey({
       id: 'music.panic',
-      combo: 'Ctrl+Alt+M',
+      combo: comboOf('music.panic'),
       description: 'Panic mute all audio',
       run: gm(() => useMusicStore.getState().toggleMuted()),
     }),
     registerHotkey({
       id: 'tool.dice',
-      combo: 'Ctrl+D',
+      combo: comboOf('tool.dice'),
       description: 'Dice',
       run: () => shell().togglePop('dice'),
     }),
     registerHotkey({
       id: 'tool.music',
-      combo: 'Ctrl+M',
+      combo: comboOf('tool.music'),
       description: 'Music: transport, playlists, tracks',
       run: gm(inConsole(() => shell().openTool('music'))),
     }),
     registerHotkey({
       id: 'tool.tv',
-      combo: 'Ctrl+T',
+      combo: comboOf('tool.tv'),
       description: 'VTT: the scene on the TV',
       // The same key brings each console's own VTT tab forward.
       run: inConsole(() =>
@@ -218,13 +218,13 @@ export function registerGlobalHotkeys(): () => void {
     }),
     registerHotkey({
       id: 'tool.keys',
-      combo: 'Ctrl+/',
+      combo: comboOf('tool.keys'),
       description: 'Hotkey sheet',
       run: () => shell().togglePop('hotkeys'),
     }),
     registerHotkey({
       id: 'flyout.close',
-      combo: 'Escape',
+      combo: comboOf('flyout.close'),
       description: 'Close the open pop-up or flyout',
       run: () => {
         if (shell().pop) shell().closePop();
@@ -233,13 +233,13 @@ export function registerGlobalHotkeys(): () => void {
     }),
     registerHotkey({
       id: 'nav.settings',
-      combo: 'Ctrl+,',
+      combo: comboOf('nav.settings'),
       description: 'Settings, in the Library',
       run: () => shell().enterLibrary('settings'),
     }),
     registerHotkey({
       id: 'stage.maximize',
-      combo: 'Ctrl+Shift+M',
+      combo: comboOf('stage.maximize'),
       description: 'Maximize or restore the focused stage group',
       run: () => {
         if (shell().space === 'console') shell().toggleMaximize();

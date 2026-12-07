@@ -5,6 +5,25 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** "Book A", "Book A and Book B", "Book A, Book B and Book C". */
+export function joinNames(names: readonly string[]): string {
+  return names.length < 2
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** How the record kinds count, where the plural is not the word with an s. */
+const KIND_NOUNS: Record<string, [string, string]> = {
+  species: ['species', 'species'],
+  class: ['class', 'classes'],
+};
+
+/** "14 monsters", "1 class", "2 species": a count of records of one kind. */
+export function kindCount(kind: string, n: number): string {
+  const [one, many] = KIND_NOUNS[kind] ?? [kind, `${kind}s`];
+  return plural(n, one, many);
+}
+
 /** An edition as the lists name it: the 2014 rules read "legacy". */
 export function editionLabel(edition: string): string {
   return edition === '2014' ? 'legacy' : edition;

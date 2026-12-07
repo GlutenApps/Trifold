@@ -18,6 +18,23 @@
   display: block;
 }
 
+/* A scene's backdrop (dark, parchment or stone): the TV, the console's previews and editor, and
+   the phone page's map all paint it the same. */
+.backdrop-dark {
+  background: var(--tv-dark);
+  color: var(--tv-dark-ink);
+}
+
+.backdrop-parchment {
+  background: var(--tv-parchment);
+  color: var(--tv-parchment-ink);
+}
+
+.backdrop-stone {
+  background: var(--tv-stone);
+  color: var(--tv-stone-ink);
+}
+
 .grid-lines {
   position: absolute;
   left: 0;

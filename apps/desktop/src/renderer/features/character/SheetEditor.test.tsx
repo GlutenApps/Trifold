@@ -452,10 +452,18 @@ describe('Undo history: merging and its cap', () => {
   it('keeps the last 50 steps and forgets the oldest', () => {
     setup(make({ abilities: { str: 1, dex: 1, con: 14, int: 10, wis: 12, cha: 8 } }));
     // 29 steps of Strength (1 to 30), then 26 of Dexterity (1 to 27): 55 steps, 2 s apart.
-    for (let i = 0; i < 29; i++) press('More Strength', 2000);
-    for (let i = 0; i < 26; i++) press('More Dexterity', 2000);
+    // The buttons are found once: looking each up by role 105 times made this test slow.
+    const step = (button: HTMLElement) => {
+      clock += 2000;
+      fireEvent.click(button);
+    };
+    const moreStr = screen.getByRole('button', { name: 'More Strength' });
+    const moreDex = screen.getByRole('button', { name: 'More Dexterity' });
+    for (let i = 0; i < 29; i++) step(moreStr);
+    for (let i = 0; i < 26; i++) step(moreDex);
     expect(sheet().abilities).toMatchObject({ str: 30, dex: 27 });
-    for (let i = 0; i < 50; i++) undo();
+    const undoNow = undoButton();
+    for (let i = 0; i < 50; i++) fireEvent.click(undoNow);
     // The first five Strength steps fell off the end, so they stay.
     expect(sheet().abilities).toMatchObject({ str: 6, dex: 1 });
     expect(undoButton()).toBeDisabled();

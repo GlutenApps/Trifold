@@ -5,6 +5,7 @@ import { useCampaignStore } from '../../stores/campaignStore';
 import { sharedOf } from '../players/SharedTab';
 import { Icon } from '../shell/icons';
 import { CharacterContentPicker } from './CharacterContentPicker';
+import { plural } from '../../format';
 
 /**
  * A campaign's Edit details (ADR 0086), under its header: its name, its rules, and Player
@@ -38,7 +39,7 @@ export function CampaignDetails({
   const homebrew = shared.homebrewIds.length;
   const sharedLine =
     books || homebrew
-      ? `${books} book${books === 1 ? '' : 's'} and ${homebrew} homebrew record${homebrew === 1 ? '' : 's'} shared with players.`
+      ? `${plural(books, 'book')} and ${plural(homebrew, 'homebrew record')} shared with players.`
       : 'Nothing shared with players yet.';
 
   return (

@@ -7,6 +7,7 @@ import { Icon } from '../shell/icons';
 import { TypedDeleteConfirm } from '../shell/TypedDeleteConfirm';
 import { CollectionsSection, useCollections } from './CollectionsSection';
 import { bookSharedLine, ShareBooksPanel } from './ShareBooksPanel';
+import { kindCount, plural } from '../../format';
 
 /**
  * The Books tab of Library › Compendium › Sources (ADR 0061): every book across the imported
@@ -38,10 +39,7 @@ export function bookTitle(book: Pick<BookSummary, 'name' | 'tags'>): string {
 function contents(book: BookSummary): string {
   return Object.entries(book.counts)
     .filter(([, n]) => (n ?? 0) > 0)
-    .map(
-      ([kind, n]) =>
-        `${n} ${kind}${n === 1 || kind === 'species' ? '' : kind === 'class' ? 'es' : 's'}`,
-    )
+    .map(([kind, n]) => kindCount(kind, n ?? 0))
     .join(', ');
 }
 
@@ -271,9 +269,9 @@ export function BooksView({
     };
   }, [books]);
   const attention = [
-    reparse && `${reparse} ${reparse === 1 ? 'file' : 'files'} can be re-parsed (Files tab)`,
-    warned && `${warned} ${warned === 1 ? 'file has' : 'files have'} import warnings (Files tab)`,
-    inTwo && `${inTwo} ${inTwo === 1 ? 'book is' : 'books are'} in more than one file`,
+    reparse && `${plural(reparse, 'file')} can be re-parsed (Files tab)`,
+    warned && `${plural(warned, 'file has', 'files have')} import warnings (Files tab)`,
+    inTwo && `${plural(inTwo, 'book is', 'books are')} in more than one file`,
     unsettled &&
       `${unsettled.toLocaleString()} ${unsettled === 1 ? 'record has copies' : 'records have copies'} that disagree (Duplicates tab)`,
   ].filter(Boolean);

@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { ulid } from 'ulid';
-import { CONDITION_NAMES, withCondition, withoutCondition } from '@trifold/rules';
+import {
+  CONDITION_NAMES,
+  nextExhaustionLevel,
+  withCondition,
+  withoutCondition,
+} from '@trifold/rules';
 import type { ConditionInstance } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { useMenuAnchor } from '../shell/useDismiss';
@@ -26,10 +31,7 @@ export function HeldConditions({
   const add = (condition: string) => {
     if (!condition) return;
     // Exhaustion goes up a level each time it is added, to 6.
-    const level =
-      condition === 'Exhaustion'
-        ? Math.min(6, (list.find((c) => c.name === 'Exhaustion')?.level ?? 0) + 1)
-        : undefined;
+    const level = condition === 'Exhaustion' ? nextExhaustionLevel(list) : undefined;
     onChange(
       withCondition(list, {
         id: ulid(),

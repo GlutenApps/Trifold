@@ -5,16 +5,18 @@ import {
   CONDITION_NAMES,
   HORDE_HIT_MEMBERS,
   hordeStanding,
+  nextExhaustionLevel,
   normalizeKey,
   ordinal,
   TRACKER_ONLY_CONDITIONS,
 } from '@trifold/rules';
-import { registerHotkey } from '../../hotkeys';
+import { comboOf, registerHotkey } from '../../hotkeys';
 import { navigate } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore, type DamageTarget } from '../../stores/combatStore';
 import { editFighter } from './creatureEdits';
 import { COMBAT_NOTES_SLOT, hasPendingSave, scheduleSave } from '../../stores/pendingSaves';
+import { BUILDER_AUTOSAVE_MS } from '../campaign/autosave';
 import { useIconStore } from '../../stores/iconStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { useSceneStore } from '../../stores/sceneStore';
@@ -600,12 +602,7 @@ function CombatantDrawer({
                 onClick={() => {
                   // Exhaustion goes up a level each time it is added, and stays at 6.
                   const level =
-                    condition === 'Exhaustion'
-                      ? Math.min(
-                          6,
-                          (c.conditions.find((k) => k.name === 'Exhaustion')?.level ?? 0) + 1,
-                        )
-                      : undefined;
+                    condition === 'Exhaustion' ? nextExhaustionLevel(c.conditions) : undefined;
                   store.addCondition(c.id, condition, duration(), level);
                 }}
               >
@@ -826,7 +823,7 @@ function DamagePopup({ request, queued }: { request: DamageRequest; queued: numb
     () =>
       registerHotkey({
         id: 'combat.applyDamage',
-        combo: 'Ctrl+Enter',
+        combo: comboOf('combat.applyDamage'),
         description: 'Apply the damage in the pop-up',
         run: () => applyRef.current(),
       }),
@@ -971,7 +968,7 @@ function DamagePopup({ request, queued }: { request: DamageRequest; queued: numb
           type="button"
           className="btn primary"
           disabled={!canApply}
-          title={`Apply (${hk('Ctrl+Enter')})`}
+          title={`Apply (${hk(comboOf('combat.applyDamage'))})`}
           onClick={apply}
         >
           Apply
@@ -1124,7 +1121,7 @@ export function CombatView() {
     () =>
       registerHotkey({
         id: 'combat.add',
-        combo: 'A',
+        combo: comboOf('combat.add'),
         description: 'Add to the fight',
         run: () => setAdding((v) => !v),
       }),
@@ -1212,14 +1209,14 @@ export function CombatView() {
                 type="button"
                 className="chrome-btn"
                 aria-label="Previous"
-                title={`Previous turn (${hk('P')})`}
+                title={`Previous turn (${hk(comboOf('combat.previous'))})`}
                 onClick={() => store.previous()}
               >
                 <Icon name="prev" />
               </button>
             </span>
             <button type="button" className="btn primary" onClick={() => store.next()}>
-              Next turn ({hk('N')})
+              Next turn ({hk(comboOf('combat.next'))})
             </button>
           </>
         )}
@@ -1229,7 +1226,7 @@ export function CombatView() {
             className={`chrome-btn${adding ? ' on' : ''}`}
             aria-label="Add to fight"
             aria-pressed={adding}
-            title={`Add PCs, NPCs or creatures to the fight (${hk('A')})`}
+            title={`Add PCs, NPCs or creatures to the fight (${hk(comboOf('combat.add'))})`}
             onClick={() => setAdding((v) => !v)}
           >
             <Icon name="plus" />
@@ -1419,7 +1416,7 @@ function EncounterNotes({ open, onToggle }: { open: boolean; onToggle(): void })
   // Collapsing or leaving the tracker lets a waiting edit land; ending the fight writes it first.
   const edit = (text: string) => {
     setDraft(text);
-    scheduleSave(COMBAT_NOTES_SLOT, () => setNotes(text), 400);
+    scheduleSave(COMBAT_NOTES_SLOT, () => setNotes(text), BUILDER_AUTOSAVE_MS);
   };
 
   return (

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { recentSlice } from '@trifold/rules';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useJoinedStore } from '../../stores/joinedStore';
-import { presetsFor, useShellStore } from '../../stores/shellStore';
+import { presetsFor, selectPresetIndex, useShellStore } from '../../stores/shellStore';
 import { closeCampaign, openJoined, switchCampaign } from './campaignFlow';
 import { GlobalSearch } from './GlobalSearch';
 import { Icon } from './icons';
@@ -11,6 +11,7 @@ import { BrandMark, BrandWordmark } from './Brand';
 import { hk } from '../../platform';
 import { campaignLabel } from '../../format';
 import { UpdateTopBarButton } from '../settings/Updates';
+import { comboOf } from '../../hotkeys';
 
 /** The mark's height in the bar, the same with or without the name beside it. */
 const MARK = 22;
@@ -37,8 +38,7 @@ export function TopBar() {
   const role = useShellStore((s) => s.role);
   const gmPresets = useShellStore((s) => s.presets);
   const playerPresets = useShellStore((s) => s.playerPresets);
-  const layout = useShellStore((s) => s.layout);
-  const currentIndex = useShellStore((s) => s.currentPresetIndex)();
+  const currentIndex = useShellStore(selectPresetIndex);
   const current = useCampaignStore((s) => s.current);
   const joined = useJoinedStore((s) => s.current);
   const joinedList = useJoinedStore((s) => s.joined);
@@ -47,8 +47,6 @@ export function TopBar() {
   const createCampaign = useShellStore((s) => s.createCampaign);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  // The current layout is read through currentPresetIndex; subscribing re-renders on a change.
-  void layout;
 
   useOutsideMouseDown(menuRef, menuOpen, () => setMenuOpen(false));
   useEffect(() => {
@@ -272,7 +270,7 @@ export function TopBar() {
                 aria-haspopup="dialog"
                 aria-expanded={pop === 'hotkeys'}
                 data-pop="hotkeys"
-                title={`Hotkeys (${hk('Ctrl+/')})`}
+                title={`Hotkeys (${hk(comboOf('tool.keys'))})`}
                 onClick={() => togglePop('hotkeys')}
               >
                 <Icon name="keys" />
@@ -283,7 +281,7 @@ export function TopBar() {
               type="button"
               className="chrome-btn"
               aria-label="Settings"
-              title={`Settings, in the Library (${hk('Ctrl+,')})`}
+              title={`Settings, in the Library (${hk(comboOf('nav.settings'))})`}
               onClick={() => enterLibrary('settings')}
             >
               <Icon name="settings" />

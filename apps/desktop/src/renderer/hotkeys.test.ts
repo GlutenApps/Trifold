@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { comboFromEvent, installHotkeys, listHotkeys, registerHotkey } from './hotkeys';
+import { comboFromEvent, comboOf, installHotkeys, listHotkeys, registerHotkey } from './hotkeys';
 
 const cleanups: Array<() => void> = [];
 
@@ -16,6 +16,14 @@ describe('comboFromEvent', () => {
     expect(comboFromEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }))).toBe(
       'Shift',
     );
+  });
+});
+
+describe('comboOf', () => {
+  it('gives the combo a hotkey is registered with', () => {
+    expect(comboOf('tool.dice')).toBe('Ctrl+D');
+    expect(comboOf('music.previous')).toBe('Ctrl+Alt+ArrowLeft');
+    expect(comboOf('combat.next')).toBe('N');
   });
 });
 

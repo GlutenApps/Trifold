@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { NoteTemplate } from '@trifold/schema';
 import { blankTemplate, useNoteTemplateStore } from '../../stores/noteTemplateStore';
-import { cancelSave, scheduleSave } from '../../stores/pendingSaves';
 import { Icon } from '../shell/icons';
-import { AUTOSAVE_MS } from './autosave';
+import { useAutosavedDraft } from './autosave';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { NoteEditor } from './NoteEditor';
 
@@ -26,57 +25,24 @@ function TemplateEditor({ template }: { template: NoteTemplate }) {
   const save = useNoteTemplateStore((s) => s.save);
   const remove = useNoteTemplateStore((s) => s.remove);
   const [name, setName] = useState(template.name);
-  const [dirty, setDirty] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const latest = useRef(template);
-  latest.current = template;
-  const pending = useRef<Partial<Pick<NoteTemplate, 'name' | 'body'>> | null>(null);
-  /** This editor's slot in the pending-save registry. */
-  const timer = useRef({});
   const nameRef = useRef<HTMLInputElement>(null);
-  /** A delete of this template is with main: nothing is written until it answers. */
-  const removing = useRef(false);
-
-  const flush = useCallback(() => {
-    cancelSave(timer);
-    if (removing.current) return;
-    const patch = pending.current;
-    if (!patch) return;
-    pending.current = null;
-    setDirty(false);
-    if (!templateExists(latest.current.id)) return;
-    return save({
-      ...latest.current,
+  const { dirty, update, flush, removeWith } = useAutosavedDraft<
+    NoteTemplate,
+    Partial<Pick<NoteTemplate, 'name' | 'body'>>
+  >({
+    item: template,
+    exists: templateExists,
+    save,
+    merge: (latest, patch) => ({
+      ...latest,
       ...patch,
-      name: (patch.name ?? latest.current.name).trim() || latest.current.name,
-    });
-  }, [save]);
-  useEffect(
-    () => () => {
-      void flush();
-    },
-    [flush],
-  );
-
-  const update = (patch: Partial<Pick<NoteTemplate, 'name' | 'body'>>) => {
-    pending.current = { ...pending.current, ...patch };
-    setDirty(true);
-    scheduleSave(timer, flush, AUTOSAVE_MS);
-  };
+      name: (patch.name ?? latest.name).trim() || latest.name,
+    }),
+  });
 
   /** Deletes the template with its waiting save held back, then dropped with the template. */
-  const removeTemplate = async () => {
-    cancelSave(timer);
-    removing.current = true;
-    try {
-      await remove(template.id);
-    } finally {
-      removing.current = false;
-    }
-    // Still here: the delete failed, so an edit that was waiting waits again.
-    if (pending.current && templateExists(template.id)) scheduleSave(timer, flush, AUTOSAVE_MS);
-    else pending.current = null;
-  };
+  const removeTemplate = () => removeWith(() => remove(template.id));
 
   // A template made a moment ago has a placeholder name: select it so typing replaces it.
   const fresh = Date.now() - Date.parse(template.createdAt) < 5000;

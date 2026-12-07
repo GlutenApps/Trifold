@@ -411,6 +411,13 @@ input[type='number'] {
   width: 90px;
 }
 
+/* A text area fills its column up to a readable measure, with the larger corner of a card. */
+textarea {
+  width: 100%;
+  max-width: 720px;
+  border-radius: var(--radius);
+}
+
 label {
   display: inline-flex;
   gap: 6px;

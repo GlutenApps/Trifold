@@ -1,11 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { campaignLabel, editionLabel, formatDate, formatTime, isToday, plural } from './format';
+import {
+  campaignLabel,
+  editionLabel,
+  formatDate,
+  formatTime,
+  isToday,
+  joinNames,
+  kindCount,
+  plural,
+} from './format';
 
 describe('format', () => {
   it('counts with the right word', () => {
     expect(plural(1, 'fight')).toBe('1 fight');
     expect(plural(0, 'fight')).toBe('0 fights');
     expect(plural(2, 'copy', 'copies')).toBe('2 copies');
+  });
+
+  it('joins names with commas and a last "and"', () => {
+    expect(joinNames([])).toBe('');
+    expect(joinNames(['A'])).toBe('A');
+    expect(joinNames(['A', 'B'])).toBe('A and B');
+    expect(joinNames(['A', 'B', 'C'])).toBe('A, B and C');
+  });
+
+  it('counts records by kind', () => {
+    expect(kindCount('monster', 14)).toBe('14 monsters');
+    expect(kindCount('spell', 1)).toBe('1 spell');
+    expect(kindCount('class', 1)).toBe('1 class');
+    expect(kindCount('class', 2)).toBe('2 classes');
+    expect(kindCount('species', 2)).toBe('2 species');
   });
 
   it('calls the 2014 rules legacy and leaves other editions as they are', () => {

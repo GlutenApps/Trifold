@@ -8,6 +8,7 @@ import { ArtThumb } from '../shell/ArtThumb';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { matchArtFiles, type ArtMatch } from '@trifold/rules';
+import { plural } from '../../format';
 
 /**
  * Library › Images (ADR 0033): everything that can be a token, to see what still needs art and
@@ -397,8 +398,7 @@ function FolderPreview({
     <div className="books-panel images-folder" role="group" aria-label="Add from folder">
       <div className="books-panel-head">
         <strong>
-          {folder.matches.length} {folder.matches.length === 1 ? 'match' : 'matches'} ·{' '}
-          {folder.misses.length} not matched
+          {plural(folder.matches.length, 'match', 'matches')} · {folder.misses.length} not matched
         </strong>
       </div>
       {folder.matches.length > 0 && (
