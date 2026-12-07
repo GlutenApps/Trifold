@@ -88,7 +88,7 @@ Two marks, kept apart because they mean different things: a dead character can s
 
 ### Library › Characters
 
-- **A campaign filter.** It offers All, each campaign a character names (by its kept name, marked when this Library no longer has it) and No campaign. A search by name sits beside it. Both appear from the same count as the Campaigns page's filter (`FILTER_FROM`).
+- **A campaign filter.** It offers All, each campaign a character names (by its kept name, marked when this Library no longer has it) and No campaign. A search by name sits beside it. Both appear once there are more characters than `FILTER_FROM` (8), as the Campaigns page's filter does.
 - **The campaign at a glance.** Each card's detail line starts with a campaign pill: the campaign icon and the campaign's name, with an accent border, so it reads before the class line.
   - **While paired at a table,** "At the table as <PC>" follows the pill, after a dot in `--ok`. The card's accent border (`live`), for the character in use in the open joined campaign, stays as it is.
   - **A campaign this Library no longer has** keeps its pill, muted with a dashed border; its `title` says "Not in this Library any more".
@@ -110,6 +110,7 @@ Two marks, kept apart because they mean different things: a dead character can s
 - **Characters no longer played can be set aside** without deleting them, by marking them dead or archiving them.
 - **"Built for A, playing in B" is no longer kept.** Pairing with B moves the character to B, and unpairing leaves it there. Picking A again moves it back.
 - **The files and messages change.** Two schema versions go up, each with a migration, and the table protocol gains one optional field.
+- **A GM on an older Trifold** reads a sheet shared by a player on this version as too new until they update, as after the last character version change. The sheet's content for the GM is the same; only its version moves.
 
 ## Order of work
 

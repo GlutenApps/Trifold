@@ -18,7 +18,7 @@ Role and location are free text the GM already fills in, and they hold most of t
 
 ## Decision
 
-**A filter row above the list**, in the pattern of Library › Images: a search box and lists in one row, which wraps at the 480 px minimum panel width. It appears once the campaign has `FILTER_FROM` NPCs (the Campaigns page's count), so a small campaign stays as it is.
+**A filter row above the list**, in the pattern of Library › Images: a search box and lists in one row, which wraps at the 480 px minimum panel width. It appears once the campaign has more than `FILTER_FROM` (8) NPCs, as the Campaigns page's filter does, so a small campaign stays as it is.
 
 - **Find by name:** matches the name, role and location, ignoring case.
 - **Location:** the locations the campaign's NPCs use, each with its count ("Dockside (5)"), plus **No location**.
@@ -28,9 +28,9 @@ Role and location are free text the GM already fills in, and they hold most of t
 - **Status:** Any, **Alive**, **Dead**, **Hurt** (carried HP below max), **Companions** (Companion of a PC) and **Players can claim**.
 - **Group by:** None, Location or Role. Each group gets a heading with its count, and the group with no value comes last. Within a group, the order is the list's own.
 
-**While any filter is on,** the row shows "12 of 84" and **Clear filters**. A filter that matches nothing says "No NPCs match", with Clear filters.
+**While any filter is on,** the row shows "12 of 84" and **Clear filters**. A filter that matches nothing says "No NPCs match"; Clear filters is in the row above it.
 
-**The choices last while the console is open** and are not saved. They are a way of looking, not campaign data.
+**The choices are kept for each campaign while Trifold is running** and are not saved. They are a way of looking, not campaign data.
 
 **Nothing is hidden from a deep link.** A link to an NPC the filters hide (ADR 0017), or an NPC just added or saved that they would hide, clears the filters so the row can be landed on.
 
