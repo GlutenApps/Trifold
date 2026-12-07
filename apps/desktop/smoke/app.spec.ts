@@ -78,7 +78,7 @@ test('console, Library, import, search, stat block and player window all work en
       FIXTURE,
     );
     expect(report.status).toBe('imported');
-    expect(report.counts.monster).toBe(6);
+    expect(report.counts.monster).toBe(8);
     expect(report.warnings).toEqual([]);
     await expect(
       stat(join(library, 'sources', report.sourceId, 'records.jsonl')),
@@ -841,7 +841,7 @@ test('console, Library, import, search, stat block and player window all work en
       .getByRole('button', { name: 'Delete System Reference Document 5.1' })
       .click();
     const deleteBook = console_.getByTestId('delete-books');
-    await expect(deleteBook).toContainText('6 records leave your Library');
+    await expect(deleteBook).toContainText('7 records leave your Library');
     await deleteBook
       .getByRole('textbox', { name: 'Type DELETE to delete System Reference Document 5.1' })
       .fill('DELETE');

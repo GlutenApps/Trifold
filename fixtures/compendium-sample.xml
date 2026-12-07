@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Trifold test fixture. Hand-written to exercise every convention in docs/DATA-FORMATS.md §2.
-  Creature and spell names are from the System Reference Document; all descriptive text is our own
-  and deliberately abbreviated. Numbers are illustrative, not authoritative.
+  Creature, spell and feat names are from the System Reference Document, except the invented Copper
+  Ward Warden and Lamplighter's Watch; all descriptive text is our own and deliberately abbreviated.
+  Numbers are illustrative, not authoritative.
 -->
 <compendium version="5" auto_indent="NO">
   <monster>
@@ -327,6 +328,78 @@ Source: System Reference Document 5.1 p. 402</description>
     <description>Source: System Reference Document 5.1 p. 317</description>
   </monster>
 
+  <monster>
+    <name>Wolf</name>
+    <size>M</size>
+    <type>beast</type>
+    <alignment>Unaligned</alignment>
+    <ac>12</ac>
+    <hp>11 (2d8+2)</hp>
+    <speed>40 ft.</speed>
+    <init>+2</init>
+    <str>14</str>
+    <dex>15</dex>
+    <con>12</con>
+    <int>3</int>
+    <wis>12</wis>
+    <cha>6</cha>
+    <skill>Perception +5, Stealth +4</skill>
+    <senses>darkvision 60 ft.</senses>
+    <passive>15</passive>
+    <languages></languages>
+    <cr>1/4</cr>
+    <trait>
+      <name>Pack Tactics</name>
+      <text>The wolf has Advantage on attack rolls against a creature that one of its allies stands next to.</text>
+    </trait>
+    <action>
+      <name>Bite</name>
+      <text>Melee Attack Roll: +4, reach 5 ft. Hit: 7 (2d4 + 2) Piercing damage, and a Large or smaller target falls Prone.</text>
+      <attack>Piercing Damage|+4|2d4+2</attack>
+    </action>
+    <description>Wolves hunt in packs and wear their prey down.
+
+Source: System Reference Document 5.2.1 p. 373</description>
+  </monster>
+
+  <monster>
+    <name>Copper Ward Warden</name>
+    <size>M</size>
+    <type>humanoid</type>
+    <alignment>Lawful Neutral</alignment>
+    <ac>16 (chain shirt, shield)</ac>
+    <hp>27 (5d8+5)</hp>
+    <speed>30 ft.</speed>
+    <str>14</str>
+    <dex>12</dex>
+    <con>12</con>
+    <int>10</int>
+    <wis>12</wis>
+    <cha>10</cha>
+    <passive>11</passive>
+    <languages>Common</languages>
+    <cr>1</cr>
+    <trait>
+      <name>Variant: Lamplighter</name>
+      <text>Some wardens carry a lantern on a pole and light the street as they patrol.</text>
+    </trait>
+    <action>
+      <name>Ward Flare</name>
+      <text>The warden raises its lantern; each creature of its choice within 10 feet of it can see clearly until the end of its next turn.</text>
+      <recharge>1/DAY</recharge>
+    </action>
+    <action>
+      <name>Rally</name>
+      <text>The warden regains 5 hit points.</text>
+      <recharge>SHORT</recharge>
+    </action>
+    <action>
+      <name>Hold the Line</name>
+      <text>Until the start of its next turn, the warden cannot be moved against its will.</text>
+      <recharge>LONG</recharge>
+    </action>
+  </monster>
+
   <spell>
     <name>Fireball</name>
     <level>3</level>
@@ -417,10 +490,18 @@ Source: System Reference Document 5.1 p. 402</description>
   </container>
 
   <feat>
-    <name>Alert</name>
+    <name>Lamplighter's Watch</name>
     <prerequisite></prerequisite>
-    <text>Always on the lookout for danger, you gain a +5 bonus to initiative and cannot be surprised while conscious.</text>
+    <text>Years of tending the street lamps through the night keep you quick to react: you add 5 to your initiative.</text>
     <modifier category="bonus">initiative +5</modifier>
+  </feat>
+
+  <feat>
+    <name>Grappler (Legacy)</name>
+    <prerequisite>Strength 13 or higher</prerequisite>
+    <text>You are practised at close-quarters grappling: you have advantage on attack rolls against a creature you are grappling, and you can try to pin it.
+
+Source: System Reference Document 5.1 p. 75</text>
   </feat>
 
   <race>

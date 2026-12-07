@@ -104,3 +104,113 @@ describe('characterStore saves (ADR 0015)', () => {
     expect(save()).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('characterStore: an edit made while a save is in flight', () => {
+  it('keeps what was typed since, and takes only the file’s updatedAt', async () => {
+    let land!: (c: Character) => void;
+    save().mockImplementationOnce(
+      (c) =>
+        new Promise<Character>((resolve) => {
+          land = () => resolve({ ...c, updatedAt: '2026-11-23T00:00:05.000Z' });
+        }),
+    );
+    store().change('C1', { notes: 'First' });
+    const writing = store().flush('C1');
+    await vi.waitFor(() => expect(save()).toHaveBeenCalledTimes(1));
+    expect(save().mock.calls[0]![0].notes).toBe('First');
+    // The save is on its way; the player keeps typing.
+    store().change('C1', { notes: 'First, then more', name: 'Aria Lamplighter' });
+    land(aria());
+    await writing;
+    const now = store().characters[0]!;
+    expect(now.notes).toBe('First, then more');
+    expect(now.name).toBe('Aria Lamplighter');
+    expect(now.updatedAt).toBe('2026-11-23T00:00:05.000Z');
+    // The later edit is still waiting, and is what the next write sends.
+    expect(hasPendingSave(characterSlot('C1'))).toBe(true);
+    await flushPendingSaves();
+    expect(save()).toHaveBeenCalledTimes(2);
+    expect(save().mock.calls[1]![0]).toMatchObject({
+      notes: 'First, then more',
+      name: 'Aria Lamplighter',
+      updatedAt: '2026-11-23T00:00:05.000Z',
+    });
+  });
+});
+
+describe('characterStore: max HP worked out from the hit point log (ADR 0085)', () => {
+  // A 3rd-level fighter with Con 14 (+2): 10 at 1st level, then 6 and 4 = 20 + 6 = 26.
+  const logged = () => ({
+    ...blankSheet(),
+    classes: [{ name: 'Fighter', subclass: '', level: 3 }],
+    abilities: { str: 16, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+    maxHp: 26,
+    hpLog: { rolls: [10, 6, 4] },
+  });
+
+  it('follows a Constitution change when the sheet keeps a log', () => {
+    useCharacterStore.setState({ characters: [{ ...aria(), sheet: logged() as never }] });
+    const sheet = store().characters[0]!.sheet!;
+    store().change('C1', { sheet: { ...sheet, abilities: { ...sheet.abilities, con: 16 } } });
+    expect(store().characters[0]!.sheet!.maxHp).toBe(29);
+  });
+
+  it('re-derives on any change, even one that is not to the sheet', () => {
+    useCharacterStore.setState({
+      characters: [{ ...aria(), sheet: { ...logged(), maxHp: 1 } as never }],
+    });
+    store().change('C1', { notes: 'Rested' });
+    expect(store().characters[0]!.sheet!.maxHp).toBe(26);
+  });
+
+  it('leaves a typed max HP alone when there is no log', () => {
+    const { hpLog: _none, ...typed } = logged();
+    useCharacterStore.setState({
+      characters: [{ ...aria(), sheet: { ...typed, maxHp: 31 } as never }],
+    });
+    const sheet = store().characters[0]!.sheet!;
+    store().change('C1', { sheet: { ...sheet, abilities: { ...sheet.abilities, con: 18 } } });
+    expect(store().characters[0]!.sheet!.maxHp).toBe(31);
+  });
+});
+
+describe('characterStore.setPortrait', () => {
+  it('sets the picture chosen, and saves it', async () => {
+    await store().setPortrait('C1');
+    expect(window.trifold.characters.choosePortrait).toHaveBeenCalled();
+    expect(store().characters[0]!.portrait).toBe(
+      'characters/portraits/01J0000000000000000000PICT.png',
+    );
+    await flushPendingSaves();
+    expect(save().mock.calls[0]![0].portrait).toBe(
+      'characters/portraits/01J0000000000000000000PICT.png',
+    );
+  });
+
+  it('changes nothing when the picker is cancelled', async () => {
+    vi.mocked(window.trifold.characters.choosePortrait).mockResolvedValueOnce(null);
+    await store().setPortrait('C1');
+    expect(hasPendingSave(characterSlot('C1'))).toBe(false);
+    expect(store().characters[0]).not.toHaveProperty('portrait');
+  });
+
+  it('takes the picture off by deleting the key, not setting it to undefined', async () => {
+    useCharacterStore.setState({
+      characters: [{ ...aria(), portrait: 'characters/portraits/old.png' }],
+    });
+    await store().setPortrait('C1', true);
+    expect(window.trifold.characters.choosePortrait).not.toHaveBeenCalled();
+    expect(Object.keys(store().characters[0]!)).not.toContain('portrait');
+    await flushPendingSaves();
+    expect(Object.keys(save().mock.calls[0]![0])).not.toContain('portrait');
+  });
+
+  it('shows a picker failure as the error', async () => {
+    vi.mocked(window.trifold.characters.choosePortrait).mockRejectedValueOnce(
+      new Error('not an image'),
+    );
+    await store().setPortrait('C1');
+    expect(store().error).toBe('not an image');
+    expect(hasPendingSave(characterSlot('C1'))).toBe(false);
+  });
+});

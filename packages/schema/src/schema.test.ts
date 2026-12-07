@@ -15,6 +15,7 @@ import {
   webTabKey,
 } from './library';
 import { clampQuantity, MAX_QUANTITY, NPC, PCCard, Scene } from './campaign';
+import { Character, CharacterBuild, CHARACTER_SCHEMA_VERSION, PlayerSheet } from './character';
 import { Source } from './source';
 import { migrate } from '../migrations/index';
 
@@ -342,5 +343,189 @@ describe('clampQuantity', () => {
       50,
       7,
     ]);
+  });
+});
+
+describe('Character (DATA-FORMATS §5.7)', () => {
+  const now = '2026-11-23T00:00:00.000Z';
+
+  it('reads a minimal External character, filling the table numbers and leaving no sheet', () => {
+    const c = Character.parse({
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
+      id: '01JLAMPLIGHTER',
+      name: 'Lamplighter',
+      kind: 'external',
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(c).toEqual({
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
+      id: '01JLAMPLIGHTER',
+      name: 'Lamplighter',
+      kind: 'external',
+      edition: '2024',
+      numbers: {
+        classText: '',
+        level: 1,
+        maxHp: 10,
+        ac: 10,
+        initiativeBonus: 0,
+        speed: 30,
+        passives: { perception: 10, insight: 10, investigation: 10 },
+        saves: {},
+      },
+      notes: '',
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(c).not.toHaveProperty('sheet');
+    expect(c).not.toHaveProperty('build');
+  });
+
+  it('refuses a character with no name, a bad id, an unknown kind or a non-web sheet link', () => {
+    const base = {
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
+      id: 'C1',
+      name: 'Lamplighter',
+      kind: 'external',
+      createdAt: now,
+      updatedAt: now,
+    };
+    expect(Character.safeParse(base).success).toBe(true);
+    expect(Character.safeParse({ ...base, name: '' }).success).toBe(false);
+    expect(Character.safeParse({ ...base, id: '../escape' }).success).toBe(false);
+    expect(Character.safeParse({ ...base, kind: 'npc' }).success).toBe(false);
+    expect(Character.safeParse({ ...base, sheetUrl: 'file:///C:/x' }).success).toBe(false);
+    expect(Character.safeParse({ ...base, schemaVersion: 1 }).success).toBe(false);
+  });
+
+  // The example in DATA-FORMATS §5.7, as a Trifold character was written before coins, the
+  // hit point log, status, item uses and the build changes.
+  const documented = {
+    schemaVersion: 2,
+    id: '01JARIA',
+    name: 'Aria',
+    kind: 'trifold',
+    edition: '2024',
+    sheetUrl: 'https://example.test/sheet/aria',
+    numbers: {
+      classText: '',
+      level: 1,
+      maxHp: 10,
+      ac: 10,
+      initiativeBonus: 0,
+      speed: 30,
+      passives: { perception: 10, insight: 10, investigation: 10 },
+      saves: {},
+    },
+    sheet: {
+      species: '',
+      background: '',
+      classes: [{ name: 'Rogue', subclass: '', level: 3 }],
+      abilities: { str: 10, dex: 16, con: 12, int: 13, wis: 10, cha: 14 },
+      saves: ['dex', 'int'],
+      skills: { stealth: 'expertise' },
+      otherProficiencies: '',
+      maxHp: 21,
+      armor: { kind: 'light', base: 11, shield: false, bonus: 0 },
+      speed: 30,
+      spellcastingAbility: null,
+      slots: [],
+      attacks: [],
+      features: [],
+      spells: [],
+      equipment: [],
+      gp: 0,
+      overrides: { ac: 15 },
+    },
+    notes: '',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  it('reads the documented older Trifold character as it was, adding nothing it lacked', () => {
+    const c = Character.parse(documented);
+    expect(c.sheet).toMatchObject(documented.sheet);
+    expect(c.sheet!.overrides).toEqual({ ac: 15 });
+    expect(c.sheet!.skills).toEqual({ stealth: 'expertise' });
+    // Added later, all optional: absent on an older sheet, so max HP stays as typed and every
+    // coin is the gold it kept.
+    for (const later of ['hpLog', 'coins', 'status', 'slotsUsed', 'pactSlots', 'kept']) {
+      expect(c.sheet).not.toHaveProperty(later);
+    }
+    for (const later of ['build', 'forms', 'portrait', 'builtFor']) {
+      expect(c).not.toHaveProperty(later);
+    }
+  });
+
+  it('fills a sheet’s defaults from an empty one', () => {
+    const c = Character.parse({ ...documented, sheet: {} });
+    expect(c.sheet).toMatchObject({
+      species: '',
+      classes: [],
+      abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      maxHp: 10,
+      armor: { kind: 'none', base: 11, shield: false, bonus: 0 },
+      speed: 30,
+      spellcastingAbility: null,
+      gp: 0,
+      overrides: {},
+    });
+  });
+
+  it('takes an override up to 999 and no further', () => {
+    const withOverride = (maxHp: number) =>
+      Character.safeParse({ ...documented, sheet: { ...documented.sheet, overrides: { maxHp } } });
+    expect(withOverride(999).success).toBe(true);
+    expect(withOverride(1000).success).toBe(false);
+    expect(withOverride(-21).success).toBe(false);
+  });
+});
+
+describe('CharacterBuild', () => {
+  const fighter = { kind: 'class', key: 'fighter', name: 'Fighter' };
+
+  it('reads a build with only the edition and the class, as Level up writes for an imported sheet', () => {
+    expect(CharacterBuild.parse({ edition: '2024', class: fighter })).toEqual({
+      edition: '2024',
+      class: fighter,
+      size: 'Medium',
+      classSkills: [],
+      hitPoints: [],
+      improvements: [],
+    });
+    expect(CharacterBuild.parse({ edition: '2014', class: fighter }).edition).toBe('2014');
+  });
+
+  it('refuses a build without a class, or with a class ref missing its key', () => {
+    expect(CharacterBuild.safeParse({ edition: '2024' }).success).toBe(false);
+    expect(
+      CharacterBuild.safeParse({ edition: '2024', class: { kind: 'class', name: 'Fighter' } })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('PlayerSheet (ADR 0078)', () => {
+  const now = '2026-11-23T00:00:00.000Z';
+
+  it('drops the private notes, the build and the picture, and keeps the sheet', () => {
+    const shared = PlayerSheet.parse({
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
+      id: 'C1',
+      name: 'Lamplighter',
+      kind: 'trifold',
+      sheet: { classes: [{ name: 'Rogue', subclass: '', level: 2 }] },
+      notes: 'Owes the Copper Ward forty gold.',
+      build: { edition: '2024', class: { kind: 'class', key: 'rogue', name: 'Rogue' } },
+      portrait: 'characters/portraits/01JPICT.png',
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(shared).not.toHaveProperty('notes');
+    expect(shared).not.toHaveProperty('build');
+    expect(shared).not.toHaveProperty('portrait');
+    expect(shared.sheet!.classes).toEqual([{ name: 'Rogue', subclass: '', level: 2 }]);
+    expect(shared.name).toBe('Lamplighter');
   });
 });
