@@ -22,7 +22,7 @@ import { useCharacterContent, useContentKeys } from './contentKeys';
  * homebrew, where the setting allows them, are not checked rather than outside it.
  */
 export function useClassCheck(
-  character: Pick<Character, 'id' | 'builtFor' | 'kind' | 'sheet' | 'edition' | 'build'>,
+  character: Pick<Character, 'id' | 'campaign' | 'kind' | 'sheet' | 'edition' | 'build'>,
   contentFor?: string | null,
   sharedBy?: string,
 ): Finding[] {

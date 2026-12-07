@@ -4,7 +4,8 @@ import { isWebUrl } from './library';
 
 /**
  * A player's character (docs/PLAYER-MODE.md, Part 3; ADR 0068): `Library/characters/<id>.json`.
- * Characters belong to the Library, not to a campaign; a joined campaign links one by id.
+ * Characters belong to the Library. Each may name the one campaign it is in (`campaign`, ADR
+ * 0091), and many can name the same one; a joined campaign links one by id.
  *
  * Two kinds:
  * - **External**: the sheet is kept in another app. The file holds the table numbers the player
@@ -14,7 +15,7 @@ import { isWebUrl } from './library';
  *
  * An External character can become a Trifold one, starting from its numbers; not the reverse.
  */
-export const CHARACTER_SCHEMA_VERSION = 2;
+export const CHARACTER_SCHEMA_VERSION = 3;
 
 const int = z.number().int();
 
@@ -530,16 +531,28 @@ export const Character = z.object({
    */
   portrait: z.string().max(4_000_000).optional(),
   /**
-   * The campaign the character was built for (ADR 0086), the GM's own or a joined one: its Player
-   * Character Content is what the builder, Level up and the rules check read. Absent for a
-   * character built for no campaign, which reads the whole Library.
+   * The campaign the character is in (ADR 0091), the GM's own or a joined one: set by New
+   * character's For which campaign?, at a table, or by hand. Its Player Character Content (ADR
+   * 0086) is what the builder, Level up and the rules check read. The name is kept so a campaign
+   * left or deleted can still be named. Absent for no campaign, which reads the whole Library.
+   * It was `builtFor` before version 3.
    */
-  builtFor: z
+  campaign: z
     .object({
       campaignId: SafeId,
       name: z.string().max(200),
     })
     .optional(),
+  /**
+   * Marked dead by the player (ADR 0091): offered beside the death saves at 0 HP, kept until Mark
+   * alive. Nothing locks; the row says so and sorts after the living. The player's own.
+   */
+  dead: z.boolean().optional(),
+  /**
+   * Put away by the player (ADR 0091): out of Library › Characters and every pick list until
+   * Show archived. Nothing is deleted. The player's own.
+   */
+  archived: z.boolean().optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
@@ -547,8 +560,16 @@ export type Character = z.infer<typeof Character>;
 
 /**
  * A player's character as their Trifold shares it with the GM's (ADR 0078), to read on the PC
- * card: everything the sheet shows. The private notes, the builder's choices and the picture (a
- * file in the player's own Library) stay with the player.
+ * card: everything the sheet shows. The private notes, the builder's choices, the picture (a
+ * file in the player's own Library), the campaign it is in and the Dead and Archived marks (ADR
+ * 0091) stay with the player. A sheet kept from before version 3 loses its `builtFor` on read.
  */
-export const PlayerSheet = Character.omit({ notes: true, build: true, portrait: true });
+export const PlayerSheet = Character.omit({
+  notes: true,
+  build: true,
+  portrait: true,
+  campaign: true,
+  dead: true,
+  archived: true,
+});
 export type PlayerSheet = z.infer<typeof PlayerSheet>;

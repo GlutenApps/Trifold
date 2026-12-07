@@ -28,7 +28,7 @@ export function PdfImport({
   mode = 'create',
   replacing,
   initial,
-  builtFor = null,
+  campaign = null,
   onDone,
   onCancel,
 }: {
@@ -40,7 +40,7 @@ export function PdfImport({
   /** A sheet already read (New character asks for the PDF itself): shown straight away. */
   initial?: PdfSheetPreview | undefined;
   /** The campaign the character is made for, which the preview's rules check then reads. */
-  builtFor?: Character['builtFor'] | null | undefined;
+  campaign?: Character['campaign'] | null | undefined;
   onDone(preview: PdfSheetPreview, name: string, edition: CharacterEdition): void;
   onCancel(): void;
 }) {
@@ -77,7 +77,7 @@ export function PdfImport({
     ? previewCharacter(finalName, preview.sheet, edition, {
         notes: preview.notes,
         at: '1970-01-01T00:00:00.000Z',
-        builtFor,
+        campaign,
       })
     : null;
 

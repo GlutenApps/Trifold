@@ -47,19 +47,19 @@ const d6 = () => roll('1d6').total;
  * error, a line while it reads, or `emptyHint` when `empty` finds nothing to build from.
  */
 export function BuilderContent({
-  builtFor,
+  campaign,
   onCancel,
   empty,
   emptyHint,
   children,
 }: {
-  builtFor: Character['builtFor'] | null;
+  campaign: Character['campaign'] | null;
   onCancel(): void;
   empty(options: BuilderOptions): boolean;
   emptyHint: string;
   children(options: BuilderOptions): ReactNode;
 }) {
-  const { options, error } = useBuilderOptions(builtFor?.campaignId ?? null);
+  const { options, error } = useBuilderOptions(campaign?.campaignId ?? null);
   if (error) {
     return (
       <div className="banner error" role="alert">
@@ -92,7 +92,7 @@ export function BuilderContent({
 export function BuilderFrame<S extends string>({
   name,
   badge,
-  builtFor,
+  campaign,
   steps,
   step,
   onStep,
@@ -105,7 +105,7 @@ export function BuilderFrame<S extends string>({
   name: string;
   /** A badge after the name: the rules the builder follows, when not the current ones. */
   badge?: string;
-  builtFor: Character['builtFor'] | null;
+  campaign: Character['campaign'] | null;
   /** The steps offered, in order. */
   steps: ReadonlyArray<{ id: S; label: string }>;
   step: S;
@@ -136,7 +136,7 @@ export function BuilderFrame<S extends string>({
           Cancel
         </button>
       </div>
-      <BuildingFor builtFor={builtFor} />
+      <BuildingFor campaign={campaign} />
       <div className="subtablist" role="tablist" aria-label="Builder steps">
         {steps.map((s, i) => (
           <button
@@ -567,21 +567,21 @@ export function ReviewStep({
   sheet,
   build,
   edition,
-  builtFor,
+  campaign,
   onEdit,
 }: {
   name: string;
   sheet: Sheet;
   build: CharacterBuild;
   edition: Character['edition'];
-  builtFor: Character['builtFor'] | null;
+  campaign: Character['campaign'] | null;
   onEdit(): void;
 }) {
   return (
     <div className="builder-step" data-testid="builder-review">
       <p className="muted small">Your sheet as it will be.</p>
       <SheetView
-        character={previewCharacter(name, sheet, edition, { builtFor, build })}
+        character={previewCharacter(name, sheet, edition, { campaign, build })}
         onEdit={onEdit}
       />
     </div>

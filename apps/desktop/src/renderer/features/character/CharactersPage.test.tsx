@@ -371,7 +371,7 @@ describe('For which campaign? (ADR 0086)', () => {
     await waitFor(() =>
       expect(lastSaved()).toMatchObject({
         name: 'Wren',
-        builtFor: { campaignId: 'gm1', name: 'Sunken Keep' },
+        campaign: { campaignId: 'gm1', name: 'Sunken Keep' },
       }),
     );
   });

@@ -61,33 +61,33 @@ const STEPS: Array<{ id: Step; label: string }> = [
 
 export function GuidedBuilder2014({
   name,
-  builtFor = null,
+  campaign = null,
   onCancel,
   onFinish,
 }: {
   name: string;
   /** The campaign it is built for (ADR 0086): its content set is what is offered; null, the whole Library. */
-  builtFor?: Character['builtFor'] | null;
+  campaign?: Character['campaign'] | null;
   onCancel(): void;
   onFinish(sheet: Character['sheet'] & object, build: CharacterBuild): void;
 }) {
   return (
     <BuilderContent
-      builtFor={builtFor}
+      campaign={campaign}
       onCancel={onCancel}
       empty={(options) =>
         options.srd2014.classes.length === 0 || options.srd2014.races.length === 0
       }
       emptyHint={
-        builtFor
-          ? `${builtFor.name}’s Player Character Content gives no 2014 class or race to build from. Ask your GM, or start with a blank sheet.`
+        campaign
+          ? `${campaign.name}’s Player Character Content gives no 2014 class or race to build from. Ask your GM, or start with a blank sheet.`
           : 'The 2014 builder found no 2014 class or race to build from. The bundled SRD 5.1 may be switched off: switch it on under Library › Compendium › Sources › Files, or start with a blank sheet.'
       }
     >
       {(options) => (
         <Steps
           name={name}
-          builtFor={builtFor}
+          campaign={campaign}
           options={options}
           onCancel={onCancel}
           onFinish={onFinish}
@@ -99,13 +99,13 @@ export function GuidedBuilder2014({
 
 function Steps({
   name,
-  builtFor,
+  campaign,
   options,
   onCancel,
   onFinish,
 }: {
   name: string;
-  builtFor: Character['builtFor'] | null;
+  campaign: Character['campaign'] | null;
   options: BuilderOptions;
   onCancel(): void;
   onFinish(sheet: Character['sheet'] & object, build: CharacterBuild): void;
@@ -233,7 +233,7 @@ function Steps({
     <BuilderFrame
       name={name}
       badge="2014 rules"
-      builtFor={builtFor}
+      campaign={campaign}
       steps={steps}
       step={step}
       onStep={setStep}
@@ -547,7 +547,7 @@ function Steps({
           sheet={built.sheet}
           build={built.build}
           edition="2014"
-          builtFor={builtFor}
+          campaign={campaign}
           onEdit={() => setStep('class')}
         />
       )}

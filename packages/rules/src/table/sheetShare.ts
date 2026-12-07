@@ -21,9 +21,20 @@ export function jsonBytes(value: unknown): number {
 }
 const bytes = jsonBytes;
 
-/** The character without what stays with the player: the private notes and the builder's choices. */
+/**
+ * The character without what stays with the player: the private notes, the builder's choices,
+ * the picture, the campaign it is in and the Dead and Archived marks (ADR 0091).
+ */
 export function playerSheetOf(character: Character): PlayerSheet {
-  const { notes: _notes, build: _build, ...shared } = character;
+  const {
+    notes: _notes,
+    build: _build,
+    portrait: _portrait,
+    campaign: _campaign,
+    dead: _dead,
+    archived: _archived,
+    ...shared
+  } = character;
   return shared;
 }
 

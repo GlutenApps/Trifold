@@ -161,14 +161,14 @@ describe('linked rows on a sheet', () => {
     );
   });
 
-  it('says a shared option is from its campaign, no longer available, once it is gone', async () => {
+  it('says a shared option is from its book, no longer available, once it is gone (ADR 0091)', async () => {
     const user = userEvent.setup();
     const sheet = character.sheet!;
     render(
       <SheetView
         character={{
           ...character,
-          builtFor: { campaignId: 'J1', name: 'Greyford' },
+          campaign: { campaignId: 'J1', name: 'Greyford' },
           sheet: {
             ...sheet,
             equipment: [
@@ -203,7 +203,7 @@ describe('linked rows on a sheet', () => {
     // The name and the numbers stay; only the text is gone, and it says where it came from.
     await user.click(screen.getByRole('button', { name: 'Ring of Warmth' }));
     expect(await screen.findByTestId('linked-missing')).toHaveTextContent(
-      'Ring of Warmth from Greyford, no longer available. Its text shows again if you rejoin, or if you import your own copy of Book B.',
+      'Ring of Warmth from Book B, no longer available. Its text shows again if you rejoin, or if you import your own copy of Book B.',
     );
     await user.click(screen.getByRole('button', { name: 'Ring of Warmth' }));
     await user.click(screen.getByRole('button', { name: 'Cloak of Protection' }));
@@ -212,14 +212,19 @@ describe('linked rows on a sheet', () => {
     );
   });
 
-  it('names the book when the campaign is not known', () => {
+  it('names the book, or shared content when the book has no name, never a campaign', () => {
     expect(
-      missingText(
-        { kind: 'spell', key: 'x', name: 'X', from: { origin: 'shared', book: 'Book B' } },
-        null,
-      ).lead,
+      missingText({
+        kind: 'spell',
+        key: 'x',
+        name: 'X',
+        from: { origin: 'shared', book: 'Book B' },
+      }).lead,
     ).toBe('from Book B, no longer available.');
-    expect(missingText({ kind: 'spell', key: 'x', name: 'X' }, 'Greyford').lead).toBe(
+    expect(
+      missingText({ kind: 'spell', key: 'x', name: 'X', from: { origin: 'shared' } }).lead,
+    ).toBe('from shared content, no longer available.');
+    expect(missingText({ kind: 'spell', key: 'x', name: 'X' }).lead).toBe(
       'is not in your compendium now.',
     );
   });

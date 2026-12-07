@@ -155,14 +155,14 @@ describe('a character’s picture and Duplicate', () => {
   it('duplicates a character with a new id, “(copy)”, its own picture and no campaign', async () => {
     const portrait = await repo.writePortrait(PNG);
     await repo.save(
-      aria({ portrait, builtFor: { campaignId: 'CAMP1', name: 'Greyford' }, notes: 'Mine.' }),
+      aria({ portrait, campaign: { campaignId: 'CAMP1', name: 'Greyford' }, notes: 'Mine.' }),
     );
     const copy = await repo.duplicate('C1');
     expect(copy.id).not.toBe('C1');
     expect(copy.name).toBe('Aria (copy)');
     expect(copy.notes).toBe('Mine.');
     // Built for the same campaign: what it may be built from goes with it.
-    expect(copy.builtFor).toEqual({ campaignId: 'CAMP1', name: 'Greyford' });
+    expect(copy.campaign).toEqual({ campaignId: 'CAMP1', name: 'Greyford' });
     expect(copy.portrait).toBeDefined();
     expect(copy.portrait).not.toBe(portrait);
     expect(await readFile(join(dir, 'Library', copy.portrait!))).toEqual(Buffer.from(PNG));

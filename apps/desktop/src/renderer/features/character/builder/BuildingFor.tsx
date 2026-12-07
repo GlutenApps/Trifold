@@ -7,8 +7,8 @@ import type { Character } from '@trifold/schema';
  * names that this Library has neither shared nor as the player's own copy is named, with what to
  * do about it.
  */
-export function BuildingFor({ builtFor }: { builtFor: Character['builtFor'] | null | undefined }) {
-  const campaignId = builtFor?.campaignId ?? null;
+export function BuildingFor({ campaign }: { campaign: Character['campaign'] | null | undefined }) {
+  const campaignId = campaign?.campaignId ?? null;
   const [missing, setMissing] = useState<{ id: string; names: string[] } | null>(null);
   useEffect(() => {
     if (!campaignId) return;
@@ -21,11 +21,11 @@ export function BuildingFor({ builtFor }: { builtFor: Character['builtFor'] | nu
       live = false;
     };
   }, [campaignId]);
-  if (!builtFor) return null;
+  if (!campaign) return null;
   const names = missing?.id === campaignId ? missing.names : [];
   return (
     <div className="building-for" data-testid="building-for">
-      <p className="muted small">For {builtFor.name}: what its Player Character Content allows.</p>
+      <p className="muted small">For {campaign.name}: what its Player Character Content allows.</p>
       {names.map((name) => (
         <p key={name} className="warn-text small" role="note">
           This campaign builds from {name}. Ask your GM to share it, or import your copy.

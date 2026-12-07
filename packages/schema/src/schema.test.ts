@@ -473,7 +473,7 @@ describe('Character (DATA-FORMATS §5.7)', () => {
   // The example in DATA-FORMATS §5.7, as a Trifold character was written before coins, the
   // hit point log, status, item uses and the build changes.
   const documented = {
-    schemaVersion: 2,
+    schemaVersion: CHARACTER_SCHEMA_VERSION,
     id: '01JARIA',
     name: 'Aria',
     kind: 'trifold',
@@ -524,7 +524,7 @@ describe('Character (DATA-FORMATS §5.7)', () => {
     for (const later of ['hpLog', 'coins', 'status', 'slotsUsed', 'pactSlots', 'kept']) {
       expect(c.sheet).not.toHaveProperty(later);
     }
-    for (const later of ['build', 'forms', 'portrait', 'builtFor']) {
+    for (const later of ['build', 'forms', 'portrait', 'campaign', 'dead', 'archived']) {
       expect(c).not.toHaveProperty(later);
     }
   });

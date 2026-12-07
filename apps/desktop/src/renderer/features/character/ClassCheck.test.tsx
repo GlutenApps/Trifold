@@ -260,8 +260,8 @@ describe('the campaign a character follows (ADR 0086)', () => {
       { campaignId: 'j2', characterId: null },
     ];
     const built = { campaignId: 'gm1', name: 'Sunken Keep' };
-    expect(contentForCharacter({ id: 'c1', builtFor: built }, joined)).toBe('j1');
-    expect(contentForCharacter({ id: 'c2', builtFor: built }, joined)).toBe('gm1');
+    expect(contentForCharacter({ id: 'c1', campaign: built }, joined)).toBe('j1');
+    expect(contentForCharacter({ id: 'c2', campaign: built }, joined)).toBe('gm1');
     expect(contentForCharacter({ id: 'c2' }, joined)).toBeNull();
   });
 
@@ -280,7 +280,7 @@ describe('a sheet checked before it is saved (ADR 0086)', () => {
   it('follows the campaign it is being made for, as the saved character will', () => {
     const sheet = character().sheet!;
     expect(
-      contentForCharacter(previewCharacter('Wren', sheet, '2024', { builtFor: built }), []),
+      contentForCharacter(previewCharacter('Wren', sheet, '2024', { campaign: built }), []),
     ).toBe('gm7');
     expect(contentForCharacter(previewCharacter('Wren', sheet, '2024'), [])).toBeNull();
   });
@@ -296,7 +296,7 @@ describe('a sheet checked before it is saved (ADR 0086)', () => {
         sheet={character().sheet!}
         build={log()}
         edition="2024"
-        builtFor={built}
+        campaign={built}
         onEdit={() => undefined}
       />,
     );
@@ -319,7 +319,7 @@ describe('a sheet checked before it is saved (ADR 0086)', () => {
         sheet={character().sheet!}
         build={build}
         edition="2024"
-        builtFor={null}
+        campaign={null}
         onEdit={() => undefined}
       />,
     );

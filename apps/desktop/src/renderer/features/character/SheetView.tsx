@@ -17,7 +17,6 @@ import {
 import type { Character, Sheet } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { SubTabs, type SubTab } from '../shell/SubTabs';
-import { SheetCampaign } from './LinkedRow';
 import { AwayStatus, RecentRolls } from './AwayStatus';
 import { signed } from './fields';
 import { d20 } from './sheetRolls';
@@ -220,281 +219,279 @@ export function SheetView({
   );
 
   return (
-    <SheetCampaign.Provider value={character.builtFor?.name ?? null}>
-      <div
-        ref={rootRef}
-        className={`sh${pinned ? ' pinned' : ''}`}
-        data-testid="sheet-view"
-        style={layoutStyle}
-      >
-        <header className="sh-head">
-          {picture}
-          <div className="sh-id">
-            <h2 className="sheet-view-name">{character.name}</h2>
-            <p className="sh-sub">
-              <span className="muted small">{sub}</span>
-              {character.edition === '2014' && <span className="badge">legacy rules</span>}
-            </p>
-          </div>
-          <div className="sh-actions">
-            <SheetLink character={character} />
-            {findings.length > 0 && (
-              <button
-                type="button"
-                className={`btn sh-check-btn${outside.length ? ' off' : ''}`}
-                aria-expanded={checkOpen}
-                aria-label={
-                  outside.length
-                    ? `${outside.length} outside of class rules`
-                    : unchecked.length && !keptFindings.length && !review.approved.length
-                      ? 'Class rules not checked'
-                      : 'Class rules'
-                }
-                title={
-                  outside.length
-                    ? `${outside.length} outside of class rules`
-                    : unchecked.length && !keptFindings.length && !review.approved.length
-                      ? 'Not checked against class rules'
-                      : 'Class rules'
-                }
-                onClick={() => setCheckOpen((o) => !o)}
-              >
-                <Icon name="warning" />
-                {outside.length > 0 && outside.length}
-              </button>
-            )}
-            {onEdit && (
-              <button
-                type="button"
-                className="btn"
-                aria-label={`Edit ${character.name}`}
-                onClick={onEdit}
-              >
-                <Icon name="pencil" />
-                Edit
-              </button>
-            )}
-          </div>
-        </header>
-
-        {checkOpen && findings.length > 0 && (
-          <ClassCheckList
-            review={review}
-            inCampaign={inCampaign}
-            onKeep={inCampaign ? null : keep || null}
-            onAnswer={onAnswer ?? null}
-            onClose={() => setCheckOpen(false)}
-          />
-        )}
-
-        {hasBar && (
-          <div ref={barRef} className={`turnbar${live || away ? '' : ' no-live'}`}>
-            {live ??
-              (away && sheet && save && (
-                <AwayStatus
-                  name={character.name}
-                  sheet={sheet}
-                  latest={() => actions.latest() ?? sheet}
-                  maxHp={t.maxHp}
-                  edition={character.edition}
-                  heldAt={away.heldAt}
-                  onChange={save}
-                  onHp={awayHp}
-                  onDeathSave={deathSave}
-                />
-              ))}
-            {rolls && (
-              <div className="tb-mode">
-                <span className="tb-label">Roll with</span>
-                <span className="seg" role="group" aria-label="Roll with">
-                  {(
-                    [
-                      ['normal', 'Normal'],
-                      ['advantage', 'Advantage'],
-                      ['disadvantage', 'Disadvantage'],
-                    ] as const
-                  ).map(([m, text]) => (
-                    <button
-                      key={m}
-                      type="button"
-                      className="btn"
-                      aria-pressed={mode === m}
-                      onClick={() => setMode(m)}
-                    >
-                      {text}
-                    </button>
-                  ))}
-                </span>
-              </div>
-            )}
-            {sheet?.concentrating && (
-              <div className="tb-conc" role="status" data-testid="concentration">
-                <span className="tb-label">Concentrating</span>
-                <span className="tb-conc-name">{sheet.concentrating.name}</span>
-                {t.saves.con !== undefined && (
-                  <span className="sh-kv">
-                    <span className="k">Con save</span>
-                    {concDc !== null && (
-                      <span className="badge warn" title="To keep concentrating after the damage">
-                        DC {concDc}
-                      </span>
-                    )}
-                    <RollNum
-                      label="Concentration save"
-                      expression={d20(t.saves.con)}
-                      onRoll={
-                        roll &&
-                        ((label, expression) => {
-                          roll(label, expression);
-                          setConcDc(null);
-                        })
-                      }
-                    >
-                      {signed(t.saves.con)}
-                    </RollNum>
-                  </span>
-                )}
-                {save && (
-                  <button
-                    type="button"
-                    className="chrome-btn xs"
-                    aria-label={`End concentration on ${sheet.concentrating.name}`}
-                    title="End concentration"
-                    onClick={endConc}
-                  >
-                    <Icon name="close" />
-                  </button>
-                )}
-              </div>
-            )}
-            {away ? (
-              <div className="tb-rolls">
-                {readout}
-                <button
-                  type="button"
-                  className="chrome-btn"
-                  aria-label="Recent rolls"
-                  aria-expanded={recent}
-                  title="Recent rolls: this character’s last rolls"
-                  onClick={() => setRecent((v) => !v)}
-                >
-                  <Icon name="list" />
-                </button>
-              </div>
-            ) : (
-              readout
-            )}
-            {away && recent && <RecentRolls actor={rolls?.actor ?? character.name} />}
-            {problem && (
-              <div className="banner error wraps tb-problem" role="alert">
-                <span>{problem}</span>
-                <button type="button" className="btn small" onClick={() => setProblem(null)}>
-                  Dismiss
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="sh-vitals" role="group" aria-label="Numbers">
-          <Vital
-            label="AC"
-            value={<SetNum set={n?.ac.overridden}>{t.ac}</SetNum>}
-            {...(armourText(sheet) ? { title: armourText(sheet)! } : {})}
-          />
-          <Vital
-            label="Max HP"
-            value={
-              offAt({ type: 'maxHp' }) ? (
-                <OffNum off={offAt({ type: 'maxHp' })}>{t.maxHp}</OffNum>
-              ) : (
-                <SetNum set={n?.maxHp.overridden}>{t.maxHp}</SetNum>
-              )
-            }
-            extra={
-              tableHp &&
-              tableHp.max !== t.maxHp && (
-                <span
-                  className="badge"
-                  title={`The table uses ${tableHp.max} until your GM accepts the new number`}
-                >
-                  table {tableHp.max}
-                </span>
-              )
-            }
-          />
-          {roll ? (
+    <div
+      ref={rootRef}
+      className={`sh${pinned ? ' pinned' : ''}`}
+      data-testid="sheet-view"
+      style={layoutStyle}
+    >
+      <header className="sh-head">
+        {picture}
+        <div className="sh-id">
+          <h2 className="sheet-view-name">{character.name}</h2>
+          <p className="sh-sub">
+            <span className="muted small">{sub}</span>
+            {character.edition === '2014' && <span className="badge">legacy rules</span>}
+          </p>
+        </div>
+        <div className="sh-actions">
+          <SheetLink character={character} />
+          {findings.length > 0 && (
             <button
               type="button"
-              className="sh-vital rolls"
-              aria-label="Roll Initiative"
-              title={`Roll initiative: ${d20(t.initiativeBonus)}${
-                rolls?.initiative || rolls?.onInitiative ? ', and enter it at the table' : ''
-              }`}
-              onClick={() => roll('Initiative', d20(t.initiativeBonus), true)}
+              className={`btn sh-check-btn${outside.length ? ' off' : ''}`}
+              aria-expanded={checkOpen}
+              aria-label={
+                outside.length
+                  ? `${outside.length} outside of class rules`
+                  : unchecked.length && !keptFindings.length && !review.approved.length
+                    ? 'Class rules not checked'
+                    : 'Class rules'
+              }
+              title={
+                outside.length
+                  ? `${outside.length} outside of class rules`
+                  : unchecked.length && !keptFindings.length && !review.approved.length
+                    ? 'Not checked against class rules'
+                    : 'Class rules'
+              }
+              onClick={() => setCheckOpen((o) => !o)}
             >
-              <span className="sh-v-label">
-                <Icon name="dice" />
-                Initiative
-              </span>
-              <span className="sh-v-val">
-                <SetNum set={n?.initiative.overridden}>{signed(t.initiativeBonus)}</SetNum>
-              </span>
+              <Icon name="warning" />
+              {outside.length > 0 && outside.length}
             </button>
-          ) : (
-            <Vital
-              label="Initiative"
-              value={<SetNum set={n?.initiative.overridden}>{signed(t.initiativeBonus)}</SetNum>}
-            />
           )}
-          <Vital
-            label="Speed"
-            value={
-              <>
-                <SetNum set={n?.speed.overridden}>{t.speed}</SetNum>
-                <span className="sh-v-unit">ft</span>
-              </>
-            }
-            {...(distancesText(sheet?.speeds)
-              ? { title: `Walking ${t.speed} ft; ${distancesText(sheet?.speeds)}` }
-              : {})}
-          />
+          {onEdit && (
+            <button
+              type="button"
+              className="btn"
+              aria-label={`Edit ${character.name}`}
+              onClick={onEdit}
+            >
+              <Icon name="pencil" />
+              Edit
+            </button>
+          )}
         </div>
+      </header>
 
-        {sheet && defenceLines(sheet).length > 0 && (
-          <dl className="sh-defs" aria-label="Defences and senses">
-            {defenceLines(sheet).map((d) => (
-              <div key={d.label}>
-                <dt>{d.label}</dt>
-                <dd>{d.value}</dd>
-              </div>
+      {checkOpen && findings.length > 0 && (
+        <ClassCheckList
+          review={review}
+          inCampaign={inCampaign}
+          onKeep={inCampaign ? null : keep || null}
+          onAnswer={onAnswer ?? null}
+          onClose={() => setCheckOpen(false)}
+        />
+      )}
+
+      {hasBar && (
+        <div ref={barRef} className={`turnbar${live || away ? '' : ' no-live'}`}>
+          {live ??
+            (away && sheet && save && (
+              <AwayStatus
+                name={character.name}
+                sheet={sheet}
+                latest={() => actions.latest() ?? sheet}
+                maxHp={t.maxHp}
+                edition={character.edition}
+                heldAt={away.heldAt}
+                onChange={save}
+                onHp={awayHp}
+                onDeathSave={deathSave}
+              />
             ))}
-          </dl>
-        )}
-
-        <div className="sh-cols">
-          <div className="sh-ref">
-            {panel(
-              'abilities',
-              <>
-                <ViewAbilities api={api} />
-                <ViewSkills api={api} />
-              </>,
-            )}
-          </div>
-          <div className="sh-main">
-            <span className="sh-anchor" ref={anchorRef} />
-            <div className="sh-tabs">
-              <SubTabs label="Sheet sections" tabs={groups} active={shown} onSelect={select} />
+          {rolls && (
+            <div className="tb-mode">
+              <span className="tb-label">Roll with</span>
+              <span className="seg" role="group" aria-label="Roll with">
+                {(
+                  [
+                    ['normal', 'Normal'],
+                    ['advantage', 'Advantage'],
+                    ['disadvantage', 'Disadvantage'],
+                  ] as const
+                ).map(([m, text]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className="btn"
+                    aria-pressed={mode === m}
+                    onClick={() => setMode(m)}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </span>
             </div>
-            {panel('actions', <ViewActions api={api} />)}
-            {spells && panel('spells', spells)}
-            {features && panel('features', features)}
-            {equipment && panel('equipment', equipment)}
-            {notes && panel('notes', notes)}
+          )}
+          {sheet?.concentrating && (
+            <div className="tb-conc" role="status" data-testid="concentration">
+              <span className="tb-label">Concentrating</span>
+              <span className="tb-conc-name">{sheet.concentrating.name}</span>
+              {t.saves.con !== undefined && (
+                <span className="sh-kv">
+                  <span className="k">Con save</span>
+                  {concDc !== null && (
+                    <span className="badge warn" title="To keep concentrating after the damage">
+                      DC {concDc}
+                    </span>
+                  )}
+                  <RollNum
+                    label="Concentration save"
+                    expression={d20(t.saves.con)}
+                    onRoll={
+                      roll &&
+                      ((label, expression) => {
+                        roll(label, expression);
+                        setConcDc(null);
+                      })
+                    }
+                  >
+                    {signed(t.saves.con)}
+                  </RollNum>
+                </span>
+              )}
+              {save && (
+                <button
+                  type="button"
+                  className="chrome-btn xs"
+                  aria-label={`End concentration on ${sheet.concentrating.name}`}
+                  title="End concentration"
+                  onClick={endConc}
+                >
+                  <Icon name="close" />
+                </button>
+              )}
+            </div>
+          )}
+          {away ? (
+            <div className="tb-rolls">
+              {readout}
+              <button
+                type="button"
+                className="chrome-btn"
+                aria-label="Recent rolls"
+                aria-expanded={recent}
+                title="Recent rolls: this character’s last rolls"
+                onClick={() => setRecent((v) => !v)}
+              >
+                <Icon name="list" />
+              </button>
+            </div>
+          ) : (
+            readout
+          )}
+          {away && recent && <RecentRolls actor={rolls?.actor ?? character.name} />}
+          {problem && (
+            <div className="banner error wraps tb-problem" role="alert">
+              <span>{problem}</span>
+              <button type="button" className="btn small" onClick={() => setProblem(null)}>
+                Dismiss
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="sh-vitals" role="group" aria-label="Numbers">
+        <Vital
+          label="AC"
+          value={<SetNum set={n?.ac.overridden}>{t.ac}</SetNum>}
+          {...(armourText(sheet) ? { title: armourText(sheet)! } : {})}
+        />
+        <Vital
+          label="Max HP"
+          value={
+            offAt({ type: 'maxHp' }) ? (
+              <OffNum off={offAt({ type: 'maxHp' })}>{t.maxHp}</OffNum>
+            ) : (
+              <SetNum set={n?.maxHp.overridden}>{t.maxHp}</SetNum>
+            )
+          }
+          extra={
+            tableHp &&
+            tableHp.max !== t.maxHp && (
+              <span
+                className="badge"
+                title={`The table uses ${tableHp.max} until your GM accepts the new number`}
+              >
+                table {tableHp.max}
+              </span>
+            )
+          }
+        />
+        {roll ? (
+          <button
+            type="button"
+            className="sh-vital rolls"
+            aria-label="Roll Initiative"
+            title={`Roll initiative: ${d20(t.initiativeBonus)}${
+              rolls?.initiative || rolls?.onInitiative ? ', and enter it at the table' : ''
+            }`}
+            onClick={() => roll('Initiative', d20(t.initiativeBonus), true)}
+          >
+            <span className="sh-v-label">
+              <Icon name="dice" />
+              Initiative
+            </span>
+            <span className="sh-v-val">
+              <SetNum set={n?.initiative.overridden}>{signed(t.initiativeBonus)}</SetNum>
+            </span>
+          </button>
+        ) : (
+          <Vital
+            label="Initiative"
+            value={<SetNum set={n?.initiative.overridden}>{signed(t.initiativeBonus)}</SetNum>}
+          />
+        )}
+        <Vital
+          label="Speed"
+          value={
+            <>
+              <SetNum set={n?.speed.overridden}>{t.speed}</SetNum>
+              <span className="sh-v-unit">ft</span>
+            </>
+          }
+          {...(distancesText(sheet?.speeds)
+            ? { title: `Walking ${t.speed} ft; ${distancesText(sheet?.speeds)}` }
+            : {})}
+        />
+      </div>
+
+      {sheet && defenceLines(sheet).length > 0 && (
+        <dl className="sh-defs" aria-label="Defences and senses">
+          {defenceLines(sheet).map((d) => (
+            <div key={d.label}>
+              <dt>{d.label}</dt>
+              <dd>{d.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <div className="sh-cols">
+        <div className="sh-ref">
+          {panel(
+            'abilities',
+            <>
+              <ViewAbilities api={api} />
+              <ViewSkills api={api} />
+            </>,
+          )}
+        </div>
+        <div className="sh-main">
+          <span className="sh-anchor" ref={anchorRef} />
+          <div className="sh-tabs">
+            <SubTabs label="Sheet sections" tabs={groups} active={shown} onSelect={select} />
           </div>
+          {panel('actions', <ViewActions api={api} />)}
+          {spells && panel('spells', spells)}
+          {features && panel('features', features)}
+          {equipment && panel('equipment', equipment)}
+          {notes && panel('notes', notes)}
         </div>
       </div>
-    </SheetCampaign.Provider>
+    </div>
   );
 }

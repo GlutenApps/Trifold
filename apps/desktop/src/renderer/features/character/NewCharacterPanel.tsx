@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
-import { type CampaignSummary, type JoinedSummary, type PdfSheetPreview } from '@trifold/api';
+import { useState } from 'react';
+import { type PdfSheetPreview } from '@trifold/api';
 import { FILTER_FROM, characterLine, classLine, matchesCampaignFilter } from '@trifold/rules';
 import { errorMessage, type Character } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { campaignLabel } from '../../format';
+import { useCampaignLists } from './CampaignChoice';
 import { Icon } from '../shell/icons';
 import { ChoiceRows, ChoiceTiles, Step, type Tile } from '../shell/Steps';
 
@@ -112,24 +113,8 @@ export function NewCharacterPanel({
   // From a joined campaign it is that campaign, without asking.
   const joinedOpen = useJoinedStore((s) => s.current);
   const gmOpen = useCampaignStore((s) => s.current?.campaign ?? null);
-  const [running, setRunning] = useState<CampaignSummary[]>([]);
-  const [playing, setPlaying] = useState<JoinedSummary[]>([]);
+  const { running, playing } = useCampaignLists(forJoined);
   const [campaignFilter, setCampaignFilter] = useState('');
-  useEffect(() => {
-    if (forJoined) return;
-    let live = true;
-    void Promise.all([
-      window.trifold.campaigns.list().catch(() => [] as CampaignSummary[]),
-      window.trifold.joined.list().catch(() => [] as JoinedSummary[]),
-    ]).then(([gm, joined]) => {
-      if (!live) return;
-      setRunning(gm);
-      setPlaying(joined);
-    });
-    return () => {
-      live = false;
-    };
-  }, [forJoined]);
   const [forId, setForId] = useState(() =>
     forJoined ? (joinedOpen?.campaignId ?? '') : (gmOpen?.id ?? joinedOpen?.campaignId ?? ''),
   );
@@ -139,7 +124,7 @@ export function NewCharacterPanel({
       ? '2014'
       : '2024',
   );
-  const builtFor = ((): Character['builtFor'] | null => {
+  const campaign = ((): Character['campaign'] | null => {
     if (forJoined) {
       return joinedOpen
         ? { campaignId: joinedOpen.campaignId, name: joinedOpen.campaignName }
@@ -203,20 +188,20 @@ export function NewCharacterPanel({
     }
     if (trifold && start === 'pdf' && pdf) {
       // Import from PDF (ADR 0073): the sheet read here opens to check over.
-      startBuilding('', forJoined, 'pdf', pdf.edition, builtFor, pdf);
+      startBuilding('', forJoined, 'pdf', pdf.edition, campaign, pdf);
       onGuided?.();
       onClose();
       return;
     }
     if (trifold && start === 'guided') {
-      startBuilding(name.trim() || 'Unnamed character', forJoined, 'guided', rules, builtFor);
+      startBuilding(name.trim() || 'Unnamed character', forJoined, 'guided', rules, campaign);
       onGuided?.();
       onClose();
       return;
     }
     const kind = way === 'external' ? 'external' : 'trifold';
     setBusy(true);
-    void create(kind, name, kind === 'trifold' ? builtFor : null).then((made) => {
+    void create(kind, name, kind === 'trifold' ? campaign : null).then((made) => {
       setBusy(false);
       if (made) {
         onCreated?.(made);
@@ -378,7 +363,7 @@ export function NewCharacterPanel({
           <ChoiceRows
             legend="For which campaign?"
             name="character-campaign"
-            value={builtFor ? forId : ''}
+            value={campaign ? forId : ''}
             onChange={chooseCampaign}
             groups={[
               {

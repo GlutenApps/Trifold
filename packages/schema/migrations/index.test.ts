@@ -210,16 +210,47 @@ describe('migrate', () => {
       kind: 'trifold',
       sheet: { coins: { gp: 12 }, hpLog: { rolls: [8] }, pactSlots: { level: 2, count: 2 } },
     };
-    expect(migrate('character', old)).toEqual({ ...old, schemaVersion: 2 });
+    expect(migrate('character', old)).toEqual({ ...old, schemaVersion: 3 });
+  });
+
+  it('brings a PC card’s version 2 shared sheet to 3, and the card drops its builtFor', () => {
+    const pc = {
+      schemaVersion: 2,
+      id: 'p1',
+      name: 'Thora',
+      playerSheet: {
+        character: { schemaVersion: 2, id: 'K1', builtFor: { campaignId: 'J1', name: 'Greyford' } },
+        sharedAt: '2026-12-01T00:00:00.000Z',
+      },
+    };
+    const sheet = (migrate('pc', pc)['playerSheet'] as { character: Record<string, unknown> })
+      .character;
+    expect(sheet).toMatchObject({ schemaVersion: 3, id: 'K1' });
+    // The campaign is the player's own: the card's sheet keeps none (PlayerSheet omits it).
+    expect(sheet).not.toHaveProperty('builtFor');
+  });
+
+  it('renames builtFor to campaign (character 2 → 3, ADR 0091)', () => {
+    const built = { campaignId: 'K1', name: 'Greyford' };
+    expect(migrate('character', { schemaVersion: 2, id: 'C1', builtFor: built })).toEqual({
+      schemaVersion: 3,
+      id: 'C1',
+      campaign: built,
+    });
+    // Built for no campaign: nothing is added.
+    expect(migrate('character', { schemaVersion: 2, id: 'C2' })).toEqual({
+      schemaVersion: 3,
+      id: 'C2',
+    });
   });
 
   it('refuses a character from a newer app as newer, not as damaged', () => {
-    const refused = () => migrate('character', { schemaVersion: 3, id: 'C1' });
+    const refused = () => migrate('character', { schemaVersion: 4, id: 'C1' });
     expect(refused).toThrow(NewerFileError);
     try {
       refused();
     } catch (e) {
-      expect(e).toMatchObject({ kind: 'character', version: 3, supported: 2 });
+      expect(e).toMatchObject({ kind: 'character', version: 4, supported: 3 });
     }
   });
 

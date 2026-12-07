@@ -30,7 +30,7 @@ export function BuildingCharacter({
         <PdfImport
           name={building.name}
           initial={building.preview}
-          builtFor={building.builtFor}
+          campaign={building.campaign}
           onCancel={cancelBuilding}
           onDone={(preview, name, edition) =>
             void createImported(name, preview, edition).then((made) => made && onMade(made))
@@ -45,7 +45,7 @@ export function BuildingCharacter({
       <CharacterSaveError />
       <Builder
         name={building.name}
-        builtFor={building.builtFor}
+        campaign={building.campaign}
         onCancel={cancelBuilding}
         onFinish={(sheet, build) =>
           void createBuilt(building.name, sheet, build).then((made) => made && onMade(made))

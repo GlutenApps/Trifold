@@ -156,15 +156,15 @@ export function useClassDefinitions(
  * whole Library. A character is checked against the campaign it plays in, never refused.
  */
 export function contentForCharacter(
-  character: Pick<Character, 'id' | 'builtFor'>,
+  character: Pick<Character, 'id' | 'campaign'>,
   joined: readonly Pick<JoinedSummary, 'campaignId' | 'characterId'>[],
 ): string | null {
   const linked = joined.find((j) => j.characterId === character.id);
-  return linked?.campaignId ?? character.builtFor?.campaignId ?? null;
+  return linked?.campaignId ?? character.campaign?.campaignId ?? null;
 }
 
 /** `contentForCharacter`, following the joined campaigns' links. */
-export function useContentFor(character: Pick<Character, 'id' | 'builtFor'>): string | null {
+export function useContentFor(character: Pick<Character, 'id' | 'campaign'>): string | null {
   const joined = useJoinedStore((s) => s.joined);
   return contentForCharacter(character, joined);
 }
