@@ -64,4 +64,16 @@ describe('FirstRunChoice', () => {
     render(<LibraryView />);
     expect(screen.queryByTestId('first-run')).toBeNull();
   });
+
+  it('keeps the choice on screen with the reason when the role cannot be saved', async () => {
+    useAppStore.setState({ info: info() as never, library: library(true) as never, error: null });
+    vi.mocked(window.trifold.library.setRole).mockRejectedValueOnce(new Error('Disk is full'));
+    const user = userEvent.setup();
+    render(<LibraryView />);
+    await user.click(screen.getByRole('button', { name: /^Player/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Disk is full');
+    expect(screen.getByTestId('first-run')).toBeInTheDocument();
+    expect(useJoinedStore.getState().wantsJoin).toBe(false);
+    expect(useAppStore.getState().error).toBeNull();
+  });
 });

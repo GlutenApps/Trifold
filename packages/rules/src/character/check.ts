@@ -9,11 +9,11 @@ import {
 import { ABILITY_NAMES, abilitiesInText } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { signedProse as signed } from '../numbers';
-import { SUBCLASS_FEATURE_2014 } from './build2014';
 import {
   classSlots,
   findClass,
   findSubclass,
+  isNotListed,
   type ClassDefinitions,
   type ClassOption,
 } from './definitions';
@@ -67,13 +67,6 @@ export interface Finding {
   outside: boolean;
   target?: FindingTarget;
 }
-
-/**
- * Class features that are a choice or a heading rather than something a sheet lists by that
- * name: a sheet names what was chosen (a fighting style's feat, the expertise skills).
- */
-const NOT_LISTED =
-  /^(ability score improvements?|epic boon|spellcasting|pact magic|.* subclass(es)?|subclass features?|hit points|proficiencies|equipment|fighting style|weapon mastery|expertise|metamagic|mystic arcanum|eldritch invocations?|pact boon|magical secrets)$/i;
 
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 const andList = (xs: readonly string[]) =>
@@ -357,7 +350,7 @@ export function checkSheet(
         ...(subclass ? subclass.features(l).map((f) => f.name) : []),
       ];
       for (const name of names) {
-        if (NOT_LISTED.test(name.trim()) || SUBCLASS_FEATURE_2014.test(name.trim())) continue;
+        if (isNotListed(name)) continue;
         due.set(normalizeKey(name), name.trim());
       }
     }
@@ -385,7 +378,7 @@ export function checkSheet(
       ];
       for (const name of names) {
         const key = normalizeKey(name);
-        if (!key || NOT_LISTED.test(name.trim())) continue;
+        if (!key || isNotListed(name)) continue;
         if (l <= row.level) dueSomewhere.add(key);
         else if (!earliest.has(key)) earliest.set(key, { name: name.trim(), cls, level: l });
       }

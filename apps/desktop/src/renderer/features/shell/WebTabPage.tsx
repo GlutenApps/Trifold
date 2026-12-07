@@ -1,6 +1,7 @@
 import { InlineConfirm } from './InlineConfirm';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
+  errorMessage,
   normalizeWebUrl,
   WEB_TAB_ICONS,
   WEB_TAB_PARTITION,
@@ -109,6 +110,8 @@ export function WebTabPage({ tab }: { tab: WebTab }) {
   const [typed, setTyped] = useState<string | null>(null);
   const [nav, setNav] = useState<NavState>({ back: false, forward: false, loading: false });
   const [error, setError] = useState<LoadError | null>(null);
+  /** Why the last Open in system browser failed, until dismissed. */
+  const [openError, setOpenError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
@@ -246,6 +249,11 @@ export function WebTabPage({ tab }: { tab: WebTab }) {
     if (url) go(url);
   };
 
+  const openOutside = (url: string) => {
+    setOpenError(null);
+    void window.trifold.app.openExternal(url).catch((err) => setOpenError(errorMessage(err)));
+  };
+
   const openEditor = () =>
     setDraft(
       draft ? null : { title: tab.autoTitle ? '' : tab.title, url: tab.url, icon: tab.icon },
@@ -367,7 +375,7 @@ export function WebTabPage({ tab }: { tab: WebTab }) {
           className="chrome-btn"
           aria-label="Open in system browser"
           title="Open in system browser"
-          onClick={() => void window.trifold.app.openExternal(address)}
+          onClick={() => openOutside(address)}
         >
           <Icon name="external" />
         </button>
@@ -400,6 +408,14 @@ export function WebTabPage({ tab }: { tab: WebTab }) {
           </button>
         )}
       </div>
+      {openError && (
+        <div className="banner error wraps" role="alert">
+          <span>Could not open the system browser: {openError}</span>
+          <button type="button" className="btn small" onClick={() => setOpenError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
       {draft && (
         <div className="web-edit" role="group" aria-label="Edit web tab">
           <label className="web-field">
@@ -467,11 +483,7 @@ export function WebTabPage({ tab }: { tab: WebTab }) {
               <button type="button" className="btn" onClick={() => go(error.url)}>
                 Try again
               </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => void window.trifold.app.openExternal(error.url)}
-              >
+              <button type="button" className="btn" onClick={() => openOutside(error.url)}>
                 Open in system browser
               </button>
             </div>

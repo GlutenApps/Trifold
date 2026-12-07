@@ -1,4 +1,4 @@
-import type { AreaOutline, ContentClause } from '@trifold/rules';
+import type { AreaOutline } from '@trifold/rules';
 import type {
   Adventure,
   AppConfig,
@@ -725,17 +725,16 @@ export interface ImportReport {
   diff?: { added: number; changed: number; removed: number };
 }
 
+/**
+ * A compendium search as the renderer asks it. The campaign scope (which campaign source, books
+ * and content set answer) is main's to add: see `QueryScope` in main's index.
+ */
 export interface CompendiumQuery {
   kind: RecordKind;
   text?: string;
   sourceIds?: string[];
   /** Only these books (ADR 0061), by `bookKey`, or `unnamedBookKey` for a file's unnamed records. */
   bookKeys?: string[];
-  /**
-   * The open campaign's books (ADR 0062), set by main from the Library's collections: imported
-   * files answer only for these. Null or absent for every book.
-   */
-  campaignBookKeys?: string[] | null;
   edition?: 'all' | '2024' | '2014';
   crMin?: number;
   crMax?: number;
@@ -745,16 +744,6 @@ export interface CompendiumQuery {
   npc?: 'any' | 'only' | 'exclude';
   level?: number;
   includeDisabled?: boolean;
-  /**
-   * The open campaign's creature source (ADR 0035): the one campaign source a search shows. Main
-   * sets it from the open campaign; whatever the renderer sends is replaced.
-   */
-  campaignSourceId?: string | null;
-  /**
-   * The open campaign's id (ADR 0036): a source limited to some campaigns shows only in those.
-   * Main sets it like `campaignSourceId`.
-   */
-  campaignId?: string | null;
   /**
    * Records sharing a key collapse to one row (DESIGN.md §7.2) unless `collapse` is false;
    * pickers that must reach one exact record turn it off. `preferEdition` names the edition
@@ -769,8 +758,6 @@ export interface CompendiumQuery {
    * scoped to the open campaign as usual.
    */
   contentFor?: string | null;
-  /** The content set main works out from `contentFor`; whatever the renderer sends is replaced. */
-  contentClauses?: ContentClause[] | null;
   limit?: number;
   offset?: number;
 }

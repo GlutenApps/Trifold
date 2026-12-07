@@ -29,6 +29,29 @@ export function splitList(text: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * The heading a level lists to say a subclass is picked there, not a feature of its own: by its
+ * 2024 name ("Fighter Subclass") or its SRD 5.1 one ("Martial Archetype"). One rule for the
+ * definitions, imported classes, Level up and the rules check.
+ */
+export function isSubclassHeading(name: string): boolean {
+  const n = name.trim();
+  return /\bsubclass(es)?$/i.test(n) || SUBCLASS_FEATURE_2014.test(n);
+}
+
+/** Class features that are a choice or a heading, besides the subclass heading. */
+const CHOICE_OR_HEADING =
+  /^(ability score improvements?|epic boon|spellcasting|pact magic|subclass features?|hit points|proficiencies|equipment|fighting style|weapon mastery|expertise|metamagic|mystic arcanum|eldritch invocations?|pact boon|magical secrets)$/i;
+
+/**
+ * Whether a class feature is a choice or a heading rather than something a sheet lists by that
+ * name: a sheet names what was chosen (a fighting style's feat, the expertise skills, the
+ * subclass).
+ */
+export function isNotListed(name: string): boolean {
+  return CHOICE_OR_HEADING.test(name.trim()) || isSubclassHeading(name);
+}
+
 export type CasterType = 'FULL' | 'HALF' | 'PACT' | 'NONE';
 
 /** A feature's limited uses at a level, from a book's counters (ADR 0085): Rage, 3, long rest. */
@@ -134,11 +157,8 @@ export function readClass(record: ClassRecord): ClassOption | null {
   // Every 2024 class picks its subclass at 3rd level; a record that does not say so (the
   // snapshot's Bard has no 3rd-level features) still gets it there.
   const subclassLevel =
-    d.levels.find((l) =>
-      l.features.some(
-        (f) => /\bsubclass(es)?$/i.test(f.name) || SUBCLASS_FEATURE_2014.test(f.name),
-      ),
-    )?.level ?? (record.edition === '2024' ? 3 : null);
+    d.levels.find((l) => l.features.some((f) => isSubclassHeading(f.name)))?.level ??
+    (record.edition === '2024' ? 3 : null);
   return {
     key: record.key,
     name: record.displayName,

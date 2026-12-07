@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SourceSummary } from '@trifold/api';
 import { defaultLibrarySettings } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
+import { useCampaignStore } from '../../stores/campaignStore';
 import { importReportLine, SourcesCard } from './SourcesCard';
 
 /** Source priority (ADR 0027): rows in priority order, moved with the arrows, saved in settings. */
@@ -79,7 +80,9 @@ describe('SourcesCard files are housekeeping (ADR 0067)', () => {
   } as SourceSummary;
 
   beforeEach(() => {
-    vi.mocked(window.trifold.campaigns.list).mockResolvedValue(campaigns);
+    // The card reads the shell's campaign list, never main's.
+    vi.mocked(window.trifold.campaigns.list).mockResolvedValue([]);
+    useCampaignStore.setState({ campaigns });
     vi.mocked(window.trifold.sources.setCampaigns).mockImplementation(async (id, campaignIds) => ({
       ...source(id, 'Silt Springs (campaign file)', 'xml'),
       bundled: false,

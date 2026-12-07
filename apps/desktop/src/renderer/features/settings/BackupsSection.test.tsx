@@ -126,4 +126,13 @@ describe('BackupsSection', () => {
     vi.mocked(window.trifold.joined.list).mockResolvedValue([]);
     useJoinedStore.setState({ joined: [] });
   });
+
+  it('says so when the backups folder cannot be opened', async () => {
+    vi.mocked(window.trifold.backups.openFolder).mockRejectedValueOnce(new Error('Access denied'));
+    render(<BackupsSection />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open backups folder' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Could not open the backups folder: Access denied',
+    );
+  });
 });

@@ -1,7 +1,6 @@
 import Database from 'better-sqlite3';
 import type {
   CompendiumFacets,
-  CompendiumQuery,
   CompendiumSearchResult,
   CompendiumSuggestion,
   CompendiumTextHit,
@@ -23,6 +22,7 @@ import {
   splitSnippet,
   toRow,
   type RawRow,
+  type ScopedQuery,
 } from './query';
 
 /** `Source.campaignIds` as the sources table stores it: a JSON array, or NULL for every campaign. */
@@ -244,7 +244,7 @@ export class IndexDb {
 
   // ---------- compendium ----------
 
-  search(query: CompendiumQuery): CompendiumSearchResult {
+  search(query: ScopedQuery): CompendiumSearchResult {
     const started = performance.now();
     const built = buildSearch(query);
     const rows = (this.db.prepare(built.sql).all(...built.params) as RawRow[]).map(toRow);

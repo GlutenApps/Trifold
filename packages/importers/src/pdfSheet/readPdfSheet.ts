@@ -8,7 +8,7 @@ import {
   scoreModifier,
 } from '@trifold/rules';
 import { fromSheet2024, isSheet2024 } from './sheet2024';
-import { ABILITIES } from '@trifold/schema';
+import { ABILITIES, OVERRIDE_MAX, OVERRIDE_MIN } from '@trifold/schema';
 import type {
   Ability,
   CharacterEdition,
@@ -483,7 +483,7 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   };
   // A proficiency bonus override changes what saves and skills work out to; settle it first.
   if (read.proficiencyBonus !== undefined && read.proficiencyBonus !== base.proficiencyBonus) {
-    sheet.overrides.proficiencyBonus = clamp(read.proficiencyBonus, -20, 99);
+    sheet.overrides.proficiencyBonus = clamp(read.proficiencyBonus, OVERRIDE_MIN, OVERRIDE_MAX);
   }
   return finish();
 
@@ -509,7 +509,7 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
             : k === 'passiveInvestigation'
               ? 10 + (read['skill.investigation'] ?? now['skill.investigation'] ?? 0)
               : now[k];
-      if (worked !== v) sheet.overrides[k] = clamp(v, -20, 99);
+      if (worked !== v) sheet.overrides[k] = clamp(v, OVERRIDE_MIN, OVERRIDE_MAX);
     }
 
     // Scores alone are not enough: a blank template's dropdowns default to 10.

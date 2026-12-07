@@ -321,6 +321,10 @@ export const Combatant = z.object({
   initiative: z.number().nullable().default(null),
   initiativeBonus: int.default(0),
   dexterity: int.default(10),
+  /**
+   * `current` has no floor: the DM may set a fight's HP freely, below 0 included. It is clamped
+   * to 0 when the fight is written back to a PC card or NPC (CampaignRepository.carryOver).
+   */
   hp: z.object({ current: int, max: int.min(0), temp: int.min(0).default(0) }),
   ac: int.optional(),
   /** Save bonuses for the auto-rolled save call. */

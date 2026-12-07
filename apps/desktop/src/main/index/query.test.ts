@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { CompendiumQuery } from '@trifold/api';
 import { parseCompendiumXml } from '@trifold/importers';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_XML } from '../test/support';
@@ -300,5 +301,16 @@ describe('a content set in a search (ADR 0086)', () => {
     });
     expect(q.sql).toContain('(r.source_id IN (?))');
     expect(q.countParams.slice(-2)).toEqual(['a book', 'srd-2024']);
+  });
+
+  it('takes the campaign scope from main only: the renderer’s query cannot carry it', () => {
+    const fromRenderer: CompendiumQuery = {
+      kind: 'monster',
+      // @ts-expect-error main adds the scope (QueryScope); the renderer's type has no room for it
+      campaignId: 'C1',
+    };
+    // The type is the guard, checked by pnpm typecheck; main's search spreads its own scope over
+    // whatever arrives.
+    expect(fromRenderer.kind).toBe('monster');
   });
 });

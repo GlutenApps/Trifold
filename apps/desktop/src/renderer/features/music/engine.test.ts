@@ -71,7 +71,13 @@ class FakeAudio {
   constructor() {
     FakeAudio.all.push(this);
   }
-  load(): void {}
+  loads = 0;
+  load(): void {
+    this.loads += 1;
+  }
+  removeAttribute(name: string): void {
+    if (name === 'src') this.src = '';
+  }
   /** Set by a test to hold `play()` open until it settles it, as a slow file does. */
   static hold: Array<{ resolve(): void; reject(err: Error): void }> | null = null;
   play(): Promise<void> {
@@ -238,5 +244,35 @@ describe('AudioEngine', () => {
     await Promise.resolve();
     expect(told).toHaveBeenCalledWith(expect.objectContaining({ message: 'device not found' }));
     expect(engine.position()).toMatchObject({ trackId: 't1', paused: false });
+  });
+
+  it('lets go of the oldest preloaded file once more than three are held', () => {
+    const engine = new AudioEngine();
+    for (const name of ['a', 'b', 'c', 'd']) engine.preload(`trifold-media://${name}.mp3`);
+    const [oldest, ...rest] = FakeAudio.all;
+    expect(oldest!.src).toBe('');
+    expect(oldest!.loads).toBe(2);
+    expect(rest.map((el) => el.src)).toEqual([
+      'trifold-media://b.mp3',
+      'trifold-media://c.mp3',
+      'trifold-media://d.mp3',
+    ]);
+  });
+
+  it('decodes for loudness on one offline context, however many files', async () => {
+    const made: unknown[] = [];
+    class FakeOffline {
+      constructor() {
+        made.push(this);
+      }
+      decodeAudioData(): Promise<string> {
+        return Promise.resolve('buffer');
+      }
+    }
+    vi.stubGlobal('OfflineAudioContext', FakeOffline);
+    const engine = new AudioEngine();
+    await engine.decode(new ArrayBuffer(8));
+    await engine.decode(new ArrayBuffer(8));
+    expect(made).toHaveLength(1);
   });
 });

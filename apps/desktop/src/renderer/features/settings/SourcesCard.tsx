@@ -8,6 +8,7 @@ import type {
   SourceSummary,
 } from '@trifold/api';
 import { sourceOrder } from '@trifold/rules';
+import { useCampaignStore } from '../../stores/campaignStore';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
 import { Icon } from '../shell/icons';
@@ -273,17 +274,8 @@ export function SourcesCard({
       stale = true;
     };
   }, [sources]);
-  const [campaigns, setCampaignList] = useState<CampaignSummary[]>([]);
-  useEffect(() => {
-    let live = true;
-    window.trifold.campaigns
-      .list()
-      .then((list) => live && setCampaignList(list))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
+  // The shell loads the campaign list and keeps it current (AppShell, libraryChange).
+  const campaigns = useCampaignStore((s) => s.campaigns);
   useEffect(() => {
     void load();
     return window.trifold.on('importProgress', setProgress);

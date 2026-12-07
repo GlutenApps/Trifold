@@ -10,6 +10,25 @@ import {
 import type { CompendiumRecord } from '@trifold/schema';
 
 /**
+ * What main adds to a renderer's `CompendiumQuery` (packages/api) before it reaches the index:
+ * the scope of the open campaign, or of the campaign `contentFor` names. The renderer's type
+ * cannot carry these, so nothing it sends can widen or narrow them.
+ */
+export interface QueryScope {
+  /** The one campaign creature source a search shows (ADR 0035). */
+  campaignSourceId?: string | null;
+  /** The campaign a source limited to some campaigns must include to show (ADR 0036). */
+  campaignId?: string | null;
+  /** The campaign's books (ADR 0062): imported files answer only for these. Null for every book. */
+  campaignBookKeys?: string[] | null;
+  /** The content set worked out from `contentFor` (ADR 0086). */
+  contentClauses?: ContentClause[] | null;
+}
+
+/** A search as the index runs it: the renderer's query with main's scope. */
+export type ScopedQuery = CompendiumQuery & QueryScope;
+
+/**
  * Pure helpers for the SQLite index: row columns, searchable text and SQL building.
  * Kept free of better-sqlite3 so they run under plain Node in unit tests (ADR 0001).
  */
@@ -270,14 +289,14 @@ const DEFAULT_LIMIT = 200;
 const MAX_LIMIT = 2000;
 
 /**
- * The search SQL for a `CompendiumQuery`: `sql` and `params` for the page of rows, `countSql`
+ * The search SQL for a `ScopedQuery`: `sql` and `params` for the page of rows, `countSql`
  * and `countParams` for the total. By default records sharing a key (the 2024 and legacy
  * Goblin, or one monster from two sources) collapse to a single row headed by the record from
  * the highest-priority source (ADR 0027), `preferEdition` breaking ties inside one source,
  * which needs a window function, and bm25() ranking only works in the inner query, never beside
  * that window function; hence the nested shape. `collapse: false` returns every record.
  */
-export function buildSearch(query: CompendiumQuery): SearchSql {
+export function buildSearch(query: ScopedQuery): SearchSql {
   const where: string[] = ['r.kind = ?'];
   const params: unknown[] = [query.kind];
   const match = buildFtsMatch(query.text);

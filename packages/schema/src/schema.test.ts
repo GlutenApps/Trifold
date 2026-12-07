@@ -310,6 +310,11 @@ describe('what a fight leaves behind (ADR 0012)', () => {
     expect(PCCard.parse(migrate('pc', { ...v1, dndBeyondUrl: 'not a link' }))).not.toHaveProperty(
       'sheetUrl',
     );
+    // Too long for a sheet link is dropped too, so the card still loads.
+    const long = `https://example.test/${'c'.repeat(2000)}`;
+    expect(PCCard.parse(migrate('pc', { ...v1, dndBeyondUrl: long }))).not.toHaveProperty(
+      'sheetUrl',
+    );
     expect(PCCard.parse(migrate('pc', v1)).schemaVersion).toBe(2);
     expect(() => PCCard.parse({ ...v1, schemaVersion: 2, sheetUrl: 'file:///C:/x' })).toThrow();
   });

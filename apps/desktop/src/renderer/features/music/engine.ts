@@ -44,6 +44,8 @@ export class AudioEngine {
   private volumes: Volumes = { master: 0.8, music: 0.8, ambience: 0.6, sfx: 0.8 };
   private muted = false;
   private preloaded = new Map<string, HTMLAudioElement>();
+  /** Decodes for the loudness pass before any audio has played; made once, on first use. */
+  private decoder: OfflineAudioContext | null = null;
   /** The timer that pauses the element once a pause's fade is done. */
   private pausing: number | null = null;
   /** The output device the DM chose (null is the system's), and the one in use. */
@@ -172,7 +174,13 @@ export class AudioEngine {
     this.preloaded.set(url, el);
     if (this.preloaded.size > 3) {
       const [oldest] = this.preloaded.keys();
-      if (oldest && oldest !== url) this.preloaded.delete(oldest);
+      const evicted = oldest && oldest !== url ? this.preloaded.get(oldest) : undefined;
+      if (oldest && evicted) {
+        this.preloaded.delete(oldest);
+        // Let go of the file and its buffered data, not only the map entry.
+        evicted.removeAttribute('src');
+        evicted.load();
+      }
     }
   }
 
@@ -308,7 +316,7 @@ export class AudioEngine {
 
   /** Decodes a whole file for the loudness pass; runs off the live graph. */
   async decode(data: ArrayBuffer): Promise<AudioBuffer> {
-    const ctx = this.ctx ?? new OfflineAudioContext(2, 1, 48000);
+    const ctx = this.ctx ?? (this.decoder ??= new OfflineAudioContext(2, 1, 48000));
     return ctx.decodeAudioData(data);
   }
 }
