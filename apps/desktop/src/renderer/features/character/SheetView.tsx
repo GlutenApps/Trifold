@@ -294,6 +294,7 @@ export function SheetView({
                 <AwayStatus
                   name={character.name}
                   sheet={sheet}
+                  latest={() => actions.latest() ?? sheet}
                   maxHp={t.maxHp}
                   edition={character.edition}
                   heldAt={away.heldAt}

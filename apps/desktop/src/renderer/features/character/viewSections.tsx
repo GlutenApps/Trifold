@@ -206,7 +206,8 @@ export function ViewSkills({ api }: { api: ViewApi }) {
 }
 
 export function ViewActions({ api }: { api: ViewApi }) {
-  const { character, sheet, n, t, roll, save, say, resources, rolls, away, dieOf, onEdit } = api;
+  const { character, sheet, n, t, roll, save, say, latest, resources, rolls, away, dieOf, onEdit } =
+    api;
   const nothingElse =
     sheet &&
     !sheet.attacks.length &&
@@ -250,6 +251,7 @@ export function ViewActions({ api }: { api: ViewApi }) {
       {sheet && resources && save && (
         <ResourcesSection
           sheet={sheet}
+          latest={() => latest() ?? sheet}
           edition={character.edition}
           onChange={save}
           {...(resources.onHeal ? { onHeal: resources.onHeal } : {})}
