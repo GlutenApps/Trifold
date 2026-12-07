@@ -29,10 +29,11 @@ import { useIconStore } from '../../stores/iconStore';
 import { useArtStore } from '../../stores/artStore';
 import { Icon } from '../shell/icons';
 import { AreaLayer, FogLayer, GridLines, RulerLayer } from '../../../playerUi/MapLayer';
-import { registerHotkey } from '../../hotkeys';
+import { isTyping, registerHotkey } from '../../hotkeys';
 import { hk } from '../../platform';
 import { activeFog, tokensInView } from './fog';
 import { MapActions } from './MapActions';
+import type { SceneCommit, ScenePatch } from './sceneUpdate';
 import { withPartyPlaced, withPendingPlaced, type Pending } from './mapPlacing';
 import { useFogTool } from './useFogTool';
 import { useRulerTool } from './useRulerTool';
@@ -172,8 +173,16 @@ export function MapEditor({
     if (inPlay && unlinkedKey) relinkTokens(tokensRef.current);
   }, [inPlay, unlinkedKey, tokensKey, relinkTokens]);
 
-  const commit = (next: Scene) => onChange({ ...next, updatedAt: nowIso() });
-  const patch = (p: Partial<Scene>) => commit({ ...scene, ...p });
+  // Changes land on the scene as it is then, not as it was when an awaited action began.
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const commit = (next: SceneCommit) =>
+    onChange({
+      ...(typeof next === 'function' ? next(sceneRef.current) : next),
+      updatedAt: nowIso(),
+    });
+  const patch = (p: ScenePatch) =>
+    commit((latest) => ({ ...latest, ...(typeof p === 'function' ? p(latest) : p) }));
   const patchGrid = (p: Partial<Scene['grid'] & object>) => patch({ grid: { ...grid, ...p } });
 
   const tokens = useTokenActions({ scene, patch, pcs, npcs, fighters, fighterByToken });
@@ -686,7 +695,12 @@ export function MapEditor({
             cancelMode();
             setMenu(null);
           }
-          if (e.key === 'Delete' && selectedTokenId) tokens.removeToken(selectedTokenId);
+          // Delete, or Backspace (the Mac's delete key), removes the selected token; never while
+          // typing, and Backspace not in fog mode, where it undoes a polygon's corner.
+          const removes = e.key === 'Delete' || (e.key === 'Backspace' && mode !== 'fog');
+          if (removes && selectedTokenId && !isTyping(e.target)) {
+            tokens.removeToken(selectedTokenId);
+          }
         }}
       >
         <div

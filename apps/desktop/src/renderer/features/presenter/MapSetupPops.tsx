@@ -18,6 +18,7 @@ import { useCampaignStore } from '../../stores/campaignStore';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { Icon } from '../shell/icons';
 import { MapPop } from './MapPop';
+import type { SceneCommit, ScenePatch } from './sceneUpdate';
 
 /**
  * The map tool strip's setup pop-ups (DESIGN.md §6.5): the grid and its alignment, the map's
@@ -56,7 +57,7 @@ export function GridPop({
   /** Starts aligning: the map waits for two corners. */
   onAlign(): void;
   patchGrid(p: Partial<Grid>): void;
-  patch(p: Partial<Scene>): void;
+  patch(p: ScenePatch): void;
 }) {
   return (
     <MapPop
@@ -225,7 +226,7 @@ export function BackgroundsPop({
   scene,
   slug,
   commit,
-}: PopProps & { scene: Scene; slug: string; commit(next: Scene): void }) {
+}: PopProps & { scene: Scene; slug: string; commit(next: SceneCommit): void }) {
   const importSceneImage = useCampaignStore((s) => s.importSceneImage);
   /** The background whose delete waits on the inline confirm. */
   const [confirmBg, setConfirmBg] = useState<string | null>(null);
@@ -234,12 +235,18 @@ export function BackgroundsPop({
   const addBackgroundFile = async () => {
     const image = await importSceneImage();
     if (!image) return;
-    const name = `Background ${backgrounds.length + 1}`;
-    commit(addBackground(scene, { id: ulid(), name, image }));
+    // The scene as it is after the file dialog, which a player's phone may have changed.
+    commit((latest) =>
+      addBackground(latest, {
+        id: ulid(),
+        name: `Background ${backgroundsOf(latest).length + 1}`,
+        image,
+      }),
+    );
   };
   const replaceBackgroundFile = async (id: string) => {
     const image = await importSceneImage();
-    if (image) commit(replaceBackgroundImage(scene, id, image));
+    if (image) commit((latest) => replaceBackgroundImage(latest, id, image));
   };
   return (
     <MapPop
@@ -349,7 +356,7 @@ export function CameraPop({
   onUseMyView,
 }: PopProps & {
   scene: Scene;
-  patch(p: Partial<Scene>): void;
+  patch(p: ScenePatch): void;
   /** Shows the players what the DM sees now. */
   onUseMyView(): void;
 }) {

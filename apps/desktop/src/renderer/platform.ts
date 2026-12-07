@@ -18,6 +18,9 @@ const MAC_KEYS: Record<string, string> = {
   Meta: '⌃',
   Enter: '↩',
   Escape: 'Esc',
+  // The Mac's delete key sends Backspace; forward delete is fn+delete.
+  Backspace: '⌫',
+  Delete: '⌦',
   ArrowUp: '↑',
   ArrowDown: '↓',
   ArrowLeft: '←',

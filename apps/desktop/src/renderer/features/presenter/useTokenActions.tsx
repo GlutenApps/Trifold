@@ -14,6 +14,7 @@ import { useCombatStore } from '../../stores/combatStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 import type { IconName } from '../shell/icons';
 import { DEFAULT_MASK } from './tokenBuild';
+import type { ScenePatch } from './sceneUpdate';
 
 /**
  * What can be done to a token on the console map, written once for its two homes: the
@@ -34,8 +35,6 @@ export interface TokenToggle {
   icon: IconName;
   /** The inspector button's tooltip. */
   title: string;
-  /** False where the inspector leaves it out (dead on a marker). */
-  inInspector: boolean;
   run(): void;
 }
 
@@ -48,7 +47,7 @@ export function useTokenActions({
   fighterByToken,
 }: {
   scene: Scene;
-  patch(p: Partial<Scene>): void;
+  patch(p: ScenePatch): void;
   pcs: readonly PCCard[];
   npcs: readonly NPC[];
   fighters: readonly Combatant[];
@@ -99,9 +98,9 @@ export function useTokenActions({
   }, [artAsk?.where]);
 
   const patchToken = (id: string, p: Partial<Token>) =>
-    patch({ tokens: scene.tokens.map((t) => (t.id === id ? { ...t, ...p } : t)) });
+    patch((latest) => ({ tokens: latest.tokens.map((t) => (t.id === id ? { ...t, ...p } : t)) }));
   const removeToken = (id: string) => {
-    patch({ tokens: scene.tokens.filter((t) => t.id !== id) });
+    patch((latest) => ({ tokens: latest.tokens.filter((t) => t.id !== id) }));
     if (selectedTokenId === id) setSelection(null);
     setMenu(null);
   };
@@ -127,7 +126,10 @@ export function useTokenActions({
     else patchToken(t.id, { dead });
   };
 
-  /** Mask name, Hide from players and Mark dead, with the words each home shows. */
+  /**
+   * Mask name, Hide from players and Mark dead, with the words each home shows. A creature has a
+   * name to mask; a marker is scenery, so it cannot die.
+   */
   const toggles = (t: Token): TokenToggle[] => [
     ...(t.kind === 'creature'
       ? [
@@ -139,7 +141,6 @@ export function useTokenActions({
             title: t.nameMasked
               ? `Players see "${t.maskedLabel ?? DEFAULT_MASK}". Reveal "${t.label}"`
               : `Players see "${t.label}". Mask it as "${t.maskedLabel ?? DEFAULT_MASK}"`,
-            inInspector: true,
             run: () => patchToken(t.id, { nameMasked: !t.nameMasked }),
           },
         ]
@@ -152,18 +153,20 @@ export function useTokenActions({
       title: t.hidden
         ? 'Show to the players (map and initiative strip)'
         : 'Hide from the players (map and initiative strip)',
-      inInspector: true,
       run: () => setTokenHidden(t, !t.hidden),
     },
-    {
-      key: 'dead',
-      label: t.dead ? 'Revive' : 'Mark dead',
-      on: t.dead,
-      icon: t.dead ? 'skull' : 'skullOff',
-      title: t.dead ? 'Revive' : 'Mark dead',
-      inInspector: t.kind !== 'marker',
-      run: () => setTokenDead(t, !t.dead),
-    },
+    ...(t.kind === 'marker'
+      ? []
+      : [
+          {
+            key: 'dead' as const,
+            label: t.dead ? 'Revive' : 'Mark dead',
+            on: t.dead,
+            icon: (t.dead ? 'skull' : 'skullOff') as IconName,
+            title: t.dead ? 'Revive' : 'Mark dead',
+            run: () => setTokenDead(t, !t.dead),
+          },
+        ]),
   ];
 
   // ---------- art (ADR 0033) ----------
@@ -177,14 +180,15 @@ export function useTokenActions({
     if (ref.kind === 'npc') return !!npcs.find((n) => n.id === ref.npcId)?.portrait;
     return false;
   };
-  const replaceToken = (t: Token, art: string | null) => {
-    const { art: _own, ...rest } = t;
-    patch({
-      tokens: scene.tokens.map((x) =>
-        x.id === t.id ? (art === null ? rest : { ...rest, art }) : x,
-      ),
-    });
-  };
+  /** Sets or clears a token's own art, on the token as it is after the picture dialog. */
+  const replaceToken = (t: Token, art: string | null) =>
+    patch((latest) => ({
+      tokens: latest.tokens.map((x) => {
+        if (x.id !== t.id) return x;
+        const { art: _own, ...rest } = x;
+        return art === null ? rest : { ...rest, art };
+      }),
+    }));
   const failed = (err: unknown) => setArtError(errorMessage(err));
 
   /**

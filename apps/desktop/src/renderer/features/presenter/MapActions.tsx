@@ -6,6 +6,7 @@ import { useIconStore } from '../../stores/iconStore';
 import { useShellStore } from '../../stores/shellStore';
 import { Icon } from '../shell/icons';
 import { MapPop } from './MapPop';
+import type { ScenePatch } from './sceneUpdate';
 import { placeEncounterOnMap, startCombatFromMap, type MapFightDeps } from './mapFight';
 
 const NO_ENCOUNTERS: Encounter[] = [];
@@ -29,7 +30,7 @@ export function MapActions({
   onFailed,
 }: {
   scene: Scene;
-  patch(p: Partial<Scene>): void;
+  patch(p: ScenePatch): void;
   fighterByToken: ReadonlyMap<string, Combatant>;
   selectedToken: Token | null;
   onDeselect(): void;
