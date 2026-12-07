@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  compareVersions,
-  isNewer,
-  isUpdateCheckDue,
-  newestRelease,
-  parseVersion,
-  type ReleaseInfo,
-} from './updates';
+import { compareVersions, isNewer, newestRelease, parseVersion, type ReleaseInfo } from './updates';
 
 const v = (text: string) => parseVersion(text)!;
 
@@ -108,17 +101,5 @@ describe('newestRelease', () => {
 
   it('falls back to the tag when a release has no name', () => {
     expect(newestRelease([release('v0.4.0', { name: '' })], '0.3.0')?.name).toBe('v0.4.0');
-  });
-});
-
-describe('isUpdateCheckDue', () => {
-  const now = new Date('2026-11-20T12:00:00Z');
-  it('is due when never checked, after a day, or when the stamp cannot be read', () => {
-    expect(isUpdateCheckDue(null, now)).toBe(true);
-    expect(isUpdateCheckDue('2026-11-19T11:59:59Z', now)).toBe(true);
-    expect(isUpdateCheckDue('garbage', now)).toBe(true);
-  });
-  it('is not due within a day of the last check', () => {
-    expect(isUpdateCheckDue('2026-11-20T01:00:00Z', now)).toBe(false);
   });
 });

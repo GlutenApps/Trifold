@@ -1,4 +1,5 @@
 /** CR → XP, proficiency by CR, and the 2024 encounter budget (DESIGN.md §7.4–7.5). */
+import { clamp } from './numbers';
 
 export const CR_ORDER = [
   '0',
@@ -168,7 +169,7 @@ export const ENCOUNTER_BUDGET_2024: Record<number, Budget> = {
 export function partyBudget(levels: number[]): Budget {
   const total: Budget = { low: 0, moderate: 0, high: 0 };
   for (const raw of levels) {
-    const level = Math.min(20, Math.max(1, Math.round(raw)));
+    const level = clamp(Math.round(raw), 1, 20);
     const row = ENCOUNTER_BUDGET_2024[level];
     if (!row) continue;
     total.low += row.low;

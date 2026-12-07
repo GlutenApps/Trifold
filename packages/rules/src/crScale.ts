@@ -144,20 +144,6 @@ function crForValue(key: 'hp' | 'damage', value: number): number {
       : 20 + (value - 315) / 41;
 }
 
-/** The listed CR nearest a number, the lower one on a tie. */
-export function nearestCr(value: number): string {
-  let best: string = CR_ORDER[0]!;
-  let gap = Infinity;
-  for (const cr of CR_ORDER) {
-    const d = Math.abs((crToNumber(cr) ?? 0) - value);
-    if (d < gap - 1e-9) {
-      best = cr;
-      gap = d;
-    }
-  }
-  return best;
-}
-
 const CR_NUMBERS = CR_ORDER.map((c) => crToNumber(c) ?? 0);
 /** A CR number as a (fractional) position on the CR list. */
 function rungOf(value: number): number {
@@ -490,11 +476,6 @@ export function planFor(
           : facts.hasLegendary,
     area: offers.area === 'add' && parts.has('area'),
   };
-}
-
-/** The plan that changes nothing: every part where it is. */
-export function identityPlan(monster: ScalableMonster): TunePlan | null {
-  return planFor(monster, monster.cr, new Set());
 }
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();

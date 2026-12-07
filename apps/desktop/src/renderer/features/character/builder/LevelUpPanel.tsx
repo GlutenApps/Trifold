@@ -29,6 +29,7 @@ import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './Cla
 import { rollOnSheet } from '../sheetRolls';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
 import { ASK_TITLE } from './BuildingFor';
+import { ulid } from 'ulid';
 
 /**
  * Level up (docs/BUILDER.md, ADR 0085): one level in a character's class, from whichever book
@@ -531,6 +532,7 @@ function LevelUpBody({
           onClick={() => {
             if (hitPoints === null) return;
             const out = levelUpSheet({
+              newId: ulid,
               sheet,
               build: levelBuild,
               cls: option,

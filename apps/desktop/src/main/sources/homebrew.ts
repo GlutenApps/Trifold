@@ -3,7 +3,13 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ulid } from 'ulid';
 import { featureFromText } from '@trifold/importers';
-import { campaignSourceId, HOMEBREW_SOURCE_ID, normalizeKey, RECORD_ID } from '@trifold/rules';
+import {
+  campaignSourceId,
+  HOMEBREW_SOURCE_ID,
+  HOMEBREW_SOURCE_NAME,
+  normalizeKey,
+  RECORD_ID,
+} from '@trifold/rules';
 import { CompendiumRecord, type Feature, type Source } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
 import { errorMessage, type Logger } from '../log';
@@ -32,7 +38,7 @@ export interface RecordFolder {
 export const LIBRARY_HOMEBREW: RecordFolder = {
   dir: 'homebrew',
   sourceId: HOMEBREW_SOURCE_ID,
-  name: 'Homebrew',
+  name: HOMEBREW_SOURCE_NAME,
   kind: 'homebrew',
   idPrefix: HOMEBREW_SOURCE_ID,
   sourceBook: 'Trifold Homebrew',
@@ -185,11 +191,6 @@ export class HomebrewRepository {
       sourceBook: this.folder.sourceBook,
     });
     return this.save(copy);
-  }
-
-  /** A copy of any record placed in homebrew (DESIGN.md §6.2). */
-  async duplicate(original: CompendiumRecord): Promise<CompendiumRecord> {
-    return this.save(this.copyOf(original));
   }
 
   /**

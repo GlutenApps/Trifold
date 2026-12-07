@@ -17,13 +17,15 @@ const BONUS = /\s*\(Bonus Action\)\s*$/i;
 const VARIANT = /^Variant:\s*/i;
 const COST = /\s*\(Costs (\d) Actions?\)/i;
 
-const PER: Record<string, UsesPer> = {
+/** Uses per, by the first word a name ("Short Rest") or a code ("SHORT") gives it, any case. */
+const PER: Readonly<Record<string, UsesPer>> = {
   day: 'day',
   turn: 'turn',
-  'short rest': 'shortRest',
-  'long rest': 'longRest',
+  short: 'shortRest',
+  long: 'longRest',
   rest: 'rest',
 };
+const perOf = (words: string): UsesPer | undefined => PER[words.toLowerCase().split(' ')[0]!];
 
 export function parseFeatureName(raw: string): ParsedFeatureName {
   let name = raw.trim();
@@ -39,7 +41,7 @@ export function parseFeatureName(raw: string): ParsedFeatureName {
   }
   const uses = USES.exec(name);
   if (uses?.[1] && uses[2]) {
-    const per = PER[uses[2].toLowerCase()];
+    const per = perOf(uses[2]);
     if (per) result.uses = { count: Number(uses[1]), per };
     name = name.replace(USES, '');
   }
@@ -75,14 +77,7 @@ export function parseRechargeCode(
   }
   const per = /^(\d+)\/(DAY|TURN|SHORT|LONG|REST)$/.exec(text);
   if (per?.[1] && per[2]) {
-    const map: Record<string, UsesPer> = {
-      DAY: 'day',
-      TURN: 'turn',
-      SHORT: 'shortRest',
-      LONG: 'longRest',
-      REST: 'rest',
-    };
-    const kind = map[per[2]];
+    const kind = perOf(per[2]);
     return kind ? { uses: { count: Number(per[1]), per: kind } } : null;
   }
   if (text === 'SHORT' || text === 'SHORT REST') return { uses: { count: 1, per: 'shortRest' } };

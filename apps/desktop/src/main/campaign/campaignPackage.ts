@@ -1,10 +1,16 @@
-import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, posix } from 'node:path';
 import { ulid } from 'ulid';
-import yauzl from 'yauzl';
 import type { ZodType } from 'zod';
-import { addFileLazily, newZip, writeZipTo } from '../zipWrite';
+import {
+  addFileLazily,
+  eachEntry,
+  newerThanThisApp,
+  newZip,
+  walkFiles,
+  writeZipTo,
+} from '../zipWrite';
 import type {
   BackupManifest,
   CampaignExportPreview,
@@ -29,25 +35,17 @@ import {
   RECORD_ID,
 } from '@trifold/rules';
 import {
-  Adventure,
+  CAMPAIGN_ENTITIES,
   CAMPAIGN_SCHEMA_VERSION,
   Campaign,
-  CampaignCounter,
   CampaignExportOptions,
-  CampaignTimer,
-  PinnedRoll,
-  Session,
   CompendiumRecord,
-  Encounter,
   LIBRARY_SCHEMA_VERSION,
   migrate,
-  Note,
-  NPC,
-  PCCard,
   PlayersFile,
   RecordKind,
-  Scene,
   ShellLayout,
+  type CampaignEntityFolder,
   type FileKind,
   type RecordRef,
 } from '@trifold/schema';
@@ -81,30 +79,6 @@ const CREATURES = 'creatures';
  */
 const ENTITY_ID = /^[0-9A-Za-z_-]{1,128}$/;
 
-type EntityFolder =
-  | 'pcs'
-  | 'encounters'
-  | 'adventures'
-  | 'notes'
-  | 'npcs'
-  | 'scenes'
-  | 'counters'
-  | 'timers'
-  | 'pinnedRolls'
-  | 'sessions';
-const ENTITIES: readonly { folder: EntityFolder; kind: FileKind; schema: ZodType<unknown> }[] = [
-  { folder: 'pcs', kind: 'pc', schema: PCCard },
-  { folder: 'encounters', kind: 'encounter', schema: Encounter },
-  { folder: 'adventures', kind: 'adventure', schema: Adventure },
-  { folder: 'notes', kind: 'note', schema: Note },
-  { folder: 'npcs', kind: 'npc', schema: NPC },
-  { folder: 'scenes', kind: 'scene', schema: Scene },
-  { folder: 'counters', kind: 'counter', schema: CampaignCounter },
-  { folder: 'timers', kind: 'timer', schema: CampaignTimer },
-  { folder: 'pinnedRolls', kind: 'pinnedRoll', schema: PinnedRoll },
-  { folder: 'sessions', kind: 'session', schema: Session },
-];
-
 /** A zip holds more than the reader was told to take. */
 export class ZipTooLarge extends Error {
   constructor() {
@@ -118,44 +92,34 @@ export class ZipTooLarge extends Error {
  * With `maxBytes`, reading stops with `ZipTooLarge` as soon as the entries' sizes pass it: first
  * by the sizes the zip declares, before an entry is inflated, then by the bytes that come out.
  */
-export function readAllEntries(zipPath: string, maxBytes?: number): Promise<Map<string, Buffer>> {
-  return new Promise((done, fail) => {
-    yauzl.open(zipPath, { lazyEntries: true }, (err, zipfile) => {
-      if (err || !zipfile) return fail(err ?? new Error('could not open the file'));
-      const out = new Map<string, Buffer>();
-      let declared = 0;
-      let read = 0;
-      const tooLarge = (): void => {
-        zipfile.close();
-        fail(new ZipTooLarge());
-      };
-      zipfile.on('error', fail);
-      zipfile.on('end', () => done(out));
-      zipfile.on('entry', (entry: yauzl.Entry) => {
-        if (/\/$/.test(entry.fileName)) return zipfile.readEntry();
-        declared += entry.uncompressedSize;
-        if (maxBytes !== undefined && declared > maxBytes) return tooLarge();
-        zipfile.openReadStream(entry, (streamErr, stream) => {
-          if (streamErr || !stream) return fail(streamErr ?? new Error('bad entry'));
-          const chunks: Buffer[] = [];
-          stream.on('data', (c: Buffer) => {
-            read += c.length;
-            if (maxBytes !== undefined && read > maxBytes) {
-              stream.destroy();
-              return tooLarge();
-            }
-            chunks.push(c);
-          });
-          stream.on('error', fail);
-          stream.on('end', () => {
-            out.set(posix.normalize(entry.fileName), Buffer.concat(chunks));
-            zipfile.readEntry();
-          });
-        });
+export async function readAllEntries(
+  zipPath: string,
+  maxBytes?: number,
+): Promise<Map<string, Buffer>> {
+  const out = new Map<string, Buffer>();
+  let declared = 0;
+  let read = 0;
+  await eachEntry(zipPath, async (entry, open) => {
+    if (/\/$/.test(entry.fileName)) return;
+    declared += entry.uncompressedSize;
+    if (maxBytes !== undefined && declared > maxBytes) throw new ZipTooLarge();
+    const stream = await open();
+    const bytes = await new Promise<Buffer>((done, fail) => {
+      const chunks: Buffer[] = [];
+      stream.on('data', (c: Buffer) => {
+        read += c.length;
+        if (maxBytes !== undefined && read > maxBytes) {
+          stream.destroy();
+          return fail(new ZipTooLarge());
+        }
+        chunks.push(c);
       });
-      zipfile.readEntry();
+      stream.on('error', fail);
+      stream.on('end', () => done(Buffer.concat(chunks)));
     });
+    out.set(posix.normalize(entry.fileName), bytes);
   });
+  return out;
 }
 
 export interface CampaignPackagerDeps {
@@ -231,13 +195,14 @@ export class CampaignPackager {
       zip.addBuffer(Buffer.from(JSON.stringify(value, null, 2)), path);
 
     json(`${ROOT}/campaign.json`, prepared.campaign);
-    for (const { folder } of ENTITIES) {
+    for (const { folder } of CAMPAIGN_ENTITIES) {
       for (const item of prepared[folder]) json(`${ROOT}/${folder}/${item.id}.json`, item);
     }
 
     const skip = new Set(filesOnlyLeftOutPcsUse(parts, prepared));
     for (const media of [...MEDIA, CREATURES]) {
-      for (const rel of await this.walk(`campaigns/${slug}/${media}`)) {
+      const root = this.deps.store.resolvePath(`campaigns/${slug}/${media}`);
+      for (const rel of await walkFiles(root, { quiet: true })) {
         const inCampaign = `${media}/${rel}`;
         if (skip.has(inCampaign)) continue;
         addFileLazily(
@@ -296,28 +261,6 @@ export class CampaignPackager {
     );
   }
 
-  /** Files under a Library-relative folder, relative to it with forward slashes. */
-  private async walk(relative: string): Promise<string[]> {
-    const out: string[] = [];
-    const root = this.deps.store.resolvePath(relative);
-    const visit = async (dir: string, prefix: string) => {
-      let entries;
-      try {
-        entries = await readdir(dir, { withFileTypes: true });
-      } catch {
-        return;
-      }
-      for (const e of entries) {
-        if (e.name.endsWith('.tmp') || e.name.endsWith('.partial')) continue;
-        const rel = prefix ? `${prefix}/${e.name}` : e.name;
-        if (e.isDirectory()) await visit(join(dir, e.name), rel);
-        else if (e.isFile()) out.push(rel);
-      }
-    };
-    await visit(root, '');
-    return out;
-  }
-
   /** Reads a file picked for import and says whether and how it can be imported. */
   async inspect(path: string): Promise<CampaignPackageInfo> {
     const info = await stat(path);
@@ -343,10 +286,7 @@ export class CampaignPackager {
     if (manifest?.kind !== 'campaign' || !summary.names.includes(`${ROOT}/campaign.json`)) {
       return { ...base, manifest, problem: 'Not a Trifold campaign export' };
     }
-    if (
-      manifest.librarySchemaVersion > LIBRARY_SCHEMA_VERSION ||
-      manifest.campaignSchemaVersion > CAMPAIGN_SCHEMA_VERSION
-    ) {
+    if (newerThanThisApp(manifest)) {
       return {
         ...base,
         manifest,
@@ -399,57 +339,47 @@ export class CampaignPackager {
     const files = await readAllEntries(path);
     const { logger } = this.deps;
 
-    const parse = <T>(name: string, schema: ZodType<T>, kind: FileKind): T | null => {
-      try {
-        return schema.parse(migrate(kind, JSON.parse(files.get(name)!.toString('utf8'))));
-      } catch (err) {
-        logger.warn(`campaign import: ${name} skipped: ${errorMessage(err)}`);
-        return null;
-      }
-    };
-    const campaign = parse(`${ROOT}/campaign.json`, Campaign, 'campaign');
-    if (!campaign) throw new Error('The campaign file in this export could not be read');
-    const group = <T extends { id: string }>(
-      folder: EntityFolder,
-      schema: ZodType<T>,
-      kind: FileKind,
-    ): T[] =>
-      [...files.keys()]
-        .filter((n) => n.startsWith(`${ROOT}/${folder}/`) && n.endsWith('.json'))
-        .map((n) => {
-          const item = parse(n, schema, kind);
-          if (item && !ENTITY_ID.test(item.id)) {
-            logger.warn(`campaign import: ${n} skipped: its id is not a plain id`);
-            return null;
-          }
-          return item;
-        })
-        .filter((x): x is T => x !== null);
-    let parts: CampaignParts = {
-      campaign,
-      pcs: group('pcs', PCCard, 'pc'),
-      encounters: group('encounters', Encounter, 'encounter'),
-      adventures: group('adventures', Adventure, 'adventure'),
-      notes: group('notes', Note, 'note'),
-      npcs: group('npcs', NPC, 'npc'),
-      scenes: group('scenes', Scene, 'scene'),
-      // Exports from before counters (ADR 0019) have no counters folder.
-      counters: group('counters', CampaignCounter, 'counter'),
-      timers: group('timers', CampaignTimer, 'timer'),
-      pinnedRolls: group('pinnedRolls', PinnedRoll, 'pinnedRoll'),
-      // Exports from before the session log (ADR 0040) have no sessions folder.
-      sessions: group('sessions', Session, 'session'),
-    };
+    const contents = readPackage(files, (message) => logger.warn(message));
+    const plan = await this.planTarget(contents, mode, existing, opts);
+    const dir = `campaigns/${plan.slug}`;
+    await this.writeCampaign(plan, files);
+    const { homebrewAdded, homebrewKept } = await this.addHomebrew(files);
+    const artAdded = await this.addArt(files);
+    await this.applyLayout(files, plan.slug);
+    const unresolved = await this.countUnresolved(plan.parts);
 
+    const summary = (await this.deps.campaigns.list()).find((c) => c.id === plan.parts.campaign.id);
+    if (!summary) throw new Error('The imported campaign could not be read back');
+    logger.info(
+      `campaign "${summary.name}" ${opts.duplicate ? 'duplicated' : `imported (${mode})`} into ${dir}: ${homebrewAdded} homebrew added, ${homebrewKept} kept, ${artAdded} creature art added, ${unresolved} unresolved`,
+    );
+    return {
+      campaign: summary,
+      mode,
+      homebrewAdded,
+      homebrewKept,
+      artAdded,
+      unresolved,
+      safety: plan.safety,
+    };
+  }
+
+  /**
+   * Where an import goes and what it writes there: the folder (the existing one for a Replace,
+   * after a safety backup, else a free one), the parts with new ids for a copy and every
+   * reference to the campaign's creatures following its folder, and for a Replace the table's
+   * players file to keep. Writes nothing but the safety backup.
+   */
+  private async planTarget(
+    contents: PackageContents,
+    mode: CampaignPackageMode,
+    existing: CampaignPackageInfo['existing'],
+    opts: { duplicate?: boolean },
+  ): Promise<ImportPlan> {
+    let { parts, creatures } = contents;
     // The campaign's creatures (ADR 0035): a copy gives them new ids, swapped wherever the
     // campaign names them, as withNewIds does for everything else.
     const oldSource = campaignSourceId(parts.campaign.slug);
-    let creatures: CompendiumRecord[] = [];
-    for (const name of files.keys()) {
-      if (!name.startsWith(`${ROOT}/${CREATURES}/`) || !name.endsWith('.json')) continue;
-      const record = parse(name, CompendiumRecord, 'record');
-      if (record && RECORD_ID.test(record.id)) creatures.push(record);
-    }
     if (mode === 'copy' && creatures.length) {
       const renamed = new Map(creatures.map((r) => [r.id, `creature:${r.kind}:${ulid()}`]));
       parts = swapStrings(parts, renamed);
@@ -461,13 +391,13 @@ export class CampaignPackager {
     // The table's devices, claims and settings are the GM's own and no export carries them: a
     // Replace keeps them, so players need not pick their characters again.
     let players: PlayersFile | null = null;
-    if (mode === 'replace' && existing) {
+    const replacing = mode === 'replace' && existing !== null;
+    if (replacing) {
       safety = (await this.deps.backups?.create('preRestore'))?.name ?? null;
       slug = existing.slug;
       players = await this.deps.store
         .readJson(`campaigns/${slug}/${PLAYERS_FILE}`, PlayersFile, 'players')
         .catch(() => null);
-      await this.deps.store.removeDir(`campaigns/${slug}`);
     } else {
       if (mode === 'copy') {
         parts = withNewIds(parts, ulid);
@@ -489,16 +419,22 @@ export class CampaignPackager {
     // References to the creatures follow the campaign to its folder's source id.
     const newSource = campaignSourceId(slug);
     if (newSource !== oldSource) parts = swapStrings(parts, new Map([[oldSource, newSource]]));
+    return { parts, creatures, slug, newSource, replacing, players, safety };
+  }
 
+  /** Writes the campaign's folder: for a Replace, in place of the one there. */
+  private async writeCampaign(plan: ImportPlan, files: ReadonlyMap<string, Buffer>): Promise<void> {
     const { store } = this.deps;
-    const dir = `campaigns/${slug}`;
+    const { parts, players } = plan;
+    const dir = `campaigns/${plan.slug}`;
+    if (plan.replacing) await store.removeDir(dir);
     for (const sub of CAMPAIGN_LAYOUT) {
       await mkdir(store.resolvePath(`${dir}/${sub}`), { recursive: true });
     }
     // `campaign.json` is written last. A folder without it is not a campaign, so an import cut
     // short (Trifold closed, the disk full) leaves nothing that looks like one: written first,
     // it left a campaign with its records and no pictures, which nothing would ever complete.
-    for (const { folder } of ENTITIES) {
+    for (const { folder } of CAMPAIGN_ENTITIES) {
       for (const item of parts[folder])
         await store.writeJson(`${dir}/${folder}/${entityFile(item.id)}`, item);
     }
@@ -508,10 +444,10 @@ export class CampaignPackager {
       // resolvePath refuses anything that would leave the Library.
       await store.writeBytes(`${dir}/${name.slice(ROOT.length + 1)}`, data);
     }
-    for (const record of creatures) {
+    for (const record of plan.creatures) {
       await store.writeJson(`${dir}/${CREATURES}/${homebrewFile(record.id)}`, {
         ...record,
-        sourceId: newSource,
+        sourceId: plan.newSource,
       });
     }
     if (players) {
@@ -530,23 +466,34 @@ export class CampaignPackager {
       });
     }
     await store.writeJson(`${dir}/campaign.json`, parts.campaign);
+  }
 
+  /** The export's homebrew, added where this Library lacks it; the DM's own copies are kept. */
+  private async addHomebrew(
+    files: ReadonlyMap<string, Buffer>,
+  ): Promise<{ homebrewAdded: number; homebrewKept: number }> {
     let homebrewAdded = 0;
     let homebrewKept = 0;
     for (const name of files.keys()) {
       if (!name.startsWith('homebrew/') || !name.endsWith('.json')) continue;
-      const record = parse(name, CompendiumRecord, 'record');
+      const record = parseEntry(files, name, CompendiumRecord, 'record', (message) =>
+        this.deps.logger.warn(message),
+      );
       if (!record || record.sourceId !== HOMEBREW_SOURCE_ID || !RECORD_ID.test(record.id)) continue;
       const mine = await this.deps.homebrew.get(record.id);
       if (mine) {
         if (JSON.stringify(mine) !== JSON.stringify(record)) homebrewKept += 1;
         continue;
       }
-      await store.writeJson(`homebrew/${homebrewFile(record.id)}`, record);
+      await this.deps.store.writeJson(`homebrew/${homebrewFile(record.id)}`, record);
       homebrewAdded += 1;
     }
+    return { homebrewAdded, homebrewKept };
+  }
 
-    // Creature art (ADR 0033): added where this Library has none; its own art is kept.
+  /** Creature art (ADR 0033): added where this Library has none; its own art is kept. */
+  private async addArt(files: ReadonlyMap<string, Buffer>): Promise<number> {
+    const { store } = this.deps;
     let artAdded = 0;
     for (const [name, data] of files) {
       const match = /^art\/([a-z]+)\/([^/]+)\.png$/.exec(name);
@@ -558,24 +505,30 @@ export class CampaignPackager {
       await store.writeBytes(path, data);
       artAdded += 1;
     }
+    return artAdded;
+  }
 
-    if (files.has(LAYOUT)) {
-      // A layout is not a versioned file of its own: it is validated as part of library.json.
-      let layout: ShellLayout | null = null;
-      try {
-        layout = ShellLayout.parse(JSON.parse(files.get(LAYOUT)!.toString('utf8')));
-      } catch (err) {
-        logger.warn(`campaign import: layout skipped: ${errorMessage(err)}`);
-      }
-      if (layout) {
-        const imported = layout;
-        // Read when its turn comes: the console may be saving its own layout meanwhile.
-        await store.updateSettings(({ workspace }) => ({
-          workspace: { ...workspace, consoles: { ...workspace.consoles, [slug]: imported } },
-        }));
-      }
+  /** The export's console layout, if it carries one, as the layout of the campaign at `slug`. */
+  private async applyLayout(files: ReadonlyMap<string, Buffer>, slug: string): Promise<void> {
+    if (!files.has(LAYOUT)) return;
+    // A layout is not a versioned file of its own: it is validated as part of library.json.
+    let layout: ShellLayout | null = null;
+    try {
+      layout = ShellLayout.parse(JSON.parse(files.get(LAYOUT)!.toString('utf8')));
+    } catch (err) {
+      this.deps.logger.warn(`campaign import: layout skipped: ${errorMessage(err)}`);
     }
+    if (layout) {
+      const imported = layout;
+      // Read when its turn comes: the console may be saving its own layout meanwhile.
+      await this.deps.store.updateSettings(({ workspace }) => ({
+        workspace: { ...workspace, consoles: { ...workspace.consoles, [slug]: imported } },
+      }));
+    }
+  }
 
+  /** References in the campaign to records this Library does not have. */
+  private async countUnresolved(parts: CampaignParts): Promise<number> {
     let unresolved = 0;
     for (const ref of recordRefsIn(parts)) {
       // Bundled records are always there; the campaign's own creatures came in with it.
@@ -586,14 +539,91 @@ export class CampaignPackager {
           : this.deps.hasRecord(ref);
       if (!found) unresolved += 1;
     }
-
-    const summary = (await this.deps.campaigns.list()).find((c) => c.id === parts.campaign.id);
-    if (!summary) throw new Error('The imported campaign could not be read back');
-    logger.info(
-      `campaign "${summary.name}" ${opts.duplicate ? 'duplicated' : `imported (${mode})`} into ${dir}: ${homebrewAdded} homebrew added, ${homebrewKept} kept, ${artAdded} creature art added, ${unresolved} unresolved`,
-    );
-    return { campaign: summary, mode, homebrewAdded, homebrewKept, artAdded, unresolved, safety };
+    return unresolved;
   }
+}
+
+/** What a campaign export holds, as read: its parts and its own creatures. */
+interface PackageContents {
+  parts: CampaignParts;
+  creatures: CompendiumRecord[];
+}
+
+/** Where and what an import writes (`CampaignPackager.planTarget`). */
+interface ImportPlan {
+  parts: CampaignParts;
+  creatures: CompendiumRecord[];
+  /** The campaign's folder name, and its creatures' source id from it. */
+  slug: string;
+  newSource: string;
+  /** Replace: the folder exists and is removed before the import is written. */
+  replacing: boolean;
+  /** Replace: the table's players file, kept. */
+  players: PlayersFile | null;
+  /** Replace: the backup made first. */
+  safety: string | null;
+}
+
+/** One entry of an export, migrated and validated; null (and a warning) when it does not read. */
+function parseEntry<T>(
+  files: ReadonlyMap<string, Buffer>,
+  name: string,
+  schema: ZodType<T>,
+  kind: FileKind,
+  warn: (message: string) => void,
+): T | null {
+  try {
+    return schema.parse(migrate(kind, JSON.parse(files.get(name)!.toString('utf8'))));
+  } catch (err) {
+    warn(`campaign import: ${name} skipped: ${errorMessage(err)}`);
+    return null;
+  }
+}
+
+/**
+ * The campaign in an export's files: the campaign, every entity it holds and its own creatures,
+ * each migrated and validated. An entry that does not read is skipped with a warning; only an
+ * unreadable campaign file throws. Reads nothing from disk.
+ */
+export function readPackage(
+  files: ReadonlyMap<string, Buffer>,
+  warn: (message: string) => void,
+): PackageContents {
+  const campaign = parseEntry(files, `${ROOT}/campaign.json`, Campaign, 'campaign', warn);
+  if (!campaign) throw new Error('The campaign file in this export could not be read');
+  const group = <T extends { id: string }>(
+    folder: CampaignEntityFolder,
+    schema: ZodType<T>,
+    kind: FileKind,
+  ): T[] =>
+    [...files.keys()]
+      .filter((n) => n.startsWith(`${ROOT}/${folder}/`) && n.endsWith('.json'))
+      .map((n) => {
+        const item = parseEntry(files, n, schema, kind, warn);
+        if (item && !ENTITY_ID.test(item.id)) {
+          warn(`campaign import: ${n} skipped: its id is not a plain id`);
+          return null;
+        }
+        return item;
+      })
+      .filter((x): x is T => x !== null);
+  // Exports from before counters (ADR 0019) or the session log (ADR 0040) have no folder for
+  // them: their groups come out empty.
+  const entities = Object.fromEntries(
+    CAMPAIGN_ENTITIES.map(({ folder, schema, kind }) => [
+      folder,
+      group(folder, schema as ZodType<{ id: string }>, kind),
+    ]),
+  ) as Omit<CampaignParts, 'campaign'>;
+  const parts: CampaignParts = { campaign, ...entities };
+
+  const creatures: CompendiumRecord[] = [];
+  for (const name of files.keys()) {
+    if (!name.startsWith(`${ROOT}/${CREATURES}/`) || !name.endsWith('.json')) continue;
+    const record = parseEntry(files, name, CompendiumRecord, 'record', warn);
+    if (record && RECORD_ID.test(record.id)) creatures.push(record);
+  }
+  return { parts, creatures };
 }
 
 /** Every string in `value` that is a key of `map` replaced by its value, at any depth. */

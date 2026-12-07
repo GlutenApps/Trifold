@@ -6,6 +6,7 @@ import {
   HORDE_HIT_MEMBERS,
   hordeStanding,
   normalizeKey,
+  ordinal,
   TRACKER_ONLY_CONDITIONS,
 } from '@trifold/rules';
 import { registerHotkey } from '../../hotkeys';
@@ -1450,9 +1451,4 @@ function EncounterNotes({ open, onToggle }: { open: boolean; onToggle(): void })
       )}
     </div>
   );
-}
-
-function ordinal(n: number): string {
-  const suffix = n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
-  return `${n}${suffix}`;
 }

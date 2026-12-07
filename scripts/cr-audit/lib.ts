@@ -497,12 +497,3 @@ export const median = (xs: number[]) => {
   const h = s.length / 2;
   return s.length % 2 ? s[Math.floor(h)]! : (s[h - 1]! + s[h]!) / 2;
 };
-export const quantile = (xs: number[], q: number) => {
-  const s = [...xs].sort((a, b) => a - b);
-  if (!s.length) return NaN;
-  const p = (s.length - 1) * q;
-  const lo = Math.floor(p);
-  return s[lo]! + (s[Math.min(s.length - 1, lo + 1)]! - s[lo]!) * (p - lo);
-};
-export const pctRank = (xs: number[], v: number) =>
-  xs.filter((x) => x < v).length / xs.length + xs.filter((x) => x === v).length / (2 * xs.length);

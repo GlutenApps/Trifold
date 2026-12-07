@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemRecord } from '@trifold/schema';
-import { equipmentToSheet, findItem, itemArmor, optionItems } from './equipment';
+import {
+  equipmentTextStyle,
+  equipmentToSheet,
+  findItem,
+  itemArmor,
+  readEquipmentText,
+} from './equipment';
+
+const optionItems = (text: string) => readEquipmentText(text, '2024');
 
 const item = (name: string, data: Record<string, unknown>) =>
   ({
@@ -59,6 +67,21 @@ describe('starting equipment (docs/BUILDER.md)', () => {
       'Book (prayers, hymns)',
       'Robe',
     ]);
+  });
+
+  it('tells a 2024 lettered option from SRD 5.1 prose, and reads each its own way', () => {
+    expect(equipmentTextStyle('A: Book (prayers), Robe, 8 GP')).toBe('2024');
+    expect(equipmentTextStyle('a holy symbol, a prayer book, and 15 gp')).toBe('2014');
+    // A 2024 option counts in digits and keeps the names as written…
+    expect(readEquipmentText('A: two Daggers, 8 GP', '2024')).toEqual({
+      items: [{ name: 'two Daggers', quantity: 1 }],
+      gp: 8,
+    });
+    // …SRD 5.1 prose counts in words too, capitalises, and finds gold in a pouch.
+    expect(readEquipmentText('two daggers and a pouch containing 10 gp', '2014')).toEqual({
+      items: [{ name: 'Daggers', quantity: 2 }],
+      gp: 10,
+    });
   });
 
   it('finds an item by its plural or bracketed name', () => {

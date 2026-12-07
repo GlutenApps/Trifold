@@ -558,4 +558,57 @@ describe('ability score improvements against the build log (ADR 0085 item 4c)', 
     // Without the build the check cannot count, so it says nothing.
     expect(checkSheet(fifth, defs, '2024').some((f) => f.kind === 'improvements')).toBe(false);
   });
+
+  it('gives its findings’ ids in a fixed order, since kept findings and answers name them', () => {
+    const mixed = sheet({
+      classes: [
+        { name: 'Fighter', subclass: 'Champion', level: 2 },
+        { name: 'Wizard', subclass: '', level: 1 },
+      ],
+      maxHp: 99,
+      saves: ['str', 'dex'],
+      slots: [4, 2],
+      features: [
+        feature('Fighting Style'),
+        feature('Second Wind'),
+        feature('Weapon Mastery'),
+        feature('Action Surge'),
+        feature('Arcane Recovery'),
+        feature('Extra Attack'),
+        feature('Improved Critical'),
+      ],
+    });
+    const build = log({
+      hitPoints: [10, 6, 6],
+      levelClasses: ['fighter', 'fighter', 'wizard'],
+      improvements: [{ level: 2, detail: 'Alert' }],
+    });
+    expect(checkSheet(mixed, defs, '2024', build).map((f) => f.id)).toEqual([
+      'hp.99.32',
+      'save.dex',
+      'save-missing.con',
+      'slots.4-2',
+      'subclass.fighter.champion.2',
+      'missing.fighter.tactical mind',
+      'missing.wizard.ritual adept',
+      'later.extra attack.2',
+      'later.improved critical.2',
+      'asi.1.0',
+    ]);
+    // A class with no definition comes first, and turns off what needs every class known.
+    const unknown = {
+      ...mixed,
+      classes: [...mixed.classes, { name: 'Mystic', subclass: '', level: 1 }],
+    };
+    expect(checkSheet(unknown, defs, '2024', build).map((f) => f.id)).toEqual([
+      'unknown.mystic',
+      'save.dex',
+      'save-missing.con',
+      'subclass.fighter.champion.2',
+      'missing.fighter.tactical mind',
+      'missing.wizard.ritual adept',
+      'later.extra attack.2',
+      'later.improved critical.2',
+    ]);
+  });
 });

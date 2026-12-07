@@ -33,7 +33,8 @@ export function describeDisplays(all: readonly RawDisplay[], primaryId: number):
 /** How long Identify leaves the numbers up. */
 export const IDENTIFY_MS = 3000;
 
-function escapeHtml(text: string): string {
+/** Text made safe to put in HTML: the five characters that mean something there, escaped. */
+export function escapeHtml(text: string): string {
   return text.replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,

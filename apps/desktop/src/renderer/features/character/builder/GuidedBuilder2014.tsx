@@ -36,6 +36,7 @@ import {
   SpellsStep,
   useAbilityScores,
 } from './builderParts';
+import { ulid } from 'ulid';
 
 /**
  * The guided builder for the 2014 rules (docs/BUILDER.md, phase 8), from the bundled SRD 5.1:
@@ -183,6 +184,7 @@ function Steps({
   const built =
     cls && race && background && baseScores
       ? buildSheet2014({
+          newId: ulid,
           cls: cls.option,
           classRef: cls.ref,
           ...(subclass && needsSubclass ? { subclass } : {}),

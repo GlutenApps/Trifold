@@ -19,6 +19,7 @@ import {
   PinnedRoll,
   Session,
   Scene,
+  type CampaignEntityFolder,
   type EncounterResult,
   errorMessage,
 } from '@trifold/schema';
@@ -34,9 +35,11 @@ import type { Logger } from '../log';
  * migrate; writes go through `LibraryStore`, so they are atomic, and so do deletes.
  */
 
-/** The entity folders CampaignEntities writes through the helpers here. */
-export type EntityFolder =
-  'adventures' | 'notes' | 'npcs' | 'scenes' | 'counters' | 'timers' | 'pinnedRolls' | 'sessions';
+/**
+ * The entity folders CampaignEntities writes through the helpers here: all of them but PC cards
+ * and encounters, which this module handles itself.
+ */
+export type EntityFolder = Exclude<CampaignEntityFolder, 'pcs' | 'encounters'>;
 
 /** Sub-folders of every campaign (DATA-FORMATS.md §5.4). */
 export const CAMPAIGN_LAYOUT = [
@@ -155,30 +158,28 @@ export class CampaignRepository {
 
   async list(): Promise<CampaignSummary[]> {
     const summaries: CampaignSummary[] = [];
-    for (const slug of await this.listDir('campaigns')) {
-      try {
-        const info = await stat(this.store.resolvePath(this.dir(slug)));
-        if (!info.isDirectory()) continue;
-        const campaign = await this.readCampaign(slug);
-        const pcs = (await this.listDir(this.dir(slug, 'pcs'))).filter((f) =>
-          f.endsWith('.json'),
-        ).length;
-        const encounters = (await this.listDir(this.dir(slug, 'encounters'))).filter((f) =>
-          f.endsWith('.json'),
-        ).length;
-        summaries.push({
-          id: campaign.id,
-          name: campaign.name,
-          slug: campaign.slug,
-          updatedAt: campaign.updatedAt,
-          pcCount: pcs,
-          encounterCount: encounters,
-          preferredEdition: campaign.preferredEdition === '2014' ? '2014' : '2024',
-          ...(campaign.cover ? { cover: campaign.cover } : {}),
-        });
-      } catch (err) {
-        this.logger.warn(`campaign folder ${slug} skipped: ${errorMessage(err)}`);
-      }
+    const found = await this.allCampaigns({
+      foldersOnly: true,
+      onSkip: (slug, err) =>
+        this.logger.warn(`campaign folder ${slug} skipped: ${errorMessage(err)}`),
+    });
+    for (const { slug, campaign } of found) {
+      const pcs = (await this.listDir(this.dir(slug, 'pcs'))).filter((f) =>
+        f.endsWith('.json'),
+      ).length;
+      const encounters = (await this.listDir(this.dir(slug, 'encounters'))).filter((f) =>
+        f.endsWith('.json'),
+      ).length;
+      summaries.push({
+        id: campaign.id,
+        name: campaign.name,
+        slug: campaign.slug,
+        updatedAt: campaign.updatedAt,
+        pcCount: pcs,
+        encounterCount: encounters,
+        preferredEdition: campaign.preferredEdition === '2014' ? '2014' : '2024',
+        ...(campaign.cover ? { cover: campaign.cover } : {}),
+      });
     }
     return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
@@ -217,15 +218,12 @@ export class CampaignRepository {
 
   /** The folder of a campaign, by id (or by slug). */
   async slugFor(campaignId: string): Promise<string> {
-    for (const slug of await this.listDir('campaigns')) {
-      try {
-        const c = await this.readCampaign(slug);
-        if (c.id === campaignId || c.slug === campaignId) return slug;
-      } catch {
-        // A campaign.json that cannot be read is not the one asked for: skip it.
-      }
-    }
-    throw new Error(`Campaign ${campaignId} not found`);
+    // A campaign.json that cannot be read is not the one asked for: allCampaigns skips it.
+    const found = (await this.allCampaigns()).find(
+      ({ campaign }) => campaign.id === campaignId || campaign.slug === campaignId,
+    );
+    if (!found) throw new Error(`Campaign ${campaignId} not found`);
+    return found.slug;
   }
 
   async open(campaignId: string): Promise<CampaignBundle> {
@@ -365,15 +363,25 @@ export class CampaignRepository {
     return this.updateCampaignOf(this.requireSlug(), () => patch);
   }
 
-  /** Every campaign's own file, by campaign id; unreadable ones are skipped. */
-  async allCampaigns(): Promise<Array<{ slug: string; campaign: Campaign }>> {
+  /**
+   * Every campaign's own file, with its folder, in the order the folders list. A folder whose
+   * campaign.json cannot be read is not a campaign: it is skipped, and told to `onSkip`. With
+   * `foldersOnly`, an entry of campaigns/ that is not a folder is passed over without a word.
+   */
+  async allCampaigns(
+    options: { foldersOnly?: boolean; onSkip?: (slug: string, err: unknown) => void } = {},
+  ): Promise<Array<{ slug: string; campaign: Campaign }>> {
     const out: Array<{ slug: string; campaign: Campaign }> = [];
     for (const slug of await this.listDir('campaigns')) {
       try {
+        if (options.foldersOnly) {
+          const info = await stat(this.store.resolvePath(this.dir(slug)));
+          if (!info.isDirectory()) continue;
+        }
         const campaign = await this.readCampaign(slug);
         out.push({ slug, campaign });
-      } catch {
-        // A folder without a readable campaign.json is not a campaign.
+      } catch (err) {
+        options.onSkip?.(slug, err);
       }
     }
     return out;

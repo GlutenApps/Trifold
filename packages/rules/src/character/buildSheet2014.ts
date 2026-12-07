@@ -1,7 +1,6 @@
 import type { Ability, CharacterBuild, ItemRecord, Sheet, SheetRef, Skill } from '@trifold/schema';
 import {
   equipmentChoices2014,
-  equipmentItems2014,
   SUBCLASS_FEATURE_2014,
   withRaceIncrease,
   type Race2014,
@@ -17,10 +16,16 @@ import {
   spellRow,
   startingSkills,
 } from './buildShared';
+import type { NewRowId } from './rowId';
 import type { ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
 import { blankSheet, scoreModifier, withWorkedOutMaxHp } from './derive';
-import { equipmentToSheet, optionItems, type EquipmentLine } from './equipment';
+import {
+  equipmentTextStyle,
+  equipmentToSheet,
+  readEquipmentText,
+  type EquipmentLine,
+} from './equipment';
 
 /**
  * The 2014 builder's last step (docs/BUILDER.md, phase 8): its choices made into a 1st-level
@@ -54,6 +59,8 @@ export interface BuildChoices2014 {
   spells?: ReadonlyArray<{ ref: SheetRef; level: number; prepared?: boolean }>;
   /** The options picked for the class's 1st-level choice features (ADR 0085), one entry each. */
   picks?: readonly ChoicePick[];
+  /** Makes the ids of the sheet's new rows; Trifold passes `ulid` (see `NewRowId`). */
+  newId?: NewRowId;
 }
 
 export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: CharacterBuild } {
@@ -65,17 +72,21 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
   let gp = 0;
   (c.cls.equipmentLines ?? []).forEach((line, i) => {
     const choices = equipmentChoices2014(line);
-    const got = equipmentItems2014(choices[Math.min(c.classPicks[i] ?? 0, choices.length - 1)]!);
+    const got = readEquipmentText(
+      choices[Math.min(c.classPicks[i] ?? 0, choices.length - 1)]!,
+      '2014',
+    );
     lines.push(...got.items);
     gp += got.gp;
   });
   const kit = c.backgroundKit ?? c.background.equipment[0] ?? '';
   if (kit) {
-    const got = /^[A-Z]:\s/.test(kit) ? optionItems(kit) : equipmentItems2014(kit);
+    // A 2024 background's kit is a lettered option; an SRD 5.1 one is prose.
+    const got = readEquipmentText(kit, equipmentTextStyle(kit));
     lines.push(...got.items);
     gp += got.gp;
   }
-  const gear = equipmentToSheet(lines, c.items ?? new Map(), abilities);
+  const gear = equipmentToSheet(lines, c.items ?? new Map(), abilities, c.newId);
 
   const casting = castingAbilityOf(c.cls, '2014');
 
@@ -106,7 +117,7 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
     equipment: gear.equipment,
     slots: classSlots(c.cls, 1, '2014'),
     ...(c.cls.casterType === 'PACT' ? { slotsOnShortRest: true } : {}),
-    spells: (c.spells ?? []).map((s) => spellRow(s, s.level > 0 && s.prepared !== false)),
+    spells: (c.spells ?? []).map((s) => spellRow(s, s.level > 0 && s.prepared !== false, c.newId)),
     gp,
     attacks: gear.attacks,
     ...(gear.armor ? { armor: gear.armor } : {}),
@@ -115,17 +126,19 @@ export function buildSheet2014(c: BuildChoices2014): { sheet: Sheet; build: Char
       ...c.cls
         .features(1)
         .filter((f) => !SUBCLASS_FEATURE_2014.test(f.name.trim()))
-        .map((f) => feature(f.name, `${c.cls.name} 1`, f.text)),
+        .map((f) => feature(f.name, `${c.cls.name} 1`, f.text, c.newId)),
       ...(c.subclass?.option.features(1) ?? []).map((f) =>
-        feature(f.name, `${c.subclass!.option.name} 1`, f.text),
+        feature(f.name, `${c.subclass!.option.name} 1`, f.text, c.newId),
       ),
-      ...c.race.traits.map((t) => feature(t.name, c.race.name, t.text)),
-      ...(c.subrace?.traits ?? []).map((t) => feature(t.name, c.subrace!.name, t.text)),
-      ...(c.background.features ?? []).map((f) => feature(f.name, c.background.name, f.text)),
+      ...c.race.traits.map((t) => feature(t.name, c.race.name, t.text, c.newId)),
+      ...(c.subrace?.traits ?? []).map((t) => feature(t.name, c.subrace!.name, t.text, c.newId)),
+      ...(c.background.features ?? []).map((f) =>
+        feature(f.name, c.background.name, f.text, c.newId),
+      ),
     ],
   };
   // Choice features' picks, then limited uses at 1st level (ADR 0085).
-  applyFirstLevel(sheet, c.cls, c.picks);
+  applyFirstLevel(sheet, c.cls, c.picks, c.newId);
   if (c.subclass) applyUses(sheet.features, c.subclass.option.uses?.(1, sheet.abilities) ?? []);
   const build: CharacterBuild = {
     edition: '2014',

@@ -10,7 +10,7 @@ import type {
 } from '@trifold/api';
 import { migrate, NewerFileError, PlayerSheet, type CompendiumRecord } from '@trifold/schema';
 import type { Logger } from '../log';
-import { isOpen, type Client } from './client';
+import { DEVICE_LABEL_FALLBACK, isOpen, type Client } from './client';
 import type { PlayersStore } from './players';
 
 /**
@@ -128,7 +128,9 @@ export class SheetDesk {
       sheetOffers: this.sheetOffers.map((o) => ({
         requestId: o.requestId,
         label:
-          o.label || players?.devices.find((d) => d.deviceId === o.deviceId)?.label || 'A player',
+          o.label ||
+          players?.devices.find((d) => d.deviceId === o.deviceId)?.label ||
+          DEVICE_LABEL_FALLBACK,
         pcId: o.pcId,
         creatureName: o.pcId ? this.host.nameOf('pc', o.pcId) : o.offer.name,
         offer: o.offer,
@@ -163,7 +165,7 @@ export class SheetDesk {
       {
         requestId: ulid(),
         deviceId,
-        label: host.deviceLabel(client) || 'A player',
+        label: host.deviceLabel(client) || DEVICE_LABEL_FALLBACK,
         record,
       },
     ].slice(-HOMEBREW_OFFERS_MAX);
@@ -211,7 +213,7 @@ export class SheetDesk {
     if (this.sheetShares.get(pcId) === key) return;
     this.sheetShares.set(pcId, key);
     host.onSheetShare?.({
-      deviceLabel: host.deviceLabel(client) || 'A player',
+      deviceLabel: host.deviceLabel(client) || DEVICE_LABEL_FALLBACK,
       pcId,
       character,
     });
@@ -313,7 +315,7 @@ export class SheetDesk {
       if (accepted) {
         this.newPcs.set(request.requestId, request);
         host.onSheet?.({
-          deviceLabel: request.label || 'A player',
+          deviceLabel: request.label || DEVICE_LABEL_FALLBACK,
           pcId: null,
           offer: request.offer,
           requestId: request.requestId,
@@ -331,7 +333,8 @@ export class SheetDesk {
     if (accepted) {
       host.onSheet?.({
         deviceLabel:
-          host.players()?.devices.find((d) => d.deviceId === request.deviceId)?.label || 'A player',
+          host.players()?.devices.find((d) => d.deviceId === request.deviceId)?.label ||
+          DEVICE_LABEL_FALLBACK,
         pcId: request.pcId,
         offer: request.offer,
       });

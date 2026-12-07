@@ -25,6 +25,7 @@ import {
 import {
   bookKey,
   fitSheetShare,
+  HOMEBREW_SOURCE_NAME,
   isTablePicturePath,
   sharedSourceId,
   tableUrl,
@@ -368,7 +369,7 @@ export class JoinedService {
       content?.mode === 'onlyBooks' && content.books.some((b) => b.kind === 'homebrew');
     const homebrewIds = wantsHomebrew
       ? (await this.store().sharedRecords(sharedSourceId(campaignId)))
-          .filter((r) => r.sharedFrom?.sourceName === 'Homebrew')
+          .filter((r) => r.sharedFrom?.sourceName === HOMEBREW_SOURCE_NAME)
           .map((r) => r.id)
       : [];
     return { joined, homebrewIds };
@@ -1032,7 +1033,10 @@ export class JoinedService {
     }
   }
 
-  /** The app is quitting: nothing keeps looking or stays connected. */
+  /**
+   * Closes the joined campaign that is open and stops looking for tables: nothing stays connected.
+   * Called when the app quits, and by leaveLibrary when the open Library is closed or written over.
+   */
   stop(): void {
     if (this.current) this.close(this.current.campaignId);
     this.searching = false;

@@ -1,6 +1,5 @@
 import type { PdfField } from './readPdfSheet';
-
-const fieldKey = (name: string) => name.toLowerCase().replace(/\s+/g, ' ').trim();
+import { fieldKey } from './fieldKey';
 
 /**
  * The official 2024 character sheet (ADR 0073; DATA-FORMATS.md §5.8). Its fields have generic

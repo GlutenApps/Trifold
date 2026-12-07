@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { SpeciesRecord } from '@trifold/schema';
 import {
   equipmentChoices2014,
-  equipmentItems2014,
   readRaceIncrease,
   readRaces2014,
   spellCounts2014,
   spellSlots2014,
   withRaceIncrease,
 } from './build2014';
+import { readEquipmentText } from './equipment';
+
+const equipmentItems2014 = (text: string) => readEquipmentText(text, '2014');
 
 /** The 2014 builder's rules (docs/BUILDER.md, phase 8), on SRD 5.1 text. */
 

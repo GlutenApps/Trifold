@@ -1,9 +1,8 @@
 import { createWriteStream } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { copyFile, lstat, mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
-import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import yauzl from 'yauzl';
 import type { BackupFileInfo, BackupInfo, BackupManifest } from '@trifold/api';
 import {
   CAMPAIGN_SCHEMA_VERSION,
@@ -14,7 +13,15 @@ import {
 import { renameWithRetry } from './library/atomicWrite';
 import type { LibraryStore } from './library/LibraryStore';
 import { errorMessage, type Logger } from './log';
-import { addFileLazily, newZip, writeZipTo } from './zipWrite';
+import {
+  addFileLazily,
+  eachEntry,
+  newerThanThisApp,
+  newZip,
+  readStream,
+  walkFiles,
+  writeZipTo,
+} from './zipWrite';
 
 /** Attempts at one backup before it fails (see `createNow`). */
 const ZIP_ATTEMPTS = 3;
@@ -214,35 +221,26 @@ export function parseManifest(raw: unknown): BackupManifest | null {
 }
 
 /** Lists a zip's entry names and reads its manifest, without extracting anything. */
-export function readZipSummary(zipPath: string): Promise<{ names: string[]; manifest: unknown }> {
-  return new Promise((done, fail) => {
-    yauzl.open(zipPath, { lazyEntries: true }, (err, zipfile) => {
-      if (err || !zipfile) return fail(err ?? new Error('could not open the zip'));
-      const names: string[] = [];
-      let manifest: unknown = null;
-      zipfile.on('error', fail);
-      zipfile.on('end', () => done({ names, manifest }));
-      zipfile.on('entry', (entry: yauzl.Entry) => {
-        names.push(entry.fileName);
-        if (entry.fileName !== MANIFEST) return zipfile.readEntry();
-        zipfile.openReadStream(entry, (streamErr, stream) => {
-          if (streamErr || !stream) return fail(streamErr ?? new Error('bad manifest'));
-          const chunks: Buffer[] = [];
-          stream.on('data', (c: Buffer) => chunks.push(c));
-          stream.on('error', fail);
-          stream.on('end', () => {
-            try {
-              manifest = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            } catch {
-              manifest = null;
-            }
-            zipfile.readEntry();
-          });
-        });
-      });
-      zipfile.readEntry();
-    });
-  });
+export async function readZipSummary(
+  zipPath: string,
+): Promise<{ names: string[]; manifest: unknown }> {
+  const names: string[] = [];
+  let manifest: unknown = null;
+  await eachEntry(
+    zipPath,
+    async (entry, open) => {
+      names.push(entry.fileName);
+      if (entry.fileName !== MANIFEST) return;
+      const bytes = await readStream(await open());
+      try {
+        manifest = JSON.parse(bytes.toString('utf8'));
+      } catch {
+        manifest = null;
+      }
+    },
+    { open: 'could not open the zip', entry: 'bad manifest' },
+  );
+  return { names, manifest };
 }
 
 /** Where a copy goes and how it went; `BackupService` never throws over a copy. */
@@ -377,10 +375,8 @@ export class BackupService {
     const target = join(this.dir, name);
     const partial = `${target}.partial`;
     const zip = newZip();
-    const files = await this.walk(this.store.root, '');
-    for (const file of files) {
-      addFileLazily(zip, join(this.store.root, file), file.split(sep).join('/'));
-    }
+    const files = await this.walk(this.store.root);
+    for (const file of files) addFileLazily(zip, join(this.store.root, file), file);
     zip.addBuffer(Buffer.from(JSON.stringify(await this.manifest(), null, 2)), MANIFEST);
     zip.end();
     await writeZipTo(zip, partial);
@@ -444,17 +440,9 @@ export class BackupService {
     }
   }
 
-  private async walk(root: string, rel: string): Promise<string[]> {
-    const out: string[] = [];
-    const entries = await readdir(join(root, rel), { withFileTypes: true });
-    for (const entry of entries) {
-      if (!rel && skippedTopLevel(entry.name)) continue;
-      if (entry.name.endsWith('.tmp') || entry.name.endsWith('.partial')) continue;
-      const next = rel ? join(rel, entry.name) : entry.name;
-      if (entry.isDirectory()) out.push(...(await this.walk(root, next)));
-      else if (entry.isFile()) out.push(next);
-    }
-    return out;
+  /** Every file a backup takes from the Library at `root`, relative to it with forward slashes. */
+  private walk(root: string): Promise<string[]> {
+    return walkFiles(root, { skip: (rel) => !rel.includes('/') && skippedTopLevel(rel) });
   }
 
   /** Removes daily, manual and on-close zips older than `keepDays`; pre-restore zips are kept for 30 days. */
@@ -491,11 +479,7 @@ export class BackupService {
     let problem: string | null = null;
     if (manifest?.kind === 'campaign') {
       problem = 'This is a campaign export, not a Library backup';
-    } else if (
-      manifest &&
-      (manifest.librarySchemaVersion > LIBRARY_SCHEMA_VERSION ||
-        manifest.campaignSchemaVersion > CAMPAIGN_SCHEMA_VERSION)
-    ) {
+    } else if (manifest && newerThanThisApp(manifest)) {
       problem = `Made by a newer Trifold${manifest.appVersion ? ` (${manifest.appVersion})` : ''}; update Trifold to restore it`;
     } else if (!manifest && !summary.names.includes('library.json')) {
       problem = 'Not a Trifold Library backup';
@@ -658,45 +642,33 @@ export class BackupService {
   /** Writes every entry of a backup under `root`; resolves to how many files it wrote. */
   private async extract(zipPath: string, root: string): Promise<number> {
     let restored = 0;
-    await new Promise<void>((done, fail) => {
-      yauzl.open(zipPath, { lazyEntries: true }, (err, zipfile) => {
-        if (err || !zipfile) return fail(err ?? new Error('could not open backup'));
-        zipfile.on('error', fail);
-        zipfile.on('end', done);
-        zipfile.on('entry', (entry: yauzl.Entry) => {
-          const relPath = posix.normalize(entry.fileName);
-          const top = relPath.split('/')[0] ?? '';
-          if (
-            /\/$/.test(entry.fileName) ||
-            relPath === MANIFEST ||
-            skippedTopLevel(top) ||
-            relPath.startsWith('..') ||
-            posix.isAbsolute(relPath)
-          ) {
-            zipfile.readEntry();
-            return;
-          }
-          const target = resolve(root, ...relPath.split('/'));
-          if (relative(root, target).startsWith('..')) {
-            this.logger.warn(`backup entry refused: ${entry.fileName}`);
-            zipfile.readEntry();
-            return;
-          }
-          zipfile.openReadStream(entry, (streamErr, stream) => {
-            if (streamErr || !stream) return fail(streamErr ?? new Error('bad entry'));
-            void mkdir(dirname(target), { recursive: true })
-              .then(() => pipeline(stream, createWriteStream(`${target}.partial`)))
-              .then(() => renameWithRetry(`${target}.partial`, target))
-              .then(() => {
-                restored += 1;
-                zipfile.readEntry();
-              })
-              .catch(fail);
-          });
-        });
-        zipfile.readEntry();
-      });
-    });
+    await eachEntry(
+      zipPath,
+      async (entry, open) => {
+        const relPath = posix.normalize(entry.fileName);
+        const top = relPath.split('/')[0] ?? '';
+        if (
+          /\/$/.test(entry.fileName) ||
+          relPath === MANIFEST ||
+          skippedTopLevel(top) ||
+          relPath.startsWith('..') ||
+          posix.isAbsolute(relPath)
+        ) {
+          return;
+        }
+        const target = resolve(root, ...relPath.split('/'));
+        if (relative(root, target).startsWith('..')) {
+          this.logger.warn(`backup entry refused: ${entry.fileName}`);
+          return;
+        }
+        const stream = await open();
+        await mkdir(dirname(target), { recursive: true });
+        await pipeline(stream, createWriteStream(`${target}.partial`));
+        await renameWithRetry(`${target}.partial`, target);
+        restored += 1;
+      },
+      { open: 'could not open backup' },
+    );
     return restored;
   }
 }

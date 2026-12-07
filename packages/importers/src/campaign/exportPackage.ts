@@ -13,6 +13,7 @@ import type {
   RecordRef,
   Scene,
 } from '@trifold/schema';
+import { CAMPAIGN_ENTITIES, type CampaignEntityFolder } from '@trifold/schema';
 import { HOMEBREW_SOURCE_ID, isBundledSource, isCampaignSource } from '@trifold/rules';
 
 /**
@@ -35,6 +36,14 @@ export interface CampaignParts {
   /** The session log (ADR 0040), also a result of play: a fresh start leaves it out. */
   sessions: Session[];
 }
+
+/** Its array keys: each must be a folder of `CAMPAIGN_ENTITIES`, and each folder one of them. */
+type PartsArrayKey = {
+  [K in keyof CampaignParts]: CampaignParts[K] extends readonly unknown[] ? K : never;
+}[keyof CampaignParts];
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type AssertTrue<T extends true> = T;
+type _EntitiesCoverParts = AssertTrue<Same<PartsArrayKey, CampaignEntityFolder>>;
 
 /**
  * Resets what play changed and keeps what the DM wrote or built: PC and NPC HP, the dead, fights
@@ -174,19 +183,8 @@ export function withNewIds(parts: CampaignParts, newId: () => string): CampaignP
     if (!ids.has(id)) ids.set(id, newId());
   };
   claim(parts.campaign.id);
-  for (const group of [
-    parts.pcs,
-    parts.encounters,
-    parts.adventures,
-    parts.notes,
-    parts.npcs,
-    parts.scenes,
-    parts.counters,
-    parts.timers,
-    parts.pinnedRolls,
-    parts.sessions,
-  ]) {
-    for (const item of group) claim(item.id);
+  for (const { folder } of CAMPAIGN_ENTITIES) {
+    for (const item of parts[folder]) claim(item.id);
   }
   const swap = (v: unknown): unknown => {
     if (typeof v === 'string') return ids.get(v) ?? v;

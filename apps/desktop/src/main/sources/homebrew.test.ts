@@ -25,7 +25,7 @@ describe('HomebrewRepository', () => {
   afterEach(() => rm(root, { recursive: true, force: true }));
 
   it('duplicates a record into the homebrew source with provenance', async () => {
-    const copy = await repo.duplicate(goblin);
+    const copy = await repo.save(repo.copyOf(goblin));
     expect(copy.sourceId).toBe('homebrew');
     expect(copy.id).toMatch(/^homebrew:monster:/);
     expect(copy.displayName).toBe('Copy of Goblin Warrior');
@@ -54,7 +54,7 @@ describe('HomebrewRepository', () => {
   });
 
   it('re-derives attacks and saves from edited feature text on save', async () => {
-    const copy = (await repo.duplicate(goblin)) as MonsterRecord;
+    const copy = (await repo.save(repo.copyOf(goblin))) as MonsterRecord;
     const edited: MonsterRecord = {
       ...copy,
       displayName: '  Goblin Champion ',
@@ -86,7 +86,7 @@ describe('HomebrewRepository', () => {
   it('exposes a virtual source whose hash follows the files, and removes records', async () => {
     const before = await repo.source();
     expect(before).toMatchObject({ id: 'homebrew', kind: 'homebrew', recordCounts: {} });
-    const copy = await repo.duplicate(goblin);
+    const copy = await repo.save(repo.copyOf(goblin));
     const after = await repo.source();
     expect(after.fileHash).not.toBe(before.fileHash);
     expect(after.recordCounts).toEqual({ monster: 1 });

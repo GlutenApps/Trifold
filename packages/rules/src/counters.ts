@@ -75,14 +75,6 @@ export function setCounterValue(
   return { value, hit: null };
 }
 
-/** Adds `delta` (negative to take away). */
-export function adjustCounter(
-  counter: CounterBounds & { value: number },
-  delta: number,
-): CounterChange {
-  return setCounterValue(counter, counter.value + delta);
-}
-
 /** Whether a press in this direction can still change the value. */
 export function canAdjust(counter: CounterBounds & { value: number }, direction: 1 | -1): boolean {
   if (direction > 0) return counter.max === undefined || counter.value < counter.max;

@@ -41,8 +41,8 @@ describe('describeTrouble', () => {
 describe('problemPage', () => {
   it('shows what happened and the log folder, escaped', () => {
     const html = problemPage('The page <stopped>.', 'C:\\Users\\a&b\\logs');
-    expect(html).toContain('The page &#60;stopped&#62;.');
-    expect(html).toContain('C:\\Users\\a&#38;b\\logs');
+    expect(html).toContain('The page &lt;stopped&gt;.');
+    expect(html).toContain('C:\\Users\\a&amp;b\\logs');
     expect(html).not.toContain('<script');
   });
 });

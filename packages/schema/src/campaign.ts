@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Ability, Edition, IsoDateTime } from './common';
 import { PlayerSheet, SheetUrl } from './character';
 import { RecordRef } from './record';
+import type { FileKind } from '../migrations/index';
 
 /** Campaign folder objects (DESIGN.md §5.2, DATA-FORMATS.md §5.4). One JSON file per object. */
 
@@ -854,3 +855,27 @@ export const PlayersFile = z.object({
   sheets: z.object({ autoAccept: z.boolean().default(false) }).prefault({}),
 });
 export type PlayersFile = z.infer<typeof PlayersFile>;
+
+/**
+ * The campaign's entity kinds, one row per folder of `campaigns/<slug>/` that holds one JSON file
+ * per object: the folder, the kind `migrate` knows it by, and its schema. In this order the
+ * export writes them, the import reads them and Import as a copy gives them new ids.
+ */
+export const CAMPAIGN_ENTITIES = [
+  { folder: 'pcs', kind: 'pc', schema: PCCard },
+  { folder: 'encounters', kind: 'encounter', schema: Encounter },
+  { folder: 'adventures', kind: 'adventure', schema: Adventure },
+  { folder: 'notes', kind: 'note', schema: Note },
+  { folder: 'npcs', kind: 'npc', schema: NPC },
+  { folder: 'scenes', kind: 'scene', schema: Scene },
+  { folder: 'counters', kind: 'counter', schema: CampaignCounter },
+  { folder: 'timers', kind: 'timer', schema: CampaignTimer },
+  { folder: 'pinnedRolls', kind: 'pinnedRoll', schema: PinnedRoll },
+  { folder: 'sessions', kind: 'session', schema: Session },
+] as const satisfies readonly {
+  folder: string;
+  kind: FileKind;
+  schema: z.ZodType<{ id: string }>;
+}[];
+/** A folder in `CAMPAIGN_ENTITIES`. */
+export type CampaignEntityFolder = (typeof CAMPAIGN_ENTITIES)[number]['folder'];

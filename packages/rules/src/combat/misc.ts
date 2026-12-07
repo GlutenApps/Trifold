@@ -1,5 +1,6 @@
 import type { EntityRef, Token } from '@trifold/schema';
 import type { Rng } from '../dice';
+import { capitalize } from '../text';
 import { rollD20, type RollMode } from './rolls';
 
 /** Initiative, ordering, death saves, quick-add and name masking (DESIGN.md §6.3–6.4). */
@@ -86,7 +87,7 @@ export function combatantFor<C extends { ref: EntityRef }>(
 export function maskedNameFor(type: string, fallback = 'Creature'): string {
   const t = type.trim();
   if (!t) return fallback;
-  return t[0]!.toUpperCase() + t.slice(1);
+  return capitalize(t);
 }
 
 /** `Goblin`, `Goblin 2`, `Goblin 3`… for groups of identical creatures. */

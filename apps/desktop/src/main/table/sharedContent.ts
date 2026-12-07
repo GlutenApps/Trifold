@@ -3,6 +3,7 @@ import type { Campaign, CompendiumRecord, NPC, Source, SourceLicense } from '@tr
 import type { IndexDb } from '../index/IndexDb';
 import {
   booksInCollections,
+  HOMEBREW_SOURCE_NAME,
   isBundledSource,
   PLAYER_FACING_KINDS,
   sharedSourceId,
@@ -78,7 +79,7 @@ export function selectShared(input: SharedSelection): SharedContent {
     if (record.kind === 'monster') continue;
     // Homebrew made from an imported record carries that record's text.
     const from = record.basedOn?.sourceId;
-    add(record, 'Homebrew', !!from && !isBundledSource(from) && from !== record.sourceId);
+    add(record, HOMEBREW_SOURCE_NAME, !!from && !isBundledSource(from) && from !== record.sourceId);
   }
   for (const { record, sourceName, nonSrd } of input.creatures) {
     if (record.kind === 'monster') add(record, sourceName, nonSrd);
@@ -160,7 +161,8 @@ export async function loadShared(
     const source = byId.get(record.sourceId);
     creatures.push({
       record,
-      sourceName: source?.kind === 'campaign' ? 'This campaign' : (source?.name ?? 'Homebrew'),
+      sourceName:
+        source?.kind === 'campaign' ? 'This campaign' : (source?.name ?? HOMEBREW_SOURCE_NAME),
       nonSrd: source?.license.nonSrd ?? false,
     });
   }

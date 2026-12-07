@@ -3,6 +3,7 @@
  * tested without Electron. `WindowManager` reports the trouble and `index.ts` acts on it. The
  * page's colours are the dark theme's --bg, --text and --text-muted (renderer/styles/global.css).
  */
+import { escapeHtml } from './displays';
 
 /** How long startup waits for the console's first paint before showing the window anyway. */
 export const CONSOLE_READY_LIMIT_MS = 30_000;
@@ -52,8 +53,6 @@ export function describeTrouble(t: ConsoleTrouble): string {
 export function afterPageGone(lastReloadAt: number | null, now: number): 'reload' | 'explain' {
   return lastReloadAt !== null && now - lastReloadAt < RELOAD_COOLDOWN_MS ? 'explain' : 'reload';
 }
-
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
  * The page the console shows when its own page cannot run: what happened, what to do, and where

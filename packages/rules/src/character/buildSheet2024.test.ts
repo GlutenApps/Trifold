@@ -141,6 +141,33 @@ describe('the guided builder writes a sheet (docs/BUILDER.md)', () => {
     });
   });
 
+  it('gives every new row an id from newId when one is given', () => {
+    let n = 0;
+    const { sheet } = buildSheet2024({
+      edition: '2024',
+      cls: cleric,
+      classRef: ref('class', 'cleric', 'Cleric'),
+      background: sage,
+      backgroundRef: ref('background', 'sage', 'Sage'),
+      species: dwarf,
+      speciesRef: ref('species', 'dwarf', 'Dwarf'),
+      size: 'Medium',
+      abilityMethod: 'standard',
+      baseScores: { str: 8, dex: 12, con: 14, int: 10, wis: 15, cha: 13 },
+      increase: { plus2: 'wis', plus1: 'con' },
+      classSkills: [],
+      languages: 'Common',
+      featText: '',
+      classEquipment: 'A: Mace, 7 GP',
+      spells: [{ ref: { kind: 'spell', key: 'light', name: 'Light' }, level: 0 }],
+      newId: () => `ID${(n += 1)}`,
+    });
+    const ids = [...sheet.features, ...sheet.spells, ...sheet.equipment].map((r) => r.id);
+    expect(ids.length).toBeGreaterThan(3);
+    expect(ids.every((id) => /^ID\d+$/.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('takes a legacy background’s picked origin feat and keeps its feature', () => {
     const { sheet } = buildSheet2024({
       edition: '2024',

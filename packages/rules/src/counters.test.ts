@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adjustCounter,
   applyCounterFields,
   bigStep,
   canAdjust,
@@ -48,26 +47,30 @@ describe('clamping', () => {
 });
 
 describe('adjusting', () => {
+  /** A press of + or −: the value moved by `delta`, then held to the bounds. */
+  const adjust = (c: { value: number; min?: number; max?: number }, delta: number) =>
+    setCounterValue(c, c.value + delta);
+
   it('adds and takes away freely with no bounds', () => {
-    expect(adjustCounter(counter(), 5)).toEqual({ value: 8, hit: null });
-    expect(adjustCounter(counter(), -10)).toEqual({ value: -7, hit: null });
+    expect(adjust(counter(), 5)).toEqual({ value: 8, hit: null });
+    expect(adjust(counter(), -10)).toEqual({ value: -7, hit: null });
   });
 
   it('stops at the maximum and says so, whether landing on it or pushing past', () => {
     const c = counter({ value: 2, max: 3 });
-    expect(adjustCounter(c, 1)).toEqual({ value: 3, hit: 'max' });
-    expect(adjustCounter(c, 5)).toEqual({ value: 3, hit: 'max' });
-    expect(adjustCounter({ ...c, value: 3 }, 1)).toEqual({ value: 3, hit: 'max' });
+    expect(adjust(c, 1)).toEqual({ value: 3, hit: 'max' });
+    expect(adjust(c, 5)).toEqual({ value: 3, hit: 'max' });
+    expect(adjust({ ...c, value: 3 }, 1)).toEqual({ value: 3, hit: 'max' });
   });
 
   it('stops at the minimum the same way', () => {
     const c = counter({ value: 2, min: 0 });
-    expect(adjustCounter(c, -5)).toEqual({ value: 0, hit: 'min' });
-    expect(adjustCounter({ ...c, value: 0 }, -1)).toEqual({ value: 0, hit: 'min' });
+    expect(adjust(c, -5)).toEqual({ value: 0, hit: 'min' });
+    expect(adjust({ ...c, value: 0 }, -1)).toEqual({ value: 0, hit: 'min' });
   });
 
   it('moving away from a bound hits nothing', () => {
-    expect(adjustCounter(counter({ value: 0, min: 0, max: 3 }), 1)).toEqual({
+    expect(adjust(counter({ value: 0, min: 0, max: 3 }), 1)).toEqual({
       value: 1,
       hit: null,
     });

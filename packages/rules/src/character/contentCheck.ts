@@ -61,8 +61,17 @@ function allowsUnseen(content: CharacterContent, ref: SheetRef): boolean {
   return content.mode !== 'sharedOnly';
 }
 
+/** A content finding's id: its option's kind and key (cut to the length ids are kept at). */
+const contentId = (kind: SheetOption['kind'], key: string): string =>
+  `content.${kind}.${key}`.slice(0, 300);
+
 /** How a class's content finding's id starts, before its key. */
-const CLASS_ID = 'content.class.';
+const CLASS_ID = contentId('class', '');
+
+/** The class key a content finding is about, from its id; null for any other finding. */
+function contentClassKey(finding: Finding): string | null {
+  return finding.id.startsWith(CLASS_ID) ? finding.id.slice(CLASS_ID.length) : null;
+}
 
 /**
  * The findings for a sheet's options outside a content set. `sharedBy` names the player whose
@@ -76,7 +85,7 @@ export function contentFindings(
   const out: Finding[] = [];
   for (const { kind, ref } of options) {
     if (opts.keys[kind].has(ref.key)) continue;
-    const id = `content.${kind}.${ref.key}`.slice(0, 300);
+    const id = contentId(kind, ref.key);
     if (opts.sharedBy !== undefined && allowsUnseen(opts.content, ref)) {
       const who = `${opts.sharedBy}’s`;
       const book = ref.from?.book;
@@ -114,7 +123,7 @@ export function withContentFindings(
   content: readonly Finding[],
 ): Finding[] {
   const classKeys = new Set(
-    content.filter((f) => f.id.startsWith(CLASS_ID)).map((f) => f.id.slice(CLASS_ID.length)),
+    content.map(contentClassKey).filter((key): key is string => key !== null),
   );
   return [
     ...classFindings.filter(

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CompendiumRow } from '@trifold/api';
+import { capitalize } from '@trifold/rules';
 import { errorMessage, type RecordKind } from '@trifold/schema';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { KIND_NAMES } from '../compendium/homebrew';
@@ -23,8 +24,6 @@ const KINDS: RecordKind[] = [
   'condition',
 ];
 const PICK_LIMIT = 8;
-
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function NewHomebrewPanel({ onClose }: { onClose(): void }) {
   const current = useCompendiumStore((s) => s.kind);
@@ -87,7 +86,7 @@ export function NewHomebrewPanel({ onClose }: { onClose(): void }) {
           >
             {KINDS.map((k) => (
               <option key={k} value={k}>
-                {capital(KIND_NAMES[k])}
+                {capitalize(KIND_NAMES[k])}
               </option>
             ))}
           </select>
@@ -119,7 +118,7 @@ export function NewHomebrewPanel({ onClose }: { onClose(): void }) {
         </div>
       )}
       {rows.length > 0 && (
-        <ul className="new-homebrew-picks" aria-label={`${capital(noun)}s to copy`}>
+        <ul className="new-homebrew-picks" aria-label={`${capitalize(noun)}s to copy`}>
           {rows.map((r) => (
             <li key={r.id}>
               <button

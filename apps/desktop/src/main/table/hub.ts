@@ -56,7 +56,7 @@ import {
   MESSAGES_PER_SECOND,
 } from './protocol';
 import { requestPath } from './requestPath';
-import type { Client } from './client';
+import { DEVICE_LABEL_FALLBACK, type Client } from './client';
 import { TokenDrags } from './drags';
 import { serveTable, type TableHttpHost } from './http';
 import { SheetDesk } from './sheets';
@@ -809,7 +809,7 @@ export class TableHub {
 
   /** The name a page's device carries, or "A player". */
   private labelOf(client: Client): string {
-    return this.device(client)?.label || 'A player';
+    return this.device(client)?.label || DEVICE_LABEL_FALLBACK;
   }
 
   private online(): Set<string> {
@@ -989,7 +989,7 @@ export class TableHub {
       this.snapshot?.creatures.find((c) => c.kind === held.creatureKind && c.id === held.creatureId)
         ?.name ??
       this.device(client)?.label ??
-      'A player';
+      DEVICE_LABEL_FALLBACK;
     const at = Date.now();
     const roll: TableRoll = {
       id: `table-${at}-${++this.rollSeq}`,

@@ -110,15 +110,3 @@ export function isNewer(version: string, current: string): boolean {
 
 /** The automatic check runs at most once a day. */
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
-
-/** Whether an automatic check is due: never checked, or the last check is a day old. */
-export function isUpdateCheckDue(
-  lastCheckAt: string | null,
-  now: Date,
-  intervalMs = UPDATE_CHECK_INTERVAL_MS,
-): boolean {
-  if (!lastCheckAt) return true;
-  const last = Date.parse(lastCheckAt);
-  if (!Number.isFinite(last)) return true;
-  return now.getTime() - last >= intervalMs;
-}

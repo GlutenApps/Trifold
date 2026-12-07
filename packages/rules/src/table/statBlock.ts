@@ -1,4 +1,4 @@
-import { sharedSourceId } from '../sourceIds';
+import { isBundledRecordId, sharedSourceId } from '../sourceIds';
 import type { TableStatBlock } from './types';
 
 /**
@@ -10,7 +10,7 @@ import type { TableStatBlock } from './types';
 
 /** The record id a stat block has in a player's Library: its shared copy's, or the SRD's own. */
 export function statBlockRecordId(campaignId: string, statBlock: TableStatBlock): string {
-  return statBlock.recordId.startsWith('srd-')
+  return isBundledRecordId(statBlock.recordId)
     ? statBlock.recordId
     : `${sharedSourceId(campaignId)}:${statBlock.recordId}`;
 }
