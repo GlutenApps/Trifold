@@ -202,7 +202,7 @@ export function SheetsPage() {
               title={`${f.name}: a form of ${character?.name ?? 'your character'}`}
               onClick={() => setFormKey(f.key)}
             >
-              <Icon name="paw" size={14} />
+              <Icon name="paw" />
               {f.name}
             </button>
           ))}

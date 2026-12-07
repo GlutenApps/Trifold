@@ -5,6 +5,7 @@ import { errorMessage, type Character } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { campaignLabel } from '../../format';
 import { Icon } from '../shell/icons';
 import { ChoiceRows, ChoiceTiles, Step, type Tile } from '../shell/Steps';
 
@@ -384,11 +385,11 @@ export function NewCharacterPanel({
                 label: 'Campaigns you play in',
                 rows: playing
                   .filter((j) =>
-                    matchesCampaignFilter(j.campaignName || 'Unnamed campaign', campaignQuery),
+                    matchesCampaignFilter(campaignLabel(j.campaignName), campaignQuery),
                   )
                   .map((j) => ({
                     value: j.campaignId,
-                    title: j.campaignName || 'Unnamed campaign',
+                    title: campaignLabel(j.campaignName),
                     detail: rulesOf(j.preferredEdition),
                   })),
               },

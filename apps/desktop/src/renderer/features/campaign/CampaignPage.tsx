@@ -221,7 +221,6 @@ function PartyTab() {
   if (view.kind === 'copy') {
     return (
       <CopyFromCampaign
-        kind="pc"
         currentCampaignId={current.campaign.id}
         onBack={() => toList()}
         onCopy={(campaignId, id) => {

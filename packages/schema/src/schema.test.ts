@@ -15,7 +15,13 @@ import {
   webTabKey,
 } from './library';
 import { clampQuantity, MAX_QUANTITY, NPC, PCCard, Scene } from './campaign';
-import { Character, CharacterBuild, CHARACTER_SCHEMA_VERSION, PlayerSheet } from './character';
+import {
+  Character,
+  CharacterBuild,
+  CHARACTER_SCHEMA_VERSION,
+  PlayerSheet,
+  SheetUrl,
+} from './character';
 import { Source } from './source';
 import { migrate } from '../migrations/index';
 
@@ -318,6 +324,37 @@ describe('what a fight leaves behind (ADR 0012)', () => {
     );
     expect(PCCard.parse(migrate('pc', v1)).schemaVersion).toBe(2);
     expect(() => PCCard.parse({ ...v1, schemaVersion: 2, sheetUrl: 'file:///C:/x' })).toThrow();
+  });
+
+  it('saves a sheet link only if a web tab will open it, and still loads older odd ones', () => {
+    const odd = [
+      'https://user:pw@example.test/sheet',
+      'https://example.test:port/sheet',
+      'http://:8080/',
+      ' https://example.test/sheet',
+    ];
+    const fine = ['https://example.test/c/1', 'http://example.test:8080/x?y=1#z', 'HTTPS://A.TEST'];
+    for (const url of [...odd, ...fine]) {
+      expect(SheetUrl.safeParse(url).success, url).toBe(isWebUrl(url) && url === url.trim());
+    }
+    for (const url of fine) expect(SheetUrl.safeParse(url).success, url).toBe(true);
+    // A file written before the rule matched still loads; the link that would not open is dropped.
+    const pc = { schemaVersion: 2, id: 'p', name: 'Thora', createdAt: now, updatedAt: now };
+    const card = PCCard.parse({ ...pc, sheetUrl: odd[0] });
+    expect(card.sheetUrl).toBeUndefined();
+    expect(PCCard.parse({ ...pc, sheetUrl: fine[0] }).sheetUrl).toBe(fine[0]);
+    const character = {
+      schemaVersion: CHARACTER_SCHEMA_VERSION,
+      id: 'C1',
+      name: 'Lamplighter',
+      kind: 'external',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const read = Character.safeParse({ ...character, sheetUrl: odd[0] });
+    expect(read.success).toBe(true);
+    expect(read.data?.sheetUrl).toBeUndefined();
+    expect(Character.parse({ ...character, sheetUrl: fine[1] }).sheetUrl).toBe(fine[1]);
   });
 
   it('keeps an NPC’s HP block only once it has fought', () => {

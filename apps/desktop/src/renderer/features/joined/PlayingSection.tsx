@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { matchesCampaignFilter, openedAgo } from '@trifold/rules';
-import { formatDate } from '../../format';
+import { campaignLabel, formatDate } from '../../format';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
@@ -21,9 +21,7 @@ export function PlayingSection({ filter = '' }: { filter?: string }) {
   const [leaving, setLeaving] = useState<string | null>(null);
 
   if (joined.length === 0) return null;
-  const shown = joined.filter((j) =>
-    matchesCampaignFilter(j.campaignName || 'Unnamed campaign', filter),
-  );
+  const shown = joined.filter((j) => matchesCampaignFilter(campaignLabel(j.campaignName), filter));
   return (
     <>
       <h2>Playing</h2>
@@ -32,7 +30,7 @@ export function PlayingSection({ filter = '' }: { filter?: string }) {
       )}
       <div className="campaign-grid" data-testid="playing-campaigns">
         {shown.map((j) => {
-          const title = j.campaignName || 'Unnamed campaign';
+          const title = campaignLabel(j.campaignName);
           return (
             <LibraryCard
               key={j.campaignId}

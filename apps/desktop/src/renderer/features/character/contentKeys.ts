@@ -4,6 +4,7 @@ import type { CharacterContent, RecordKind } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useSourcesStore } from '../../stores/sourcesStore';
+import { searchAll } from '../compendium/searchAll';
 
 /**
  * A content set's keys (ADR 0086), for the rules check's options outside a campaign's Player
@@ -20,7 +21,6 @@ const KINDS: ReadonlyArray<Exclude<ContentKind, 'class' | 'subclass'> & RecordKi
   'feat',
   'spell',
 ];
-const PAGE = 2000;
 const loaded = new Map<string, Promise<RecordKeys | null>>();
 
 useSourcesStore.subscribe((now, before) => {
@@ -35,17 +35,7 @@ useJoinedStore.subscribe((now, before) => {
 });
 
 async function keysOf(kind: RecordKind, contentFor: string): Promise<Set<string>> {
-  const keys = new Set<string>();
-  for (let offset = 0; ; offset += PAGE) {
-    const found = await window.trifold.compendium.search({
-      kind,
-      contentFor,
-      limit: PAGE,
-      offset,
-    });
-    for (const r of found.rows) keys.add(r.key);
-    if (found.rows.length < PAGE || offset + PAGE >= found.total) return keys;
-  }
+  return new Set((await searchAll({ kind, contentFor })).map((r) => r.key));
 }
 
 /** The keys of a campaign's content set; null when they could not be read. */

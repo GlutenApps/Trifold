@@ -434,7 +434,7 @@ export function SheetView({
               onClick={() => roll('Initiative', d20(t.initiativeBonus), true)}
             >
               <span className="sh-v-label">
-                <Icon name="dice" size={12} />
+                <Icon name="dice" />
                 Initiative
               </span>
               <span className="sh-v-val">

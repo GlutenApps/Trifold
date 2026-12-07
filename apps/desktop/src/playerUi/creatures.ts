@@ -12,3 +12,9 @@ export function orderMine(mine: readonly CreatureView[]): CreatureView[] {
   for (const c of mine) if (!out.includes(c)) out.push(c);
   return out;
 }
+
+/** What a creature's turn badge says, on the phone page and in the player console alike. */
+export const TURN_TEXT: Record<NonNullable<CreatureView['turn']>, string> = {
+  now: 'Your turn',
+  next: 'You’re next',
+};

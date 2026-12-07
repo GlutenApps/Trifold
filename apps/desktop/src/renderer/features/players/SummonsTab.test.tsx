@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignBundle } from '@trifold/api';
 import type { Campaign, MonsterRecord, SummonableEntry } from '@trifold/schema';
@@ -63,7 +63,7 @@ describe('Campaign › Companions', () => {
     });
     await act(async () => new Promise((r) => setTimeout(r, 200)));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add Wolf to the list' }));
     });
     await flush();
     expect(summonable).toEqual([
@@ -75,6 +75,43 @@ describe('Campaign › Companions', () => {
         ref: expect.objectContaining({ recordId: wolf.id }),
       }),
     ]);
+  });
+
+  it('adds from a row action, and marks a creature already on the list', async () => {
+    const suggestion = {
+      id: wolf.id,
+      kind: 'monster',
+      displayName: 'Wolf',
+      type: 'beast',
+      sourceName: 'SRD',
+    } as never;
+    vi.mocked(window.trifold.compendium.suggest).mockResolvedValue([suggestion]);
+    render(<SummonsTab />);
+    const search = async () => {
+      fireEvent.change(screen.getByLabelText('Add a companion from the compendium'), {
+        target: { value: 'wol' },
+      });
+      await act(async () => new Promise((r) => setTimeout(r, 200)));
+    };
+    await search();
+    const results = screen.getByRole('list', { name: 'Compendium creatures' });
+    const add = within(results).getByRole('button', { name: 'Add Wolf to the list' });
+    expect(add).toHaveClass('chrome-btn', 'xs');
+    expect(add).toHaveAttribute('title', 'Add Wolf to the list');
+    expect(add.closest('.row-actions')).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(add);
+    });
+    await flush();
+    await search();
+    const listed = within(screen.getByRole('list', { name: 'Compendium creatures' })).getByRole(
+      'button',
+      { name: 'On the list' },
+    );
+    expect(listed).toBeDisabled();
+    expect(listed).toHaveAttribute('title', 'On the list');
+    expect(listed.closest('.row-actions')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add Wolf to the list' })).toBeNull();
   });
 
   it('drops the rows of a search that then fails, and the error once a search answers', async () => {
@@ -95,17 +132,17 @@ describe('Campaign › Companions', () => {
     render(<SummonsTab />);
     suggest.mockResolvedValue([suggestion]);
     await type('wol');
-    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Wolf to the list' })).toBeInTheDocument();
 
     suggest.mockRejectedValue(new Error('index closed'));
     await type('wolf');
     expect(screen.getByRole('alert')).toHaveTextContent('Could not search the compendium');
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add Wolf to the list' })).toBeNull();
 
     suggest.mockResolvedValue([suggestion]);
     await type('wol');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Wolf to the list' })).toBeInTheDocument();
   });
 
   it('says so when the compendium search fails', async () => {

@@ -9,6 +9,7 @@ import { PhoneAudio } from './PhoneAudio';
 import { SUGGESTED_TAGS, displayTags, withTags, withoutTag } from './tags';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { SubTabs } from '../shell/SubTabs';
 import { plural } from '../../format';
 
 const TAG_LIST_ID = 'music-tag-suggestions';
@@ -474,26 +475,15 @@ export function MusicTool() {
         <>
           <MusicTransport />
           <div className="music-tabbar">
-            <div className="music-tablist" role="tablist" aria-label="Music view">
-              {(
-                [
-                  ['tracks', `Tracks (${library?.tracks.length ?? 0})`],
-                  ['playlists', `Playlists (${playlists.length})`],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  className={`music-tab${tab === id ? ' active' : ''}`}
-                  aria-selected={tab === id}
-                  onClick={() => setTab(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <span className="spacer" />
+            <SubTabs<'tracks' | 'playlists'>
+              label="Music view"
+              tabs={[
+                { id: 'tracks', label: `Tracks (${library?.tracks.length ?? 0})` },
+                { id: 'playlists', label: `Playlists (${playlists.length})` },
+              ]}
+              active={tab}
+              onSelect={setTab}
+            />
             {tab === 'tracks' && (
               <>
                 <ScanStatus />

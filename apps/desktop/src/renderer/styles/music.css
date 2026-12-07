@@ -76,16 +76,14 @@
   border-bottom: 1px solid var(--border);
 }
 
-.music-tablist {
-  display: flex;
-  align-items: flex-end;
+/* The shared sub-tabs (ADR 0042) take the room the tools at the end leave, on the bar's line. */
+.music-tabbar > .subtabbar {
+  flex: 1 1 0;
   align-self: flex-end;
-  gap: 2px;
-  flex-shrink: 0;
-  padding-left: 4px;
+  margin: 0;
+  border-bottom: 0;
 }
 
-/* A music tab itself is styled with the sub-tabs (.subtab), further down. */
 .music-tabbar .scan-status {
   flex: 0 1 auto;
   min-width: 0;

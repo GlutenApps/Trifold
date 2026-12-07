@@ -535,7 +535,7 @@ function CombatantDrawer({
                   >
                     {k.name}
                     {k.level ? ` ${k.level}` : ''}
-                    <Icon name="close" size={12} />
+                    <Icon name="close" />
                   </button>
                 ))}
               </div>
@@ -643,7 +643,7 @@ function CombatantDrawer({
                 onClick={() => store.setConcentration(c.id, null)}
               >
                 {c.concentrating.on}
-                <Icon name="close" size={12} />
+                <Icon name="close" />
               </button>
             ) : (
               <input

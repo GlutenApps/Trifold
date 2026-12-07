@@ -118,16 +118,22 @@ export function Section({
   solo,
   meta,
   className,
+  testId,
   children,
 }: {
   title: string;
   solo?: boolean;
   meta?: ReactNode;
   className?: string;
+  testId?: string;
   children: ReactNode;
 }) {
   return (
-    <section className={`sh-sec${className ? ` ${className}` : ''}`} aria-label={title}>
+    <section
+      className={`sh-sec${className ? ` ${className}` : ''}`}
+      aria-label={title}
+      data-testid={testId}
+    >
       {solo && !meta ? (
         <h3 className="sr-only">{title}</h3>
       ) : (

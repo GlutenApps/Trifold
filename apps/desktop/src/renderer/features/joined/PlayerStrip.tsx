@@ -5,6 +5,7 @@ import { useShellStore } from '../../stores/shellStore';
 import { useTableRollStore } from '../../stores/tableRollStore';
 import { DicePool } from '../dice/DicePool';
 import { Icon } from '../shell/icons';
+import { TurnBadge } from './CreatureStatus';
 import { linkText, usePlayerTable } from './PlayerTable';
 
 /**
@@ -54,8 +55,8 @@ export function PlayerStrip() {
         )}
         {(acting || next) && (
           <div className="strip-sec" data-strip="turn">
-            <span className="strip-text" role="status" data-testid="player-turn">
-              <strong>{acting ? 'Your turn' : 'You’re next'}</strong>
+            <span className="strip-text" data-testid="player-turn">
+              <TurnBadge turn={acting ? 'now' : 'next'} />
               {several ? `: ${(acting ?? next)!.name}` : ''}
             </span>
           </div>

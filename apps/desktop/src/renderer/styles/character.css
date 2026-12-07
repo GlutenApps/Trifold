@@ -525,6 +525,11 @@ button.sh-vital.rolls:focus-visible {
   color: var(--text-muted);
 }
 
+.sh-v-label .icon {
+  width: 12px;
+  height: 12px;
+}
+
 button.sh-vital.rolls:hover .sh-v-label {
   color: var(--text);
 }
@@ -787,13 +792,12 @@ button.sh-vital.rolls:hover .sh-v-label {
   }
 }
 
-/* Sections: a quiet heading on a rule; the resources section, shared with the editor, too. */
+/* Sections: a quiet heading on a rule. */
 .sh-sec {
   min-width: 0;
 }
 
-.sh-sec-head,
-.sh .resources > h2 {
+.sh-sec-head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -804,8 +808,7 @@ button.sh-vital.rolls:hover .sh-v-label {
   border-bottom: 1px solid var(--border);
 }
 
-.sh-sec-head h3,
-.sh .resources > h2 {
+.sh-sec-head h3 {
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -819,12 +822,6 @@ button.sh-vital.rolls:hover .sh-v-label {
 .sh-sec-head.solo {
   border-bottom: 0;
   padding-bottom: 0;
-}
-
-.sh .resources {
-  display: block;
-  padding: 0;
-  border: 0;
 }
 
 .sh-meta {
@@ -851,21 +848,29 @@ button.sh-vital.rolls:hover .sh-v-label {
   font-weight: 600;
 }
 
-/* Proficiency: a diamond for proficient, ringed for expertise, a blank for neither. */
-.sh-prof {
+/*
+ * Proficiency: a diamond for proficient, ringed for expertise, a blank for neither. The editor's
+ * toggle (.ed-dia) draws the same diamond, so nothing moves when Edit is pressed; its own block
+ * adds only the hollow outline for neither.
+ */
+.sh-prof,
+.ed-dia {
   flex: none;
   width: 7px;
   height: 7px;
 }
 
 .sh-prof.proficient,
-.sh-prof.expertise {
+.sh-prof.expertise,
+.ed-dia.p,
+.ed-dia.e {
   background: var(--accent);
   border-radius: 1px;
   transform: rotate(45deg);
 }
 
-.sh-prof.expertise {
+.sh-prof.expertise,
+.ed-dia.e {
   box-shadow:
     0 0 0 1.5px var(--bg-panel),
     0 0 0 3px var(--accent);
@@ -921,63 +926,77 @@ button.sh-vital.rolls:hover .sh-v-label {
   margin-left: auto;
 }
 
-.sh-skills {
+/* Skills, read and edited (.ed-): one set of columns, so Edit moves nothing. */
+.sh-skills,
+.ed-skills {
   columns: 2 190px;
   column-gap: 24px;
 }
 
-.sh-skill {
+.sh-skill,
+.ed-skill {
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) 28px 44px;
   align-items: center;
   gap: 8px;
-  min-height: 26px;
+  min-height: var(--control-h-compact);
   break-inside: avoid;
 }
 
-.sh-skill-name {
+.sh-skill-name,
+.ed-skill .nm {
   color: var(--text-muted);
 }
 
-.sh-skill.trained .sh-skill-name {
+.sh-skill.trained .sh-skill-name,
+.ed-skill.trained .nm {
   color: var(--text);
   font-weight: 500;
 }
 
-.sh-skill-ab {
+.sh-skill-ab,
+.ed-skill .ab {
   font-size: 12px;
   color: var(--text-muted);
 }
 
-.sh-skill > :last-child {
+.sh-skill > :last-child,
+.ed-skill > :last-child {
   justify-self: end;
 }
 
 /* Passives share the skills' columns, so their numbers sit under the skills' numbers. */
-.sh-mini {
+.sh-mini,
+.ed-mini {
   margin: 14px 0 0;
   columns: 2 190px;
   column-gap: 24px;
 }
 
-.sh-mini > div {
+.sh-mini > div,
+.ed-mini > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
-  min-height: 26px;
+  min-height: var(--control-h-compact);
   break-inside: avoid;
 }
 
 .sh-mini dt,
+.ed-mini dt,
 .sh-profs dt {
   color: var(--text-muted);
 }
 
-.sh-mini dd {
+.sh-mini dd,
+.ed-mini dd {
   justify-self: end;
-  min-width: 36px;
   margin: 0;
+}
+
+.sh-mini dd {
+  min-width: 36px;
   font: 600 13px var(--font-mono);
   text-align: center;
 }
@@ -1442,6 +1461,12 @@ button.sh-vital.rolls:hover .sh-v-label {
   outline-offset: -2px;
 }
 
+.sh-add-pick .icon {
+  width: var(--icon-text);
+  height: var(--icon-text);
+  flex-shrink: 0;
+}
+
 .sh-add-pick .sh-name {
   flex: 1;
 }
@@ -1579,8 +1604,9 @@ button.sh-vital.rolls:hover .sh-v-label {
   display: block;
 }
 
-/* The guided builder (docs/BUILDER.md). */
+/* The guided builder (docs/BUILDER.md), and Import from PDF laid out the same way. */
 .guided-builder,
+.pdf-import,
 .builder-step {
   display: grid;
   gap: 10px;
@@ -2056,10 +2082,11 @@ button.sh-vital.rolls[aria-expanded='true'] {
   border-color: var(--warn);
 }
 
-/* Proficiency: the sheet's diamond inside a toggle. Hollow, filled, filled with a ring. */
+/*
+ * Proficiency: the sheet's diamond (sized with .sh-prof) inside a toggle. Hollow, filled, filled
+ * with a ring.
+ */
 .ed-dia {
-  width: 8px;
-  height: 8px;
   box-sizing: border-box;
   border: 1.5px solid var(--text-muted);
   border-radius: 1px;
@@ -2068,20 +2095,13 @@ button.sh-vital.rolls[aria-expanded='true'] {
 
 .ed-dia.p,
 .ed-dia.e {
-  background: var(--accent);
   border-color: var(--accent);
-}
-
-.ed-dia.e {
-  box-shadow:
-    0 0 0 2px var(--bg-panel),
-    0 0 0 3.5px var(--accent);
 }
 
 .ed-abil .ed-dia.e {
   box-shadow:
-    0 0 0 2px var(--bg),
-    0 0 0 3.5px var(--accent);
+    0 0 0 1.5px var(--bg),
+    0 0 0 3px var(--accent);
 }
 
 .chrome-btn:hover .ed-dia:not(.p, .e) {
@@ -2139,64 +2159,15 @@ button.sh-vital.rolls[aria-expanded='true'] {
   margin-left: auto;
 }
 
-.ed-skills {
-  columns: 2 200px;
-  column-gap: 20px;
-}
-
-.ed-skill {
-  display: grid;
-  grid-template-columns: var(--control-h-row) minmax(0, 1fr) 28px 48px;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--control-h-compact);
-  break-inside: avoid;
+/* Skills share the sheet's columns (.sh-skill); the toggle is centred on the diamond's column. */
+.ed-skill .ed-dia-btn {
+  justify-self: center;
 }
 
 .ed-skill .nm {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-muted);
-}
-
-.ed-skill.trained .nm {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.ed-skill .ab {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.ed-skill > .ed-val,
-.ed-mini dd {
-  justify-self: end;
-}
-
-/* Passives share the skills' columns, so their numbers sit under the skills' numbers. */
-.ed-mini {
-  columns: 2 200px;
-  column-gap: 20px;
-  margin: 14px 0 0;
-}
-
-.ed-mini > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--control-h-compact);
-  break-inside: avoid;
-}
-
-.ed-mini dt {
-  color: var(--text-muted);
-}
-
-.ed-mini dd {
-  margin: 0;
 }
 
 .ed-profs {

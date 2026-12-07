@@ -239,6 +239,8 @@
 }
 
 .result-title .icon {
+  width: var(--icon-text);
+  height: var(--icon-text);
   flex-shrink: 0;
   color: var(--text-muted);
 }
@@ -593,6 +595,8 @@
 }
 
 .quick-row .icon {
+  width: var(--icon-text);
+  height: var(--icon-text);
   flex-shrink: 0;
   color: var(--text-muted);
 }

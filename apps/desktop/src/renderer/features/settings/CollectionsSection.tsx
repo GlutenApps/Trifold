@@ -179,7 +179,7 @@ export function CollectionsSection({
               </div>
               {editing === c.id && (
                 <div
-                  className="edit-source collection-edit"
+                  className="inset-panel collection-edit"
                   role="group"
                   aria-label={`Edit ${c.name}`}
                 >

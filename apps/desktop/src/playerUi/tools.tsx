@@ -7,7 +7,7 @@ import {
   rulerLabel,
   TRACKER_ONLY_CONDITIONS,
 } from '@trifold/rules';
-import { creatureKey } from './creatures';
+import { creatureKey, TURN_TEXT } from './creatures';
 import { Portrait } from './Portrait';
 import { Stepper } from './Stepper';
 
@@ -136,7 +136,7 @@ export function Summary({
           <span className="pc-sum-name">{creature.name}</span>
           {creature.turn && (
             <span className={`pc-turn ${creature.turn}`} role="status">
-              {creature.turn === 'now' ? 'Your turn' : 'You’re next'}
+              {TURN_TEXT[creature.turn]}
             </span>
           )}
         </span>

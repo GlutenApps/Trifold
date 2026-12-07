@@ -126,6 +126,11 @@ export const useCountersStore = create<CountersState>((set, get) => {
           list().map((c) => (c.id === id ? { ...saved, value: c.value } : c)),
         );
       } catch (err) {
+        // The panel goes back to what the file holds; a press meanwhile keeps its value.
+        put(
+          owner,
+          list().map((c) => (c.id === id ? { ...counter, value: c.value } : c)),
+        );
         fail(err);
       }
     },

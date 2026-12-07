@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CONDITION_NAMES, TABLE_ROLL_MAX_LENGTH } from '@trifold/rules';
 import type { ClientMessage, TableIntent } from '@trifold/api';
-import { CompendiumRecord, SheetUrl, TableNumbers, type PlayerSheet } from '@trifold/schema';
+import { CompendiumRecord, StoredSheetUrl, TableNumbers, type PlayerSheet } from '@trifold/schema';
 
 /**
  * What a browser may send the table server (ADR 0043), and how much of it: every message is
@@ -106,7 +106,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     offer: z.object({
       name: z.string().trim().min(1).max(80),
       numbers: TableNumbers,
-      sheetUrl: SheetUrl.optional(),
+      sheetUrl: StoredSheetUrl,
       // HP and conditions changed away from a table (ADR 0090), held to what an intent may set.
       status: z
         .object({

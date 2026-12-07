@@ -46,6 +46,7 @@ import { AddPanel, ItemEditor, Unlinked, type Added } from './SheetEdit';
 import {
   AddBar,
   AddButton,
+  Chip,
   Diamond,
   EditPanel,
   SetByHand,
@@ -370,23 +371,13 @@ export function EdProficiencies({ ed }: { ed: EditApi }) {
             <span className="k">{PROFICIENCY_LABEL[g]}</span>
             <span className="ed-chips">
               {groups[g].map((item) => (
-                <span key={item} className="ed-chip">
-                  <span>{item}</span>
-                  <button
-                    type="button"
-                    className="chrome-btn xs"
-                    aria-label={`Remove ${item}`}
-                    title="Remove"
-                    onClick={() =>
-                      save(
-                        { ...groups, [g]: groups[g].filter((x) => x !== item) },
-                        `removed ${item}`,
-                      )
-                    }
-                  >
-                    <Icon name="close" />
-                  </button>
-                </span>
+                <Chip
+                  key={item}
+                  value={item}
+                  onRemove={() =>
+                    save({ ...groups, [g]: groups[g].filter((x) => x !== item) }, `removed ${item}`)
+                  }
+                />
               ))}
             </span>
           </div>

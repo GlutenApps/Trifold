@@ -77,6 +77,13 @@ describe('AddNpcPanel', () => {
       ),
     );
   });
+
+  it('reads the other campaigns only to list their NPCs', async () => {
+    vi.mocked(window.trifold.campaigns.bundles).mockClear();
+    setup('compendium');
+    await screen.findByRole('button', { name: 'Add Ahmed Noke as an NPC' });
+    expect(window.trifold.campaigns.bundles).not.toHaveBeenCalled();
+  });
 });
 
 describe('AddNpcPanel paging', () => {

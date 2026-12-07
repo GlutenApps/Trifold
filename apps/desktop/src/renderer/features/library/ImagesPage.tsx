@@ -396,7 +396,7 @@ function FolderPreview({
   };
   return (
     <div className="books-panel images-folder" role="group" aria-label="Add from folder">
-      <div className="books-panel-head">
+      <div className="panel-head">
         <strong>
           {plural(folder.matches.length, 'match', 'matches')} · {folder.misses.length} not matched
         </strong>

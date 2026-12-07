@@ -126,7 +126,7 @@ export function QuickNotesTool() {
               setOpenId(n.id);
             }}
           >
-            <Icon name="card" size={14} />
+            <Icon name="card" />
             <span className="quick-title">{n.title}</span>
             <span className="muted small quick-time">{timeLabel(capturedAt(n))}</span>
           </button>

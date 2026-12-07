@@ -12,6 +12,7 @@ import {
   errorMessage,
 } from '@trifold/schema';
 import { CampaignErrorBanner } from '../campaign/CampaignErrorBanner';
+import { blankNpc } from '../campaign/CharacterEditors';
 import { landOn, navKey, selectPhrase, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
@@ -302,17 +303,10 @@ function Builder({
   const trackAsNpc = async (t: CombatantTemplate) => {
     const max = t.hpOverride ?? t.cache?.hp;
     const npc = await saveNpc({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: '',
+      ...blankNpc(),
       name: t.label || t.ref.name,
       ...(t.ref.kind === 'record' ? { recordRef: t.ref.ref } : {}),
-      role: '',
-      location: '',
-      notes: '',
-      isAlive: true,
       ...(max ? { hp: { current: max, max, temp: 0 } } : {}),
-      createdAt: '',
-      updatedAt: '',
     });
     if (npc) onEdit((templates) => retargetToNpc(templates, t.id, npc));
   };

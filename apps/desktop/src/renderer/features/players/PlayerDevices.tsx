@@ -177,31 +177,41 @@ function PlayerDevicesBody({ status, on }: { status: TableStatus | null; on: boo
           </label>
           {status!.approvals.length > 0 && (
             <ul className="device-list approvals" aria-label="Waiting for you">
-              {status!.approvals.map((a) => (
-                <li key={a.requestId} className="approval-row">
-                  <span className="grow">
-                    {a.summon
-                      ? `${a.label} wants to summon ${a.summon.count > 1 ? `${a.summon.count} × ` : ''}${a.summon.name} for ${a.creatureName}`
-                      : a.takeover
-                        ? `${a.label} wants to take over ${a.creatureName}`
-                        : `${a.label} asks for ${a.creatureName}`}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn primary"
-                    onClick={() => void answer(a.requestId, true)}
-                  >
-                    Accept
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => void answer(a.requestId, false)}
-                  >
-                    Deny
-                  </button>
-                </li>
-              ))}
+              {status!.approvals.map((a) => {
+                // Names the request for a screen reader, which hears Accept and Deny alone.
+                const request = a.summon
+                  ? `${a.label}’s request to summon ${a.summon.name} for ${a.creatureName}`
+                  : a.takeover
+                    ? `${a.label}’s request to take over ${a.creatureName}`
+                    : `${a.label}’s request for ${a.creatureName}`;
+                return (
+                  <li key={a.requestId} className="approval-row">
+                    <span className="grow">
+                      {a.summon
+                        ? `${a.label} wants to summon ${a.summon.count > 1 ? `${a.summon.count} × ` : ''}${a.summon.name} for ${a.creatureName}`
+                        : a.takeover
+                          ? `${a.label} wants to take over ${a.creatureName}`
+                          : `${a.label} asks for ${a.creatureName}`}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn primary"
+                      aria-label={`Accept ${request}`}
+                      onClick={() => void answer(a.requestId, true)}
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-label={`Deny ${request}`}
+                      onClick={() => void answer(a.requestId, false)}
+                    >
+                      Deny
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
           {(status!.sheetOffers?.length ?? 0) > 0 && (

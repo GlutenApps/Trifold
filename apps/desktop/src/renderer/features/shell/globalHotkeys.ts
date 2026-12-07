@@ -149,19 +149,19 @@ export function registerGlobalHotkeys(): () => void {
       id: 'combat.next',
       combo: comboOf('combat.next'),
       description: 'Next turn',
-      run: () => {
+      run: inConsole(() => {
         const combat = useCombatStore.getState();
         if (combat.state && combat.state.turnIndex >= 0) combat.next();
-      },
+      }),
     }),
     registerHotkey({
       id: 'combat.previous',
       combo: comboOf('combat.previous'),
       description: 'Previous turn',
-      run: () => {
+      run: inConsole(() => {
         const combat = useCombatStore.getState();
         if (combat.state && combat.state.turnIndex >= 0) combat.previous();
-      },
+      }),
     }),
     registerHotkey({
       id: 'music.playPause',

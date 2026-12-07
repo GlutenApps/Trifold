@@ -130,7 +130,7 @@ export function SubTabs<T extends string>({
             onClick={() => setOpen((v) => !v)}
           >
             More
-            <Icon name="down" size={14} />
+            <Icon name="down" />
           </button>
           {open && (
             <div className="menu" role="menu" aria-label={`More ${label.toLowerCase()}`}>
