@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ BrowserWindow: class {} }));
 vi.mock('./splash.html?raw', () => ({ default: '<!doctype html>' }));
-vi.mock('./windows', () => ({ WINDOW_BG: '#14181d' }));
 
 import { Splash, type SplashWindow } from './splash';
 

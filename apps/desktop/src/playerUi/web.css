@@ -492,7 +492,7 @@ main.pc-center,
 
 .pc-token.dragging {
   z-index: 2;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(0 4px 8px var(--drag-shadow));
 }
 
 .pc-token.ghost {
@@ -524,7 +524,7 @@ main.pc-center,
   transform: translateX(-50%);
   padding: 1px 6px;
   border-radius: 999px;
-  background: var(--tv-scrim-label);
+  background: var(--scrim-strong);
   color: var(--tv-dark-ink);
   font-size: 12px;
   white-space: nowrap;
@@ -746,7 +746,7 @@ main.pc-center,
   padding: 0 4px;
   border-radius: 9px;
   background: var(--warn);
-  color: var(--accent-contrast);
+  color: var(--on-hue);
   font-size: 11px;
   font-weight: 700;
   display: flex;
@@ -1039,7 +1039,7 @@ main.pc-center,
   z-index: 2;
   border: 0;
   padding: 0;
-  background: var(--tv-scrim-soft);
+  background: var(--scrim-soft);
 }
 
 .pc-sheet {
@@ -1447,7 +1447,7 @@ main.pc-center,
   white-space: nowrap;
   padding: 4px 10px;
   border-radius: 999px;
-  background: var(--tv-scrim);
+  background: var(--scrim);
   color: var(--tv-white);
   font-size: 13px;
 }
@@ -1472,7 +1472,7 @@ main.pc-center,
   list-style: none;
   margin: 0;
   padding: 4px 6px;
-  background: var(--tv-scrim);
+  background: var(--scrim);
   border-radius: 999px;
 }
 
@@ -1520,7 +1520,7 @@ main.pc-center,
   min-width: 96px;
   max-width: 50vw;
   padding: 4px 10px 6px;
-  background: var(--tv-scrim);
+  background: var(--scrim);
   color: var(--tv-white);
   border-radius: 10px;
 }
@@ -1572,7 +1572,7 @@ main.pc-center,
   gap: 8px;
   max-width: 50vw;
   padding: 3px 10px;
-  background: var(--tv-scrim);
+  background: var(--scrim);
   color: var(--tv-white);
   border-radius: 999px;
   font-size: 13px;

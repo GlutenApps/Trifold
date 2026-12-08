@@ -313,7 +313,7 @@
 }
 
 .tag-chip.playlist-chip {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  border-color: var(--accent-edge);
   color: var(--accent);
 }
 
@@ -409,12 +409,14 @@ input[type='range'].wide {
 }
 
 .badge.warn {
-  background: var(--warn);
-  color: var(--accent-contrast);
+  background: var(--amber-soft);
+  border-color: var(--amber-edge);
+  color: var(--amber-ink);
 }
 
+/* A fight in progress (an encounter's pill). */
 .badge.in-progress {
-  background: var(--fight);
-  border-color: var(--fight);
-  color: var(--fight-contrast);
+  background: var(--red-soft);
+  border-color: var(--red-edge);
+  color: var(--red-ink);
 }

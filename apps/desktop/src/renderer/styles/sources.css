@@ -55,8 +55,8 @@
   margin: 6px 0 0;
   padding: 6px 10px;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--warn) 14%, var(--bg-panel));
-  border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
+  background: var(--amber-subtle);
+  border: 1px solid var(--amber-edge);
 }
 
 .books-panel {

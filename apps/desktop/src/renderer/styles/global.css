@@ -20,10 +20,14 @@
   font-display: swap;
 }
 
-/* Palette "Slate and bone": near-monochrome slate, warm bone as the only accent, so the combat
-   colours (ally, enemy, healthy, bloodied, down) do all the talking. */
+/* Palette "Slate and bone" (ADR 0004, ADR 0094): near-monochrome slate, warm bone as the only
+   accent, so the combat colours (ally, enemy, healthy, bloodied, down) do all the talking.
+   Sixteen colours are picked by hand: ten neutrals and six hues. Every other colour is a step
+   of one of them (below), and styles name colours by meaning or by hue and step, never by hex
+   (docs/UI-GUIDELINES.md §13; apps/desktop/src/main/palette.test.ts keeps the copies in step). */
 :root {
   color-scheme: dark;
+  /* Neutrals. */
   --bg: #14181d;
   --bg-rail: #11151a;
   --bg-panel: #1c2229;
@@ -35,45 +39,35 @@
   /* Bone: the logo cream (#e6e1d6) at the same hue and tint, darker, so it sits a step below the text. */
   --accent: #c5beaf;
   --accent-contrast: #14181d;
-  --danger: #e0685e;
-  --danger-contrast: #1f0e0c;
-  --warn: #e0b252;
-  /* The on-air tally: the TV is open and the players can see it. Not the danger red. */
-  --tally: #d9453a;
-  --tally-contrast: #fff6f4;
-  --ok: #6fb08a;
-  /* A fight in progress (an encounter's pill): a faded red, apart from the amber warnings and
-     the bright on-air red, and readable on both themes. */
-  --fight: #c47a74;
-  --fight-contrast: #1f0e0c;
-  --ally: #6fa4e0;
-  --enemy: #e0685e;
-  /* Tinted buttons and chips on the player connector's page (ADR 0043): a dark fill, an edge and
-     the ink on it, for damage, healing, temp HP and an active condition. */
-  --damage-tint: #2a1c1d;
-  --damage-edge: #a8463f;
-  --damage-ink: #f0958c;
-  --heal-tint: #182a20;
-  --heal-edge: #3f7d58;
-  --heal-ink: #8fd3a8;
-  --temp-tint: #1b2a3a;
-  --temp-edge: #36506b;
-  --temp-ink: #9cc6f0;
-  --cond-tint: #3a2f1a;
-  --cond-edge: #c99a45;
-  --cond-ink: #f6d38c;
+  /* Hues. Red is harm and hostility, amber a warning or a condition, green health, blue an ally.
+     Rust is the brand's, for the logo and the on-air button only. */
+  --red: #e0685e;
+  --amber: #e0b252;
+  --green: #6fb08a;
+  --blue: #6fa4e0;
+  --rust: #c45c45;
+  --on-rust: #fff6f4;
+  /* Text on a solid red, amber, green or blue. */
+  --on-hue: var(--bg);
+  /* The logo (docs/brand/BRAND.md §2): the frame takes the surface's ink, the core is rust. */
+  --brand-frame: #e6e1d6;
+  --brand-core: var(--rust);
   --radius: 10px;
   --radius-sm: 6px;
   --radius-lg: 14px;
   --font-ui: 'Outfit', 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', Consolas, ui-monospace, monospace;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  /* Scrims: behind a modal, and behind the TV's overlays and labels. */
   --scrim: rgba(0, 0, 0, 0.55);
+  --scrim-soft: rgba(0, 0, 0, 0.25);
+  --scrim-strong: rgba(0, 0, 0, 0.7);
   /* The TV's own palette. The player window and the console's map canvas ignore the console
-     theme: these are the backdrops a scene can choose, the ink on each, the scrims behind
-     overlays and the token faces. Fixed in both themes. */
+     theme: these are the backdrops a scene can choose, the ink on each and the token faces.
+     Fixed in both themes. */
   --tv-dark: #0b0b0d;
   --tv-dark-ink: #f2f2f2;
+  --tv-dark-muted: #cfcfcf;
   --tv-parchment: #e8dcc0;
   --tv-parchment-ink: #2b2114;
   --tv-parchment-edge: #6b4a2b;
@@ -82,8 +76,6 @@
   --tv-stone-ink: #e6e6e6;
   --tv-white: #fff;
   --tv-black: #000;
-  --tv-scrim: rgba(0, 0, 0, 0.55);
-  --tv-scrim-soft: rgba(0, 0, 0, 0.25);
   /* The DM's view of fog (ADR 0029): a light mist that shows on dark maps, and dark hatching
      that shows on light ones. Map colours, so the same in both themes. */
   --fog-mist: #dfe4ea;
@@ -93,8 +85,6 @@
   --ruler-casing: rgba(0, 0, 0, 0.6);
   /* Area shapes (ADR 0050): the ruler's colour, the squares a shape covers lightly filled. */
   --area-fill: rgba(255, 179, 71, 0.28);
-  --tv-scrim-label: rgba(0, 0, 0, 0.65);
-  --tv-scrim-strong: rgba(0, 0, 0, 0.7);
   --tv-glass: rgba(255, 255, 255, 0.25);
   --tv-glass-strong: rgba(255, 255, 255, 0.35);
   --token-flat: #5a6b85;
@@ -103,8 +93,11 @@
   --token-plain: #d9d5cb;
   --token-plain-ink: #1f1d18;
   --token-plain-edge: #6b6b6b;
-  --token-enemy-edge: #b23a35;
-  --token-neutral-edge: #8a8f99;
+  /* The inner shade of an engraved token, the light edge under its glyph, and a dragged token's
+     shadow. */
+  --token-shade: rgba(0, 0, 0, 0.35);
+  --glyph-edge: rgba(255, 255, 255, 0.45);
+  --drag-shadow: rgba(0, 0, 0, 0.6);
   /* Control scale (ADR 0013, docs/UI-GUIDELINES.md). Every button, icon button, input and
      select on a line takes its height from one tier, so rows line up without local fixes.
      Chrome bars set --control-h to the compact tier below; nothing else overrides it. */
@@ -140,29 +133,102 @@
      takes the dark theme's blue-grey for selection and buttons instead of a darkened bone. */
   --accent: #1c2229;
   --accent-contrast: #f3f0e8;
-  --danger: #c2483f;
-  --danger-contrast: #fff;
-  --warn: #a87a18;
-  --tally: #c2362c;
-  --tally-contrast: #fff6f4;
-  --ok: #3f8a5e;
-  --fight: #d9a39d;
-  --fight-contrast: #4a1712;
-  --ally: #3b75b8;
-  --enemy: #c2483f;
-  --damage-tint: #f8e4e1;
-  --damage-edge: #c2483f;
-  --damage-ink: #9a2f27;
-  --heal-tint: #e2f1e7;
-  --heal-edge: #3f8a5e;
-  --heal-ink: #2b6643;
-  --temp-tint: #e1ecf7;
-  --temp-edge: #3b75b8;
-  --temp-ink: #285a90;
-  --cond-tint: #f6ecd3;
-  --cond-edge: #a87a18;
-  --cond-ink: #6e4f0c;
+  --red: #c2483f;
+  --amber: #a87a18;
+  --green: #3f8a5e;
+  --blue: #3b75b8;
+  --rust: #a84a30;
+  --on-hue: var(--bg-panel);
+  --brand-frame: #14181d;
   --shadow: 0 8px 24px rgba(40, 30, 10, 0.18);
+}
+
+/* The steps, worked out from the hues by one rule, so each theme (and each map surface below)
+   gets its own. Pick a hue and a step; never a new colour.
+   - ink: coloured text on the hue's own tints (at least 4.5:1 on subtle and soft).
+   - edge: lines, rings and flashes. strong: a pressed control under the pointer, highlights.
+   - soft: pressed, focused or selected; banners. subtle: a marked or resting tint.
+   The custom properties are declared on the map surfaces too: a value worked out on :root
+   reaches its children already computed, so it would not follow their own hues. */
+:root,
+.player,
+.map-surface,
+.pc-map-surface,
+.pc-tv-top,
+.pc-tv-corner {
+  --red-ink: color-mix(in srgb, var(--red) 60%, var(--text));
+  --red-edge: color-mix(in srgb, var(--red) 60%, transparent);
+  --red-strong: color-mix(in srgb, var(--red) 35%, transparent);
+  --red-soft: color-mix(in srgb, var(--red) 20%, transparent);
+  --red-subtle: color-mix(in srgb, var(--red) 10%, transparent);
+  --amber-ink: color-mix(in srgb, var(--amber) 60%, var(--text));
+  --amber-edge: color-mix(in srgb, var(--amber) 60%, transparent);
+  --amber-strong: color-mix(in srgb, var(--amber) 35%, transparent);
+  --amber-soft: color-mix(in srgb, var(--amber) 20%, transparent);
+  --amber-subtle: color-mix(in srgb, var(--amber) 10%, transparent);
+  --green-ink: color-mix(in srgb, var(--green) 60%, var(--text));
+  --green-edge: color-mix(in srgb, var(--green) 60%, transparent);
+  --green-strong: color-mix(in srgb, var(--green) 35%, transparent);
+  --green-soft: color-mix(in srgb, var(--green) 20%, transparent);
+  --green-subtle: color-mix(in srgb, var(--green) 10%, transparent);
+  --blue-ink: color-mix(in srgb, var(--blue) 60%, var(--text));
+  --blue-edge: color-mix(in srgb, var(--blue) 60%, transparent);
+  --blue-strong: color-mix(in srgb, var(--blue) 35%, transparent);
+  --blue-soft: color-mix(in srgb, var(--blue) 20%, transparent);
+  --blue-subtle: color-mix(in srgb, var(--blue) 10%, transparent);
+  --accent-edge: color-mix(in srgb, var(--accent) 60%, transparent);
+  --accent-strong: color-mix(in srgb, var(--accent) 35%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-subtle: color-mix(in srgb, var(--accent) 10%, transparent);
+  /* Hover on a solid button lifts it toward white. */
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, white);
+  --rust-hover: color-mix(in srgb, var(--rust) 85%, white);
+  /* Inline code: the page background, darker. */
+  --code-bg: color-mix(in srgb, var(--bg) 70%, black);
+  /* Meanings. Styles use these, so only this file knows which hue each one is. */
+  --danger: var(--red);
+  --enemy: var(--red);
+  --warn: var(--amber);
+  --ok: var(--green);
+  --ally: var(--blue);
+  --neutral: var(--text-muted);
+  /* The on-air tally: the TV is open and the players can see it. */
+  --tally: var(--rust);
+  --tally-contrast: var(--on-rust);
+  /* Tinted buttons and chips on the player connector's page (ADR 0043): a fill, an edge and the
+     ink on it, for damage, healing, temp HP and an active condition. */
+  --damage-tint: var(--red-subtle);
+  --damage-edge: var(--red-edge);
+  --damage-ink: var(--red-ink);
+  --heal-tint: var(--green-subtle);
+  --heal-edge: var(--green-edge);
+  --heal-ink: var(--green-ink);
+  --temp-tint: var(--blue-subtle);
+  --temp-edge: var(--blue-edge);
+  --temp-ink: var(--blue-ink);
+  --cond-tint: var(--amber-subtle);
+  --cond-edge: var(--amber-edge);
+  --cond-ink: var(--amber-ink);
+  --token-enemy-edge: var(--red-edge);
+  --token-neutral-edge: var(--neutral);
+}
+
+/* The map surfaces (the TV window, the console's map and the phone's) keep the dark theme's hues
+   in both themes, so a token's edge or a chip's ring is the same colour wherever it is drawn.
+   Copies of the dark :root values; palette.test.ts checks they match. */
+.player,
+.map-surface,
+.pc-map-surface,
+.pc-tv-top,
+.pc-tv-corner {
+  --red: #e0685e;
+  --amber: #e0b252;
+  --green: #6fb08a;
+  --blue: #6fa4e0;
+  --neutral: #9aa3ad;
+  /* The accent too: a selected token's ring and a two-tone token's glyph stay bone on a map. */
+  --accent: #c5beaf;
+  --accent-contrast: #14181d;
 }
 
 * {
@@ -188,12 +254,12 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-strong);
   color: var(--text);
 }
 
 mark {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-strong);
   color: var(--text);
   border-radius: 2px;
   padding: 0 1px;
@@ -257,12 +323,12 @@ h2 {
 }
 
 .banner.error {
-  background: color-mix(in srgb, var(--danger) 18%, var(--bg-panel));
+  background: var(--red-soft);
   border: 1px solid var(--danger);
 }
 
 .banner.warn {
-  background: color-mix(in srgb, var(--warn) 18%, var(--bg-panel));
+  background: var(--amber-soft);
   border: 1px solid var(--warn);
 }
 
@@ -322,10 +388,10 @@ button.btn.primary {
 }
 
 button.btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, white);
+  background: var(--accent-hover);
 }
 
-/* On-air tally: a lit red button while the TV window is open. */
+/* On-air tally: a lit button in the logo's rust while the TV window is open. */
 button.btn.tally,
 button.btn.tally[aria-pressed='true'] {
   background: var(--tally);
@@ -334,7 +400,7 @@ button.btn.tally[aria-pressed='true'] {
 }
 
 button.btn.tally:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--tally) 85%, white);
+  background: var(--rust-hover);
 }
 
 .tally-dot {
@@ -430,7 +496,7 @@ label {
 
 code {
   font-family: var(--font-mono);
-  background: color-mix(in srgb, var(--bg) 70%, black);
+  background: var(--code-bg);
   padding: 1px 5px;
   border-radius: 3px;
   font-size: 12px;
@@ -473,7 +539,7 @@ code {
 
 .player .title-card p {
   font-size: 2.5vw;
-  color: #cfcfcf;
+  color: var(--tv-dark-muted);
   margin: 2vh 0 0;
 }
 
@@ -484,5 +550,5 @@ code {
 
 .btn.danger:hover:not(:disabled) {
   background: var(--danger);
-  color: var(--danger-contrast);
+  color: var(--on-hue);
 }

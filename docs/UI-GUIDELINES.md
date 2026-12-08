@@ -2,7 +2,7 @@
 
 How Trifold's console looks and why. Read this before building or changing any UI. The rules exist so a row of controls lines up without local fixes, and so a difference in size always means a difference in importance (see ADR 0013).
 
-Colours, fonts and the palette are in [TOKENS.md](TOKENS.md); the CSS tokens live in `apps/desktop/src/renderer/styles/global.css`. Never use a literal colour, size or radius where a token exists. The TV's backdrops, scrims and token faces have their own fixed tokens (`--tv-*`, `--token-*`), so the player window follows the same rule.
+Colours, fonts and the palette are in [TOKENS.md](TOKENS.md); the CSS tokens live in `apps/desktop/src/renderer/styles/global.css`, and §13 says which colour to use. Never use a literal colour, size or radius where a token exists. The TV's backdrops, scrims and token faces have their own fixed tokens (`--tv-*`, `--token-*`), so the player window follows the same rule.
 
 ## 1. The control scale
 
@@ -140,7 +140,7 @@ See ADR 0014 for the reasoning behind these.
 4. No text below 12 px except keycaps and badges.
 5. Row actions are `chrome-btn xs` inside `.row-actions`, always on screen and quiet until the row is in use (ADR 0020).
 6. Delete, remove, add, back, close and confirm follow section 9.
-7. Colours and radii come from tokens. Native controls (checkboxes, radios, sliders), selected text, `<mark>` and the fallback focus ring take the accent from `global.css`; never leave a browser or system colour showing.
+7. Colours and radii come from tokens: a hue and a step, never a new colour (§13). Native controls (checkboxes, radios, sliders), selected text, `<mark>` and the fallback focus ring take the accent from `global.css`; never leave a browser or system colour showing.
 8. Headings are `h2` / `h3`; no `h1` in a panel.
 9. Works from 480 px (360 px for a dock tool) with no sideways scrolling; layout switches only at 640 or 960 (§10).
 10. Check it in both themes, at 1366 × 768, and at half of a 1920 screen.
@@ -153,9 +153,42 @@ The owner looked at these after the December 2026 audit and chose to keep them. 
 - **Share and Send** confirm in their own way and not through `InlineConfirm`.
 - **The long rest confirm** (a sheet's Resources) is written by hand and not through `InlineConfirm`: its question also says what the rest brings back (spell slots, uses and hit dice), on a line of its own above **Long rest** and **Keep**. It behaves as the shared one does: Keep takes focus, and Escape or Keep cancels.
 - **The music tag editor's fields** and **the between-fights HP editor** keep their own heights.
-- **Four colours** are written as literals because no token fits them.
 - **Two labels go under 12 px**, both badge-like: the initials in the picker's 28 px portrait in the player console (11 px), and a token's name under its disc on the map, which follows the token's size down to a floor of 10 px.
 - **Hotkey combos** are written once in `hotkeys.ts` and again where a hint shows them.
 - **Back in Library › Characters** (one character's bar) is a worded `btn`, the `left` icon and **Characters**, not the icon-only `chrome-btn`: the word says where it goes on a Library page that has no header to name it. Its accessible name is "Back to characters".
 - **Blackout, go live, the music keys and panic mute** also work in the Library, with no console on screen. The turn keys do not: they act only while the console is showing.
 
+## 13. Colour
+
+Sixteen colours are picked by hand (ADR 0094): ten neutrals (`--bg`, `--bg-rail`, `--bg-panel`, `--bg-hover`, `--bg-active`, `--border`, `--text`, `--text-muted`, `--accent`, `--accent-contrast`) and six hues. Every other colour in the console is worked out from them.
+
+**The families and what each is for:**
+
+| Hue | Means | Named in styles as |
+|---|---|---|
+| `--red` | Harm and hostility: errors, delete, enemies, bloodied, damage, a fight in progress, high difficulty | `--danger`, `--enemy`, `--damage-*` |
+| `--amber` | Warnings, conditions, a number set by hand, moderate difficulty | `--warn`, `--cond-*` |
+| `--green` | Health, saved, low difficulty | `--ok`, `--heal-*` |
+| `--blue` | Allies, everywhere, and temp HP | `--ally`, `--temp-*` |
+| `--rust` | The brand: the logo, and the on-air button and its pips | `--tally`, `--brand-core` |
+| accent (bone, slate in light) | Selection, focus, pressed, primary buttons | `--accent` |
+
+Neutral combatants take `--neutral`, which is `--text-muted`: grey, not a hue.
+
+**Pick a hue and a step, never a new colour.** Each of red, amber, green and blue has five steps, and the accent has the four tints:
+
+- `--X-ink`: coloured text on that hue's own tints. It is the hue mixed with `--text`, and reads at 4.5:1 or better on subtle and soft in both themes.
+- `--X-edge` (60%): lines, rings and flashes.
+- `--X-strong` (35%): a pressed control under the pointer, highlights and search marks.
+- `--X-soft` (20%): pressed, focused or selected; banners; a pill such as the fight in progress.
+- `--X-subtle` (10%): a marked row or a resting tint.
+
+Solid buttons lift toward white on hover (`--accent-hover`, `--rust-hover`). Text on a solid red, amber, green or blue is `--on-hue`, and text on rust is `--on-rust`. In the light theme solid amber and green are too light for small text, so a label there sits on the soft step with ink instead (the `warn` badge does). Use a meaning name (`--danger`, `--ally`) where one fits, and the hue's step where it is a tint of that meaning. Only `global.css` knows which hue a meaning is.
+
+**Roles and health are different questions.** A combatant's side colours its row, token and chip: `--enemy` red, `--ally` blue, `--neutral` grey. How it is doing uses the health colours: the HP bar and difficulty bands go `--ok`, `--warn`, `--danger`, and bloodied is `--danger`. Never use green for a side or blue for health.
+
+**Rust is the brand's.** It is the logo's core and the on-air state (the TV is live, a break is up, the table is open) and nothing else, so it never reads as an error.
+
+**The map and the TV keep the dark hues.** The TV window and the phone page never take the light theme. On the console's map and the player console's map and TV overlays (`.player`, `.map-surface`, `.pc-map-surface`, `.pc-tv-top`, `.pc-tv-corner`), `global.css` declares the dark theme's hues again and works the steps out there too, so a token's edge is the same colour on every screen.
+
+**Tests hold it.** `apps/desktop/styles.test.ts` fails on a hex, `rgb()`, `hsl()`, `white` or `black` in any stylesheet outside the token declarations in `global.css`. `apps/desktop/src/main/palette.test.ts` fails when a copy that cannot read CSS (the window colours in `src/main/palette.ts`, the splash, the phone page's browser bar colour, the map surfaces' hues, the logo's fallbacks) drifts from its token.
