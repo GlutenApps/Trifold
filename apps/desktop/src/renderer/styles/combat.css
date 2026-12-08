@@ -165,15 +165,15 @@ input.narrow {
 }
 
 .combatant-row.role-enemy {
-  border-left-color: var(--danger);
+  border-left-color: var(--enemy);
 }
 
 .combatant-row.role-ally {
-  border-left-color: var(--ok);
+  border-left-color: var(--ally);
 }
 
 .combatant-row.role-neutral {
-  border-left-color: var(--warn);
+  border-left-color: var(--neutral);
 }
 
 .combatant-row.active {
@@ -506,11 +506,11 @@ input.narrow {
 }
 
 .template-row.role-enemy {
-  border-left-color: var(--danger);
+  border-left-color: var(--enemy);
 }
 
 .template-row.role-ally {
-  border-left-color: var(--ok);
+  border-left-color: var(--ally);
 }
 
 .template-name {
@@ -809,15 +809,15 @@ textarea.encounter-notes {
 }
 
 .dmg-target.role-enemy {
-  border-left-color: var(--danger);
+  border-left-color: var(--enemy);
 }
 
 .dmg-target.role-ally {
-  border-left-color: var(--ok);
+  border-left-color: var(--ally);
 }
 
 .dmg-target.role-neutral {
-  border-left-color: var(--warn);
+  border-left-color: var(--neutral);
 }
 
 .dmg-target.assigned {

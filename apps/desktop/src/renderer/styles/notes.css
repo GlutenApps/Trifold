@@ -52,7 +52,7 @@
 }
 
 .notes-edge:hover {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--accent-strong);
 }
 
 .notes-pane {
@@ -271,7 +271,7 @@
 
 .result-snippet mark,
 .search-hit {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-strong);
   color: var(--text);
   border-radius: 2px;
   padding: 0 1px;
@@ -310,7 +310,7 @@
 
 .scene-row.drop-inside,
 .tree-row.drop-inside {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--accent-soft);
 }
 
 .scene-tree.drop-root,
@@ -502,7 +502,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  background: var(--accent-soft);
   pointer-events: none;
 }
 

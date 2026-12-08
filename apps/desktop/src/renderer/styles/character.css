@@ -1297,13 +1297,13 @@ button.sh-vital.rolls:hover .sh-v-label {
    glance. Its Prepare button needs no tint of its own, here or with only prepared spells shown
    (where no row is marked, since all would be). */
 .sh-row.marked-row {
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  background: var(--accent-subtle);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .sh-row.marked-row.acts:hover,
 .sh-row.marked-row.acts:focus-within {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  background: var(--accent-soft);
 }
 
 .sh-lvls .row-actions .chrome-btn[aria-pressed='true'],
@@ -1820,8 +1820,9 @@ input[type='text'].title-field {
   margin-top: 0;
   grid-template-columns: minmax(0, 1fr);
   padding-inline: 12px;
-  background: color-mix(in srgb, var(--accent) 16%, var(--bg-panel));
-  border-block-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  /* Opaque: the bar is sticky, and the sheet scrolls under it. */
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)) var(--bg-panel);
+  border-block-color: var(--accent-edge);
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
@@ -1882,7 +1883,7 @@ input[type='text'].title-field {
   align-items: center;
   gap: 4px 6px;
   padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-top: 1px solid var(--accent-strong);
 }
 
 .ed-head {

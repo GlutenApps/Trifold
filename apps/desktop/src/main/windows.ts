@@ -6,6 +6,7 @@ import type { WindowBounds } from '@trifold/schema';
 import { CONSOLE_READY_LIMIT_MS, STARTUP_ERROR_LINES, type ConsoleTrouble } from './consoleHealth';
 import { describeDisplays, IDENTIFY_MS, identifyPage } from './displays';
 import { isAppPage } from './navigation';
+import { TITLE_BAR_OVERLAY, TV_BG, WINDOW_BG, type Theme } from './palette';
 import {
   forwardableInput,
   isWebUrl,
@@ -19,22 +20,6 @@ import {
  * under different hash routes (ADR 0002); only the console hosts web tabs (ADR 0011). The class
  * is `WindowManager` below.
  */
-// The dark theme's --bg from renderer/styles/global.css, so a window shows the right colour
-// before the renderer paints. The light theme repaints on load.
-export const WINDOW_BG = '#14181d';
-
-export type Theme = 'dark' | 'light';
-
-/**
- * Each theme's --bg-rail and --text-muted (renderer/styles/global.css): the colours Windows
- * paints its window controls in, over the right end of the top bar. Windows cannot read CSS, so
- * the overlay follows the Library's theme setting instead (setTheme).
- */
-const OVERLAY: Record<Theme, { color: string; symbolColor: string }> = {
-  dark: { color: '#11151a', symbolColor: '#9aa3ad' },
-  light: { color: '#eae6dc', symbolColor: '#5c6670' },
-};
-
 export type Route = 'console' | 'player';
 
 export interface WindowHooks {
@@ -84,7 +69,7 @@ export class WindowManager {
     this.theme = theme;
     const win = this.consoleWin;
     if (process.platform === 'darwin' || !win || win.isDestroyed()) return;
-    win.setTitleBarOverlay({ ...OVERLAY[theme], height: 44 });
+    win.setTitleBarOverlay({ ...TITLE_BAR_OVERLAY[theme], height: 44 });
   }
 
   /** The console's text size (ADR 0054) as a zoom factor; the TV window is never zoomed. */
@@ -163,7 +148,7 @@ export class WindowManager {
     }
     return {
       titleBarStyle: 'hidden',
-      titleBarOverlay: { ...OVERLAY[theme], height: 44 },
+      titleBarOverlay: { ...TITLE_BAR_OVERLAY[theme], height: 44 },
     };
   }
 
@@ -273,7 +258,7 @@ export class WindowManager {
       ...(process.platform === 'darwin' ? { simpleFullscreen: true } : { fullscreen: true }),
       show: false,
       title: 'Trifold player',
-      backgroundColor: '#000000',
+      backgroundColor: TV_BG,
       ...WindowManager.iconOptions(),
       autoHideMenuBar: true,
       webPreferences: WindowManager.webPreferences('player'),

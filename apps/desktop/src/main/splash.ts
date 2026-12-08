@@ -10,7 +10,7 @@
  */
 import { BrowserWindow } from 'electron';
 import splashHtml from './splash.html?raw';
-import { WINDOW_BG } from './windows';
+import { WINDOW_BG } from './palette';
 
 /** How long startup may take before the splash appears (the kit's 250 ms). */
 export const SPLASH_DELAY_MS = 250;

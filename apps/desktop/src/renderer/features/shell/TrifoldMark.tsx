@@ -13,10 +13,14 @@ const FRAME = [
 const CORE =
   'M 70.06,55.14 l -17.13,9.89 c -2.83,1.64 -4.58,4.66 -4.58,7.94 l 0,19.78 c 0,3.28 1.75,6.3 4.58,7.94 l 17.13,9.89 c 2.84,1.63 6.34,1.63 9.17,0 l 17.13,-9.89 c 2.84,-1.64 4.58,-4.66 4.58,-7.94 l 0,-19.78 c 0,-3.28 -1.74,-6.3 -4.58,-7.94 l -17.13,-9.89 c -2.83,-1.63 -6.33,-1.63 -9.17,0 Z';
 
-/** BRAND.md §2: the frame takes the surface's text colour, the core is rust. */
+/**
+ * BRAND.md §2: the frame takes the surface's text colour, the core is rust. The fills read the
+ * theme's --brand-frame and --brand-core (renderer/styles/global.css); the hex after each is the
+ * variant's own colour, for a page without those tokens.
+ */
 const COLORS: Record<Variant, { frame: string; core: string }> = {
-  dark: { frame: '#E6E1D6', core: '#C45C45' },
-  light: { frame: '#14181D', core: '#A84A30' },
+  dark: { frame: 'var(--brand-frame, #E6E1D6)', core: 'var(--brand-core, #C45C45)' },
+  light: { frame: 'var(--brand-frame, #14181D)', core: 'var(--brand-core, #A84A30)' },
 };
 
 export interface TrifoldMarkProps extends Omit<SVGProps<SVGSVGElement>, 'children'> {
@@ -41,9 +45,9 @@ export function TrifoldMark({ variant = 'dark', size = 24, title, ...rest }: Tri
     >
       {title ? <title>{title}</title> : null}
       {FRAME.map((d) => (
-        <path key={d} d={d} fill={frame} />
+        <path key={d} d={d} style={{ fill: frame }} />
       ))}
-      <path d={CORE} fill={core} />
+      <path d={CORE} style={{ fill: core }} />
     </svg>
   );
 }

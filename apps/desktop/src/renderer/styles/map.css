@@ -146,7 +146,7 @@
   background: var(--tv-parchment);
   color: var(--tv-parchment-ink);
   border-color: var(--tv-parchment-edge);
-  box-shadow: inset 0 0 0.35em rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0.35em var(--token-shade);
 }
 
 .style-flat .token-face {
@@ -168,7 +168,7 @@
 }
 
 .token-disc.role-ally .token-face {
-  border-color: var(--ok);
+  border-color: var(--ally);
 }
 
 .token-disc.role-enemy .token-face {
@@ -235,7 +235,7 @@
   margin-top: 2%;
   padding: 0.1em 0.5em;
   border-radius: 999px;
-  background: var(--tv-scrim-label);
+  background: var(--scrim-strong);
   color: var(--tv-white);
   white-space: nowrap;
   font-weight: 600;
@@ -286,7 +286,7 @@
   border: 3px dashed var(--accent);
   box-sizing: border-box;
   pointer-events: none;
-  box-shadow: 0 0 0 9999px var(--tv-scrim-soft);
+  box-shadow: 0 0 0 9999px var(--scrim-soft);
 }
 
 .align-dot {
@@ -494,7 +494,7 @@
 
 .style-engraved .token-glyph {
   color: var(--tv-parchment-glyph);
-  filter: drop-shadow(0 0.04em 0 rgba(255, 255, 255, 0.45));
+  filter: drop-shadow(0 0.04em 0 var(--glyph-edge));
 }
 
 .style-flat .token-glyph {
@@ -607,7 +607,7 @@
   transform-origin: 0 0;
   padding: 4px 10px;
   border-radius: var(--radius-sm);
-  background: var(--tv-scrim-label);
+  background: var(--scrim-strong);
   color: var(--tv-dark-ink);
   font-size: 16px;
   font-weight: 600;
@@ -770,7 +770,7 @@
   gap: 3vh;
   padding: 3vh;
   border-radius: var(--radius-lg);
-  background: var(--tv-scrim-strong);
+  background: var(--scrim-strong);
   color: var(--tv-dark-ink);
 }
 
@@ -812,7 +812,7 @@
   transform: translateX(-50%);
   padding: 1px 6px;
   border-radius: 999px;
-  background: var(--tv-scrim-label);
+  background: var(--scrim-strong);
   color: var(--tv-dark-ink);
   font-size: 12px;
   white-space: nowrap;
@@ -951,7 +951,7 @@
 /* The pulse of a timer that has run out: the tool's row, the TV's timer and the phone's. */
 @keyframes timer-alert {
   50% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 55%, transparent);
+    box-shadow: 0 0 0 3px var(--red-edge);
   }
 }
 
@@ -973,12 +973,12 @@
 
 .chip.role-enemy,
 .pc-tv-top .chip.role-enemy {
-  border-color: color-mix(in srgb, var(--enemy) 60%, transparent);
+  border-color: var(--red-edge);
 }
 
 .chip.role-ally,
 .pc-tv-top .chip.role-ally {
-  border-color: color-mix(in srgb, var(--ally) 60%, transparent);
+  border-color: var(--blue-edge);
 }
 
 .chip.active,

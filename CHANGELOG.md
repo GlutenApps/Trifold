@@ -11,6 +11,10 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **The Music panel's Tracks and Playlists tabs** are the same sub-tabs as the rest of the app, and fold into **More** when the panel is narrow.
 - **Your turn and You're next in the player console** show as the same badge everywhere: the player strip, the Initiative tool and the character rows.
 - **A screen reader names whose request Accept and Deny answer** in the Players tool ("Accept Wren’s request for Brannoc"); the buttons still read Accept and Deny.
+- **Allies are blue and neutrals grey in the combat tracker**, on the encounter's rows and in the damage targets, where allies were green and neutrals amber, the colours of health. An ally's token edge on the map is blue too. Green and amber now mean only how a creature is doing.
+- **The on-air button is the logo's rust**, not a second red, so it no longer looks like an error. The TV-live pips and End break match it.
+- **An encounter's fight-in-progress pill is a soft red** with red text, and warning badges (conditions, dead, held) are soft amber with amber text, so both read in the light theme.
+- **One red throughout.** Errors, delete, enemies, damage and bloodied share a single red and its tints, where there were seven slightly different reds.
 
 ### Fixed
 
@@ -27,6 +31,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 - **A character sheet PDF keeps numbers above 99 as written**, up to 999, for the page's AC, saves, skills and the rest; they were cut to 99.
 - **The rules check no longer calls a 2014 class's subclass heading a feature from a later level** (the class's archetype, domain or origin heading) on a sheet that lists it early, as it already didn't for the 2024 heading.
 - **A token added or moved while the map is busy stays put.** Placing an encounter, starting combat from the map, adding or replacing a background and setting a token's art each wait on a save or a file dialog; a token you or a player placed or moved meanwhile could vanish or jump back when they finished.
+- **The web tab's address bar uses the monospace font**, as it was meant to.
 - **A restore that fails partway leaves your Library as it was**, where it could leave part of the backup in place. The backup is unpacked beside the Library first and swapped in only once all of it is there; if the swap itself fails, everything already moved goes back.
 
 ## [0.5.0-beta.6] - 2026-12-06

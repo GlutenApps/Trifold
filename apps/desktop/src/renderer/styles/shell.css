@@ -407,7 +407,7 @@
   width: calc(50% - 12px);
   border: 2px dashed var(--accent);
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: var(--accent-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -471,7 +471,7 @@ body.resizing {
 }
 
 .dock-edge:hover {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--accent-strong);
 }
 
 .dock-tabs {
@@ -777,7 +777,7 @@ body.resizing {
 }
 
 .search-snippet mark {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--accent-strong);
   color: var(--text);
   border-radius: 2px;
 }
@@ -798,7 +798,7 @@ body.resizing {
 /* A deep link's landing (ADR 0017): the item it opened glows for a moment, then settles. */
 @keyframes nav-flash {
   from {
-    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent) 32%, transparent);
+    box-shadow: inset 0 0 0 100vmax var(--accent-strong);
   }
   to {
     box-shadow: inset 0 0 0 100vmax transparent;
@@ -2003,11 +2003,11 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 /* Toolbars whose buttons are states (masked, hidden, dead, linked): the icon says which, and
    the pressed one also sits on a tint so the pair reads at a glance. */
 .state-toolbar .chrome-btn[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: var(--accent-soft);
 }
 
 .state-toolbar .chrome-btn[aria-pressed='true']:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: var(--accent-strong);
   color: var(--accent);
 }
 
@@ -2021,7 +2021,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 }
 
 .chrome-btn.tally:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--tally) 85%, white);
+  background: var(--rust-hover);
   color: var(--tally-contrast);
 }
 
@@ -2048,7 +2048,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 }
 
 .chrome-btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, white);
+  background: var(--accent-hover);
   color: var(--accent-contrast);
 }
 
@@ -2266,7 +2266,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 
 .die-chip.in-pool {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--accent-soft);
 }
 
 .die-count {
@@ -2758,7 +2758,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   flex: 1;
   min-width: 0;
   margin: 0 4px;
-  font-family: var(--mono, inherit);
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 .web-body {
@@ -2858,7 +2858,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   min-width: 40px;
   padding: 0 4px;
   border-radius: var(--radius-control);
-  font-family: var(--mono, inherit);
+  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-muted);
   cursor: pointer;

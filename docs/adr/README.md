@@ -97,6 +97,7 @@ An architecture decision record (ADR) is a short file about one choice that refi
 | [0090](0090-playing-from-the-library.md) | The Library sheet is a play sheet: private rolls with Recent rolls, and HP, conditions and death saves kept on the sheet; changed away from a table, they are offered with the sheet's numbers for the GM to accept, and at a table the sheet follows it. |
 | [0091](0091-a-characters-campaign-and-the-table.md) | A character has one campaign (`campaign`, replacing `builtFor`) and many can share one; in a joined campaign each held PC is paired with its own character in place of the single `characterId`; Dead and Archived marks; Library › Characters gains a campaign filter. |
 | [0092](0092-finding-npcs.md) | The NPCs tab gains a filter row: find, location and role lists built from the NPCs' own values, status, and group by location or role. |
+| [0094](0094-one-palette.md) | Sixteen hand-picked colours (ten neutrals, six hues) and steps worked out from them by one rule; meanings as aliases; enemy red, ally blue, neutral grey; rust only for the brand and on-air; map surfaces keep the dark hues; tests hold the copies. |
 
 ## Decision log
 
@@ -165,6 +166,7 @@ Product-level decisions by area, as they were settled. Rationale is in the ADRs 
 | A character's campaign | a character belongs to one campaign, set in New character, at a table or by hand, and many can share one; each PC a player holds at a table has its own character, so backups, open tables and two at once work; Dead (offered at 0 HP, kept until Mark alive) and Archive, both private; Library › Characters filters by campaign. See ADR 0091. |
 | Finding NPCs | the NPCs tab filters by name, location, role and status, and groups by location or role, from the values the NPCs already have; no tags. See ADR 0092. |
 | The player owns the character | a player's and a GM's changes to a PC both apply, each side told in a notice; a value both changed while apart is the GM's to pick, the other kept; players add and remove their characters themselves, offline too, and the GM is told. See ADR 0093. |
+| One palette | sixteen hand-picked colours, ten neutrals and red, amber, green, blue, rust and the ink on rust; every other colour is a step of a hue (ink, edge, strong, soft, subtle), and styles name colours by meaning; a combatant's side is red, blue or grey, its health green, amber or red; rust is the brand's and on-air's only; the map and TV keep the dark hues in both themes. See ADR 0094. |
 | Editing a character | Edit turns the sheet into its editing state and Done back; Library › Characters opens the sheet, with Edit; every value is changed where it is read, saved at once, with Undo. See ADR 0084. |
 | Character rules from any book | the builder, Level up and a rules check read class definitions from every book a character may use; imported and hand-made characters can level up once their class is known. See ADR 0085. |
 | Player Character Content | each campaign says what its players build from, asked when it is started or imported, with per-option approvals and an only-these-books list. See ADR 0086. |

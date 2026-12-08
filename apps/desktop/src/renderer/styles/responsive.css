@@ -152,11 +152,11 @@
 
 /* A row-action toggle that is on sits on a tint, like a state toolbar's, so it reads at rest. */
 .row-actions .chrome-btn[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: var(--accent-soft);
 }
 
 .row-actions .chrome-btn[aria-pressed='true']:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: var(--accent-strong);
   color: var(--accent);
 }
 
