@@ -53,8 +53,9 @@ function records(): Map<string, CompendiumRecord> {
 
 const icons: IconTableSet = {
   creatureType: { undead: 'skull', beast: 'wolf-head', humanoid: 'person' },
-  ancestry: {},
+  typeTags: {},
   nameKeywords: { wolf: 'wolf-head' },
+  roleKeywords: {},
   synonyms: {},
 };
 

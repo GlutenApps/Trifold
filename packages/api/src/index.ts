@@ -783,6 +783,8 @@ export interface CompendiumRow {
   otherVersions: Array<{ sourceName: string; edition: string }>;
   cr: string | null;
   type: string | null;
+  /** A monster's type tag, `goblinoid` in `humanoid (goblinoid)`; absent without one. */
+  subtype?: string;
   size: string | null;
   environment: string | null;
   isNpc: boolean;

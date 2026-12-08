@@ -44,6 +44,8 @@ export interface RecordColumns {
   cr: string | null;
   cr_num: number | null;
   type: string | null;
+  /** A monster's type tag (`goblinoid`), for its token glyph. */
+  subtype: string | null;
   size: string | null;
   environment: string | null;
   is_npc: number;
@@ -79,6 +81,7 @@ export function recordColumns(record: CompendiumRecord): RecordColumns {
     cr: null,
     cr_num: null,
     type: null,
+    subtype: null,
     size: null,
     environment: null,
     is_npc: 0,
@@ -97,6 +100,7 @@ export function recordColumns(record: CompendiumRecord): RecordColumns {
       base.cr = record.data.cr || null;
       base.cr_num = crToNumber(record.data.cr);
       base.type = record.data.type || null;
+      base.subtype = record.data.subtype || null;
       base.size = record.data.size;
       base.environment = record.data.environment.length ? record.data.environment.join(', ') : null;
       base.is_npc = record.data.isNpc ? 1 : 0;
@@ -274,7 +278,7 @@ export interface SearchSql {
 const GROUP_KEY = `CASE WHEN s.kind = 'campaign' THEN r.source_id || char(31) || r.key ELSE r.key END`;
 
 /** The columns of a `RawRow`, with the source's priority and the group key the ranking reads. */
-const ROW_COLUMNS = `r.id, r.kind, r.key, r.name, r.display_name, r.source_id, s.name AS source_name, ${PRIORITY} AS source_priority, r.edition, r.cr, r.type, r.size, r.environment, r.is_npc, r.level, r.type_code, r.rarity, ${GROUP_KEY} AS group_key`;
+const ROW_COLUMNS = `r.id, r.kind, r.key, r.name, r.display_name, r.source_id, s.name AS source_name, ${PRIORITY} AS source_priority, r.edition, r.cr, r.type, r.subtype, r.size, r.environment, r.is_npc, r.level, r.type_code, r.rarity, ${GROUP_KEY} AS group_key`;
 
 /**
  * `base` with each `partition`'s records ranked (`rn` 1 is the highest-priority source, then the
@@ -442,6 +446,7 @@ export interface RawRow {
   edition: string;
   cr: string | null;
   type: string | null;
+  subtype?: string | null;
   size: string | null;
   environment: string | null;
   is_npc: number;
@@ -469,6 +474,7 @@ export function toRow(raw: RawRow): CompendiumRow {
     otherVersions: parseVersions(raw.source_name, raw.edition, raw.versions ?? null),
     cr: raw.cr,
     type: raw.type,
+    ...(raw.subtype ? { subtype: raw.subtype } : {}),
     size: raw.size,
     environment: raw.environment,
     isNpc: raw.is_npc === 1,

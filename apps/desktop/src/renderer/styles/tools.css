@@ -491,6 +491,26 @@
   white-space: nowrap;
 }
 
+/* The name, and the Generic icon mark when the token shows only its creature type's icon. */
+.images-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.images-title > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A creature without art: its token as the map draws it, the size of an art thumbnail. */
+.images-token {
+  display: block;
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
 .images-folder {
   max-width: 640px;
 }

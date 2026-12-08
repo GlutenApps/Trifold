@@ -1,5 +1,11 @@
 import type { CompendiumRow } from '@trifold/api';
-import { footprintForSize, nextNumberedName, partyFormation, type Point } from '@trifold/rules';
+import {
+  creatureTypeText,
+  footprintForSize,
+  nextNumberedName,
+  partyFormation,
+  type Point,
+} from '@trifold/rules';
 import type { NPC, PCCard, Token } from '@trifold/schema';
 import { maskedLabelFor, newToken } from './tokenBuild';
 
@@ -13,8 +19,8 @@ export type Pending =
   | { kind: 'creature'; row: CompendiumRow }
   | { kind: 'marker' }
   | { kind: 'pc'; pc: PCCard }
-  /** A campaign NPC, with the size and type of its stat block when it has one. */
-  | { kind: 'npc'; npc: NPC; size?: string; type?: string };
+  /** A campaign NPC, with the size, type and type tag of its stat block when it has one. */
+  | { kind: 'npc'; npc: NPC; size?: string; type?: string; subtype?: string };
 
 /** The icon store's glyph lookup. */
 export type GlyphFor = (
@@ -40,7 +46,8 @@ export const npcToken = (
   at: Point,
   glyphFor: GlyphFor,
 ): Token => {
-  const glyph = glyphFor({ name: p.npc.name, ...(p.type ? { type: p.type } : {}) }, 'creature');
+  const type = creatureTypeText(p.type, p.subtype);
+  const glyph = glyphFor({ name: p.npc.name, ...(type ? { type } : {}) }, 'creature');
   return newToken({
     kind: 'creature',
     ref: { kind: 'npc', npcId: p.npc.id, name: p.npc.name },
@@ -89,7 +96,13 @@ export function withPendingPlaced(
   const markerGlyph = glyphFor({ name: 'marker' }, 'marker');
   const creatureGlyph =
     pending.kind === 'creature'
-      ? glyphFor({ name: pending.row.displayName, type: pending.row.type }, 'creature')
+      ? glyphFor(
+          {
+            name: pending.row.displayName,
+            type: creatureTypeText(pending.row.type, pending.row.subtype),
+          },
+          'creature',
+        )
       : null;
   const token: Token =
     pending.kind === 'marker'

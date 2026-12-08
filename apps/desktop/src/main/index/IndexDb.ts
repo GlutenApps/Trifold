@@ -46,7 +46,7 @@ const SUGGEST_TIERS: Record<number, CompendiumSuggestion['tier']> = {
  * decides which sources need it from their file hash and enabled flag.
  */
 /** Bump when the derived table layout changes; the tables are dropped and rebuilt from files. */
-export const INDEX_VERSION = 7;
+export const INDEX_VERSION = 8;
 
 /** DATA-FORMATS.md §5.6. Every row is derived from `sources/<id>/records.jsonl`. */
 const SCHEMA = `
@@ -73,6 +73,8 @@ CREATE TABLE IF NOT EXISTS records (
   cr TEXT,
   cr_num REAL,
   type TEXT,
+  -- A monster's type tag, goblinoid in 'humanoid (goblinoid)', for its token glyph.
+  subtype TEXT,
   size TEXT,
   environment TEXT,
   is_npc INTEGER NOT NULL DEFAULT 0,
@@ -181,8 +183,8 @@ export class IndexDb {
   /** Replaces every row of a source in one transaction. Returns the number of records written. */
   replaceSource(source: Source, records: Iterable<CompendiumRecord>): number {
     const insertRecord = this.db.prepare(
-      `INSERT INTO records (id, kind, key, name, display_name, source_id, edition, cr, cr_num, type, size, environment, is_npc, level, type_code, rarity, book_key, book, shared_from, content_numbers, content_words, json)
-       VALUES (@id, @kind, @key, @name, @display_name, @source_id, @edition, @cr, @cr_num, @type, @size, @environment, @is_npc, @level, @type_code, @rarity, @book_key, @book, @shared_from, @content_numbers, @content_words, @json)`,
+      `INSERT INTO records (id, kind, key, name, display_name, source_id, edition, cr, cr_num, type, subtype, size, environment, is_npc, level, type_code, rarity, book_key, book, shared_from, content_numbers, content_words, json)
+       VALUES (@id, @kind, @key, @name, @display_name, @source_id, @edition, @cr, @cr_num, @type, @subtype, @size, @environment, @is_npc, @level, @type_code, @rarity, @book_key, @book, @shared_from, @content_numbers, @content_words, @json)`,
     );
     const insertFts = this.db.prepare('INSERT INTO records_fts (id, name, text) VALUES (?, ?, ?)');
     const upsertSource = this.db.prepare(

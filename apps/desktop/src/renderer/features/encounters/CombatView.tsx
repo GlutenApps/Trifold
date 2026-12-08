@@ -24,7 +24,13 @@ import { AddToFight } from './AddToFight';
 import { StatBlock } from '../compendium/StatBlock';
 import { logTestRoll } from '../compendium/compendiumRolls';
 import { signed } from '../compendium/formatting';
-import { DEFAULT_GRID, footprintForSize, mapSize, pixelToGrid } from '@trifold/rules';
+import {
+  creatureTypeText,
+  DEFAULT_GRID,
+  footprintForSize,
+  mapSize,
+  pixelToGrid,
+} from '@trifold/rules';
 import { newToken } from '../presenter/tokenBuild';
 import { sceneInPlay, tokenCandidates } from '@trifold/rules';
 import { Icon } from '../shell/icons';
@@ -252,7 +258,8 @@ function CombatantDrawer({
     const record = c.recordId ? store.records[c.recordId] : undefined;
     const size = mapSize(map);
     const cell = pixelToGrid(size.width / 2, size.height / 2, map.grid ?? DEFAULT_GRID);
-    const type = record?.kind === 'monster' ? record.data.type : undefined;
+    const type =
+      record?.kind === 'monster' ? creatureTypeText(record.data.type, record.data.subtype) : '';
     const glyph =
       c.ref.kind === 'pc'
         ? null
