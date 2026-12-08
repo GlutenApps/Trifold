@@ -21,6 +21,7 @@ import { fogMapJpeg } from './fogImage';
 import { applyTableSheet, applyTableSheetShare } from './sheetOffer';
 import { tableSnapshotFrom } from './snapshot';
 import { handleSummonEvent, installSummonUpkeep } from './summons';
+import { pcLeaves } from '../campaign/pcLeaving';
 
 /** The longest pause between tries at a map image that keeps failing to draw. */
 const MAP_RETRY_MAX_MS = 5000;
@@ -172,6 +173,8 @@ export function installTableSync(): () => void {
     window.trifold.on('tableSheet', (event) => void applyTableSheet(event)),
     // A player's sheet to read on their PC card (ADR 0078).
     window.trifold.on('tableSheetShare', (event) => void applyTableSheetShare(event)),
+    // A player took their character out of the campaign (ADR 0093).
+    window.trifold.on('tableLeft', (event) => void pcLeaves(event.pcId, 'player')),
     // A roll main made for a player (ADR 0059): into the DM's roll log, as it is into theirs.
     window.trifold.on('tableRoll', (roll) => logTableRoll(roll)),
     // Summons: placed, dismissed or kept as the player asks; upkeep runs here too.

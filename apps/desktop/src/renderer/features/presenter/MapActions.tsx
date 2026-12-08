@@ -8,6 +8,7 @@ import { Icon } from '../shell/icons';
 import { MapPop } from './MapPop';
 import type { ScenePatch } from './sceneUpdate';
 import { placeEncounterOnMap, startCombatFromMap, type MapFightDeps } from './mapFight';
+import { useParty } from '../campaign/party';
 
 const NO_ENCOUNTERS: Encounter[] = [];
 
@@ -44,7 +45,7 @@ export function MapActions({
   onDismissError(): void;
   onFailed(err: unknown): void;
 }) {
-  const pcs = useCampaignStore((s) => s.current?.pcs ?? []);
+  const pcs = useParty();
   const encounters = useCampaignStore((s) => s.current?.encounters ?? NO_ENCOUNTERS);
   const saveEncounter = useCampaignStore((s) => s.saveEncounter);
   const combatEncounterId = useCombatStore((s) => s.encounterId);

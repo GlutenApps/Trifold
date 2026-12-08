@@ -45,13 +45,15 @@ export function pairedAt(
   except?: string,
 ): JoinedSummary[] {
   return joined.filter(
-    (j) => j.campaignId !== except && j.sheets.some((s) => s.characterId === characterId),
+    (j) =>
+      j.campaignId !== except && j.sheets.some((s) => s.characterId === characterId && !s.leaving),
   );
 }
 
 /**
  * Takes a character off the tables it is the sheet at (ADR 0091), all but `except`'s: moving it
- * to another campaign, or archiving it. Resolves to what went wrong, or null.
+ * to another campaign, or archiving it. One at a table leaves that campaign at its next
+ * connection (ADR 0093). Resolves to what went wrong, or null.
  */
 export async function takeOffTables(
   character: Pick<Character, 'id' | 'name'>,
@@ -60,7 +62,7 @@ export async function takeOffTables(
   const joined = useJoinedStore.getState();
   try {
     for (const j of pairedAt(joined.joined, character.id, except)) {
-      await window.trifold.joined.unpairCharacter(j.campaignId, character.id);
+      await window.trifold.joined.leaveCharacter(j.campaignId, character.id);
     }
     return null;
   } catch (err) {

@@ -203,9 +203,11 @@ export function CharacterLink({
           aria-label={pcName ? `Unlink ${character.name} from ${pcName}` : undefined}
           title="Unlink: the character stays in your Library, in no campaign"
           onClick={() => {
-            // Out of the campaign too (ADR 0093): a character in it is brought to the table.
-            useCharacterStore.getState().change(character.id, { campaign: undefined });
-            void linkCharacter(pcId, null);
+            // Out of the campaign too (ADR 0093): a character in it is brought to the table. The
+            // pairing goes first, or the Library would move it back into the campaign it is in.
+            void linkCharacter(pcId, null).then(() =>
+              useCharacterStore.getState().change(character.id, { campaign: undefined }),
+            );
           }}
         >
           Unlink

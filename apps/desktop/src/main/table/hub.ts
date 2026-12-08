@@ -34,6 +34,7 @@ import type {
   ServerMessage,
   TableIntent,
   TableIntentEvent,
+  TableLeftEvent,
   TableSheetEvent,
   TableSheetShareEvent,
   TableTokenEvent,
@@ -106,6 +107,8 @@ export interface TableHubOptions {
   onSheet?(event: TableSheetEvent): void;
   /** A player's sheet for the PC card they hold, for the console to keep (ADR 0078). */
   onSheetShare?(event: TableSheetShareEvent): void;
+  /** A player took their character out of the campaign, for the console to mark (ADR 0093). */
+  onLeft?(event: TableLeftEvent): void;
   /**
    * Reads what the open campaign shares with its players (ADR 0060); `heldNpcIds` are the NPCs
    * some device holds now. Absent, nothing is shared.
@@ -156,6 +159,8 @@ export class TableHub {
   private readonly http: TableHttpHost;
   /** Switch character's undo: what each device released, until when. */
   private grace = new Map<string, { keys: Set<string>; until: number }>();
+  /** Cards that left whose device is being told now (ADR 0093), so it is told once. */
+  private departing = new Set<string>();
 
   constructor(private readonly opts: TableHubOptions) {
     this.mdns = opts.mdns;
@@ -183,6 +188,8 @@ export class TableHub {
       emit: () => this.emit(),
       onSheet: (event) => this.opts.onSheet?.(event),
       onSheetShare: (event) => this.opts.onSheetShare?.(event),
+      onLeft: (event) => this.opts.onLeft?.(event),
+      releasePc: (pcId, deviceId) => this.releasePc(pcId, deviceId),
       logger: opts.logger,
     });
     this.http = {
@@ -533,6 +540,7 @@ export class TableHub {
     this.snapshot = snapshot;
     this.scheduleBroadcast();
     void this.refreshShared();
+    void this.depart();
     if (namesChanged) this.emit();
     // The advertised service carries the campaign's name: say it again when it is first known
     // or renamed.
@@ -729,6 +737,8 @@ export class TableHub {
       this.sendState(client);
       // A known device learns what is shared now; one that holds something else fetches it.
       if (device) this.send(client, { type: 'shared', hash: this.shared.hash });
+      // A card that left while this device was away (ADR 0093): it is told now.
+      if (device) void this.depart();
       this.emit();
       return;
     }
@@ -774,6 +784,8 @@ export class TableHub {
           : this.desk.newPcOffer(client, msg.offer, msg.label ?? '', msg.character);
       case 'sheetShare':
         return this.desk.sheetShare(client, msg.creatureId, msg.character);
+      case 'leave':
+        return this.desk.leave(client, msg.creatureId, msg.character);
       case 'homebrewOffer':
         return this.desk.homebrewOffer(client, msg.record);
     }
@@ -1069,6 +1081,46 @@ export class TableHub {
       if (held && held.deviceId !== from) continue;
       if (held?.deviceId === deviceId) continue;
       await players.claim(c.kind, c.id, device, '', new Date(), { takeOver: true });
+    }
+  }
+
+  /** A PC let go by the table itself (ADR 0093), with its companions and any drag. */
+  private async releasePc(pcId: string, deviceId: string): Promise<void> {
+    const players = this.players;
+    if (!players) return;
+    await players.release({ kind: 'pc', id: pcId });
+    await this.releaseCompanions(pcId, deviceId);
+    this.drags.endOf(deviceId);
+    this.scheduleBroadcast(0);
+    this.emit();
+  }
+
+  /**
+   * Cards that left the campaign (ADR 0093): a connected device holding one lets it go and is
+   * told `removed`. A device away keeps its claim until it connects, so it is told then.
+   */
+  private async depart(): Promise<void> {
+    const players = this.players;
+    for (const pc of this.snapshot?.left ?? []) {
+      const held = players?.claimOf('pc', pc.id);
+      if (!held || this.departing.has(pc.id)) continue;
+      const clients = this.clientsOf(held.deviceId);
+      if (!clients.length) continue;
+      this.departing.add(pc.id);
+      try {
+        await this.releasePc(pc.id, held.deviceId);
+        for (const client of clients) {
+          this.send(client, {
+            type: 'removed',
+            creatureId: pc.id,
+            name: pc.name,
+            ...(pc.character ? { character: pc.character } : {}),
+          });
+        }
+        this.opts.logger.info(`table server: pc ${pc.id} left the campaign; its device was told`);
+      } finally {
+        this.departing.delete(pc.id);
+      }
     }
   }
 

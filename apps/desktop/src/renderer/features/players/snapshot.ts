@@ -207,6 +207,8 @@ export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
   const creatures: TableSnapshot['creatures'] = [];
   const held = input.held ?? new Set<string>();
   for (const pc of input.pcs) {
+    // A card that left the campaign (ADR 0093) is off the table; main lets its device go.
+    if (pc.left) continue;
     if (!pcOffered(pc) && !held.has(`pc:${pc.id}`)) continue;
     const f = fighterFor('pc', pc.id);
     creatures.push({
@@ -316,6 +318,15 @@ export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
     screen: tableScreen(input.presenter),
     ...(overlays ? { overlays } : {}),
     creatures,
+    ...(input.pcs.some((pc) => pc.left)
+      ? {
+          left: input.pcs.flatMap((pc) =>
+            pc.left
+              ? [{ id: pc.id, name: pc.name, ...(pc.character ? { character: pc.character } : {}) }]
+              : [],
+          ),
+        }
+      : {}),
     summonOptions: (input.campaign.summonable ?? []).map((e) => ({
       key: e.ref.recordId,
       name: e.name,

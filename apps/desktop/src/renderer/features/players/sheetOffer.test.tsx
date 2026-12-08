@@ -199,6 +199,29 @@ describe('a character a player brought (ADR 0072, ADR 0093)', () => {
     expect(window.trifold.table.grantNewPc).toHaveBeenCalledWith('r9', 'brannoc', false);
   });
 
+  it('brings back a card that left the campaign, and the GM is told (ADR 0093)', async () => {
+    const savePc = vi.fn(async (pc: PCCard) => pc);
+    const gone = {
+      ...brannoc,
+      character: 'K1',
+      left: { at: '2026-12-07T00:00:00.000Z', by: 'gm' },
+    };
+    useCampaignStore.setState({
+      current: { campaign: { id: 'c1' }, pcs: [gone], scenes: [] } as never,
+      savePc: savePc as never,
+    });
+    await applyTableSheet({
+      deviceLabel: 'Sam',
+      pcId: null,
+      offer: levelUp,
+      requestId: 'r9',
+      character: 'K1',
+    });
+    expect(savePc).toHaveBeenCalledTimes(1);
+    expect(savePc.mock.calls[0]![0]).not.toHaveProperty('left');
+    expect(window.trifold.table.grantNewPc).toHaveBeenCalledWith('r9', 'brannoc', true);
+  });
+
   it('teaches a card its character when a sheet for it says so', () => {
     const savePc = vi.fn(async (pc: PCCard) => pc);
     useCampaignStore.setState({

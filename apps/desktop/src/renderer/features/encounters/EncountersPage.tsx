@@ -8,7 +8,6 @@ import {
   type CombatantTemplate,
   type Encounter,
   type NPC,
-  type PCCard,
   errorMessage,
 } from '@trifold/schema';
 import { CampaignErrorBanner } from '../campaign/CampaignErrorBanner';
@@ -31,6 +30,7 @@ import { recordRefOfRow, retargetToNpc, searchRowCache, templateTokenIds } from 
 import { npcRowCache } from '../campaign/npcStatBlock';
 import { isHorde, withParty } from './build';
 import { crToNumber, HORDE_NOTE_FROM_CR, hordeCr, hordeXp } from '@trifold/rules';
+import { partyOf, useParty } from '../campaign/party';
 
 /**
  * The Encounters major (DESIGN.md §6.4, ADR 0005): the encounter list and builder while no
@@ -39,7 +39,6 @@ import { crToNumber, HORDE_NOTE_FROM_CR, hordeCr, hordeXp } from '@trifold/rules
  * band, Track as NPC (ADR 0012) and an autosave that writes only while it is safe to.
  */
 const NO_NPCS: NPC[] = [];
-const NO_PCS: PCCard[] = [];
 
 function newEncounter(name: string): Encounter {
   const now = new Date().toISOString();
@@ -245,7 +244,7 @@ function Builder({
   onEdit(edit: (templates: CombatantTemplate[]) => CombatantTemplate[]): void;
   onStart(): void;
 }) {
-  const pcs = useCampaignStore((s) => s.current?.pcs ?? NO_PCS);
+  const pcs = useParty();
   const npcs = useCampaignStore((s) => s.current?.npcs ?? NO_NPCS);
   const saveNpc = useCampaignStore((s) => s.saveNpc);
 
@@ -608,7 +607,8 @@ export function EncountersPage() {
     const saved = await saveEncounter(named(draft, before?.name ?? 'Encounter'));
     if (!saved) return;
     // The party joins when the encounter names none of it (ADR 0044).
-    await begin(withParty(saved, current.pcs, null), current.pcs);
+    const party = partyOf(current.pcs);
+    await begin(withParty(saved, party, null), party);
     setDraft(null);
   };
 
@@ -730,7 +730,10 @@ export function EncountersPage() {
                         aria-label={`Start combat: ${e.name}`}
                         title={e.combatants.length === 0 ? 'Add combatants first' : 'Start combat'}
                         disabled={e.combatants.length === 0}
-                        onClick={() => void begin(withParty(e, current.pcs, null), current.pcs)}
+                        onClick={() => {
+                          const party = partyOf(current.pcs);
+                          void begin(withParty(e, party, null), party);
+                        }}
                       >
                         <Icon name="play" />
                       </button>

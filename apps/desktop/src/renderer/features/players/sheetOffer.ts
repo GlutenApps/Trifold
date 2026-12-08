@@ -13,6 +13,7 @@ import type { Character, ConditionInstance, PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { blankPc } from '../campaign/CharacterEditors';
+import { bringBack } from '../campaign/pcLeaving';
 import { classDefinitions } from '../character/classDefinitions';
 
 /**
@@ -96,7 +97,10 @@ export async function applyTableSheet(event: TableSheetEvent): Promise<void> {
       ? campaign.current?.pcs.find((p) => p.character === event.character)
       : undefined;
     if (had) {
-      if (event.requestId) await window.trifold.table.grantNewPc(event.requestId, had.id, false);
+      // One that left the campaign comes back to the party, and the GM is told (ADR 0093).
+      const back = !!had.left;
+      if (back) await bringBack(had);
+      if (event.requestId) await window.trifold.table.grantNewPc(event.requestId, had.id, back);
       return;
     }
     const made = await campaign.savePc({

@@ -1,3 +1,4 @@
+import { campaignLabel } from '../../format';
 import { joinedChanged, useJoinedStore } from '../../stores/joinedStore';
 
 /**
@@ -17,6 +18,25 @@ export function SyncNotices({ pcId }: { pcId?: string | undefined }) {
   return (
     <ul className="sync-notices" aria-label="Your GM’s changes">
       {notices.map((n) => {
+        // The GM took the character out of the campaign (ADR 0093).
+        if (n.event === 'removed') {
+          return (
+            <li key={n.id} className="banner sync-notice" data-testid="sync-notice">
+              <span className="grow">
+                Your GM took {n.name} out of {campaignLabel(current.campaignName)}. {n.name} is
+                still in your Library.
+              </span>
+              <button
+                type="button"
+                className="btn small"
+                aria-label={`Got it: ${n.name} is out of the campaign`}
+                onClick={() => read(n.id)}
+              >
+                Got it
+              </button>
+            </li>
+          );
+        }
         const waiting = n.conflicts.some((c) => !c.picked);
         return (
           <li key={n.id} className="banner sync-notice" data-testid="sync-notice">

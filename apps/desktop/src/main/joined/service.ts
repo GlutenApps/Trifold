@@ -38,7 +38,7 @@ import type { LibrarySession } from '../library/session';
 import { errorMessage, type Logger } from '../log';
 import type { FoundTable } from '../table/mdns';
 import { TableDiscovery } from './discovery';
-import { pairHeld, keepSynced, pair, pairingOf, unpairCharacter } from './pairings';
+import { dropRemoved, keepSynced, leaveCharacter, pair, pairHeld, pairingOf } from './pairings';
 import {
   formatTableAddress,
   LanClient,
@@ -127,6 +127,7 @@ export function summarize(joined: JoinedCampaign): JoinedSummary {
       pcId: s.pcId,
       characterId: s.characterId,
       ...(s.synced ? { synced: s.synced } : {}),
+      ...(s.leaving ? { leaving: true as const } : {}),
     })),
     ...(joined.notices.length ? { notices: joined.notices } : {}),
     joinedAt: joined.joinedAt,
@@ -552,7 +553,8 @@ export class JoinedService {
   /**
    * Pairs a character of the Library with a PC held in a joined campaign, or with the next PC
    * (`pcId` null), or takes the PC's pairing away with null (ADR 0068, ADR 0091). A character
-   * paired here leaves its pairings in the other joined campaigns.
+   * paired here leaves the other joined campaigns: waiting there, it goes; with a PC there, it is
+   * taken out of that campaign at its next connection (ADR 0093).
    */
   async linkCharacter(
     campaignId: string,
@@ -569,7 +571,7 @@ export class JoinedService {
           if (other.campaignId === campaignId) continue;
           if (!other.sheets.some((s) => s.characterId === characterId)) continue;
           await store.changeSheets(other.campaignId, (sheets) =>
-            unpairCharacter(sheets, characterId),
+            leaveCharacter(sheets, characterId),
           );
         }
       }
@@ -582,18 +584,22 @@ export class JoinedService {
       current.sheets = next.sheets;
       this.serveHeld(current, before);
     } else if (current && characterId) {
-      // Paired elsewhere: it is no longer the sheet for a PC held in the open campaign.
+      // Paired elsewhere: it leaves the open campaign.
       const before = current.sheets;
-      current.sheets = unpairCharacter(current.sheets, characterId);
-      if (current.sheets.length !== before.length) this.serveHeld(current, before);
+      current.sheets = leaveCharacter(current.sheets, characterId);
+      this.serveHeld(current, before);
     }
     return summarize(next);
   }
 
-  /** Takes a character's pairing away, with a PC or waiting for one (ADR 0093). */
-  async unpairCharacter(campaignId: string, characterId: string): Promise<JoinedSummary> {
+  /**
+   * The player took a character out of the campaign (ADR 0093): waiting for its card, it simply
+   * goes; with a PC, it is marked leaving, and the table hears it at once or at the next
+   * connection (`leave`), then answers `removed`.
+   */
+  async leaveCharacter(campaignId: string, characterId: string): Promise<JoinedSummary> {
     const next = await this.queued((store) =>
-      store.changeSheets(campaignId, (sheets) => unpairCharacter(sheets, characterId)),
+      store.changeSheets(campaignId, (sheets) => leaveCharacter(sheets, characterId)),
     );
     if (!next) throw new Error('This campaign is not joined.');
     const current = this.current;
@@ -619,12 +625,14 @@ export class JoinedService {
       );
       const found = new Map<string, { campaignId: string; name: string }>();
       for (const joined of recent) {
+        // One leaving a campaign (ADR 0093) is in no campaign by it.
+        const sheets = joined.sheets.filter((s) => !s.leaving);
         const twice = new Set(
-          joined.sheets.flatMap((s) => (found.has(s.characterId) ? [s.characterId] : [])),
+          sheets.flatMap((s) => (found.has(s.characterId) ? [s.characterId] : [])),
         );
         if (twice.size > 0) {
-          const keep = (sheets: readonly SheetPairing[]) =>
-            sheets.filter((s) => !twice.has(s.characterId));
+          const keep = (list: readonly SheetPairing[]) =>
+            list.filter((s) => s.leaving || !twice.has(s.characterId));
           const next = await store.changeSheets(joined.campaignId, keep);
           if (next) this.opts.onChanged?.(summarize(next));
           const current = this.current;
@@ -637,7 +645,7 @@ export class JoinedService {
             `joined: ${twice.size} character(s) paired in a more recent campaign left ${joined.campaignId}`,
           );
         }
-        for (const s of joined.sheets) {
+        for (const s of sheets) {
           if (!found.has(s.characterId)) {
             found.set(s.characterId, { campaignId: joined.campaignId, name: joined.campaignName });
           }
@@ -990,6 +998,14 @@ export class JoinedService {
         if (message.type === 'token') return;
         // What the campaign shares is main's to fetch and file; the console only reads it.
         if (message.type === 'shared') return this.syncShared(current, message.hash);
+        if (message.type === 'removed') {
+          const characterId = this.removed(current, message);
+          // The console clears the character's campaign by it, when the GM took it out.
+          return this.opts.onMessage?.({
+            campaignId: current.campaignId,
+            message: characterId ? { ...message, character: characterId } : message,
+          });
+        }
         if (message.type === 'state') {
           this.rememberView(current.campaignId, message);
           const pcs = message.mine.filter((c) => c.kind === 'pc');
@@ -1019,6 +1035,50 @@ export class JoinedService {
     current.client = client;
     this.setLink(current, 'connecting');
     client.start();
+  }
+
+  /**
+   * A PC out of the campaign (ADR 0093): its pairing goes. When the GM took it out, rather than
+   * the player, the player is told, kept until Got it. Returns the character it was paired with.
+   */
+  private removed(
+    current: OpenCampaign,
+    message: { creatureId: string; name: string; character?: string | undefined },
+  ): string | undefined {
+    const { sheets, gone, asked } = dropRemoved(
+      current.sheets,
+      message.creatureId,
+      message.character,
+    );
+    if (!gone) return undefined;
+    const before = current.sheets;
+    current.sheets = sheets;
+    this.serveHeld(current, before);
+    const notice = asked
+      ? null
+      : SyncNotice.parse({
+          id: ulid(),
+          at: new Date().toISOString(),
+          pcId: message.creatureId,
+          name: message.name || 'Your character',
+          event: 'removed',
+        });
+    this.save('a character out of the campaign', async (store) => {
+      let next = await store.changeSheets(
+        current.campaignId,
+        (list) => dropRemoved(list, message.creatureId, message.character).sheets,
+      );
+      if (notice) {
+        next = await store.changeNotices(current.campaignId, (list) =>
+          [...list, notice].slice(-100),
+        );
+      }
+      if (next) this.opts.onChanged?.(summarize(next));
+    });
+    this.opts.logger.info(
+      `joined: pc ${message.creatureId} is out of the campaign${asked ? '' : ', by the GM'}`,
+    );
+    return gone.characterId;
   }
 
   /**

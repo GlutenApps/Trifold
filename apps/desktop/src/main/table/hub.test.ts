@@ -9,6 +9,7 @@ import type {
   SheetOffer,
   TableIntentEvent,
   TableSheetEvent,
+  TableLeftEvent,
   TableSheetShareEvent,
   TableStatus,
   TableTokenEvent,
@@ -256,6 +257,7 @@ let tokens: TableTokenEvent[];
 let summons: TableSummonEvent[];
 let sheets: TableSheetEvent[];
 let shares: TableSheetShareEvent[];
+let lefts: TableLeftEvent[];
 let status: TableStatus;
 
 const phone = async (origin?: string): Promise<Phone> => {
@@ -279,6 +281,7 @@ beforeEach(async () => {
   summons = [];
   sheets = [];
   shares = [];
+  lefts = [];
   await mkdir(join(root, 'web'));
   await writeFile(join(root, 'web', 'index.html'), '<!doctype html><title>Table</title>');
   hub = new TableHub({
@@ -302,6 +305,7 @@ beforeEach(async () => {
     onSummon: (e) => summons.push(e),
     onSheet: (e) => sheets.push(e),
     onSheetShare: (e) => shares.push(e),
+    onLeft: (e) => lefts.push(e),
     addresses: () => [LAN!],
     mdns: null,
     ports: [port],
@@ -1002,5 +1006,86 @@ describe.skipIf(!LAN)('stopping', () => {
       await readFile(join(root, 'campaigns', CAMPAIGN, 'players.json'), 'utf8'),
     ) as { devices: { label: string }[] };
     expect(disk.devices.map((d) => d.label)).toEqual(['Sam']);
+  });
+});
+
+describe.skipIf(!LAN)('characters leaving the campaign (ADR 0093)', () => {
+  const notices = () => status.sheetNotices ?? [];
+  /** The table with Brannoc's card knowing its character, and the cards in `gone` left. */
+  const pushWith = (gone: string[] = []) => {
+    const s = snapshot();
+    const creatures = s.creatures.map((c) => (c.id === 'brannoc' ? { ...c, character: 'K1' } : c));
+    hub.push({
+      ...s,
+      creatures: creatures.filter((c) => !gone.includes(c.id)),
+      left: creatures
+        .filter((c) => gone.includes(c.id))
+        .map((c) => ({
+          id: c.id,
+          name: c.name,
+          ...(c.character ? { character: c.character } : {}),
+        })),
+    });
+  };
+
+  it('takes a character out for the device holding it, tells the GM and answers removed', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send({ type: 'leave', creatureId: 'brannoc', character: 'K1' });
+    expect(await sam.take('removed')).toEqual({
+      type: 'removed',
+      creatureId: 'brannoc',
+      name: 'Brannoc Hale',
+      character: 'K1',
+    });
+    expect(lefts).toEqual([{ deviceLabel: 'Sam', pcId: 'brannoc' }]);
+    await until(() => expect(held()).toEqual([]));
+    await until(() => expect(notices()).toHaveLength(1));
+    expect(notices()[0]).toMatchObject({
+      event: 'left',
+      from: 'Sam',
+      pcId: 'brannoc',
+      name: 'Brannoc Hale',
+      changes: [],
+    });
+  });
+
+  it('takes out a card another device does not hold only by the character it knows', async () => {
+    pushWith();
+    const alex = await phone();
+    await alex.join('wren', 'Alex');
+    alex.send({ type: 'leave', creatureId: 'brannoc', character: 'K9' });
+    // Answered, so a player's Trifold stops asking, but nothing changes at the table.
+    expect((await alex.take('removed')).creatureId).toBe('brannoc');
+    expect(lefts).toEqual([]);
+    alex.send({ type: 'leave', creatureId: 'brannoc', character: 'K1' });
+    await alex.take('removed');
+    expect(lefts).toEqual([{ deviceLabel: 'Alex', pcId: 'brannoc' }]);
+    expect(held()).toEqual(['wren']);
+  });
+
+  it('lets go of a card the GM removed, at once, or when its device next connects', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    const alex = await phone();
+    await alex.join('wren', 'Alex');
+    const token = alex.deviceToken!;
+    await alex.close();
+    pushWith(['brannoc', 'wren']);
+    expect(await sam.take('removed')).toEqual({
+      type: 'removed',
+      creatureId: 'brannoc',
+      name: 'Brannoc Hale',
+      character: 'K1',
+    });
+    // Alex's device is away: it keeps its claim until it can be told.
+    await until(() => expect(held()).toEqual(['wren']));
+    const back = await phone();
+    back.send({ type: 'hello', token });
+    expect((await back.take('removed')).creatureId).toBe('wren');
+    await until(() => expect(held()).toEqual([]));
+    // The GM removed them: nothing for the GM to read.
+    expect(lefts).toEqual([]);
+    expect(notices()).toEqual([]);
   });
 });

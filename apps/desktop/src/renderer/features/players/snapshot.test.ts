@@ -113,6 +113,26 @@ describe('tableSnapshotFrom', () => {
     expect(snap.creatures.map((c) => c.id)).toEqual(['brannoc']);
   });
 
+  it('keeps a card that left the campaign off the table, and lists it for main (ADR 0093)', () => {
+    const gone = { at: '2026-12-07T00:00:00.000Z', by: 'gm' as const };
+    const snap = tableSnapshotFrom(
+      input({
+        pcs: [
+          pc('brannoc'),
+          pc('wren', { left: gone, character: 'K1' }),
+          pc('tamsin', { left: gone }),
+        ],
+        held: new Set(['pc:wren']),
+      }),
+    );
+    expect(snap.creatures.map((c) => c.id)).toEqual(['brannoc']);
+    expect(snap.left).toEqual([
+      { id: 'wren', name: expect.any(String), character: 'K1' },
+      { id: 'tamsin', name: expect.any(String) },
+    ]);
+    expect(tableSnapshotFrom(input({ pcs: [pc('brannoc')] }))).not.toHaveProperty('left');
+  });
+
   it('takes a PC’s numbers from its card outside a fight', () => {
     const snap = tableSnapshotFrom(
       input({ pcs: [pc('brannoc', { currentHp: 11, tempHp: 3, portrait: 'portraits/b.png' })] }),

@@ -16,7 +16,7 @@ import { usePlayerTable } from './PlayerTable';
 export function WaitingCharacters() {
   const { conn } = usePlayerTable();
   const sheets = useJoinedStore((s) => s.current?.sheets);
-  const removeWaiting = useJoinedStore((s) => s.removeWaiting);
+  const removeCharacter = useJoinedStore((s) => s.removeCharacter);
   const { characters } = useLibraryCharacters();
   const [removing, setRemoving] = useState<string | null>(null);
   const waiting = (sheets ?? []).flatMap((p) => {
@@ -45,7 +45,7 @@ export function WaitingCharacters() {
                 question={`Take ${c.name} out of this campaign? They stay in your Library.`}
                 onConfirm={() => {
                   setRemoving(null);
-                  void removeWaiting(c.id);
+                  void removeCharacter(c.id);
                 }}
                 onKeep={() => setRemoving(null)}
               />
@@ -111,5 +111,63 @@ export function AddCharacter() {
         New character
       </button>
     </div>
+  );
+}
+
+/**
+ * Remove from this campaign on a PC's row (ADR 0093), for the character paired with it: the
+ * character goes to No campaign, and the table hears it at once or at the next connection, when
+ * its PC leaves the party. The character stays in the Library.
+ */
+export function LeaveCampaign({ pcId }: { pcId: string }) {
+  const current = useJoinedStore((s) => s.current);
+  const removeCharacter = useJoinedStore((s) => s.removeCharacter);
+  const { characters } = useLibraryCharacters();
+  const [asking, setAsking] = useState(false);
+  const pairing = current?.sheets.find((p) => p.pcId === pcId);
+  const character = pairing && characters.find((c) => c.id === pairing.characterId);
+  if (!current || !pairing || !character || pairing.leaving) return null;
+  if (asking) {
+    return (
+      <InlineConfirm
+        name={character.name}
+        verb="Remove"
+        question={`Take ${character.name} out of ${campaignLabel(current.campaignName)}? They leave the party and stay in your Library.`}
+        onConfirm={() => {
+          setAsking(false);
+          void removeCharacter(character.id);
+        }}
+        onKeep={() => setAsking(false)}
+      />
+    );
+  }
+  return (
+    <span className="row-actions">
+      <button
+        type="button"
+        className="chrome-btn xs danger"
+        aria-label={`Remove ${character.name} from this campaign`}
+        title="Remove from this campaign"
+        onClick={() => setAsking(true)}
+      >
+        <Icon name="trash" />
+      </button>
+    </span>
+  );
+}
+
+/** A PC whose character the player took out of the campaign, until the table has heard. */
+export function LeavingNote({ pcId }: { pcId: string }) {
+  const { conn } = usePlayerTable();
+  const leaving = useJoinedStore((s) => !!s.current?.sheets.find((p) => p.pcId === pcId)?.leaving);
+  if (!leaving) return null;
+  return (
+    <span className="muted small" role="status" data-testid="leaving-note">
+      {conn.link !== 'open'
+        ? 'Leaves the table when you next connect.'
+        : conn.addsCharacters
+          ? 'Leaving the table…'
+          : 'Your GM’s Trifold can’t take characters out: ask your GM to.'}
+    </span>
   );
 }

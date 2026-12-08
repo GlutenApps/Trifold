@@ -46,6 +46,7 @@ import { CreaturePop, PartyPop } from './MapTokenPops';
 import { TokenMenu } from './TokenMenu';
 import { TokenInspector } from './TokenInspector';
 import { MapTokenLayer } from './MapTokenLayer';
+import { useParty } from '../campaign/party';
 
 /**
  * The console side of a map or blank-grid scene (DESIGN.md §6.5), shown inside the TV tab
@@ -120,7 +121,7 @@ export function MapEditor({
   slug: string;
   onChange(scene: Scene): void;
 }) {
-  const pcs = useCampaignStore((s) => s.current?.pcs ?? []);
+  const pcs = useParty();
   const npcs = useCampaignStore((s) => s.current?.npcs ?? NO_NPCS);
   const encounters = useCampaignStore((s) => s.current?.encounters ?? []);
   const moving = usePresenterStore((s) => s.moving);

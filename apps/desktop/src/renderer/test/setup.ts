@@ -185,7 +185,7 @@ export function installBridgeMock(): TrifoldBridge {
       keepSynced: vi.fn(async () => null),
       addNotice: vi.fn(async () => null),
       setNotice: vi.fn(async () => null),
-      unpairCharacter: vi.fn(async (campaignId: string) => ({
+      leaveCharacter: vi.fn(async (campaignId: string) => ({
         campaignId,
         campaignName: '',
         displayName: '',

@@ -4,6 +4,7 @@ import type {
   ServerMessage,
   SheetOffer,
   TableSheetEvent,
+  TableLeftEvent,
   TableSheetShareEvent,
   TableSnapshot,
   TableStatus,
@@ -113,6 +114,9 @@ export interface SheetDeskHost {
   emit(): void;
   onSheet?(event: TableSheetEvent): void;
   onSheetShare?(event: TableSheetShareEvent): void;
+  onLeft?(event: TableLeftEvent): void;
+  /** Lets go of a PC a device holds, with its companions (ADR 0093). */
+  releasePc(pcId: string, deviceId: string): Promise<void>;
   logger: Logger;
 }
 
@@ -339,10 +343,16 @@ export class SheetDesk {
     if (!store) return;
     const at = new Date().toISOString();
     const list = [...store.notices];
-    const open = list.findIndex(
-      (n) =>
-        n.pcId === notice.pcId && n.from === notice.from && n.conflicts.every((c) => !c.picked),
-    );
+    // What happened to a character as a whole (ADR 0093) is a notice of its own.
+    const open = notice.event
+      ? -1
+      : list.findIndex(
+          (n) =>
+            n.pcId === notice.pcId &&
+            n.from === notice.from &&
+            !n.event &&
+            n.conflicts.every((c) => !c.picked),
+        );
     if (open >= 0) {
       const had = list[open]!;
       list[open] = {
@@ -404,6 +414,30 @@ export class SheetDesk {
     const notice = store?.notices.find((n) => n.id === noticeId);
     if (!store || !notice || notice.conflicts.some((c) => !c.picked)) return;
     this.saveNotices(store.notices.filter((n) => n.id !== noticeId));
+  }
+
+  /**
+   * A player took their character out of the campaign (ADR 0093): the PC is let go, the console
+   * marks its card as having left, and the GM is told. Only the device holding it, or one naming
+   * the character the card is for, takes it out; every device hears `removed`, so a player's
+   * Trifold stops waiting to say so, whatever became of the card.
+   */
+  async leave(client: Client, pcId: string, character: string): Promise<void> {
+    const { host } = this;
+    if (!client.deviceId) return host.reject(client, 'Join the table first.');
+    const snapshot = host.snapshot();
+    const creature = snapshot?.creatures.find((c) => c.kind === 'pc' && c.id === pcId);
+    const held = host.players()?.claimOf('pc', pcId);
+    const mine = !!held && held.deviceId === client.deviceId;
+    if (creature && (mine || creature.character === character)) {
+      if (held) await host.releasePc(pcId, held.deviceId);
+      const from = host.deviceLabel(client) || DEVICE_LABEL_FALLBACK;
+      host.onLeft?.({ deviceLabel: from, pcId });
+      this.tell({ from, pcId, name: creature.name, changes: [], conflicts: [], event: 'left' });
+      host.logger.info(`table server: pc ${pcId} left the campaign`);
+    }
+    const name = creature?.name ?? snapshot?.left?.find((c) => c.id === pcId)?.name ?? '';
+    host.send(client, { type: 'removed', creatureId: pcId, name, character });
   }
 
   /**

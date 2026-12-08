@@ -151,6 +151,12 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     creatureId: z.string().min(1).max(64),
     character: SharedSheetSchema,
   }),
+  // Take a character out of the campaign (ADR 0093).
+  z.object({
+    type: z.literal('leave'),
+    creatureId: z.string().min(1).max(64),
+    character: z.string().min(1).max(64),
+  }),
   // Send to your GM (ADR 0086): a player's homebrew record, checked as any record is.
   z.object({ type: z.literal('homebrewOffer'), record: CompendiumRecord }),
 ]);

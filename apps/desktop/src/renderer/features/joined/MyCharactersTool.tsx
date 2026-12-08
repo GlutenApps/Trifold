@@ -15,7 +15,7 @@ import { CharacterLink, openSheet } from './CharacterLink';
 import { CreatureStatus, TurnBadge } from './CreatureStatus';
 import { lastSeenText, linkSentence, usePlayerTable } from './PlayerTable';
 import { SyncNotices } from './SyncNotices';
-import { AddCharacter, WaitingCharacters } from './WaitingCharacters';
+import { AddCharacter, LeaveCampaign, LeavingNote, WaitingCharacters } from './WaitingCharacters';
 import '../../../playerUi/web.css';
 
 /**
@@ -89,6 +89,9 @@ export function MyCharactersTool() {
                 <span className="muted small">
                   {c.summon ? `${c.summon.type} · ` : ''}AC {c.ac ?? '—'}
                 </span>
+                {c.kind === 'pc' && <LeavingNote pcId={c.id} />}
+                <span className="spacer" />
+                {c.kind === 'pc' && <LeaveCampaign pcId={c.id} />}
               </div>
               <CreatureStatus creature={c} />
               {c.kind === 'pc' && <CharacterLink pcId={c.id} pcName={named(last.view.mine, c)} />}
@@ -168,6 +171,7 @@ export function MyCharactersTool() {
                   {c.summon ? `${c.summon.type} · ` : ''}AC {c.ac ?? '—'}
                   {c.movementLocked ? ' · movement locked' : ''}
                 </span>
+                {c.kind === 'pc' && <LeavingNote pcId={c.id} />}
                 <span className="spacer" />
                 <span className="row-actions">
                   <button
@@ -221,6 +225,7 @@ export function MyCharactersTool() {
                       </button>
                     </span>
                   ))}
+                {c.kind === 'pc' && <LeaveCampaign pcId={c.id} />}
               </div>
               <CreatureStatus
                 creature={c}

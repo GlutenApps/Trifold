@@ -2,6 +2,8 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientView, CreatureView, JoinedSummary } from '@trifold/api';
+import { useCharacterStore } from '../../stores/characterStore';
+import { useJoinedStore } from '../../stores/joinedStore';
 import { useShellStore } from '../../stores/shellStore';
 import { ChangeAddress } from './ChangeAddress';
 import { InitiativeTool } from './InitiativeTool';
@@ -153,6 +155,63 @@ describe('MyCharactersTool', () => {
     expect(screen.getByTestId('my-character')).toHaveTextContent('HP 9/24');
     expect(screen.getByRole('status')).toHaveTextContent('Your GM’s table isn’t up right now.');
     expect(sent()).toEqual([]);
+  });
+
+  it('takes a character out of the campaign offline, to leave the table when it next connects (ADR 0093)', async () => {
+    const user = userEvent.setup();
+    const pip = { id: 'K1', name: 'Pip', campaign: { campaignId: 'c1', name: 'Greyford' } };
+    useCharacterStore.setState({ characters: [pip] as never, loaded: true });
+    const paired = { ...campaign, sheets: [{ pcId: 'p1', characterId: 'K1' }] };
+    useJoinedStore.setState({ current: paired, joined: [paired] });
+    vi.mocked(window.trifold.joined.leaveCharacter).mockResolvedValue({
+      ...campaign,
+      sheets: [{ pcId: 'p1', characterId: 'K1', leaving: true }],
+    });
+    vi.mocked(window.trifold.joined.lastView).mockResolvedValue({
+      at: '2026-01-23T18:00:00.000Z',
+      view: view([creature()]),
+    });
+    mount(<MyCharactersTool />);
+    await user.click(await screen.findByRole('button', { name: 'Remove Pip from this campaign' }));
+    expect(screen.getByRole('group', { name: 'Remove Pip?' })).toHaveTextContent(
+      'Take Pip out of Greyford? They leave the party and stay in your Library.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() =>
+      expect(window.trifold.joined.leaveCharacter).toHaveBeenCalledWith('c1', 'K1'),
+    );
+    expect(useCharacterStore.getState().characters[0]).not.toHaveProperty('campaign.campaignId');
+    expect(await screen.findByTestId('leaving-note')).toHaveTextContent(
+      'Leaves the table when you next connect.',
+    );
+    expect(screen.queryByRole('button', { name: 'Remove Pip from this campaign' })).toBeNull();
+  });
+
+  it('tells the player their GM took a character out, until Got it (ADR 0093)', async () => {
+    const told = {
+      ...campaign,
+      notices: [
+        {
+          id: 'n1',
+          at: '2026-12-07T00:00:00.000Z',
+          pcId: 'p1',
+          name: 'Pip',
+          from: '',
+          changes: [],
+          conflicts: [],
+          event: 'removed' as const,
+        },
+      ],
+    };
+    useJoinedStore.setState({ current: told, joined: [told] });
+    mount(<MyCharactersTool />);
+    const notice = await screen.findByTestId('sync-notice');
+    expect(notice).toHaveTextContent(
+      'Your GM took Pip out of Greyford. Pip is still in your Library.',
+    );
+    expect(
+      within(notice).getByRole('button', { name: 'Got it: Pip is out of the campaign' }),
+    ).toBeEnabled();
   });
 
   it('lists the character, then its companions, with HP and conditions as the GM’s rows show them', () => {
