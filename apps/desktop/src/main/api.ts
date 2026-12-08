@@ -273,6 +273,11 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       leave: (campaignId) => ctx.joined.leave(campaignId),
       linkCharacter: (campaignId, pcId, characterId) =>
         ctx.joined.linkCharacter(campaignId, pcId, characterId),
+      keepSynced: (campaignId, pcId, characterId, synced) =>
+        ctx.joined.keepSynced(campaignId, pcId, characterId, synced),
+      addNotice: (campaignId, notice) => ctx.joined.addNotice(campaignId, notice),
+      setNotice: (campaignId, noticeId, notice) =>
+        ctx.joined.setNotice(campaignId, noticeId, notice),
       async booksMissing(campaignId) {
         const found = await ctx.joined.contentContext(String(campaignId));
         const content = found?.joined.characterContent;
@@ -359,8 +364,11 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       answerHomebrew(requestId, accept) {
         return ctx.table.answerHomebrew(requestId, accept);
       },
-      setSheetAutoAccept(on) {
-        return ctx.table.setSheetAutoAccept(on);
+      pickSheet(noticeId, field, pick) {
+        return ctx.table.pickSheet(noticeId, field, pick);
+      },
+      readSheetNotice(noticeId) {
+        return ctx.table.readSheetNotice(noticeId);
       },
       grantNewPc(requestId, pcId) {
         return ctx.table.grantNewPc(requestId, pcId);

@@ -76,7 +76,7 @@ describe('JoinedStore', () => {
       now: T,
     });
     expect(made).toMatchObject({
-      schemaVersion: 2,
+      schemaVersion: 3,
       displayName: 'Sam',
       addresses: ['192.168.1.23:8130'],
       sheets: [],
@@ -90,7 +90,7 @@ describe('JoinedStore', () => {
   it('keeps the claim and the character when the campaign is joined again', async () => {
     await joined.join({ campaignId: 'c1', campaignName: 'Old name', displayName: 'Sam', now: T });
     await joined.update('c1', { deviceToken: 'secret' });
-    await joined.changeSheets('c1', () => [{ pcId: 'p1', characterId: 'ch1', answered: null }]);
+    await joined.changeSheets('c1', () => [{ pcId: 'p1', characterId: 'ch1', synced: null }]);
     const again = await joined.join({
       campaignId: 'c1',
       campaignName: 'New name',
@@ -100,7 +100,7 @@ describe('JoinedStore', () => {
     expect(again).toMatchObject({
       campaignName: 'New name',
       deviceToken: 'secret',
-      sheets: [{ pcId: 'p1', characterId: 'ch1', answered: null }],
+      sheets: [{ pcId: 'p1', characterId: 'ch1', synced: null }],
       joinedAt: T.toISOString(),
       addresses: ['trifold.local:80'],
     });

@@ -8,6 +8,7 @@ import type {
   TableNumbers,
 } from '@trifold/schema';
 import type { FindingAnswer } from '../character/check';
+import type { SyncBase, SyncField, SyncValues } from './sync';
 
 /**
  * A player's character's table numbers offered to the GM's PC card (docs/PLAYER-MODE.md, Sheet
@@ -151,6 +152,10 @@ export interface TableCreature extends CreatureStats {
   statBlock?: TableStatBlock;
   /** A PC's: the GM's answers to its sheet's rules check (ADR 0086), for its device only. */
   approvals?: FindingAnswer[];
+  /** A PC's card values, kept in step with its player's sheet (ADR 0093), for its device only. */
+  card?: SyncValues;
+  /** A PC's values both sides changed while apart, waiting for the GM to pick (ADR 0093). */
+  pending?: SyncField[];
 }
 
 /**
@@ -340,6 +345,10 @@ export interface CreatureView extends CreatureStats {
   statBlock?: TableStatBlock;
   /** A PC's: the GM's answers to its sheet's rules check (ADR 0086). */
   approvals?: FindingAnswer[];
+  /** A PC's card values (ADR 0093): what the player's Trifold keeps its sheet in step with. */
+  card?: SyncValues;
+  /** A PC's values waiting for the GM to pick between the sheet's and the card's (ADR 0093). */
+  pending?: SyncField[];
 }
 
 export interface PickerEntry {
@@ -480,7 +489,18 @@ export type ClientMessage =
    * Without `creatureId`, a device holding nothing asks the GM to add the character as a new PC
    * (ADR 0072); `label` is the name the GM's device list shows.
    */
-  | { type: 'sheetOffer'; creatureId?: string; offer: SheetOffer; label?: string }
+  | {
+      type: 'sheetOffer';
+      creatureId?: string;
+      offer: SheetOffer;
+      label?: string;
+      /**
+       * What the sheet and the card last showed (ADR 0093): with it, the GM's Trifold writes what
+       * only the sheet changed and asks the GM about what both changed. Without it, from an older
+       * Trifold, every value that differs is the GM's to pick.
+       */
+      base?: SyncBase;
+    }
   /**
    * The held PC's sheet from the player's linked character, for the GM to read on the PC card
    * (ADR 0078); null when the player unlinks it. It changes nothing on the card.

@@ -14,6 +14,7 @@ import { InlineConfirm } from '../shell/InlineConfirm';
 import { CharacterLink, openSheet } from './CharacterLink';
 import { CreatureStatus, TurnBadge } from './CreatureStatus';
 import { lastSeenText, linkSentence, usePlayerTable } from './PlayerTable';
+import { SyncNotices } from './SyncNotices';
 import '../../../playerUi/web.css';
 
 /**
@@ -60,6 +61,7 @@ export function MyCharactersTool() {
     return (
       <div className="my-characters" data-testid="my-characters">
         {undo}
+        <SyncNotices />
         <p className="muted small my-characters-empty" role="status">
           {linkSentence(conn.link)} These are your characters as you last saw them,{' '}
           {lastSeenText(last.at)}.
@@ -100,6 +102,7 @@ export function MyCharactersTool() {
     return (
       <div className="my-characters">
         {undo}
+        <SyncNotices />
         <p className="muted small my-characters-empty" role="status">
           {!view
             ? `${linkSentence(conn.link)} Your characters show here when you are at the table.`
@@ -131,6 +134,7 @@ export function MyCharactersTool() {
   return (
     <div className="my-characters" data-testid="my-characters">
       {undo}
+      <SyncNotices />
       <ul className="my-characters-list" aria-label="My characters">
         {ordered.map((c) => {
           const key = creatureKey(c);

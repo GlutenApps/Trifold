@@ -23,7 +23,7 @@ import { createSplashWindow, Splash } from './splash';
 import { TableHub } from './table/hub';
 import { JoinedService } from './joined/service';
 import { CharactersRepository } from './characters';
-import { offeredStatus, playerSheetOf, sharedSourceId, tableNumbers } from '@trifold/rules';
+import { playerSheetOf, sharedSourceId } from '@trifold/rules';
 import { NsisSelfInstaller, selfUpdateBlocker } from './updateInstaller';
 import { UpdateService, releaseFolder } from './updates';
 import { UPDATE_PUBLIC_KEYS } from './updateSignature';
@@ -324,21 +324,6 @@ async function main(): Promise<void> {
         records,
         ownCopies: index.standInCount(sharedSourceId(campaignId)),
       });
-    },
-    // A linked character's table numbers, offered to the GM (ADR 0071).
-    characterOffer: async (characterId) => {
-      const store = activeSession.store;
-      if (!store) return null;
-      const character = await new CharactersRepository(store, logger).get(characterId);
-      if (!character) return null;
-      const status = offeredStatus(character);
-      return {
-        name: character.name,
-        numbers: tableNumbers(character),
-        ...(character.sheetUrl ? { sheetUrl: character.sheetUrl } : {}),
-        // HP and conditions changed on the Library sheet away from a table (ADR 0090).
-        ...(status ? { status } : {}),
-      };
     },
     // A linked character's sheet, shared for the GM to read on the PC card (ADR 0078).
     characterSheet: async (characterId) => {

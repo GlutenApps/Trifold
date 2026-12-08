@@ -55,5 +55,6 @@ export * from './npcFilter';
 export * from './characterFilter';
 export * from './character/proficiencies';
 export * from './character/play';
+export * from './character/sync';
 export * from './character/sheetLists';
 export * from './character/sheetText';

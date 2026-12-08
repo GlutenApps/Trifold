@@ -1645,9 +1645,30 @@ button.sh-vital.rolls:hover .sh-v-label {
   margin-top: 8px;
 }
 
-/* A sheet update in the Player devices pop-up (ADR 0071): what would change, under the line. */
+/* A sync notice (ADR 0093), in the Player devices pop-up and on the player's side: what changed,
+   under the line, and each value both sides changed on its own line with the GM's pick. */
 .sheet-changes {
   display: block;
+}
+
+.sync-notices {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.sync-notice {
+  margin: 0;
+}
+
+.sheet-conflict {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
 }
 
 /* The guided builder (docs/BUILDER.md), and Import from PDF laid out the same way. */

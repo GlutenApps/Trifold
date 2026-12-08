@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ulid } from 'ulid';
 import type {
   ClientMessage,
-  SheetOffer,
   ChangeAddressResult,
   FoundTableSummary,
   OpenPackResult,
@@ -17,6 +17,8 @@ import type {
 import {
   CharacterContent,
   JoinedCampaignId,
+  SyncBase,
+  SyncNotice,
   type JoinedCampaign,
   type Note,
   type PinnedRoll,
@@ -36,7 +38,7 @@ import type { LibrarySession } from '../library/session';
 import { errorMessage, type Logger } from '../log';
 import type { FoundTable } from '../table/mdns';
 import { TableDiscovery } from './discovery';
-import { answer, fillPending, pair, pairingOf, unpairCharacter } from './pairings';
+import { fillPending, keepSynced, pair, pairingOf, unpairCharacter } from './pairings';
 import {
   formatTableAddress,
   LanClient,
@@ -77,11 +79,6 @@ export interface JoinedServiceOptions {
   onShared?(campaignId: string, records: number): void | Promise<void>;
   /** A joined campaign's pairings changed without the console asking (ADR 0091). */
   onChanged?(summary: JoinedSummary): void;
-  /**
-   * The table numbers of one of the Library's characters (ADR 0071), offered to the GM for the
-   * PC the player holds; null when the character is gone.
-   */
-  characterOffer?(characterId: string): Promise<SheetOffer | null>;
   /**
    * One of the Library's characters as its sheet shows it (ADR 0078), shared with the GM to read
    * on the PC card the player holds; null when the character is gone.
@@ -126,7 +123,12 @@ export function summarize(joined: JoinedCampaign): JoinedSummary {
     campaignId: joined.campaignId,
     campaignName: joined.campaignName,
     displayName: joined.displayName,
-    sheets: joined.sheets.map((s) => ({ pcId: s.pcId, characterId: s.characterId })),
+    sheets: joined.sheets.map((s) => ({
+      pcId: s.pcId,
+      characterId: s.characterId,
+      ...(s.synced ? { synced: s.synced } : {}),
+    })),
+    ...(joined.notices.length ? { notices: joined.notices } : {}),
     joinedAt: joined.joinedAt,
     lastLiveAt: joined.lastLiveAt,
     openedAt: joined.openedAt,
@@ -235,18 +237,16 @@ interface OpenCampaign {
   saved: TableEndpoint[];
   token: string | undefined;
   /**
-   * Which character is the sheet for which PC (ADR 0091), each with the last sheet update the
-   * GM answered for it (ADR 0071), as `joined.json` keeps them.
+   * Which character is the sheet for which PC (ADR 0091), each with what it and the card last
+   * showed in step (ADR 0093), as `joined.json` keeps them.
    */
   sheets: readonly SheetPairing[];
   /** The PCs this connection holds, each with what was sent for it on this connection. */
   held: Map<string, HeldSheet>;
 }
 
-/** What a connection sent for one PC it holds (ADR 0071, ADR 0078). */
+/** What a connection sent for one PC it holds (ADR 0078). */
 interface HeldSheet {
-  /** The update sent and not answered yet. */
-  offered: string | null;
   /** The last sheet shared, and the share waiting to go. */
   shared: string | null;
   timer: ReturnType<typeof setTimeout> | null;
@@ -499,15 +499,14 @@ export class JoinedService {
   }
 
   /**
-   * A character of the Library changed (ADR 0071): for each PC held that it is paired with, its
-   * numbers are offered and its sheet shared.
+   * A character of the Library changed (ADR 0078): for each PC held that it is paired with, its
+   * sheet is shared again. Its values reach the card through the console (ADR 0093).
    */
   characterChanged(characterId: string): void {
     const current = this.current;
     if (!current) return;
     for (const pcId of current.held.keys()) {
       if (pairingOf(current.sheets, pcId)?.characterId !== characterId) continue;
-      void this.offerSheet(current, pcId);
       this.queueShare(current, pcId);
     }
   }
@@ -548,29 +547,6 @@ export class JoinedService {
     held.shared = key;
     current.client?.send({ type: 'sheetShare', creatureId: pcId, character });
     this.opts.logger.info(`joined: ${character ? 'shared' : 'took back'} the sheet for pc ${pcId}`);
-  }
-
-  /**
-   * Offers the paired character's table numbers for a PC held at the table (PLAYER-MODE.md,
-   * Sheet updates): only connected, and when they differ from what the GM last answered for that
-   * PC and from what is waiting for an answer.
-   */
-  private async offerSheet(current: OpenCampaign, pcId: string): Promise<void> {
-    const held = current.held.get(pcId);
-    const characterId = pairingOf(current.sheets, pcId)?.characterId;
-    if (current.link !== 'open' || !held || !characterId || !this.opts.characterOffer) return;
-    const offer = await this.opts.characterOffer(characterId).catch(() => null);
-    if (!offer || this.current !== current || current.held.get(pcId) !== held) return;
-    const pairing = pairingOf(current.sheets, pcId);
-    if (pairing?.characterId !== characterId) return;
-    // The answer is kept by the numbers alone (ADR 0090): a status the GM answered is followed
-    // from the table after, and is no longer offered, so the same numbers then match it.
-    const key = JSON.stringify({ pcId, offer });
-    if (key === held.offered) return;
-    if (!offer.status && key === pairing.answered) return;
-    held.offered = key;
-    current.client?.send({ type: 'sheetOffer', creatureId: pcId, offer });
-    this.opts.logger.info(`joined: offered sheet numbers for pc ${pcId}`);
   }
 
   /**
@@ -657,18 +633,93 @@ export class JoinedService {
   }
 
   /**
-   * The open campaign's pairings changed: each PC held whose character changed is offered the
-   * new one's numbers, and its sheet is shared again (or taken back).
+   * The open campaign's pairings changed: each PC held whose character changed has its sheet
+   * shared again (or taken back).
    */
   private serveHeld(current: OpenCampaign, before: readonly SheetPairing[]): void {
-    for (const [pcId, held] of current.held) {
+    for (const pcId of current.held.keys()) {
       if (pairingOf(before, pcId)?.characterId === pairingOf(current.sheets, pcId)?.characterId) {
         continue;
       }
-      held.offered = null;
-      void this.offerSheet(current, pcId);
       this.queueShare(current, pcId);
     }
+  }
+
+  /**
+   * Keeps what a PC's paired sheet and its card last showed in step (ADR 0093), while the same
+   * character is still paired with it.
+   */
+  async keepSynced(
+    campaignId: string,
+    pcId: string,
+    characterId: string,
+    synced: SyncBase,
+  ): Promise<JoinedSummary | null> {
+    const base = SyncBase.parse(synced);
+    const next = await this.queued((store) =>
+      store.changeSheets(campaignId, (sheets) => keepSynced(sheets, pcId, characterId, base)),
+    );
+    if (next && this.current?.campaignId === campaignId) this.current.sheets = next.sheets;
+    return next ? summarize(next) : null;
+  }
+
+  /**
+   * A notice of what the GM changed (ADR 0093): added to the one still unread for the same PC,
+   * when nothing in it waits for the GM's pick, or kept as a new one.
+   */
+  async addNotice(
+    campaignId: string,
+    notice: Omit<SyncNotice, 'id' | 'at'>,
+  ): Promise<JoinedSummary | null> {
+    const at = new Date().toISOString();
+    const made = SyncNotice.parse({ ...notice, id: ulid(), at });
+    const next = await this.queued((store) =>
+      store.changeNotices(campaignId, (notices) => {
+        const list = [...notices];
+        const mine = list.filter((n) => n.pcId === made.pcId);
+        // A round run again before the last one's save landed tells nothing twice.
+        const waiting = new Set(
+          mine.flatMap((n) => n.conflicts.filter((c) => !c.picked).map((c) => c.field)),
+        );
+        const conflicts = made.conflicts.filter((c) => !waiting.has(c.field));
+        const open = list.findIndex(
+          (n) => n.pcId === made.pcId && n.conflicts.every((c) => c.picked),
+        );
+        const told = new Set(open >= 0 ? list[open]!.changes : []);
+        const changes = made.changes.filter((c) => !told.has(c));
+        if (!changes.length && !conflicts.length) return notices;
+        if (open >= 0 && !conflicts.length) {
+          const had = list[open]!;
+          list[open] = {
+            ...had,
+            at,
+            name: made.name,
+            changes: [...had.changes, ...changes].slice(-40),
+          };
+        } else {
+          list.push({ ...made, changes, conflicts });
+        }
+        return list.slice(-100);
+      }),
+    );
+    return next ? summarize(next) : null;
+  }
+
+  /** A notice changed in place, or taken away with Got it (`null`). */
+  async setNotice(
+    campaignId: string,
+    noticeId: string,
+    notice: SyncNotice | null,
+  ): Promise<JoinedSummary | null> {
+    const parsed = notice ? SyncNotice.parse(notice) : null;
+    const next = await this.queued((store) =>
+      store.changeNotices(campaignId, (notices) =>
+        parsed
+          ? notices.map((n) => (n.id === noticeId ? { ...parsed, id: noticeId } : n))
+          : notices.filter((n) => n.id !== noticeId),
+      ),
+    );
+    return next ? summarize(next) : null;
   }
 
   async leave(campaignId: string): Promise<void> {
@@ -931,7 +982,6 @@ export class JoinedService {
             message.mine.flatMap((c) => (c.kind === 'pc' ? [c.id] : [])),
           );
         }
-        if (message.type === 'sheetAnswer') this.answered(current, message.creatureId);
         this.opts.onMessage?.({ campaignId: current.campaignId, message });
       },
       onToken: (token) => {
@@ -978,34 +1028,9 @@ export class JoinedService {
     }
     for (const pcId of pcIds) {
       if (current.held.has(pcId)) continue;
-      current.held.set(pcId, { offered: null, shared: null, timer: null });
-      void this.offerSheet(current, pcId);
+      current.held.set(pcId, { shared: null, timer: null });
       this.queueShare(current, pcId);
     }
-  }
-
-  /**
-   * The GM answered a sheet update, accepted or dismissed: the same numbers are not offered again
-   * for that PC. A table from before ADR 0091 does not name the PC; the answer then goes to the
-   * one update waiting, and with several waiting it is not kept.
-   */
-  private answered(current: OpenCampaign, creatureId: string | undefined): void {
-    const waiting = [...current.held].filter(([, h]) => h.offered);
-    const hit = creatureId
-      ? waiting.find(([pcId]) => pcId === creatureId)
-      : waiting.length === 1
-        ? waiting[0]
-        : undefined;
-    if (!hit) return;
-    const [pcId, held] = hit;
-    const characterId = pairingOf(current.sheets, pcId)?.characterId;
-    const keyed = numbersKey(held.offered!);
-    held.offered = null;
-    if (!characterId) return;
-    current.sheets = answer(current.sheets, pcId, characterId, keyed);
-    this.save('the sheet answer', (store) =>
-      store.changeSheets(current.campaignId, (sheets) => answer(sheets, pcId, characterId, keyed)),
-    );
   }
 
   /** Forgets what was sent for the PCs held, so the next connection sends it again. */
@@ -1016,7 +1041,7 @@ export class JoinedService {
 
   private setLink(current: OpenCampaign, link: PlayerLink): void {
     current.link = link;
-    // An update not answered before the link dropped is offered again at the next connection.
+    // What was shared for the PCs held is shared again at the next connection.
     if (link !== 'open') this.dropHeld(current);
     this.opts.onLink?.({
       campaignId: current.campaignId,
@@ -1183,17 +1208,5 @@ export class JoinedService {
     this.searching = false;
     this.syncDiscovery();
     this.joinedIds.clear();
-  }
-}
-
-/** An offer's key without its status (ADR 0090): what a pairing's `answered` keeps. */
-export function numbersKey(key: string): string {
-  try {
-    const parsed = JSON.parse(key) as { pcId: string; offer: SheetOffer };
-    if (!parsed.offer?.status) return key;
-    const { status: _status, ...offer } = parsed.offer;
-    return JSON.stringify({ pcId: parsed.pcId, offer });
-  } catch {
-    return key;
   }
 }

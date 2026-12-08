@@ -8,7 +8,7 @@ import { useTableStore } from '../../stores/tableStore';
 import { TABLE_OFF } from '../../test/setup';
 import { blankPc } from '../campaign/CharacterEditors';
 import { PlayerDevicesPop } from './PlayerDevices';
-import { applyTableSheet, sheetChanges, withSheetOffer } from './sheetOffer';
+import { applyTableSheet, withSheetOffer } from './sheetOffer';
 
 const brannoc: PCCard = {
   ...blankPc(),
@@ -39,18 +39,6 @@ const levelUp: SheetOffer = {
 };
 
 describe('sheet updates on the GM’s side (ADR 0071)', () => {
-  it('lists what accepting would change on the card', () => {
-    expect(sheetChanges(brannoc, levelUp)).toEqual([
-      'Level 4 → 5',
-      'Max HP 31 → 24',
-      'Initiative +0 → +1',
-      'STR save — → +6',
-      'Spell save DC 12 → —',
-      'A new character sheet link',
-    ]);
-    expect(sheetChanges(withSheetOffer(brannoc, levelUp), levelUp)).toEqual([]);
-  });
-
   it('writes the numbers and leaves play state alone, current HP held under the new maximum', () => {
     const next = withSheetOffer(brannoc, levelUp);
     expect(next).toMatchObject({
@@ -70,7 +58,6 @@ describe('sheet updates on the GM’s side (ADR 0071)', () => {
   it('leaves a wound as it is under a higher maximum', () => {
     const higher = { ...levelUp, numbers: { ...levelUp.numbers, maxHp: 40 } };
     expect(withSheetOffer(brannoc, higher)).toMatchObject({ maxHp: 40, currentHp: 30 });
-    expect(sheetChanges(brannoc, higher)).toContain('Max HP 31 → 40');
   });
 
   it('applies an accepted offer through the campaign store', () => {
@@ -96,13 +83,6 @@ describe('a status played away from the table (ADR 0090)', () => {
       conditions: [{ name: 'Prone' }, { name: 'Exhaustion', level: 2 }],
     },
   };
-
-  it('lists HP and conditions with the numbers', () => {
-    expect(sheetChanges(brannoc, away)).toEqual(
-      expect.arrayContaining(['HP 24/24 → 9/24 +3', 'Conditions Prone → Exhaustion 2, Prone']),
-    );
-    expect(sheetChanges(withSheetOffer(brannoc, away), away)).toEqual([]);
-  });
 
   it('writes them to the card, keeping a condition it already has, and full HP as none', () => {
     const next = withSheetOffer(brannoc, away);
@@ -193,7 +173,7 @@ describe('New PC from player sheet (ADR 0072)', () => {
   });
 });
 
-describe('sheet updates in the Player devices pop-up (ADR 0071)', () => {
+describe('players’ changes in the Player devices pop-up (ADR 0093)', () => {
   const ON: TableStatus = {
     ...TABLE_OFF,
     state: 'on',
@@ -202,16 +182,17 @@ describe('sheet updates in the Player devices pop-up (ADR 0071)', () => {
     urls: ['http://192.168.1.23:8130'],
     startedAt: new Date().toISOString(),
     anyConnected: true,
-    sheetOffers: [
+    sheetNotices: [
       {
-        requestId: 'r1',
-        label: 'Sam',
+        id: 'n1',
+        at: '2026-12-07T18:00:00.000Z',
+        from: 'Sam',
         pcId: 'brannoc',
-        creatureName: 'Brannoc Hale',
-        offer: levelUp,
+        name: 'Brannoc Hale',
+        changes: ['Level 4 → 5', 'Max HP 31 → 38'],
+        conflicts: [{ field: 'ac', label: 'AC', sheet: '17', card: '15' }],
       },
     ],
-    sheets: { autoAccept: false },
   };
 
   beforeEach(() => {
@@ -237,33 +218,62 @@ describe('sheet updates in the Player devices pop-up (ADR 0071)', () => {
     });
     useTableStore.setState({ status: ON, joinOnTv: false, error: null });
     vi.mocked(window.trifold.table.answerSheet).mockResolvedValue(ON);
-    vi.mocked(window.trifold.table.setSheetAutoAccept).mockResolvedValue(ON);
+    vi.mocked(window.trifold.table.pickSheet).mockResolvedValue(ON);
+    vi.mocked(window.trifold.table.readSheetNotice).mockResolvedValue(ON);
   });
 
-  it('shows the update with what would change, puts the dot on the button, and answers it', async () => {
+  it('shows what changed, puts the dot on the button, and has no Dismiss', () => {
     render(<PlayerDevicesPop open onToggle={() => undefined} onClose={() => undefined} />);
     expect(screen.getByTestId('devices-waiting')).toBeInTheDocument();
-    const offer = screen.getByTestId('sheet-offer');
-    expect(offer).toHaveTextContent('Sam offers new numbers for Brannoc Hale');
-    expect(offer).toHaveTextContent('Level 4 → 5 · Max HP 31 → 24');
+    const notice = screen.getByTestId('sheet-notice');
+    expect(notice).toHaveTextContent('Sam’s changes to Brannoc Hale');
+    expect(notice).toHaveTextContent('Level 4 → 5 · Max HP 31 → 38');
+    expect(within(notice).queryByRole('button', { name: /dismiss/i })).toBeNull();
+  });
+
+  it('has the GM pick a value both sides changed before Got it', async () => {
+    render(<PlayerDevicesPop open onToggle={() => undefined} onClose={() => undefined} />);
+    const notice = screen.getByTestId('sheet-notice');
+    expect(notice).toHaveTextContent('AC: Sam’s sheet 17 · the table 15');
+    const gotIt = within(notice).getByRole('button', { name: /^Got it/ });
+    expect(gotIt).toBeDisabled();
     await act(async () => {
-      fireEvent.click(
-        within(offer).getByRole('button', { name: 'Accept Brannoc Hale’s new numbers' }),
-      );
+      fireEvent.click(within(notice).getByRole('button', { name: 'Use Sam’s AC 17' }));
     });
-    expect(window.trifold.table.answerSheet).toHaveBeenCalledWith('r1', true);
+    expect(window.trifold.table.pickSheet).toHaveBeenCalledWith('n1', 'ac', 'sheet');
     await act(async () => {
-      fireEvent.click(
-        within(offer).getByRole('button', { name: 'Dismiss Brannoc Hale’s new numbers' }),
-      );
+      fireEvent.click(within(notice).getByRole('button', { name: 'Keep the table’s AC 15' }));
     });
-    expect(window.trifold.table.answerSheet).toHaveBeenCalledWith('r1', false);
+    expect(window.trifold.table.pickSheet).toHaveBeenCalledWith('n1', 'ac', 'card');
+  });
+
+  it('shows the pick once made, and reads the notice', async () => {
+    useTableStore.setState({
+      status: {
+        ...ON,
+        sheetNotices: [
+          {
+            ...ON.sheetNotices![0]!,
+            conflicts: [{ field: 'ac', label: 'AC', sheet: '17', card: '15', picked: 'card' }],
+          },
+        ],
+      },
+    });
+    render(<PlayerDevicesPop open onToggle={() => undefined} onClose={() => undefined} />);
+    const notice = screen.getByTestId('sheet-notice');
+    expect(notice).toHaveTextContent('kept 15');
+    expect(within(notice).queryByRole('button', { name: /^Use/ })).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(notice).getByRole('button', { name: /^Got it/ }));
+    });
+    expect(window.trifold.table.readSheetNotice).toHaveBeenCalledWith('n1');
   });
 
   it('asks before adding a new PC from a player’s sheet', async () => {
     useTableStore.setState({
       status: {
         ...ON,
+        sheetNotices: [],
         sheetOffers: [
           {
             requestId: 'r2',
@@ -283,15 +293,5 @@ describe('sheet updates in the Player devices pop-up (ADR 0071)', () => {
       fireEvent.click(within(offer).getByRole('button', { name: 'Add Wren as a PC' }));
     });
     expect(window.trifold.table.answerSheet).toHaveBeenCalledWith('r2', true);
-  });
-
-  it('turns on Accept sheet updates automatically', async () => {
-    render(<PlayerDevicesPop open onToggle={() => undefined} onClose={() => undefined} />);
-    const box = screen.getByRole('checkbox', { name: 'Accept sheet updates automatically' });
-    expect(box).not.toBeChecked();
-    await act(async () => {
-      fireEvent.click(box);
-    });
-    expect(window.trifold.table.setSheetAutoAccept).toHaveBeenCalledWith(true);
   });
 });

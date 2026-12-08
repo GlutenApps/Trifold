@@ -49,6 +49,7 @@ import { errorMessage, type Logger } from '../log';
 import { lanAddresses, listenOnFirstFreePort, type BoundListener, type LanAddress } from './listen';
 import { MdnsResponder } from './mdns';
 import { emptyPlayers, pinMatches, PlayersStore } from './players';
+import { SheetNoticesStore } from './sheetNotices';
 import {
   ClientMessageSchema,
   LARGE_MESSAGES,
@@ -134,6 +135,8 @@ export class TableHub {
   private wss: WebSocketServer | null = null;
   private clients = new Set<Client>();
   private players: PlayersStore | null = null;
+  /** What players changed on their PCs, for the GM (ADR 0093). */
+  private notices: SheetNoticesStore | null = null;
   private snapshot: TableSnapshot | null = null;
   private mapImage: { sceneId: string; imageKey: string; jpeg: Buffer } | null = null;
   private localName: string | null = null;
@@ -168,6 +171,8 @@ export class TableHub {
     });
     this.desk = new SheetDesk({
       players: () => this.players,
+      notices: () => this.notices,
+      broadcast: () => this.scheduleBroadcast(0),
       snapshot: () => this.snapshot,
       clients: () => this.clients,
       send: (client, msg) => this.send(client, msg),
@@ -251,7 +256,6 @@ export class TableHub {
           : {}),
       })),
       summoning: this.players?.summoning ?? emptyPlayers().summoning,
-      sheets: this.players?.sheets ?? emptyPlayers().sheets,
       ...this.desk.status(),
     };
   }
@@ -339,6 +343,11 @@ export class TableHub {
       this.players = await PlayersStore.open(
         store,
         await campaigns.campaignDir(campaignId, 'players.json'),
+        (message) => logger.warn(`table server: ${message}`),
+      );
+      this.notices = await SheetNoticesStore.open(
+        store,
+        await campaigns.campaignDir(campaignId, 'sheet-notices.json'),
         (message) => logger.warn(`table server: ${message}`),
       );
       this.wss = new WebSocketServer({ noServer: true, maxPayload: SHEET_SHARE_BYTES });
@@ -443,6 +452,7 @@ export class TableHub {
     this.localName = null;
     const wasOn = this.state !== 'off';
     this.players = null;
+    this.notices = null;
     this.approvals = [];
     this.desk.clear();
     this.pinTries.clear();
@@ -732,7 +742,7 @@ export class TableHub {
       case 'cancel':
         // The claim being waited for; a summon this device asked for stays with the DM.
         this.approvals = this.approvals.filter((r) => r.client !== client || !!r.summon);
-        this.desk.forget(client, true);
+        this.desk.forget(client);
         this.emit();
         return;
       case 'grab':
@@ -758,7 +768,7 @@ export class TableHub {
         return this.roll(client, msg.expression, msg.for, msg.initiative, msg.as);
       case 'sheetOffer':
         return msg.creatureId
-          ? this.desk.sheetOffer(client, msg.creatureId, msg.offer)
+          ? this.desk.sheetOffer(client, msg.creatureId, msg.offer, msg.base)
           : this.desk.newPcOffer(client, msg.offer, msg.label ?? '');
       case 'sheetShare':
         return this.desk.sheetShare(client, msg.creatureId, msg.character);
@@ -783,21 +793,22 @@ export class TableHub {
     return this.status();
   }
 
-  /** Accept or Dismiss a sheet update. */
+  /** Add or Dismiss a new PC asked for (ADR 0072). */
   async answerSheet(requestId: string, accept: boolean): Promise<TableStatus> {
     this.desk.answerSheet(requestId, accept);
     this.emit();
     return this.status();
   }
 
-  async setSheetAutoAccept(on: boolean): Promise<TableStatus> {
-    if (this.players) {
-      await this.players.setSheetAutoAccept(on);
-      this.opts.logger.info(
-        `table server: sheet updates ${on ? 'accepted automatically' : 'asked'}`,
-      );
-    }
-    this.emit();
+  /** The GM's pick for a value both sides changed (ADR 0093). */
+  async pickSheet(noticeId: string, field: string, pick: 'sheet' | 'card'): Promise<TableStatus> {
+    this.desk.pick(noticeId, field, pick);
+    return this.status();
+  }
+
+  /** Got it on a player's changes (ADR 0093). */
+  async readSheetNotice(noticeId: string): Promise<TableStatus> {
+    this.desk.read(noticeId);
     return this.status();
   }
 
@@ -1274,16 +1285,35 @@ export class TableHub {
     );
   }
 
+  /** The snapshot with each PC's values waiting for the GM's pick (ADR 0093). */
+  private withPending(snapshot: TableSnapshot): TableSnapshot {
+    if (!this.notices?.notices.length) return snapshot;
+    return {
+      ...snapshot,
+      creatures: snapshot.creatures.map((c) => {
+        if (c.kind !== 'pc') return c;
+        const pending = this.desk.pending(c.id);
+        return pending.length ? { ...c, pending } : c;
+      }),
+    };
+  }
+
   private sendState(client: Client): void {
     const snapshot = this.snapshot;
     if (!snapshot) return;
-    const view = viewFor(snapshot, this.claimList(), client.deviceId, this.hasImageFor(snapshot), {
-      reclaimMode: this.players?.reclaimMode ?? emptyPlayers().reclaimMode,
-      online: this.online(),
-      movement: this.players?.movement ?? emptyPlayers().movement,
-      dragging: this.drags.active(),
-      summoning: this.players?.summoning ?? emptyPlayers().summoning,
-    });
+    const view = viewFor(
+      this.withPending(snapshot),
+      this.claimList(),
+      client.deviceId,
+      this.hasImageFor(snapshot),
+      {
+        reclaimMode: this.players?.reclaimMode ?? emptyPlayers().reclaimMode,
+        online: this.online(),
+        movement: this.players?.movement ?? emptyPlayers().movement,
+        dragging: this.drags.active(),
+        summoning: this.players?.summoning ?? emptyPlayers().summoning,
+      },
+    );
     const text = JSON.stringify({ type: 'state', ...view } satisfies ServerMessage);
     if (text === client.last) return;
     client.last = text;

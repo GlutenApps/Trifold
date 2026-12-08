@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { SheetPairing } from '@trifold/schema';
-import { answer, fillPending, pair, pairingOf, unpairCharacter } from './pairings';
+import type { SheetPairing, SyncBase } from '@trifold/schema';
+import { fillPending, keepSynced, pair, pairingOf, unpairCharacter } from './pairings';
 
-const p = (pcId: string | null, characterId: string, answered: string | null = null) =>
-  ({ pcId, characterId, answered }) satisfies SheetPairing;
+/** A stand-in for what was last in step: only its identity matters here. */
+const base = (name: string) => ({ sheet: { name }, card: { name } }) as unknown as SyncBase;
+const p = (pcId: string | null, characterId: string, synced: SyncBase | null = null) =>
+  ({ pcId, characterId, synced }) satisfies SheetPairing;
 
 describe('pairings (ADR 0091)', () => {
   it('pairs one character per PC and one PC per character', () => {
@@ -18,18 +20,18 @@ describe('pairings (ADR 0091)', () => {
     expect(unpairCharacter(sheets, 'K2')).toEqual([p('p1', 'K1')]);
   });
 
-  it('keeps the GM’s answer only while the same character stays with the same PC', () => {
-    const sheets = [p('p1', 'K1', 'k')];
-    expect(pair(sheets, 'p1', 'K1')).toEqual([p('p1', 'K1', 'k')]);
+  it('keeps what was in step only while the same character stays with the same PC (ADR 0093)', () => {
+    const sheets = [p('p1', 'K1', base('a'))];
+    expect(pair(sheets, 'p1', 'K1')).toEqual([p('p1', 'K1', base('a'))]);
     expect(pair(sheets, 'p1', 'K2')).toEqual([p('p1', 'K2')]);
-    expect(answer(sheets, 'p1', 'K1', 'k2')).toEqual([p('p1', 'K1', 'k2')]);
-    // Answered for a character no longer there: nothing kept.
-    expect(answer(sheets, 'p1', 'K9', 'k2')).toEqual(sheets);
+    expect(keepSynced(sheets, 'p1', 'K1', base('b'))).toEqual([p('p1', 'K1', base('b'))]);
+    // For a character no longer there: nothing kept.
+    expect(keepSynced(sheets, 'p1', 'K9', base('b'))).toEqual(sheets);
   });
 
   it('gives the pairing with no PC to the first PC held that has none', () => {
-    const sheets = [p('p1', 'K1'), p(null, 'K2', 'k')];
-    expect(fillPending(sheets, ['p1', 'p2', 'p3'])).toEqual([p('p1', 'K1'), p('p2', 'K2', 'k')]);
+    const sheets = [p('p1', 'K1'), p(null, 'K2')];
+    expect(fillPending(sheets, ['p1', 'p2', 'p3'])).toEqual([p('p1', 'K1'), p('p2', 'K2')]);
     // Every PC held has one: it waits.
     expect(fillPending(sheets, ['p1'])).toBe(sheets);
     expect(fillPending([p('p1', 'K1')], ['p2'])).toEqual([p('p1', 'K1')]);

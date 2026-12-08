@@ -29,6 +29,7 @@ const versions = {
   session: 1,
   players: 1,
   joined: 1,
+  sheetNotices: 1,
   character: 1,
 };
 const registry: MigrationRegistry = {
@@ -56,6 +57,7 @@ const registry: MigrationRegistry = {
   session: [],
   players: [],
   joined: [],
+  sheetNotices: [],
   character: [],
 };
 const run = createMigrator(registry, versions);
@@ -244,7 +246,7 @@ describe('migrate', () => {
     });
   });
 
-  it('turns a joined campaign’s link into a pairing with no PC yet (joined 1 → 2, ADR 0091)', () => {
+  it('turns a joined campaign’s link into a pairing with no PC yet (joined 1 → 3, ADR 0091, ADR 0093)', () => {
     expect(
       migrate('joined', {
         schemaVersion: 1,
@@ -253,9 +255,21 @@ describe('migrate', () => {
         sheetAnswered: '{"pcId":"p1"}',
       }),
     ).toEqual({
-      schemaVersion: 2,
+      schemaVersion: 3,
       campaignId: 'c1',
-      sheets: [{ pcId: null, characterId: 'K1', answered: '{"pcId":"p1"}' }],
+      // The GM's last answer goes (ADR 0093): what was last in step is found at the next connection.
+      sheets: [{ pcId: null, characterId: 'K1', synced: null }],
+    });
+    expect(
+      migrate('joined', {
+        schemaVersion: 2,
+        campaignId: 'c1',
+        sheets: [{ pcId: 'p1', characterId: 'K1', answered: '{"pcId":"p1"}' }],
+      }),
+    ).toEqual({
+      schemaVersion: 3,
+      campaignId: 'c1',
+      sheets: [{ pcId: 'p1', characterId: 'K1', synced: null }],
     });
     expect(
       migrate('joined', {
@@ -264,7 +278,7 @@ describe('migrate', () => {
         characterId: null,
         sheetAnswered: null,
       }),
-    ).toEqual({ schemaVersion: 2, campaignId: 'c1', sheets: [] });
+    ).toEqual({ schemaVersion: 3, campaignId: 'c1', sheets: [] });
   });
 
   it('refuses a character from a newer app as newer, not as damaged', () => {

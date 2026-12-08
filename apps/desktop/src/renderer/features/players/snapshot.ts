@@ -6,7 +6,14 @@ import {
   type TableToken,
   type TokenStyle,
 } from '@trifold/api';
-import { combatantFor, isClaimable, mapImageKey, upNextIndex, type Role } from '@trifold/rules';
+import {
+  combatantFor,
+  isClaimable,
+  mapImageKey,
+  upNextIndex,
+  type Role,
+  type SyncValues,
+} from '@trifold/rules';
 import type {
   CampaignSettings,
   CombatState,
@@ -91,6 +98,36 @@ const conditionsOf = (
     name: c.name,
     ...(c.level ? { level: c.level } : {}),
   }));
+
+/**
+ * A PC card's values as its player's sheet is kept in step with them (ADR 0093): the numbers from
+ * the card, HP and conditions as they are now, from its combatant while it is in the fight.
+ */
+export function pcSyncValues(pc: PCCard, f?: Combatant): SyncValues {
+  return {
+    name: pc.name,
+    numbers: {
+      classText: pc.classText,
+      level: pc.level,
+      maxHp: pc.maxHp,
+      ac: pc.ac,
+      initiativeBonus: pc.initiativeBonus,
+      speed: pc.speed,
+      passives: { ...pc.passives },
+      saves: { ...pc.saves },
+      ...(pc.spellSaveDc !== undefined ? { spellSaveDc: pc.spellSaveDc } : {}),
+    },
+    ...(pc.sheetUrl ? { sheetUrl: pc.sheetUrl } : {}),
+    status: {
+      currentHp: f ? f.hp.current : (pc.currentHp ?? pc.maxHp),
+      tempHp: f ? f.hp.temp : (pc.tempHp ?? 0),
+      conditions: conditionsOf(f, pc.conditions).map((c) => ({
+        name: c.name,
+        ...(c.level ? { level: c.level } : {}),
+      })),
+    },
+  };
+}
 
 /** The live map scene the phones may follow, or null. */
 export function tableScene(input: SnapshotInput): TableSnapshot['scene'] {
@@ -187,6 +224,7 @@ export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
       needsInitiative: !!f && f.initiative === null,
       ...turnOf(f),
       editable: { hp: true, maxHp: true, ac: true, conditions: true },
+      card: pcSyncValues(pc, f),
       // The GM's answers to its sheet's rules check (ADR 0086): main sends them to its device only.
       ...(pc.approvals?.length
         ? {

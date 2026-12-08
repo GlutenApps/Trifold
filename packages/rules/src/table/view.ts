@@ -283,6 +283,8 @@ export function viewFor(
         ...(c.summon ? { summon: c.summon } : {}),
         ...(c.statBlock ? { statBlock: c.statBlock } : {}),
         ...(c.approvals?.length ? { approvals: c.approvals } : {}),
+        ...(c.card ? { card: c.card } : {}),
+        ...(c.pending?.length ? { pending: c.pending } : {}),
         ...(tokenId ? { tokenId } : {}),
       };
     });

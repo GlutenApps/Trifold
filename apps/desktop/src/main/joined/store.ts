@@ -145,6 +145,17 @@ export class JoinedStore {
   }
 
   /**
+   * Changes a joined campaign's notices (ADR 0093) from what the file holds now. Null when not
+   * joined.
+   */
+  async changeNotices(
+    campaignId: string,
+    change: (notices: JoinedCampaign['notices']) => JoinedCampaign['notices'],
+  ): Promise<JoinedCampaign | null> {
+    return this.change(campaignId, (existing) => ({ notices: change(existing.notices) }));
+  }
+
+  /**
    * Changes a joined campaign's pairings (ADR 0091) from what the file holds now, so a change
    * made elsewhere in the meantime is kept. Null when not joined.
    */

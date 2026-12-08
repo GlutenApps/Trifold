@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PlayerLink, ServerMessage, SheetOffer } from '@trifold/api';
+import type { PlayerLink, ServerMessage } from '@trifold/api';
 import { CHARACTER_SCHEMA_VERSION, TableNumbers, type PlayerSheet } from '@trifold/schema';
 import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
@@ -80,7 +80,6 @@ describe('JoinedService: an open campaign', () => {
     options: {
       enabled?: boolean;
       fetched?: Uint8Array | null;
-      characterOffer?: (id: string) => Promise<SheetOffer | null>;
       characterSheet?: (id: string) => Promise<PlayerSheet | null>;
     } = {},
   ) {
@@ -113,7 +112,6 @@ describe('JoinedService: an open campaign', () => {
       fetchPicture,
       fetchShared,
       onShared: (campaignId, records) => void shared.push(`${campaignId}:${records}`),
-      ...(options.characterOffer ? { characterOffer: options.characterOffer } : {}),
       ...(options.characterSheet
         ? { characterSheet: options.characterSheet, shareDelayMs: 5 }
         : {}),
@@ -194,131 +192,6 @@ describe('JoinedService: an open campaign', () => {
     expect(discovery.stop).toHaveBeenCalledOnce();
   });
 
-  it('offers the linked sheet’s numbers for the PC held, once, and not again once answered (ADR 0071)', async () => {
-    let offer: SheetOffer = {
-      name: 'Bren',
-      numbers: TableNumbers.parse({ classText: 'Rogue 3', level: 3 }),
-    };
-    const { service, net, file } = await setup({ characterOffer: async () => offer });
-    await service.open('c1');
-    // Linked before a PC is held: the first PC held gets it (ADR 0091).
-    await service.linkCharacter('c1', null, 'K1');
-    const ws = net.all[0]!;
-    const offers = () => ws.sent.filter((m) => m.type === 'sheetOffer');
-    const state = (mine: string[]): ServerMessage => ({
-      type: 'state',
-      campaignName: 'Greyford',
-      live: true,
-      mine: mine.map((id) => ({
-        kind: 'pc' as const,
-        id,
-        name: 'Brannoc',
-        hp: { current: 20, max: 24, temp: 0 },
-        ac: 16,
-        conditions: [],
-        inFight: false,
-        needsInitiative: false,
-        editable: { hp: true, maxHp: true, ac: true, conditions: true },
-        movementLocked: false,
-      })),
-      picker: [],
-      map: null,
-      reclaimMode: 'open',
-    });
-    ws.receive(campaign);
-    // Holding nothing, nothing is offered.
-    ws.receive(state([]));
-    await new Promise((r) => setTimeout(r, 20));
-    expect(offers()).toEqual([]);
-    ws.receive(state(['p1']));
-    await vi.waitFor(() => expect(offers()).toHaveLength(1));
-    expect(offers()[0]).toEqual({ type: 'sheetOffer', creatureId: 'p1', offer });
-    // Waiting for the GM: the same view, or the same numbers saved again, sends nothing more.
-    ws.receive(state(['p1']));
-    service.characterChanged('K1');
-    await new Promise((r) => setTimeout(r, 20));
-    expect(offers()).toHaveLength(1);
-    // Answered: kept in joined.json with the PC's pairing, so not offered again even after a
-    // restart. A table from before ADR 0091 does not name the PC: the one waiting takes it.
-    ws.receive({ type: 'sheetAnswer', accepted: false });
-    await vi.waitFor(async () =>
-      expect(await file()).toMatchObject({
-        sheets: [{ pcId: 'p1', characterId: 'K1', answered: expect.stringContaining('Rogue 3') }],
-      }),
-    );
-    service.characterChanged('K1');
-    await new Promise((r) => setTimeout(r, 20));
-    expect(offers()).toHaveLength(1);
-    // A level-up is new numbers: offered at once.
-    offer = { ...offer, numbers: { ...offer.numbers, classText: 'Rogue 4', level: 4 } };
-    service.characterChanged('K1');
-    await vi.waitFor(() => expect(offers()).toHaveLength(2));
-    // Another character changing is not this campaign's business.
-    service.characterChanged('K2');
-    await new Promise((r) => setTimeout(r, 20));
-    expect(offers()).toHaveLength(2);
-  });
-
-  it('offers HP and conditions changed away with the numbers, and keeps the answer by the numbers alone (ADR 0090)', async () => {
-    const numbers = TableNumbers.parse({ classText: 'Rogue 3', level: 3 });
-    let offer: SheetOffer = {
-      name: 'Bren',
-      numbers,
-      status: { currentHp: 9, tempHp: 0, conditions: [{ name: 'Poisoned' }] },
-    };
-    const { service, net, file } = await setup({ characterOffer: async () => offer });
-    await service.open('c1');
-    await service.linkCharacter('c1', 'p1', 'K1');
-    const ws = net.all[0]!;
-    const offers = () => ws.sent.filter((m) => m.type === 'sheetOffer');
-    ws.receive(campaign);
-    ws.receive({
-      type: 'state',
-      campaignName: 'Greyford',
-      live: true,
-      mine: [
-        {
-          kind: 'pc' as const,
-          id: 'p1',
-          name: 'Brannoc',
-          hp: { current: 20, max: 24, temp: 0 },
-          ac: 16,
-          conditions: [],
-          inFight: false,
-          needsInitiative: false,
-          editable: { hp: true, maxHp: true, ac: true, conditions: true },
-          movementLocked: false,
-        },
-      ],
-      picker: [],
-      map: null,
-      reclaimMode: 'open',
-    });
-    await vi.waitFor(() => expect(offers()).toHaveLength(1));
-    expect(offers()[0]).toEqual({ type: 'sheetOffer', creatureId: 'p1', offer });
-    ws.receive({ type: 'sheetAnswer', accepted: true, creatureId: 'p1' });
-    await vi.waitFor(async () =>
-      expect(await file()).toMatchObject({
-        sheets: [
-          {
-            pcId: 'p1',
-            characterId: 'K1',
-            answered: JSON.stringify({ pcId: 'p1', offer: { name: 'Bren', numbers } }),
-          },
-        ],
-      }),
-    );
-    // The sheet follows the table now: the same numbers without a status are not offered again.
-    offer = { name: 'Bren', numbers };
-    service.characterChanged('K1');
-    await new Promise((r) => setTimeout(r, 20));
-    expect(offers()).toHaveLength(1);
-    // Changed away again, with the same numbers: offered.
-    offer = { name: 'Bren', numbers, status: { currentHp: 4, tempHp: 0, conditions: [] } };
-    service.characterChanged('K1');
-    await vi.waitFor(() => expect(offers()).toHaveLength(2));
-  });
-
   it('shares the linked sheet for the PC held, again only when it changes, and takes it back on Unlink (ADR 0078)', async () => {
     let sheet: PlayerSheet = {
       schemaVersion: CHARACTER_SCHEMA_VERSION,
@@ -375,11 +248,7 @@ describe('JoinedService: an open campaign', () => {
     expect(shares()[2]).toEqual({ type: 'sheetShare', creatureId: 'p1', character: null });
   });
 
-  it('serves each PC held its own sheet, routes answers by PC, and keeps a pairing past a release (ADR 0091)', async () => {
-    const offerOf = (id: string): SheetOffer => ({
-      name: id,
-      numbers: TableNumbers.parse({ classText: 'Rogue 3', level: 3 }),
-    });
+  it('shares each PC held its own sheet, and keeps a pairing past a release (ADR 0091)', async () => {
     const sheetOf = (id: string): PlayerSheet => ({
       schemaVersion: CHARACTER_SCHEMA_VERSION,
       id,
@@ -390,10 +259,7 @@ describe('JoinedService: an open campaign', () => {
       createdAt: '2026-11-24T00:00:00.000Z',
       updatedAt: '2026-11-24T00:00:00.000Z',
     });
-    const { service, net, file } = await setup({
-      characterOffer: async (id) => offerOf(id),
-      characterSheet: async (id) => sheetOf(id),
-    });
+    const { service, net } = await setup({ characterSheet: async (id) => sheetOf(id) });
     await service.open('c1');
     await service.linkCharacter('c1', 'p1', 'K1');
     await service.linkCharacter('c1', 'p2', 'K2');
@@ -422,38 +288,12 @@ describe('JoinedService: an open campaign', () => {
     });
     ws.receive(campaign);
     ws.receive(state(['p1', 'p2']));
-    await vi.waitFor(() => expect(sent('sheetOffer')).toHaveLength(2));
     await vi.waitFor(() => expect(sent('sheetShare')).toHaveLength(2));
-    expect(sent('sheetOffer')).toEqual(
-      expect.arrayContaining([
-        { type: 'sheetOffer', creatureId: 'p1', offer: offerOf('K1') },
-        { type: 'sheetOffer', creatureId: 'p2', offer: offerOf('K2') },
-      ]),
-    );
     expect(sent('sheetShare')).toEqual(
       expect.arrayContaining([
         { type: 'sheetShare', creatureId: 'p1', character: sheetOf('K1') },
         { type: 'sheetShare', creatureId: 'p2', character: sheetOf('K2') },
       ]),
-    );
-    // The GM answers p2's update: kept with p2's pairing only.
-    ws.receive({ type: 'sheetAnswer', accepted: true, creatureId: 'p2' });
-    await vi.waitFor(async () =>
-      expect((await file()) as { sheets?: unknown }).toMatchObject({
-        sheets: expect.arrayContaining([
-          { pcId: 'p1', characterId: 'K1', answered: null },
-          { pcId: 'p2', characterId: 'K2', answered: expect.stringContaining('"p2"') },
-        ]),
-      }),
-    );
-    // A table from before ADR 0091 does not name the PC: with one update waiting, it is p1's.
-    ws.receive({ type: 'sheetAnswer', accepted: false });
-    await vi.waitFor(async () =>
-      expect((await file()) as { sheets?: unknown }).toMatchObject({
-        sheets: expect.arrayContaining([
-          { pcId: 'p1', characterId: 'K1', answered: expect.stringContaining('"p1"') },
-        ]),
-      }),
     );
     // Released and claimed again: the pairing is still there, and the sheet goes back.
     ws.receive(state(['p2']));
@@ -501,13 +341,13 @@ describe('JoinedService: an open campaign', () => {
     ws.receive(state(['p1']));
     await new Promise((r) => setTimeout(r, 30));
     expect(((await file()) as { sheets?: unknown }).sheets).toEqual([
-      { pcId: null, characterId: 'K9', answered: null },
+      { pcId: null, characterId: 'K9', synced: null },
     ]);
     // The GM made the card: p3 is newly held, and K9 is its sheet.
     ws.receive(state(['p1', 'p3']));
     await vi.waitFor(async () =>
       expect(((await file()) as { sheets?: unknown }).sheets).toEqual([
-        { pcId: 'p3', characterId: 'K9', answered: null },
+        { pcId: 'p3', characterId: 'K9', synced: null },
       ]),
     );
   });

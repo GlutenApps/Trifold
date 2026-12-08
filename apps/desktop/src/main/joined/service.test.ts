@@ -221,7 +221,7 @@ describe('JoinedService', () => {
       { pcId: 'p1', characterId: 'K1' },
     ]);
     const file = JSON.parse(await readFile(join(root, 'joined', 'c1', 'joined.json'), 'utf8'));
-    expect(file.sheets).toEqual([{ pcId: 'p1', characterId: 'K1', answered: null }]);
+    expect(file.sheets).toEqual([{ pcId: 'p1', characterId: 'K1', synced: null }]);
     expect((await joined.list())[0]?.sheets).toEqual([{ pcId: 'p1', characterId: 'K1' }]);
     // One pairing per character: paired with another PC, it leaves the first.
     expect((await joined.linkCharacter('c1', 'p2', 'K1')).sheets).toEqual([
@@ -241,8 +241,8 @@ describe('JoinedService', () => {
       await store.join({ campaignId: id, campaignName: name, displayName: 'Sam' });
     }
     // Two files that disagree, as two links from before pairings could: c2 was opened last.
-    await store.changeSheets('c1', () => [{ pcId: null, characterId: 'K1', answered: null }]);
-    await store.changeSheets('c2', () => [{ pcId: null, characterId: 'K1', answered: null }]);
+    await store.changeSheets('c1', () => [{ pcId: null, characterId: 'K1', synced: null }]);
+    await store.changeSheets('c2', () => [{ pcId: null, characterId: 'K1', synced: null }]);
     await store.opened('c1', new Date('2026-12-01T00:00:00Z'));
     await store.opened('c2', new Date('2026-12-02T00:00:00Z'));
     expect(await joined.pairedCampaigns()).toEqual(
