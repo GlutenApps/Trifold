@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CampaignExportOptions } from '@trifold/schema';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackupService } from '../backups';
 import { LibraryStore } from '../library/LibraryStore';
 import { testLogger } from '../test/support';
@@ -21,8 +21,24 @@ interface Library {
   packager: CampaignPackager;
 }
 
+/** Every temp folder a test makes, removed after it. */
+const temps: string[] = [];
+
+async function tempDir(prefix: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  temps.push(dir);
+  return dir;
+}
+
+afterEach(async () => {
+  // Retries: on Windows, OneDrive and virus scanners hold a file for a moment after it is written.
+  for (const dir of temps.splice(0)) {
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 async function library(): Promise<Library> {
-  const root = await mkdtemp(join(tmpdir(), 'trifold-sample-'));
+  const root = await tempDir('trifold-sample-');
   const store = await LibraryStore.open(root);
   const campaigns = new CampaignRepository(store, logger);
   const packager = new CampaignPackager({
@@ -44,7 +60,7 @@ describe('SampleCampaign', () => {
   beforeEach(async () => {
     const maker = await library();
     const bundle = await maker.campaigns.create('Lantern Sample');
-    bundled = join(await mkdtemp(join(tmpdir(), 'trifold-bundle-')), 'sample.trifold-campaign');
+    bundled = join(await tempDir('trifold-bundle-'), 'sample.trifold-campaign');
     await maker.packager.exportTo(
       bundle.campaign.id,
       CampaignExportOptions.parse({ state: 'fresh' }),

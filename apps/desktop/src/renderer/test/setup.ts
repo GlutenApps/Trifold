@@ -279,6 +279,8 @@ export function installBridgeMock(): TrifoldBridge {
         lastCopyAt: null,
         lastError: null,
       })),
+      interrupted: vi.fn(async () => []),
+      removeInterrupted: vi.fn(async () => []),
     },
     music: {
       library: vi.fn(async () => ({ folders: [], tracks: [], lastScanAt: null })),

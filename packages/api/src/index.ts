@@ -370,6 +370,21 @@ export interface BackupInfo {
   kind: 'daily' | 'manual' | 'quit' | 'preRestore';
 }
 
+/**
+ * A restore that stopped part-way (`RestoreInterrupted`, or the app closing during one): its two
+ * working folders are still in the Library root and the Library may be part old, part backup.
+ */
+export interface InterruptedRestore {
+  /** The restore's id, the UTC stamp it began at and a random suffix. */
+  id: string;
+  /** When it began, ISO 8601 UTC. */
+  startedAt: string;
+  /** The pre-restore backup made just before it, which brings the Library back; null if none. */
+  safety: string | null;
+  /** Its working folders in the Library root: what it replaced, then what had not moved in. */
+  folders: string[];
+}
+
 /** `manifest.json` at the root of every backup zip and campaign export (ADR 0015). */
 export interface BackupManifest {
   kind: 'library' | 'campaign';
@@ -1645,6 +1660,10 @@ export interface TrifoldApi {
     /** Native folder picker; every later backup is also copied there. Unchanged when cancelled. */
     chooseCopyFolder(): Promise<BackupCopyStatus>;
     stopCopying(): Promise<BackupCopyStatus>;
+    /** Restores that stopped part-way, oldest first; empty when there are none. */
+    interrupted(): Promise<InterruptedRestore[]>;
+    /** Deletes a stopped restore's working folders; resolves to the ones still left. */
+    removeInterrupted(id: string): Promise<InterruptedRestore[]>;
   };
   music: {
     library(): Promise<MusicLibraryView>;
@@ -1909,6 +1928,8 @@ export const API_METHODS = {
     'copyStatus',
     'chooseCopyFolder',
     'stopCopying',
+    'interrupted',
+    'removeInterrupted',
   ],
   music: [
     'library',

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { copyFile, lstat, mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { BackupFileInfo, BackupInfo, BackupManifest } from '@trifold/api';
+import type { BackupFileInfo, BackupInfo, BackupManifest, InterruptedRestore } from '@trifold/api';
 import {
   CAMPAIGN_SCHEMA_VERSION,
   CampaignExportOptions,
@@ -106,6 +106,13 @@ function today(at = new Date()): string {
 /** `2026-12-05-203015`: the UTC date and time to the second. */
 export function stamp(at = new Date()): string {
   return `${today(at)}-${at.toISOString().slice(11, 19).replace(/:/g, '')}`;
+}
+
+/** `2026-12-05-203015` back to `2026-12-05T20:30:15.000Z`; an unreadable stamp gives its date. */
+function startedAt(at: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(at);
+  const iso = m ? `${m[1]}T${m[2]}:${m[3]}:${m[4]}.000Z` : `${at.slice(0, 10)}T00:00:00.000Z`;
+  return Number.isNaN(Date.parse(iso)) ? new Date(0).toISOString() : iso;
 }
 
 function kindOf(name: string): Kind {
@@ -590,27 +597,11 @@ export class BackupService {
    * an extract that never reached the swap, and an old folder alone from a swap that finished
    * (staging is removed first); both are deleted. Staging beside its old folder means the swap
    * itself stopped part-way: the Library may be part old, part backup, and the old folder holds
-   * the only copy of what it replaced. Those are kept and the log says so; the pre-restore zip
-   * brings the Library back. Never throws.
+   * the only copy of what it replaced. Those are kept and the log says so; Settings › Backups
+   * shows them (`interruptedRestores`) until the DM deletes them. Never throws.
    */
   async tidyRestoreLeftovers(): Promise<void> {
-    const root = resolve(this.store.root);
-    let names: string[];
-    try {
-      names = (await readdir(root)).filter((n) => n.startsWith(RESTORE_PREFIX));
-    } catch {
-      return;
-    }
-    const staged = new Set(
-      names
-        .filter((n) => !n.startsWith(RESTORE_OLD_PREFIX))
-        .map((n) => n.slice(RESTORE_PREFIX.length)),
-    );
-    const olds = new Set(
-      names
-        .filter((n) => n.startsWith(RESTORE_OLD_PREFIX))
-        .map((n) => n.slice(RESTORE_OLD_PREFIX.length)),
-    );
+    const { staged, olds } = await this.restoreFolders();
     for (const id of new Set([...staged, ...olds])) {
       if (staged.has(id) && olds.has(id)) {
         this.logger.warn(
@@ -622,11 +613,76 @@ export class BackupService {
         continue;
       }
       const leftover = staged.has(id) ? `${RESTORE_PREFIX}${id}` : `${RESTORE_OLD_PREFIX}${id}`;
-      await this.removeQuietly(join(root, leftover));
+      await this.removeQuietly(join(resolve(this.store.root), leftover));
       this.logger.info(
         `removed ${leftover}, left by a restore that ${staged.has(id) ? 'never began' : 'finished'}`,
       );
     }
+  }
+
+  /**
+   * Restores that stopped part-way, oldest first: both working folders are still in the Library
+   * root. Each names the pre-restore zip made just before it, the newest one whose UTC stamp is
+   * not after the restore's own, which brings the Library back as it was.
+   */
+  async interruptedRestores(): Promise<InterruptedRestore[]> {
+    const { staged, olds } = await this.restoreFolders();
+    const ids = [...staged].filter((id) => olds.has(id)).sort();
+    if (!ids.length) return [];
+    const safeties = (await this.list())
+      .filter((b) => b.kind === 'preRestore')
+      .map((b) => b.name)
+      .sort();
+    return ids.map((id) => {
+      const at = id.slice(0, 17);
+      const safety = safeties.filter((name) => name.slice(0, 17) <= at).pop() ?? null;
+      return {
+        id,
+        startedAt: startedAt(at),
+        safety,
+        folders: [`${RESTORE_OLD_PREFIX}${id}`, `${RESTORE_PREFIX}${id}`],
+      };
+    });
+  }
+
+  /**
+   * Deletes a stopped restore's two working folders, once the DM has the Library as they want
+   * it. They hold the only copy of what the restore replaced, so this is never automatic.
+   */
+  async removeInterruptedRestore(id: string): Promise<void> {
+    const found = (await this.interruptedRestores()).find((r) => r.id === id);
+    if (!found) return;
+    for (const folder of found.folders) {
+      await rm(join(resolve(this.store.root), folder), {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100,
+      });
+    }
+    this.logger.info(`deleted ${found.folders.join(' and ')}, left by a restore that stopped`);
+  }
+
+  /** The ids of the restore working folders in the Library root, staging and old apart. */
+  private async restoreFolders(): Promise<{ staged: Set<string>; olds: Set<string> }> {
+    let names: string[];
+    try {
+      names = (await readdir(resolve(this.store.root))).filter((n) => n.startsWith(RESTORE_PREFIX));
+    } catch {
+      names = [];
+    }
+    return {
+      staged: new Set(
+        names
+          .filter((n) => !n.startsWith(RESTORE_OLD_PREFIX))
+          .map((n) => n.slice(RESTORE_PREFIX.length)),
+      ),
+      olds: new Set(
+        names
+          .filter((n) => n.startsWith(RESTORE_OLD_PREFIX))
+          .map((n) => n.slice(RESTORE_OLD_PREFIX.length)),
+      ),
+    };
   }
 
   /** Deletes a restore's working folder; a failure only logs, since nothing depends on it. */
