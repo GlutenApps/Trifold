@@ -4,8 +4,15 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Added
+
+- **Library › Images shows the token a creature gets when it has no art**: its icon on a disc, as the map draws it, for creatures and for NPCs whose stat block has no art either. **Generic icon** beside the name means nothing in the name was recognised, so the token shows its creature type's icon; tick **Generic icon** to list only those.
+
 ### Changed
 
+- **Tokens pick a fitting icon for many more creatures.** Dinosaurs, whales, the rhinoceros, mushrooms and trees, the cockatrice, manticore, rust monster, doppelganger and lycanthropes, the aboleth, cloaker and roper, the shield guardian, the invisible stalker and others had their creature type's icon (a beast's eye, a monstrosity's tentacle); a Worg is a wolf, Merfolk a mermaid and a Will-o'-Wisp a wisp of light.
+- **A creature's name now beats its role when a token's icon is picked**: a Goblin Warrior is a goblin rather than a swordsman, a Hunter Shark a shark rather than a bow, a Swarm of Bats a bat and a Warhorse Skeleton a skeleton.
+- **A type's tag picks the icon when the name doesn't**: an imported creature typed `humanoid (goblinoid)`, `fiend (demon)` or `(shapechanger)` gets that icon rather than its type's. The compendium's search index rebuilds once, the first time Trifold opens after the update, to read them.
 - **A sheet's Skills and passives no longer shift when you press Edit.** The editor now uses the sheet's own columns and its smaller proficiency diamond, so names, abilities and numbers stay where they were.
 - **Companions' compendium results add with a quiet + button at the end of the row**, like the other row actions, where they had an **Add** text button. A creature already on the list shows a tick that says **On the list**.
 - **The Music panel's Tracks and Playlists tabs** are the same sub-tabs as the rest of the app, and fold into **More** when the panel is narrow.

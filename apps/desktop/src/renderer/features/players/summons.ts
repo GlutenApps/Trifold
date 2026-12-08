@@ -3,6 +3,7 @@ import {
   carriedOut,
   activeFog,
   combatantFor,
+  creatureTypeText,
   freeCellsNear,
   summonExpired,
   summonLabels,
@@ -120,12 +121,12 @@ export async function spawnSummons(
     fresh?.kind === 'monster'
       ? { hp: fresh.data.hp?.average ?? option.hp, ac: fresh.data.ac?.value ?? option.ac }
       : { hp: option.hp, ac: option.ac };
+  // The whole type, tag and all, picks the glyph (`humanoid (goblinoid)`).
+  const glyphType =
+    fresh?.kind === 'monster' ? creatureTypeText(fresh.data.type, fresh.data.subtype) : option.type;
   const glyph = useIconStore
     .getState()
-    .glyphForCreature(
-      { name: option.name, ...(option.type ? { type: option.type } : {}) },
-      'creature',
-    );
+    .glyphForCreature({ name: option.name, ...(glyphType ? { type: glyphType } : {}) }, 'creature');
   const hp = stats.hp ?? 1;
   const tokens: Token[] = cells.map((cell, i) => ({
     ...newToken({

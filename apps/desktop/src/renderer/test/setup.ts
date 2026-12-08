@@ -312,8 +312,9 @@ export function installBridgeMock(): TrifoldBridge {
     icons: {
       tables: vi.fn(async () => ({
         creatureType: {},
-        ancestry: {},
+        typeTags: {},
         nameKeywords: {},
+        roleKeywords: {},
         synonyms: {},
       })),
       available: vi.fn(async () => []),

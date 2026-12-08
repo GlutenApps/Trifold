@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   footprintForSize,
+  creatureTypeText,
   glyphForCreature,
   maskedNameFor,
   numberedNames,
@@ -294,7 +295,10 @@ export function buildSampleCampaign(input: SampleInput): SampleBuild {
         throw new Error(`${e.id}: combatant ${i} has ${c.cells.length} cells for ${c.quantity}`);
       }
       const type = data?.type ?? '';
-      const match = glyphForCreature({ name: ref.name, type }, input.icons);
+      const match = glyphForCreature(
+        { name: ref.name, type: creatureTypeText(type, data?.subtype) },
+        input.icons,
+      );
       const glyph = match && input.availableIcons.has(match.icon) ? match.icon : null;
       const names = numberedNames(c.label || ref.name, c.quantity);
       const tokens: Token[] = c.cells.map(([x, y], n) => ({

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { glyphForCreature, type IconTableSet } from '@trifold/rules';
+import { glyphForCreature, type GlyphMatch, type IconTableSet } from '@trifold/rules';
 
 /**
  * The token glyph lookup (DESIGN.md §6.8): the bundled mapping tables and the set of game-icons
@@ -9,13 +9,20 @@ import { glyphForCreature, type IconTableSet } from '@trifold/rules';
  */
 const EMPTY: IconTableSet = {
   creatureType: {},
-  ancestry: {},
+  typeTags: {},
   nameKeywords: {},
+  roleKeywords: {},
   synonyms: {},
 };
 
 /** The marker token's glyph, when the set has it. */
 const MARKER_GLYPH = 'position-marker';
+
+/** A creature to find a glyph for: its name, and its whole type, tag included (`creatureTypeText`). */
+export interface GlyphCreature {
+  name: string;
+  type?: string | null;
+}
 
 interface IconState {
   tables: IconTableSet;
@@ -26,11 +33,18 @@ interface IconState {
    * The glyph name for a creature (or 'marker'), or null when the tables have no match or the
    * icon set lacks the name. Misses are reported once per name so the tables can grow.
    */
-  glyphForCreature(
-    creature: { name: string; type?: string | null; ancestry?: string | null },
-    kind: 'creature' | 'marker',
-  ): string | null;
+  glyphForCreature(creature: GlyphCreature, kind: 'creature' | 'marker'): string | null;
+  /**
+   * The glyph for a creature and how the tables found it (`via: 'type'` is the creature type's
+   * generic icon), or null when there is none the set has. No miss report: for previews that
+   * look at many creatures at once (Library › Images). Answers are kept for the session.
+   */
+  matchCreature(creature: GlyphCreature): GlyphMatch | null;
 }
+
+/** `matchCreature`'s answers, for the tables and icon set they were worked out from. */
+let matches = new Map<string, GlyphMatch | null>();
+let matchesFor: { tables: IconTableSet; available: Set<string> } | null = null;
 
 let loading: Promise<void> | null = null;
 
@@ -55,7 +69,7 @@ export const useIconStore = create<IconState>((set, get) => ({
   glyphForCreature(creature, kind) {
     const { tables, available } = get();
     if (kind === 'marker') return available.has(MARKER_GLYPH) ? MARKER_GLYPH : null;
-    const match = glyphForCreature(creature, tables);
+    const match = glyphForCreature({ name: creature.name, type: creature.type ?? null }, tables);
     if (match && available.has(match.icon)) return match.icon;
     if (available.size > 0) {
       void window.trifold.icons.reportMiss(
@@ -64,5 +78,21 @@ export const useIconStore = create<IconState>((set, get) => ({
       );
     }
     return null;
+  },
+
+  matchCreature(creature) {
+    const { tables, available } = get();
+    if (matchesFor?.tables !== tables || matchesFor.available !== available) {
+      matches = new Map();
+      matchesFor = { tables, available };
+    }
+    const key = `${creature.name}\u0000${creature.type ?? ''}`;
+    let match = matches.get(key);
+    if (match === undefined) {
+      const found = glyphForCreature({ name: creature.name, type: creature.type ?? null }, tables);
+      match = found && available.has(found.icon) ? found : null;
+      matches.set(key, match);
+    }
+    return match;
   },
 }));

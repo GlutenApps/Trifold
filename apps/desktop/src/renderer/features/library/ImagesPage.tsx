@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { libraryUrl, mediaUrl, type ArtFolderFile } from '@trifold/api';
+import { iconUrl, libraryUrl, mediaUrl, type ArtFolderFile } from '@trifold/api';
 import { errorMessage } from '@trifold/schema';
+import { TokenDisc } from '../../../playerUi/TokenDisc';
 import { useArtStore } from '../../stores/artStore';
 import { useCampaignStore } from '../../stores/campaignStore';
+import { useIconStore, type GlyphCreature } from '../../stores/iconStore';
+import { usePresenterStore } from '../../stores/presenterStore';
 import { searchAll } from '../compendium/searchAll';
 import { ArtThumb } from '../shell/ArtThumb';
 import { Icon } from '../shell/icons';
 import { InlineConfirm } from '../shell/InlineConfirm';
-import { matchArtFiles, type ArtMatch } from '@trifold/rules';
+import { creatureTypeText, matchArtFiles, type ArtMatch, type GlyphMatch } from '@trifold/rules';
 import { plural } from '../../format';
 
 /**
  * Library › Images (ADR 0033): everything that can be a token, to see what still needs art and
  * add it. Compendium creatures (art shared by every source and edition, in every campaign) and
  * every campaign's PCs and NPCs (their portrait). Add from folder matches files to creatures by
- * name and shows the matches and misses before adding anything.
+ * name and shows the matches and misses before adding anything. A creature, or an NPC with a stat
+ * block, that has no art shows its token as the map would draw it: the game-icons glyph on a disc,
+ * marked when it is only the creature type's generic icon (DESIGN.md §6.8).
  */
 type RowKind = 'creature' | 'pc' | 'npc';
 
@@ -33,6 +38,8 @@ interface Row {
   borrowed?: boolean;
   /** An NPC's stat block key, whose art it shows without a portrait. */
   statBlock?: string;
+  /** Who its token's glyph is looked up for without art: creatures and NPCs with a stat block. */
+  token?: GlyphCreature;
 }
 
 const PAGE = 100;
@@ -45,14 +52,21 @@ export function ImagesPage() {
   const storeError = useArtStore((s) => s.error);
   const clearStoreError = useArtStore((s) => s.clearError);
   const openCampaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
+  const matchCreature = useIconStore((s) => s.matchCreature);
+  // Re-render once the tables and the icon set have loaded.
+  useIconStore((s) => s.available);
+  const campaignStyle = usePresenterStore((s) => s.liveOptions.tokenStyle);
+  // The plain style draws initials, never a glyph; the preview is for the glyph.
+  const tokenStyle = campaignStyle === 'plain' ? 'engraved' : campaignStyle;
   const [creatures, setCreatures] = useState<
-    Array<{ key: string; name: string; type: string; source: string }>
+    Array<{ key: string; name: string; type: string; subtype?: string; source: string }>
   >([]);
   const [characters, setCharacters] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<RowKind | ''>('');
   const [needsArt, setNeedsArt] = useState(false);
+  const [genericOnly, setGenericOnly] = useState(false);
   const [source, setSource] = useState('');
   const [campaign, setCampaign] = useState('');
   const [type, setType] = useState('');
@@ -63,6 +77,10 @@ export function ImagesPage() {
   );
 
   useEffect(() => {
+    void useIconStore.getState().load();
+  }, []);
+
+  useEffect(() => {
     void searchAll({ kind: 'monster', collapse: true })
       .then((rows) =>
         setCreatures(
@@ -70,6 +88,7 @@ export function ImagesPage() {
             key: row.key,
             name: row.displayName,
             type: row.type ?? '',
+            ...(row.subtype ? { subtype: row.subtype } : {}),
             source: row.sourceName,
           })),
         ),
@@ -125,6 +144,7 @@ export function ImagesPage() {
       const art = byKey[`monster:${key}`];
       return art ? libraryUrl(art.path, art.version) : undefined;
     };
+    const typeOf = new Map(creatures.map((c) => [c.key, creatureTypeText(c.type, c.subtype)]));
     const creatureRows: Row[] = creatures.map((c) => ({
       id: `creature:${c.key}`,
       kind: 'creature',
@@ -133,13 +153,25 @@ export function ImagesPage() {
       source: c.source,
       key: c.key,
       url: artUrl(c.key),
+      token: { name: c.name, type: typeOf.get(c.key) ?? '' },
     }));
-    // An NPC without a portrait shows its stat block's art, marked as borrowed.
+    // An NPC without a portrait shows its stat block's art, marked as borrowed, and without that
+    // its token's glyph, from its own name and its stat block's type, as the map picks it.
     const characterRows = (characters ?? []).map((r) =>
-      r.borrowed && r.statBlock ? { ...r, url: artUrl(r.statBlock) } : r,
+      r.borrowed && r.statBlock
+        ? {
+            ...r,
+            url: artUrl(r.statBlock),
+            token: { name: r.name, type: typeOf.get(r.statBlock) ?? '' },
+          }
+        : r,
     );
     return [...creatureRows, ...characterRows].sort((a, b) => a.name.localeCompare(b.name));
   }, [creatures, characters, byKey]);
+
+  /** The glyph a row's token shows, with how it was found; null with art or without a glyph. */
+  const glyphOf = (r: Row): GlyphMatch | null =>
+    r.url || !r.token ? null : matchCreature(r.token);
 
   const q = query.trim().toLowerCase();
   const filtered = rows.filter(
@@ -149,7 +181,8 @@ export function ImagesPage() {
       (!source || r.source === source) &&
       (!campaign || r.campaignId === campaign) &&
       (!type || r.detail === type) &&
-      (!q || r.name.toLowerCase().includes(q)),
+      (!q || r.name.toLowerCase().includes(q)) &&
+      (!genericOnly || glyphOf(r)?.via === 'type'),
   );
   const sources = [...new Set(creatures.map((c) => c.source))].sort();
   const types = [...new Set(creatures.map((c) => c.type).filter(Boolean))].sort();
@@ -303,64 +336,103 @@ export function ImagesPage() {
           />
           Needs art
         </label>
+        <label className="check" title="Only tokens showing their creature type's generic icon">
+          <input
+            type="checkbox"
+            checked={genericOnly}
+            onChange={(e) => {
+              setGenericOnly(e.target.checked);
+              setShown(PAGE);
+            }}
+          />
+          Generic icon
+        </label>
       </div>
 
       <p className="muted small">
         {filtered.length.toLocaleString()} {filtered.length === 1 ? 'entry' : 'entries'}
       </p>
       <ul className="images-list">
-        {filtered.slice(0, shown).map((r) => (
-          <li key={r.id} className="images-row" data-testid="images-row">
-            <span className="images-thumb">
-              {r.url ? (
-                <ArtThumb url={r.url} label={r.name} />
-              ) : (
-                <span className="art-thumb small empty" aria-hidden="true" />
-              )}
-            </span>
-            <span className="images-name">
-              <strong>{r.name}</strong>
-              <span className="muted small">
-                {[KIND_LABEL[r.kind], r.detail, r.source, r.borrowed ? 'from its stat block' : '']
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            </span>
-            <span className="spacer" />
-            {confirm === r.id ? (
-              <InlineConfirm
-                name={r.name}
-                verb="Remove"
-                question={`Remove ${r.name}'s art?`}
-                onConfirm={() => void removeFor(r)}
-                onKeep={() => setConfirm(null)}
-              />
-            ) : (
-              <span className="row-actions">
-                <button
-                  type="button"
-                  className="chrome-btn xs"
-                  aria-label={`${r.url && !r.borrowed ? 'Replace' : 'Add'} art for ${r.name}`}
-                  title={r.url && !r.borrowed ? 'Replace the art' : 'Add art'}
-                  onClick={() => void setFor(r)}
-                >
-                  <Icon name={r.url && !r.borrowed ? 'refresh' : 'plus'} />
-                </button>
-                {r.url && !r.borrowed && (
-                  <button
-                    type="button"
-                    className="chrome-btn xs danger"
-                    aria-label={`Remove art for ${r.name}`}
-                    title="Remove the art"
-                    onClick={() => setConfirm(r.id)}
-                  >
-                    <Icon name="trash" />
-                  </button>
+        {filtered.slice(0, shown).map((r) => {
+          const glyph = glyphOf(r);
+          return (
+            <li key={r.id} className="images-row" data-testid="images-row">
+              <span className="images-thumb">
+                {r.url ? (
+                  <ArtThumb url={r.url} label={r.name} />
+                ) : glyph ? (
+                  <span className="images-token" data-testid="images-token" aria-hidden="true">
+                    <TokenDisc
+                      token={{
+                        label: r.name,
+                        role: r.kind === 'npc' ? 'neutral' : 'enemy',
+                        kind: 'creature',
+                        dead: false,
+                        glyphUrl: iconUrl(glyph.icon),
+                      }}
+                      style={tokenStyle}
+                      size={28}
+                      showLabel={false}
+                    />
+                  </span>
+                ) : (
+                  <span className="art-thumb small empty" aria-hidden="true" />
                 )}
               </span>
-            )}
-          </li>
-        ))}
+              <span className="images-name">
+                <span className="images-title">
+                  <strong>{r.name}</strong>
+                  {glyph?.via === 'type' && (
+                    <span
+                      className="badge"
+                      title="Nothing in its name matched, so its token shows its creature type's icon"
+                    >
+                      Generic icon
+                    </span>
+                  )}
+                </span>
+                <span className="muted small">
+                  {[KIND_LABEL[r.kind], r.detail, r.source, r.borrowed ? 'from its stat block' : '']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+              <span className="spacer" />
+              {confirm === r.id ? (
+                <InlineConfirm
+                  name={r.name}
+                  verb="Remove"
+                  question={`Remove ${r.name}'s art?`}
+                  onConfirm={() => void removeFor(r)}
+                  onKeep={() => setConfirm(null)}
+                />
+              ) : (
+                <span className="row-actions">
+                  <button
+                    type="button"
+                    className="chrome-btn xs"
+                    aria-label={`${r.url && !r.borrowed ? 'Replace' : 'Add'} art for ${r.name}`}
+                    title={r.url && !r.borrowed ? 'Replace the art' : 'Add art'}
+                    onClick={() => void setFor(r)}
+                  >
+                    <Icon name={r.url && !r.borrowed ? 'refresh' : 'plus'} />
+                  </button>
+                  {r.url && !r.borrowed && (
+                    <button
+                      type="button"
+                      className="chrome-btn xs danger"
+                      aria-label={`Remove art for ${r.name}`}
+                      title="Remove the art"
+                      onClick={() => setConfirm(r.id)}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  )}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {filtered.length > shown && (
         <button type="button" className="btn" onClick={() => setShown(shown + PAGE)}>

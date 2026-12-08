@@ -257,11 +257,13 @@ export function MapEditor({
   const beginNpc = async (npc: NPC) => {
     let size: string | undefined;
     let type: string | undefined;
+    let subtype: string | undefined;
     if (npc.recordRef) {
       const record = await window.trifold.compendium.get(npc.recordRef.recordId).catch(() => null);
       if (record?.kind === 'monster') {
         size = record.data.size ?? undefined;
         type = record.data.type || undefined;
+        subtype = record.data.subtype || undefined;
       }
     }
     beginPlacing('place', {
@@ -269,6 +271,7 @@ export function MapEditor({
       npc,
       ...(size ? { size } : {}),
       ...(type ? { type } : {}),
+      ...(subtype ? { subtype } : {}),
     });
   };
 

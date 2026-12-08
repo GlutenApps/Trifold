@@ -1,5 +1,11 @@
 import { ulid } from 'ulid';
-import { numberedNames, footprintForSize, encounterFormation, type Point } from '@trifold/rules';
+import {
+  creatureTypeText,
+  numberedNames,
+  footprintForSize,
+  encounterFormation,
+  type Point,
+} from '@trifold/rules';
 import {
   CAMPAIGN_SCHEMA_VERSION,
   nowIso,
@@ -157,14 +163,20 @@ export async function placeEncounterOnMap(
     }
     let size: string | null | undefined;
     let type = template.cache?.type;
+    // The whole type, tag and all, picks the glyph (`humanoid (goblinoid)`).
+    let glyphType = type;
     if (template.ref.kind === 'record') {
       const record = await window.trifold.compendium.get(template.ref.ref.recordId);
       if (record?.kind === 'monster') {
         size = record.data.size;
         type = record.data.type || type;
+        glyphType = creatureTypeText(type, record.data.subtype);
       }
     }
-    const glyph = glyphFor({ name: template.ref.name, ...(type ? { type } : {}) }, 'creature');
+    const glyph = glyphFor(
+      { name: template.ref.name, ...(glyphType ? { type: glyphType } : {}) },
+      'creature',
+    );
     const had = template.tokenIds ?? (template.tokenId ? [template.tokenId] : []);
     const horde = isHorde(template);
     const names =

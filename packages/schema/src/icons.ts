@@ -10,8 +10,9 @@ const table = z.record(z.string(), z.string());
 /** resources/icons/mapping.json (DATA-FORMATS.md §6). */
 export const IconTables = z.object({
   creatureType: table.default({}),
-  ancestry: table.default({}),
+  typeTags: table.default({}),
   nameKeywords: table.default({}),
+  roleKeywords: table.default({}),
   synonyms: table.default({}),
 });
 export type IconTables = z.infer<typeof IconTables>;
