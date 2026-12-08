@@ -399,6 +399,42 @@ describe('JoinedService: an open campaign', () => {
     expect(((await file()) as { sheets: unknown[] }).sheets).toHaveLength(2);
   });
 
+  it('lets a character go when the table says it is out, telling the player only of the GM’s (ADR 0093)', async () => {
+    const { service, net, file } = await setup({});
+    await service.open('c1');
+    const ws = net.all[0]!;
+    ws.receive(campaign);
+    await service.linkCharacter('c1', 'p1', 'K1');
+    await service.linkCharacter('c1', 'p2', 'K2');
+    // The player takes K1 out: its pairing waits to tell the table.
+    await service.leaveCharacter('c1', 'K1');
+    const read = async () =>
+      (await file()) as { sheets: unknown[]; notices?: Array<Record<string, unknown>> };
+    expect((await read()).sheets).toContainEqual({
+      pcId: 'p1',
+      characterId: 'K1',
+      synced: null,
+      leaving: true,
+    });
+    ws.receive({ type: 'removed', creatureId: 'p1', name: 'Brannoc', character: 'K1' });
+    ws.receive({ type: 'removed', creatureId: 'p2', name: 'Wren' });
+    await vi.waitFor(async () => expect((await read()).sheets).toEqual([]));
+    await vi.waitFor(async () => expect((await read()).notices).toHaveLength(1));
+    expect((await read()).notices![0]).toMatchObject({
+      pcId: 'p2',
+      name: 'Wren',
+      from: '',
+      event: 'removed',
+    });
+    // The console hears which character it was, to take it out of the campaign.
+    expect(messages).toContainEqual({
+      type: 'removed',
+      creatureId: 'p2',
+      name: 'Wren',
+      character: 'K2',
+    });
+  });
+
   it('goes where the search finds the table when the old address stops answering', async () => {
     const { service, net } = await setup();
     await service.open('c1');

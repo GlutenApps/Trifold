@@ -1006,8 +1006,12 @@ export interface SheetNoticeSummary {
     card: string;
     picked?: 'sheet' | 'card';
   }>;
-  /** `added`: the player brought the character, and the table made its card (ADR 0093). */
-  event?: 'added';
+  /**
+   * What happened to the character as a whole (ADR 0093): `added`, the player brought it and the
+   * table made or gave back its card; `left`, the player took it out of the campaign; `removed`,
+   * on the player's side, the GM took it out.
+   */
+  event?: 'added' | 'left' | 'removed';
 }
 
 /**
@@ -1026,6 +1030,15 @@ export interface TableSheetEvent {
   requestId?: string;
   /** The player's character the card is for (ADR 0093), kept on the card. */
   character?: string;
+}
+
+/**
+ * A player took their character out of the campaign (ADR 0093): the console marks the card as
+ * having left. The GM's notice is main's.
+ */
+export interface TableLeftEvent {
+  deviceLabel: string;
+  pcId: string;
 }
 
 /**
@@ -1249,10 +1262,11 @@ export interface TrifoldApi {
       characterId: string | null,
     ): Promise<JoinedSummary>;
     /**
-     * Takes a character's pairing away in a joined campaign, whichever PC it is with or while it
-     * waits for one (ADR 0093). Resolves to the campaign; throws when it is not joined.
+     * Takes a character out of a joined campaign (ADR 0093): waiting for its card, its pairing
+     * goes; with a PC, the pairing is marked leaving until the table has heard. Resolves to the
+     * campaign; throws when it is not joined.
      */
-    unpairCharacter(campaignId: string, characterId: string): Promise<JoinedSummary>;
+    leaveCharacter(campaignId: string, characterId: string): Promise<JoinedSummary>;
     /**
      * Keeps what a PC's paired sheet and its card last showed in step (ADR 0093), while the same
      * character is paired with it. Resolves to the campaign; null when not joined.
@@ -1807,7 +1821,7 @@ export const API_METHODS = {
     'join',
     'leave',
     'linkCharacter',
-    'unpairCharacter',
+    'leaveCharacter',
     'keepSynced',
     'addNotice',
     'setNotice',
@@ -1964,6 +1978,8 @@ export interface JoinedSummary {
     characterId: string;
     /** What the sheet and the PC's card last showed in step (ADR 0093); null before. */
     synced?: SyncBase | null;
+    /** Taken out of the campaign, until the table has heard (ADR 0093). */
+    leaving?: true;
   }[];
   /** What the GM changed on the player's characters while apart, until Got it (ADR 0093). */
   notices?: SyncNotice[];
@@ -2054,6 +2070,7 @@ export interface TrifoldEvents {
   tableSheet: TableSheetEvent;
   /** A player's sheet to keep on a PC card, to read (ADR 0078). */
   tableSheetShare: TableSheetShareEvent;
+  tableLeft: TableLeftEvent;
   /** The tables found on the local network, while Join a campaign is searching. */
   joinedTables: FoundTableSummary[];
   /** The open joined campaign's link to its table changed. */
@@ -2094,6 +2111,7 @@ export const EVENT_CHANNELS: { [E in keyof TrifoldEvents]: string } = {
   tableSummon: 'trifold:event:table-summon',
   tableSheet: 'trifold:event:table-sheet',
   tableSheetShare: 'trifold:event:table-sheet-share',
+  tableLeft: 'trifold:event:table-left',
   joinedTables: 'trifold:event:joined-tables',
   joinedLink: 'trifold:event:joined-link',
   joinedMessage: 'trifold:event:joined-message',

@@ -231,6 +231,12 @@ export const PCCard = z.object({
    * player's Trifold pairs the card by it, and a character brought again gets this card back.
    */
   character: z.string().min(1).max(64).optional(),
+  /**
+   * The card left the campaign (ADR 0093): the player took the character out, or the GM removed
+   * it. It is kept, out of the party, the picker, the tracker and the map, under Left the
+   * campaign, until Bring back or Delete; a character brought again gets it back.
+   */
+  left: z.object({ at: IsoDateTime, by: z.enum(['player', 'gm']) }).optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

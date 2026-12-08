@@ -175,6 +175,7 @@ a connection dot.
 | `summon {…}`, `dismiss {tokenId}`, `keepSummon {tokenId}` | Summoning |
 | `roll {expression, for?, initiative?, as?}` | A Table roll from a player's Trifold: the DM's Trifold makes it (ADR 0059). From a sheet (ADR 0075), `for` names it ("Stealth check"), and `initiative: {creatureKind, creatureId}` enters its total as that creature's initiative, checked like an `initiative` intent. `as: {creatureKind, creatureId}` names the roll for that creature when the device holds it (ADR 0091); otherwise, or without it, the roll is named for the device's first PC |
 | `sheetOffer {creatureId?, offer, label?, base?, character?}` | A player's Trifold sends its linked character's values for the PC it holds (ADR 0071), checked like an intent. With `base`, what the sheet and the card last showed in step (ADR 0093), each value only the sheet changed is written to the card at once and each value both changed differently waits for the GM's pick; the GM is told either way (`sheet-notices.json`). Without it, from a Trifold before ADR 0093, every value that differs waits for the GM's pick and the device hears `sheetAnswer` at once. `character` names the player's character, by its id in their Library (ADR 0093): with `creatureId`, the card learns it quietly. Without `creatureId`, the device brings the character (ADR 0072, ADR 0093): the table gives back the PC card whose `character` matches, or makes one and tells the GM ("Sam brought Pip", a notice with `event: added`), then hands it over and answers `sheetAnswer`; a card another device holds is refused until released there. A device holding a PC may bring more (ADR 0091). Without `character`, from a Trifold before ADR 0093, the same happens with a new card every time |
+| `leave {creatureId, character}` | A player's Trifold took its character out of the campaign (ADR 0093), at once or at the next connection. From the device holding the PC, or naming the character its card knows: the PC and its companions are let go, the console marks the card as having left (`tableLeft`), and the GM is told (a notice with `event: left`). Always answered with `removed`, so a player's Trifold stops asking whatever became of the card |
 | `sheetShare {creatureId, character}` | A player's Trifold shares its linked character, without its private notes or builder choices, for the PC it holds (ADR 0078); null when unlinked. Only from the device holding that PC; kept on the PC card for the DM to read, never waiting for the DM and changing nothing else |
 | `homebrewOffer {record}` | Send to your GM (ADR 0086): one of a player's Trifold's homebrew records, never a creature, from a known device. Held in memory for the DM (at most 20; the same record sent again replaces the copy waiting) and listed in the status as `homebrewOffers`, to read on Shared sources; `table.answerHomebrew` takes it off. The console saves an accepted one as the DM's homebrew and shares it with the campaign |
 
@@ -190,11 +191,13 @@ a connection dot.
 | `closed` | The DM stopped the server or closed the campaign |
 | `rolled {roll}` | A roll made at the table, to every device holding a creature (ADR 0059). The phone page ignores it |
 | `shared {hash}` | What the campaign shares with its players now (ADR 0060), to every known device. A player's Trifold holding another hash fetches `GET /shared` with its device token as a bearer token. The phone page ignores it |
+| `removed {creatureId, name, character?}` | A PC this device held is out of the campaign (ADR 0093): the answer to its own `leave`, or the GM removed it. The console's snapshot lists cards that left (`left`); main lets go of a claim on one and tells the device once it is connected, so a device away hears it when it comes back. A player's Trifold drops the pairing, and when the GM removed it, moves the character to No campaign and tells the player. The phone page ignores it |
 | `sheetAnswer {accepted, creatureId?}` | The device's `sheetOffer` without `base` was taken (ADR 0071, ADR 0093), or its new PC was added, for the PC `creatureId` names (ADR 0091; absent from tables before it). A table from before ADR 0093 also sends it with `accepted: false` for a dismissed update |
 
-Main hands the console four kinds of event: `tableIntent` (a checked edit), token events
-(preview, preview end, move), summon events (spawn, dismiss, keep) and `tableSheet` (a sheet
-update to write to a PC card, ADR 0071).
+Main hands the console five kinds of event: `tableIntent` (a checked edit), token events
+(preview, preview end, move), summon events (spawn, dismiss, keep), `tableSheet` (a sheet
+update to write to a PC card, ADR 0071) and `tableLeft` (a player took their character out of
+the campaign, ADR 0093).
 
 ## What can be claimed
 
@@ -252,6 +255,7 @@ a short note.
   as long as nobody else claimed them meanwhile.
 - A companion can be released on its own from the Companions tool.
 - The DM releases any character from the device list, its form, or **Release all**.
+- A PC card that leaves the campaign (ADR 0093) is let go, and its device told `removed`.
 
 A released character goes back to normal DM control; nothing about it changes.
 

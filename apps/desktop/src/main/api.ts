@@ -273,8 +273,8 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       leave: (campaignId) => ctx.joined.leave(campaignId),
       linkCharacter: (campaignId, pcId, characterId) =>
         ctx.joined.linkCharacter(campaignId, pcId, characterId),
-      unpairCharacter: (campaignId, characterId) =>
-        ctx.joined.unpairCharacter(campaignId, characterId),
+      leaveCharacter: (campaignId, characterId) =>
+        ctx.joined.leaveCharacter(campaignId, characterId),
       keepSynced: (campaignId, pcId, characterId, synced) =>
         ctx.joined.keepSynced(campaignId, pcId, characterId, synced),
       addNotice: (campaignId, notice) => ctx.joined.addNotice(campaignId, notice),

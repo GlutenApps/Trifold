@@ -48,6 +48,38 @@ export function unpairCharacter(
 }
 
 /**
+ * The player took a character out of the campaign (ADR 0093): one still waiting for its card
+ * simply goes; one with a PC is marked leaving, for the table to hear at the next connection.
+ */
+export function leaveCharacter(
+  sheets: readonly SheetPairing[],
+  characterId: string,
+): SheetPairing[] {
+  return sheets.flatMap((s) =>
+    s.characterId !== characterId ? [s] : s.pcId === null ? [] : [{ ...s, leaving: true }],
+  );
+}
+
+/**
+ * The table says a PC is out of the campaign (ADR 0093): its pairing goes, found by the PC or by
+ * the character the card was for. `asked` is whether the player had taken it out themselves.
+ */
+export function dropRemoved(
+  sheets: readonly SheetPairing[],
+  pcId: string,
+  character: string | undefined,
+): { sheets: SheetPairing[]; gone: SheetPairing | undefined; asked: boolean } {
+  const gone =
+    sheets.find((s) => s.pcId === pcId) ??
+    (character ? sheets.find((s) => s.characterId === character && s.pcId !== null) : undefined);
+  return {
+    sheets: sheets.filter((s) => s !== gone),
+    gone,
+    asked: !!gone?.leaving,
+  };
+}
+
+/**
  * The PCs newly held find their characters (ADR 0091, ADR 0093). A table that adds characters
  * itself names each card's character: a pairing for that character, waiting or with a PC no
  * longer held, moves to it, unless the PC has a sheet already. An older table names none: the
@@ -71,8 +103,10 @@ export function pairHeld(
   let next = sheets;
   for (const pc of held) {
     if (!pc.character || pairingOf(next, pc.id)) continue;
+    // One the player is taking out of the campaign stays out (ADR 0093).
     const found = next.find(
-      (s) => s.characterId === pc.character && (s.pcId === null || !heldIds.has(s.pcId)),
+      (s) =>
+        s.characterId === pc.character && !s.leaving && (s.pcId === null || !heldIds.has(s.pcId)),
     );
     if (!found) continue;
     next = next.map((s) => (s === found ? { ...s, pcId: pc.id, synced: null } : s));

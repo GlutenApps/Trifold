@@ -37,6 +37,11 @@ export const SheetPairing = z.object({
    * change on one side from a change on the other. Null until the first connection with this PC.
    */
   synced: SyncBase.nullable().default(null),
+  /**
+   * The player took the character out of the campaign (ADR 0093) while its PC was at the table:
+   * the table is told at the next connection, and the pairing goes once it has answered.
+   */
+  leaving: z.literal(true).optional(),
 });
 export type SheetPairing = z.infer<typeof SheetPairing>;
 

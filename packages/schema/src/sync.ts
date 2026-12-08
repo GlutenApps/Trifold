@@ -63,9 +63,10 @@ export const SyncNotice = z.object({
   offer: SyncValues.optional(),
   /**
    * What happened to the character as a whole (ADR 0093): `added`, a player brought it and the
-   * table made or gave back its card. Absent for changes to its values.
+   * table made or gave back its card; `left`, the player took it out of the campaign (the GM's
+   * side); `removed`, the GM took it out (the player's side). Absent for changes to its values.
    */
-  event: z.enum(['added']).optional(),
+  event: z.enum(['added', 'left', 'removed']).optional(),
 });
 export type SyncNotice = z.infer<typeof SyncNotice>;
 

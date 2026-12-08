@@ -15,10 +15,16 @@ export function SheetNotices({ notices }: { notices: readonly SheetNoticeSummary
       {notices.map((n) => {
         const from = n.from || 'A player';
         const waiting = n.conflicts.some((c) => !c.picked);
+        const title =
+          n.event === 'added'
+            ? `${from} brought ${n.name}`
+            : n.event === 'left'
+              ? `${from} took ${n.name} out of the campaign`
+              : `${from}’s changes to ${n.name}`;
         return (
           <li key={n.id} className="approval-row sheet-notice" data-testid="sheet-notice">
             <span className="grow">
-              {n.event === 'added' ? `${from} brought ${n.name}` : `${from}’s changes to ${n.name}`}
+              {title}
               {n.changes.length > 0 && (
                 <span className="muted small sheet-changes">{n.changes.join(' · ')}</span>
               )}
@@ -57,11 +63,7 @@ export function SheetNotices({ notices }: { notices: readonly SheetNoticeSummary
               className="btn"
               disabled={waiting}
               title={waiting ? 'Pick each value first' : undefined}
-              aria-label={
-                n.event === 'added'
-                  ? `Got it: ${from} brought ${n.name}`
-                  : `Got it: ${from}’s changes to ${n.name}`
-              }
+              aria-label={`Got it: ${title}`}
               onClick={() => void readSheetNotice(n.id)}
             >
               Got it

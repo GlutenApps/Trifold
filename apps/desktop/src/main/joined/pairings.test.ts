@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { SheetPairing, SyncBase } from '@trifold/schema';
-import { keepSynced, pair, pairHeld, pairingOf, unpairCharacter } from './pairings';
+import {
+  dropRemoved,
+  keepSynced,
+  leaveCharacter,
+  pair,
+  pairHeld,
+  pairingOf,
+  unpairCharacter,
+} from './pairings';
 
 /** A stand-in for what was last in step: only its identity matters here. */
 const base = (name: string) => ({ sheet: { name }, card: { name } }) as unknown as SyncBase;
@@ -78,5 +86,33 @@ describe('pairings (ADR 0091)', () => {
         true,
       ),
     ).toBe(kept);
+  });
+
+  it('takes a character out: one waiting goes, one at the table waits to tell it (ADR 0093)', () => {
+    const sheets: SheetPairing[] = [
+      { pcId: 'p1', characterId: 'K1', synced: null },
+      { pcId: null, characterId: 'K2', synced: null },
+    ];
+    expect(leaveCharacter(sheets, 'K2')).toEqual([sheets[0]]);
+    const leaving = leaveCharacter(sheets, 'K1');
+    expect(leaving[0]).toEqual({ pcId: 'p1', characterId: 'K1', synced: null, leaving: true });
+    // A card for a character on its way out is not paired with it again.
+    expect(pairHeld(leaving, [{ id: 'p5', character: 'K1' }], ['p5'], true)).toBe(leaving);
+  });
+
+  it('drops a PC the table says is out, by the PC or the character, and says who asked (ADR 0093)', () => {
+    const sheets: SheetPairing[] = [
+      { pcId: 'p1', characterId: 'K1', synced: null, leaving: true },
+      { pcId: 'p2', characterId: 'K2', synced: null },
+      { pcId: null, characterId: 'K3', synced: null },
+    ];
+    expect(dropRemoved(sheets, 'p1', undefined)).toEqual({
+      sheets: [sheets[1], sheets[2]],
+      gone: sheets[0],
+      asked: true,
+    });
+    expect(dropRemoved(sheets, 'p9', 'K2')).toMatchObject({ gone: sheets[1], asked: false });
+    // One still waiting for its card is not the card that went.
+    expect(dropRemoved(sheets, 'p9', 'K3').gone).toBeUndefined();
   });
 });

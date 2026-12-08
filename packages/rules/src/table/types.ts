@@ -278,6 +278,11 @@ export interface TableSnapshot {
   /** What the TV shows over the scene; absent when not live or blacked out. */
   overlays?: TableOverlays;
   creatures: TableCreature[];
+  /**
+   * PC cards that left the campaign (ADR 0093), out of `creatures`: main releases a device's
+   * claim on one and tells the device `removed` once it is connected.
+   */
+  left?: { id: string; name: string; character?: string }[];
   /** The DM's summon list. */
   summonOptions?: SummonOption[];
 }
@@ -451,7 +456,13 @@ export type ServerMessage =
    * The GM took (or kept their own) numbers a `sheetOffer` sent (ADR 0071), for the PC it names
    * (ADR 0091; absent from tables older than that).
    */
-  | { type: 'sheetAnswer'; accepted: boolean; creatureId?: string };
+  | { type: 'sheetAnswer'; accepted: boolean; creatureId?: string }
+  /**
+   * A PC this device held, or was paired with, is out of the campaign (ADR 0093): the GM removed
+   * it, or the player's own `leave` was done. `character` is the player's character the card was
+   * for, when the card knew it.
+   */
+  | { type: 'removed'; creatureId: string; name: string; character?: string };
 
 export type ClientMessage =
   | { type: 'hello'; token?: string }
@@ -524,6 +535,12 @@ export type ClientMessage =
    * (ADR 0078); null when the player unlinks it. It changes nothing on the card.
    */
   | { type: 'sheetShare'; creatureId: string; character: PlayerSheet | null }
+  /**
+   * The player took their character out of the campaign (ADR 0093): the PC leaves the party and
+   * its card is kept for the GM under Left the campaign. From the device holding it, or naming
+   * the character the card is for; answered with `removed`.
+   */
+  | { type: 'leave'; creatureId: string; character: string }
   /**
    * Send to your GM (ADR 0086): one of the player's homebrew records, for the GM to read on
    * Shared sources and accept as their own homebrew or decline. Never a creature.

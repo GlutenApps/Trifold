@@ -43,6 +43,8 @@ import { AddNpcPanel, type AddNpcMode } from './AddNpcPanel';
 import { blankNpc, blankPc, CopyFromCampaign, NpcEditor, PcEditor } from './CharacterEditors';
 import { describePlan } from '../encounters/replaceReferences';
 import { planNpcRemoval, removeNpcEverywhere } from './npcRemoval';
+import { partyOf } from './party';
+import { bringBack, pcLeaves } from './pcLeaving';
 import { editsInPlace, refreshNpcRows, saveStatBlock } from './npcStatBlock';
 import { formatDate, formatTime, isToday } from '../../format';
 import { useCompendiumRecord } from '../compendium/useCompendiumRecord';
@@ -190,8 +192,11 @@ function PartyTab() {
   const removePc = useCampaignStore((s) => s.removePc);
   const [view, setView] = useState<TabView<PCCard>>({ kind: 'list' });
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [leavingId, setLeavingId] = useState<string | null>(null);
   const [hpOpen, setHpOpen] = useState<string | null>(null);
   if (!current) return null;
+  const party = partyOf(current.pcs);
+  const left = current.pcs.filter((pc) => pc.left);
   const toList = (landId?: string) => {
     setView({ kind: 'list' });
     if (landId) landOn(navKey('pc', landId));
@@ -245,7 +250,7 @@ function PartyTab() {
   }
 
   const exhausted = (pc: PCCard) => (pc.conditions ?? []).some((c) => c.name === 'Exhaustion');
-  const wounded = current.pcs.filter(
+  const wounded = party.filter(
     (pc) =>
       (pc.currentHp !== undefined && pc.currentHp < pc.maxHp) ||
       (pc.tempHp ?? 0) > 0 ||
@@ -292,8 +297,8 @@ function PartyTab() {
           ]}
         />
       </div>
-      {current.pcs.length === 0 && <p className="muted">No PC cards yet.</p>}
-      {current.pcs.map((pc) => {
+      {party.length === 0 && <p className="muted">No PC cards yet.</p>}
+      {party.map((pc) => {
         const hp = pcHp(pc);
         return (
           <div
@@ -324,6 +329,17 @@ function PartyTab() {
                     void removePc(pc.id);
                   }}
                   onKeep={() => setConfirmId(null)}
+                />
+              ) : leavingId === pc.id ? (
+                <InlineConfirm
+                  name={pc.name}
+                  verb="Remove"
+                  question={`Take ${pc.name} out of the campaign? ${pc.playerSheet?.from || 'Their player'} is told, and the card waits under Left the campaign.`}
+                  onConfirm={() => {
+                    setLeavingId(null);
+                    void pcLeaves(pc.id, 'gm');
+                  }}
+                  onKeep={() => setLeavingId(null)}
                 />
               ) : (
                 <span className="row-actions">
@@ -362,6 +378,17 @@ function PartyTab() {
                   >
                     <Icon name="pencil" />
                   </button>
+                  {pc.character && (
+                    <button
+                      type="button"
+                      className="chrome-btn xs danger"
+                      aria-label={`Remove ${pc.name} from the campaign`}
+                      title="Remove from the campaign: their player is told, and the card is kept"
+                      onClick={() => setLeavingId(pc.id)}
+                    >
+                      <Icon name="door" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="chrome-btn xs danger"
@@ -400,6 +427,59 @@ function PartyTab() {
           </div>
         );
       })}
+      {left.length > 0 && (
+        <section className="party-left" aria-label="Left the campaign" data-testid="party-left">
+          <h3>Left the campaign</h3>
+          {left.map((pc) => (
+            <div
+              key={pc.id}
+              className="entity-row pc-row"
+              data-testid="left-pc-row"
+              data-nav={navKey('pc', pc.id)}
+            >
+              <div className="row entity-head">
+                <strong>{pc.name}</strong>
+                <span className="muted">
+                  {pc.left?.by === 'gm' ? 'Removed by you' : 'Taken out by their player'},{' '}
+                  {formatDate(pc.left!.at)}
+                </span>
+                <span className="spacer" />
+                {confirmId === pc.id ? (
+                  <InlineConfirm
+                    name={pc.name}
+                    onConfirm={() => {
+                      setConfirmId(null);
+                      void removePc(pc.id);
+                    }}
+                    onKeep={() => setConfirmId(null)}
+                  />
+                ) : (
+                  <span className="row-actions">
+                    <button
+                      type="button"
+                      className="chrome-btn xs"
+                      aria-label={`Bring ${pc.name} back`}
+                      title="Bring back to the party"
+                      onClick={() => void bringBack(pc)}
+                    >
+                      <Icon name="undo" />
+                    </button>
+                    <button
+                      type="button"
+                      className="chrome-btn xs danger"
+                      aria-label={`Delete ${pc.name}`}
+                      title="Delete"
+                      onClick={() => setConfirmId(pc.id)}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
     </div>
   );
 }
@@ -818,7 +898,7 @@ export function CampaignPage() {
 
   const tabs: SubTab<CampaignTab>[] = current
     ? [
-        { id: 'party', label: `Party (${current.pcs.length})` },
+        { id: 'party', label: `Party (${partyOf(current.pcs).length})` },
         { id: 'npcs', label: `NPCs (${current.npcs.length})` },
         {
           id: 'summons',

@@ -16,8 +16,8 @@ import {
   type Cols,
 } from '../compendium/editorParts';
 import { Icon } from '../shell/icons';
-import { useCampaignStore } from '../../stores/campaignStore';
 import { PlayerAccess } from '../players/PlayerAccess';
+import { useParty } from './party';
 
 /**
  * The PC card and NPC forms (DESIGN.md §6.3, §10 Bugs) and the "From another campaign…"
@@ -26,8 +26,6 @@ import { PlayerAccess } from '../players/PlayerAccess';
  * they hold something, so skipping them is plainly fine. Save and add another keeps a new form
  * open and blank, the quick way to enter a party.
  */
-
-const NO_PCS: PCCard[] = [];
 
 /** An Optional section: folded or open, its title saying it can be skipped. */
 function FoldSection({
@@ -519,7 +517,7 @@ export function NpcEditor({
   const isNew = !npc.id;
   const [draft, setDraft] = useState<NPC>(npc);
   // A companion (a ranger's beast, a familiar) goes with its PC to a player's phone (ADR 0043).
-  const partyPcs = useCampaignStore((s) => s.current?.pcs ?? NO_PCS);
+  const partyPcs = useParty();
   const [open, setOpen] = useState(() => ({
     basics:
       !isNew &&

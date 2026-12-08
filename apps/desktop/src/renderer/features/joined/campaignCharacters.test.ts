@@ -121,4 +121,27 @@ describe('the campaign’s characters (ADR 0093)', () => {
     expect(offline.send).not.toHaveBeenCalled();
     expect(older.send).not.toHaveBeenCalled();
   });
+
+  it('tells the table once of a character taken out while its PC is there (ADR 0093)', async () => {
+    start([pip({ campaign: undefined })], [{ pcId: 'p1', characterId: 'K1', leaving: true }]);
+    const c = conn();
+    const { rerender } = renderHook(() => useCampaignCharacters(c, 'Sam'));
+    expect(c.send).toHaveBeenCalledWith({ type: 'leave', creatureId: 'p1', character: 'K1' });
+    rerender();
+    await settle();
+    expect(c.send).toHaveBeenCalledTimes(1);
+    // Not set waiting again: it is out of the campaign.
+    expect(window.trifold.joined.linkCharacter).not.toHaveBeenCalled();
+  });
+
+  it('brings a character again once it had its card and left (ADR 0093)', () => {
+    start([pip()], [{ pcId: null, characterId: 'K1' }]);
+    const c = conn();
+    renderHook(() => useCampaignCharacters(c, 'Sam'));
+    expect(c.send).toHaveBeenCalledTimes(1);
+    act(() => useJoinedStore.setState({ current: campaign([{ pcId: 'p1', characterId: 'K1' }]) }));
+    act(() => useJoinedStore.setState({ current: campaign([]) }));
+    act(() => useJoinedStore.setState({ current: campaign([{ pcId: null, characterId: 'K1' }]) }));
+    expect(c.send).toHaveBeenCalledTimes(2);
+  });
 });

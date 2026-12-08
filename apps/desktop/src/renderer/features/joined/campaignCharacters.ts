@@ -31,7 +31,9 @@ export const SETTLE_MS = 1500;
  * campaign says so, set in the Library, by New character or by Add a character, offline too:
  * each one without a pairing gets one that waits for its card. At a table that adds characters
  * itself, each waiting one is brought at once, and the table makes its card or gives back the
- * one it has; an older table waits for Ask your GM to add, one at a time.
+ * one it has; an older table waits for Ask your GM to add, one at a time. A character taken out
+ * of the campaign while its PC is at the table is told to the table the same way (`leave`), and
+ * its pairing goes when the table answers `removed`.
  */
 export function useCampaignCharacters(conn: Connection, label: string): void {
   const { characters, loaded } = useLibraryCharacters();
@@ -42,9 +44,14 @@ export function useCampaignCharacters(conn: Connection, label: string): void {
   const timers = useRef(new Set<number>());
   /** Characters brought on this connection, so each is sent once. */
   const brought = useRef(new Set<string>());
+  /** Characters whose leaving was sent on this connection. */
+  const leaving = useRef(new Set<string>());
 
   useEffect(() => {
-    if (conn.link !== 'open') brought.current.clear();
+    if (conn.link !== 'open') {
+      brought.current.clear();
+      leaving.current.clear();
+    }
   }, [conn.link]);
 
   useEffect(() => {
@@ -86,7 +93,22 @@ export function useCampaignCharacters(conn: Connection, label: string): void {
   const { send, link, addsCharacters } = conn;
   useEffect(() => {
     if (link !== 'open' || !addsCharacters || !current) return;
+    // One that got its card, or stopped leaving, may be brought or taken out again later.
+    for (const id of brought.current) {
+      if (!current.sheets.some((p) => p.characterId === id && p.pcId === null)) {
+        brought.current.delete(id);
+      }
+    }
+    for (const id of leaving.current) {
+      if (!current.sheets.some((p) => p.characterId === id && p.leaving)) {
+        leaving.current.delete(id);
+      }
+    }
     for (const p of current.sheets) {
+      if (p.leaving && p.pcId !== null && !leaving.current.has(p.characterId)) {
+        leaving.current.add(p.characterId);
+        send({ type: 'leave', creatureId: p.pcId, character: p.characterId });
+      }
       if (p.pcId !== null || brought.current.has(p.characterId)) continue;
       const character = characters.find((c) => c.id === p.characterId);
       if (!character || character.archived) continue;

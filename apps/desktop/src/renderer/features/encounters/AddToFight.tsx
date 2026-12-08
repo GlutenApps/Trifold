@@ -1,18 +1,18 @@
 import { ulid } from 'ulid';
 import type { CompendiumRow } from '@trifold/api';
-import type { Combatant, CombatantTemplate, NPC, PCCard } from '@trifold/schema';
+import type { Combatant, CombatantTemplate, NPC } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { Icon } from '../shell/icons';
 import { AddPanel } from './AddPanel';
 import { recordRefOfRow, searchRowCache } from './templates';
+import { useParty } from '../campaign/party';
 
 /**
  * The tracker's add panel (DESIGN.md §6.4): the same AddPanel the builder uses, wired to the
  * combat store's `addToFight` so a newcomer joins the running fight and its encounter.
  */
 const NO_NPCS: NPC[] = [];
-const NO_PCS: PCCard[] = [];
 const NO_COMBATANTS: Combatant[] = [];
 
 /**
@@ -21,7 +21,7 @@ const NO_COMBATANTS: Combatant[] = [];
  * joins in initiative order and is kept on the encounter.
  */
 export function AddToFight({ onClose }: { onClose(): void }) {
-  const pcs = useCampaignStore((s) => s.current?.pcs ?? NO_PCS);
+  const pcs = useParty();
   const npcs = useCampaignStore((s) => s.current?.npcs ?? NO_NPCS);
   const combatants = useCombatStore((s) => s.state?.combatants ?? NO_COMBATANTS);
   const addToFight = useCombatStore((s) => s.addToFight);

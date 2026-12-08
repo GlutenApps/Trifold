@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { JoinedSummary, LastTableView } from '@trifold/api';
 import { formatDate, formatTime, isToday } from '../../format';
+import { useCharacterStore } from '../../stores/characterStore';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { joinedChanged, useJoinedStore } from '../../stores/joinedStore';
 import { useShellStore } from '../../stores/shellStore';
@@ -61,7 +62,18 @@ export function PlayerTableProvider({
 }) {
   const client = useMemo(() => createBridgeClient(campaign.campaignId), [campaign.campaignId]);
   // Rolls made at the table land in this console's roll log, the player's own among them.
-  const conn = useConnection(client, { onRolled: logTableRoll });
+  const conn = useConnection(client, {
+    onRolled: logTableRoll,
+    // The GM took a character out (ADR 0093): it is in no campaign now, so it is not brought
+    // straight back. One the player took out is in no campaign, or another, already.
+    onRemoved: ({ character }) => {
+      const characters = useCharacterStore.getState();
+      const had = character ? characters.characters.find((c) => c.id === character) : undefined;
+      if (had?.campaign?.campaignId === campaign.campaignId) {
+        characters.change(had.id, { campaign: undefined });
+      }
+    },
+  });
   const { campaignId } = campaign;
   const [selected, select] = useState<string | null>(null);
   const [taking, setTakingState] = useState(false);

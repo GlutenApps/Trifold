@@ -69,7 +69,8 @@ export function useSheetSync(conn: Connection): void {
     for (const pc of pcs) {
       const pairing = current.sheets.find((p) => p.pcId === pc.id);
       const character = characters.find((c) => c.id === pairing?.characterId);
-      if (!pairing || !character) continue;
+      // One leaving the campaign (ADR 0093) is no longer kept in step.
+      if (!pairing || !character || pairing.leaving) continue;
       if (!pc.card) {
         legacyServed =
           olderTable(pc, character, sheetAnswer, answered.current, sent.current, {

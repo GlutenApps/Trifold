@@ -484,9 +484,54 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await brought.getByRole('button', { name: /^Got it/ }).click();
     await expect(table.getByTestId('taking-another')).toHaveCount(0, { timeout: 15_000 });
     await expect(table.locator('.pc-map')).toBeVisible();
-    await expect(
-      page.getByTestId('my-characters').getByTestId('my-character').filter({ hasText: 'Tamsin' }),
-    ).toBeVisible();
+    const tamsinRow = page
+      .getByTestId('my-characters')
+      .getByTestId('my-character')
+      .filter({ hasText: 'Tamsin' });
+    await expect(tamsinRow).toBeVisible();
+    await gmPage.keyboard.press('Escape');
+
+    // Removing a character (ADR 0093). The GM takes Tamsin out: Sam's Trifold lets her go and
+    // says so, and she leaves the campaign in Sam's Library too.
+    await gmPage.getByRole('tab', { name: 'Campaign', exact: true }).click();
+    await openCampaignTab(gmPage, 'Party');
+    await gmPage.getByRole('button', { name: 'Remove Tamsin from the campaign' }).click();
+    await gmPage
+      .getByRole('group', { name: 'Remove Tamsin?' })
+      .getByRole('button', { name: 'Remove', exact: true })
+      .click();
+    const leftList = gmPage.getByTestId('party-left');
+    await expect(leftList).toContainText('TamsinRemoved by you');
+    const told = page.getByTestId('sync-notice').filter({ hasText: 'Your GM took Tamsin' });
+    await expect(told).toContainText(
+      'Your GM took Tamsin out of The Lantern at Greyford. Tamsin is still in your Library.',
+      { timeout: 15_000 },
+    );
+    await told.getByRole('button', { name: /^Got it/ }).click();
+    await expect(tamsinRow).toHaveCount(0);
+    // Added again, she gets her card back.
+    await page
+      .getByTestId('my-characters')
+      .getByRole('combobox', { name: 'Add a character' })
+      .selectOption({ label: 'Tamsin' });
+    await expect(tamsinRow).toBeVisible({ timeout: 15_000 });
+    await expect(leftList).toHaveCount(0);
+    // Then Sam takes her out: the card waits under Left the campaign, and the GM is told.
+    await page.getByRole('button', { name: 'Remove Tamsin from this campaign' }).click();
+    await page
+      .getByRole('group', { name: 'Remove Tamsin?' })
+      .getByRole('button', { name: 'Remove', exact: true })
+      .click();
+    await expect(tamsinRow).toHaveCount(0, { timeout: 15_000 });
+    await expect(leftList).toContainText('TamsinTaken out by their player');
+    await gmPage.keyboard.press(`${gmMod}+t`);
+    await gmPage.getByRole('button', { name: 'Player devices', exact: true }).click();
+    const tookOut = pop.getByTestId('sheet-notice').filter({ hasText: 'took Tamsin out' });
+    await expect(tookOut).toContainText('Sam took Tamsin out of the campaign');
+    await tookOut.getByRole('button', { name: /^Got it/ }).click();
+    const again = pop.getByTestId('sheet-notice').filter({ hasText: 'brought Tamsin' });
+    await again.getByRole('button', { name: /^Got it/ }).click();
+    await expect(pop.getByTestId('sheet-notice')).toHaveCount(0);
     await gmPage.keyboard.press('Escape');
 
     // With the dock collapsed to its icons, a tool opens as a fly-out and still reads the table.
@@ -761,11 +806,14 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .getByTestId('my-character')
       .filter({ hasText: 'Brannoc Hale' });
     await expect(lastRow).toBeVisible();
-    // Nothing to change at the table while away: only opening its sheet (ADR 0069), and its own
-    // sheet's pairing, which is the player's (ADR 0091).
-    await expect(lastRow.getByRole('button')).toHaveCount(2);
+    // Nothing to change at the table while away: only opening its sheet (ADR 0069), and what is
+    // the player's: its sheet's pairing (ADR 0091) and taking it out of the campaign (ADR 0093).
+    await expect(lastRow.getByRole('button')).toHaveCount(3);
     await expect(lastRow.getByRole('button').first()).toHaveAccessibleName(
       'Open Brannoc Hale’s sheet',
+    );
+    await expect(lastRow.getByRole('button').nth(1)).toHaveAccessibleName(
+      'Remove Brannoc Hale from this campaign',
     );
     await expect(lastRow.getByRole('button').last()).toHaveText('Unlink');
     // Add a character works away from the table too (ADR 0093): it waits for the next connection.
