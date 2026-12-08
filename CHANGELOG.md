@@ -4,6 +4,10 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+The first full release since 0.4.6, with everything from the six 0.5.0 betas. New since beta.6: token icons that fit far more creatures, one colour palette with a single red, a banner when a restore stops part-way, and the rest of the fixes from the code review.
+
 ### Added
 
 - **Settings › Backups says when a restore stopped part-way.** Where only the log did, a red banner now stays at the top of Backups until it is dealt with: the Library may be part old, part backup, and **Restore the pre-restore backup** brings it back as it was. **Delete leftover folders**, after a confirm, removes the two folders the restore left in the Library folder.
