@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CONDITION_NAMES, TABLE_ROLL_MAX_LENGTH } from '@trifold/rules';
+import { TABLE_ROLL_MAX_LENGTH } from '@trifold/rules';
 import type { ClientMessage, TableIntent } from '@trifold/api';
 import { CompendiumRecord, StoredSheetUrl, TableNumbers, type PlayerSheet } from '@trifold/schema';
 
@@ -25,6 +25,31 @@ const IntentSchema: z.ZodType<TableIntent> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('initiative'), value: Int }),
 ]);
 const CreatureKindSchema = z.enum(['pc', 'npc']);
+/**
+ * HP, temporary HP and conditions, held to what an intent may set. A condition's name is held to
+ * a length only: a sheet in step with its card (ADR 0093) carries conditions the GM typed.
+ */
+const StatusSchema = z.object({
+  currentHp: z.number().int().min(0).max(999),
+  tempHp: z.number().int().min(0).max(999),
+  conditions: z
+    .array(
+      z
+        .object({
+          name: z.string().trim().min(1).max(60),
+          level: z.number().int().min(1).max(6).optional(),
+        })
+        .refine((c) => c.level === undefined || c.name === 'Exhaustion'),
+    )
+    .max(20),
+});
+/** What the sheet and the card last showed (ADR 0093). */
+const SyncValuesSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  numbers: TableNumbers,
+  sheetUrl: StoredSheetUrl,
+  status: StatusSchema,
+});
 /**
  * A shared sheet (ADR 0078) at any schema version: an object with a whole-number version, or
  * null. Typed as this app's sheet for `ClientMessage`, but only the desk's `readSharedSheet`
@@ -113,26 +138,10 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
       name: z.string().trim().min(1).max(80),
       numbers: TableNumbers,
       sheetUrl: StoredSheetUrl,
-      // HP and conditions changed away from a table (ADR 0090), held to what an intent may set.
-      status: z
-        .object({
-          currentHp: z.number().int().min(0).max(999),
-          tempHp: z.number().int().min(0).max(999),
-          conditions: z
-            .array(
-              z
-                .object({
-                  name: z
-                    .string()
-                    .refine((n) => (CONDITION_NAMES as readonly string[]).includes(n)),
-                  level: z.number().int().min(1).max(6).optional(),
-                })
-                .refine((c) => c.level === undefined || c.name === 'Exhaustion'),
-            )
-            .max(20),
-        })
-        .optional(),
+      // HP and conditions (ADR 0090, ADR 0093), held to what an intent may set.
+      status: StatusSchema.optional(),
     }),
+    base: z.object({ sheet: SyncValuesSchema, card: SyncValuesSchema }).optional(),
   }),
   // A sheet to read on the PC card (ADR 0078): allowed past MESSAGE_BYTES, like a homebrew offer.
   // Taken at any schema version, so a sheet from an older Trifold is not a bad message.

@@ -26,6 +26,8 @@ import type {
   PinnedRoll,
   PlayerOverlays,
   PlayerSheet,
+  SyncBase,
+  SyncNotice,
   Session,
   Playlist,
   RecordKind,
@@ -964,19 +966,21 @@ export interface TableStatus {
   /** Player summoning: on, on with approval, or off, and the cap per character. */
   summoning: { mode: SummonMode; cap: number };
   /**
-   * Sheet updates waiting for the DM (ADR 0071), oldest first: a player's linked character's
-   * numbers for the PC card they hold.
+   * Players asking the DM for a new PC from their sheet (ADR 0072), oldest first. `pcId` is
+   * always null: changes to a PC held apply and arrive as `sheetNotices` (ADR 0093).
    */
   sheetOffers?: Array<{
     requestId: string;
     label: string;
-    /** Null when the player asks for a new PC from their sheet (ADR 0072). */
     pcId: string | null;
     creatureName: string;
     offer: SheetOffer;
   }>;
-  /** Accept sheet updates automatically: saved in players.json, off by default. */
-  sheets?: { autoAccept: boolean };
+  /**
+   * What players changed on their PCs (ADR 0093), oldest first, kept until the GM's Got it: each
+   * change already applied, and each value both sides changed waiting for the GM's pick.
+   */
+  sheetNotices?: SheetNoticeSummary[];
   /**
    * Homebrew players sent with Send to your GM (ADR 0086), oldest first, held in memory until the
    * GM accepts or declines each: the record to read, and who sent it.
@@ -997,7 +1001,28 @@ export interface TableIntentEvent {
 
 export type TableReleaseTarget = { kind: CreatureKind; id: string } | 'all';
 
-/** A sheet update the DM accepted, or that was accepted automatically, for the console to apply. */
+/** A player's changes to a PC, for the GM to read (ADR 0093). */
+export interface SheetNoticeSummary {
+  id: string;
+  at: string;
+  /** The player's device. */
+  from: string;
+  pcId: string;
+  name: string;
+  changes: string[];
+  conflicts: Array<{
+    field: string;
+    label: string;
+    sheet: string;
+    card: string;
+    picked?: 'sheet' | 'card';
+  }>;
+}
+
+/**
+ * A player's sheet values for the console to write on the PC card (ADR 0093): the values only the
+ * sheet changed, or the sheet's value the GM picked. With no PC, a new card (ADR 0072).
+ */
 export interface TableSheetEvent {
   deviceLabel: string;
   /**
@@ -1143,10 +1168,15 @@ export interface TrifoldApi {
     ): Promise<TableStatus>;
     /** Player summoning's mode and cap per character. */
     setSummoning(summoning: { mode: SummonMode; cap: number }): Promise<TableStatus>;
-    /** Accept or Dismiss a player's sheet update (ADR 0071). */
+    /** Add or Dismiss a player's ask for a new PC from their sheet (ADR 0072). */
     answerSheet(requestId: string, accept: boolean): Promise<TableStatus>;
-    /** Accept sheet updates automatically, saved in the campaign's players.json. */
-    setSheetAutoAccept(on: boolean): Promise<TableStatus>;
+    /**
+     * A value both the player's sheet and the PC card changed while apart (ADR 0093): the GM picks
+     * the sheet's, which is written to the card, or the card's, which the sheet then takes.
+     */
+    pickSheet(noticeId: string, field: string, pick: 'sheet' | 'card'): Promise<TableStatus>;
+    /** Got it: a player's changes read, once every value in it is picked (ADR 0093). */
+    readSheetNotice(noticeId: string): Promise<TableStatus>;
     /**
      * A player's homebrew sent with Send to your GM (ADR 0086), answered: the console has saved
      * an accepted one as the GM's homebrew already; either way it leaves the list.
@@ -1226,6 +1256,33 @@ export interface TrifoldApi {
       pcId: string | null,
       characterId: string | null,
     ): Promise<JoinedSummary>;
+    /**
+     * Keeps what a PC's paired sheet and its card last showed in step (ADR 0093), while the same
+     * character is paired with it. Resolves to the campaign; null when not joined.
+     */
+    keepSynced(
+      campaignId: string,
+      pcId: string,
+      characterId: string,
+      synced: SyncBase,
+    ): Promise<JoinedSummary | null>;
+    /**
+     * A notice of what the GM changed (ADR 0093), added to the one still unread for the same PC,
+     * or kept as a new one. Resolves to the campaign; null when not joined.
+     */
+    addNotice(
+      campaignId: string,
+      notice: Omit<SyncNotice, 'id' | 'at'>,
+    ): Promise<JoinedSummary | null>;
+    /**
+     * A notice changed in place, by id: a conflict's pick as the table settled it. Got it, with
+     * `null`, takes it away. Resolves to the campaign; null when not joined.
+     */
+    setNotice(
+      campaignId: string,
+      noticeId: string,
+      notice: SyncNotice | null,
+    ): Promise<JoinedSummary | null>;
     /**
      * The books a joined campaign builds from (its Only these books list, ADR 0086) that this
      * Library has neither as shared content nor as the player's own copy, by name. Empty for any
@@ -1741,7 +1798,8 @@ export const API_METHODS = {
     'setMovementLock',
     'setSummoning',
     'answerSheet',
-    'setSheetAutoAccept',
+    'pickSheet',
+    'readSheetNotice',
     'grantNewPc',
     'answerHomebrew',
   ],
@@ -1753,6 +1811,9 @@ export const API_METHODS = {
     'join',
     'leave',
     'linkCharacter',
+    'keepSynced',
+    'addNotice',
+    'setNotice',
     'booksMissing',
     'open',
     'close',
@@ -1901,7 +1962,14 @@ export interface JoinedSummary {
    * Which of the player's characters is the sheet for which PC (ADR 0091); `pcId` null is the
    * character for the next PC held.
    */
-  sheets: { pcId: string | null; characterId: string }[];
+  sheets: {
+    pcId: string | null;
+    characterId: string;
+    /** What the sheet and the PC's card last showed in step (ADR 0093); null before. */
+    synced?: SyncBase | null;
+  }[];
+  /** What the GM changed on the player's characters while apart, until Got it (ADR 0093). */
+  notices?: SyncNotice[];
   joinedAt: string;
   /** When this Library was last connected to the campaign's table. */
   lastLiveAt: string | null;

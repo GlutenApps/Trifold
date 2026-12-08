@@ -174,7 +174,7 @@ a connection dot.
 | `releaseOne {creatureKind, creatureId}` | Release one companion |
 | `summon {…}`, `dismiss {tokenId}`, `keepSummon {tokenId}` | Summoning |
 | `roll {expression, for?, initiative?, as?}` | A Table roll from a player's Trifold: the DM's Trifold makes it (ADR 0059). From a sheet (ADR 0075), `for` names it ("Stealth check"), and `initiative: {creatureKind, creatureId}` enters its total as that creature's initiative, checked like an `initiative` intent. `as: {creatureKind, creatureId}` names the roll for that creature when the device holds it (ADR 0091); otherwise, or without it, the roll is named for the device's first PC |
-| `sheetOffer {creatureId?, offer, label?}` | A player's Trifold offers its linked character's table numbers for the PC it holds (ADR 0071): checked like an intent, then held for the DM or accepted automatically. Without `creatureId`, the device asks for a new PC from the sheet, which always waits for the DM (ADR 0072); a device holding a PC may ask for a second (ADR 0091) |
+| `sheetOffer {creatureId?, offer, label?, base?}` | A player's Trifold sends its linked character's values for the PC it holds (ADR 0071), checked like an intent. With `base`, what the sheet and the card last showed in step (ADR 0093), each value only the sheet changed is written to the card at once and each value both changed differently waits for the GM's pick; the GM is told either way (`sheet-notices.json`). Without it, from a Trifold before ADR 0093, every value that differs waits for the GM's pick and the device hears `sheetAnswer` at once. Without `creatureId`, the device asks for a new PC from the sheet, which waits for the GM (ADR 0072); a device holding a PC may ask for a second (ADR 0091) |
 | `sheetShare {creatureId, character}` | A player's Trifold shares its linked character, without its private notes or builder choices, for the PC it holds (ADR 0078); null when unlinked. Only from the device holding that PC; kept on the PC card for the DM to read, never waiting for the DM and changing nothing else |
 | `homebrewOffer {record}` | Send to your GM (ADR 0086): one of a player's Trifold's homebrew records, never a creature, from a known device. Held in memory for the DM (at most 20; the same record sent again replaces the copy waiting) and listed in the status as `homebrewOffers`, to read on Shared sources; `table.answerHomebrew` takes it off. The console saves an accepted one as the DM's homebrew and shares it with the campaign |
 
@@ -190,7 +190,7 @@ a connection dot.
 | `closed` | The DM stopped the server or closed the campaign |
 | `rolled {roll}` | A roll made at the table, to every device holding a creature (ADR 0059). The phone page ignores it |
 | `shared {hash}` | What the campaign shares with its players now (ADR 0060), to every known device. A player's Trifold holding another hash fetches `GET /shared` with its device token as a bearer token. The phone page ignores it |
-| `sheetAnswer {accepted, creatureId?}` | The DM accepted or dismissed the device's last `sheetOffer` (ADR 0071) for the PC `creatureId` names (ADR 0091; absent from tables before it) |
+| `sheetAnswer {accepted, creatureId?}` | The device's `sheetOffer` without `base` was taken (ADR 0071, ADR 0093), or its new PC was added, for the PC `creatureId` names (ADR 0091; absent from tables before it). A table from before ADR 0093 also sends it with `accepted: false` for a dismissed update |
 
 Main hands the console four kinds of event: `tableIntent` (a checked edit), token events
 (preview, preview end, move), summon events (spawn, dismiss, keep) and `tableSheet` (a sheet
@@ -357,6 +357,17 @@ A PC's creature in `mine` carries `approvals` when the GM has answered its rules
 (ADR 0086): `{ id, answer, auto? }` by finding id, from the PC card. Only the device holding the
 PC gets them; the player's sheet shows what was approved and keeps what was declined red.
 
+### Keeping the sheet in step
+
+A PC's creature in `mine` carries `card` (ADR 0093): the card's values as its player's sheet is
+kept in step with them, `{ name, numbers, sheetUrl?, status }`, the numbers from the PC card and
+HP and conditions as they are now. It carries `pending` too, the fields waiting for the GM's pick,
+while there are any. The player's Trifold compares both with what `joined.json` says the sheet and
+the card last showed: a value only the card changed goes onto the sheet and the player is told; a
+value only the sheet changed goes to the table in `sheetOffer` with `base`; a value in `pending`
+waits, and once it leaves `pending` the sheet takes what the card shows. A table from before
+ADR 0093 sends no `card`, and the player's Trifold offers the sheet's numbers as it did.
+
 ### Your turn
 
 In the loaded fight, a player is told when one of their creatures acts and when it is next: the
@@ -499,8 +510,9 @@ edits from being lost:
 
 `players.json` is written only by main, through `LibraryStore`. The console saves whole PC and
 NPC files, so if main also wrote claims into them, one side's save would erase the other's
-change; one writer per file avoids that. Every change is saved before it is answered. The
-fogged map image, drag locks, approvals, PIN tries and the undo grace are never written.
+change; one writer per file avoids that. Every change is saved before it is answered.
+`sheet-notices.json` beside it, what players changed on their PCs (ADR 0093), is main's alone
+for the same reason. The fogged map image, drag locks, approvals, PIN tries and the undo grace are never written.
 
 Start, stop, the port, the local name, claims, takeovers, releases and refused requests are
 logged through `log.ts`. Tokens never reach the log.

@@ -9,3 +9,4 @@ export * from './rolls';
 export * from './statBlock';
 export * from './version';
 export * from './sheetShare';
+export * from './sync';

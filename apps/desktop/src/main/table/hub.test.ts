@@ -19,6 +19,7 @@ import {
   tableUrl,
   type ClientMessage,
   type ServerMessage,
+  type SyncValues,
   type TableSnapshot,
   type TableSummonEvent,
   type TableToken,
@@ -132,11 +133,11 @@ function freePort(): Promise<number> {
 }
 
 /** Waits until `check` stops throwing, as the hub answers over a socket. */
-async function until<T>(check: () => T, ms = 3000): Promise<T> {
+async function until<T>(check: () => T | Promise<T>, ms = 3000): Promise<T> {
   const end = Date.now() + ms;
   for (;;) {
     try {
-      return check();
+      return await check();
     } catch (err) {
       if (Date.now() > end) throw err;
       await new Promise((r) => setTimeout(r, 10));
@@ -721,52 +722,91 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     },
   });
 
-  it('offers new numbers to the GM, who accepts or dismisses; the same offer is answered as before', async () => {
+  /** The card's values for Brannoc as the console sends them, with `ac` and HP 20/28. */
+  const values = (ac: number): SyncValues => ({
+    ...offer(ac),
+    status: { currentHp: 20, tempHp: 0, conditions: [] },
+  });
+  /** The table with Brannoc's card at `ac`, as the console pushes it. */
+  const cardAt = (ac: number) => {
+    const s = snapshot();
+    hub.push({
+      ...s,
+      creatures: s.creatures.map((c) => (c.id === 'brannoc' ? { ...c, card: values(ac) } : c)),
+    });
+  };
+  const notices = () => status.sheetNotices ?? [];
+
+  it('writes what only the sheet changed and tells the GM; the same values again change nothing', async () => {
+    cardAt(16);
     const sam = await phone();
     const alex = await phone();
     await sam.join('brannoc', 'Sam');
     await alex.join('wren', 'Alex');
-    alex.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17) });
+    const base = { sheet: values(16), card: values(16) };
+    alex.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17), base });
     expect((await alex.take('error')).message).toBe('That character isn’t yours on this device.');
-    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17) });
-    const ask = await until(() => {
-      expect(sheetAsks()).toHaveLength(1);
-      return sheetAsks()[0]!;
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17), base });
+    await until(() => expect(sheets).toHaveLength(1));
+    expect(sheets[0]).toEqual({ deviceLabel: 'Sam', pcId: 'brannoc', offer: offer(17) });
+    await until(() => expect(notices()).toHaveLength(1));
+    expect(notices()[0]).toMatchObject({
+      from: 'Sam',
+      pcId: 'brannoc',
+      name: 'Brannoc Hale',
+      changes: ['AC 16 → 17'],
+      conflicts: [],
     });
-    expect(ask).toMatchObject({ label: 'Sam', pcId: 'brannoc', creatureName: 'Brannoc Hale' });
-    // A newer offer for the same card replaces the one waiting.
-    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(18) });
-    const newer = await until(() => {
-      expect(sheetAsks()[0]?.offer.numbers.ac).toBe(18);
-      return sheetAsks()[0]!;
-    });
-    expect(sheetAsks()).toHaveLength(1);
-    await hub.answerSheet(newer.requestId, true);
-    expect((await sam.take('sheetAnswer')).accepted).toBe(true);
-    expect(sheets).toEqual([{ deviceLabel: 'Sam', pcId: 'brannoc', offer: offer(18) }]);
-    expect(sheetAsks()).toEqual([]);
-    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(18) });
-    expect((await sam.take('sheetAnswer')).accepted).toBe(true);
+    // Nothing to answer: a Trifold that sends what it last saw needs no answer.
+    expect(sam.got.some((m) => m.type === 'sheetAnswer')).toBe(false);
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17), base });
+    // A bad message after it comes back once the one before it was read.
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(99), base });
+    await sam.take('error');
     expect(sheets).toHaveLength(1);
-    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(19) });
-    const third = await until(() => {
-      expect(sheetAsks()).toHaveLength(1);
-      return sheetAsks()[0]!;
-    });
-    await hub.answerSheet(third.requestId, false);
-    expect((await sam.take('sheetAnswer')).accepted).toBe(false);
-    expect(sheets).toHaveLength(1);
+    await hub.readSheetNotice(notices()[0]!.id);
+    expect(notices()).toEqual([]);
   });
 
-  it('is written at once when the campaign accepts sheet updates automatically', async () => {
-    await hub.setSheetAutoAccept(true);
+  it('holds a value both sides changed for the GM’s pick, shown to the player as pending', async () => {
+    cardAt(15);
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    const base = { sheet: values(16), card: values(16) };
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(18), base });
+    await until(() => expect(notices()).toHaveLength(1));
+    const notice = notices()[0]!;
+    expect(notice.conflicts).toEqual([{ field: 'ac', label: 'AC', sheet: '18', card: '15' }]);
+    expect(sheets).toEqual([]);
+    await sam.take('state', (s) => s.mine.some((c) => c.id === 'brannoc' && !!c.pending));
+    // Kept with the campaign, so a restart still asks.
+    await until(async () => {
+      const saved = JSON.parse(
+        await readFile(join(root, 'campaigns', CAMPAIGN, 'sheet-notices.json'), 'utf8'),
+      );
+      expect(saved.notices).toHaveLength(1);
+    });
+    // Got it waits for the pick.
+    await hub.readSheetNotice(notice.id);
+    expect(notices()).toHaveLength(1);
+    await hub.pickSheet(notice.id, 'ac', 'sheet');
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0]!.offer.numbers.ac).toBe(18);
+    expect(notices()[0]!.conflicts[0]!.picked).toBe('sheet');
+    await sam.take('state', (s) => s.mine.some((c) => c.id === 'brannoc' && !c.pending));
+    await hub.readSheetNotice(notice.id);
+    expect(notices()).toEqual([]);
+  });
+
+  it('answers an older Trifold at once and leaves each value that differs to the GM', async () => {
+    cardAt(16);
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
     sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17) });
     expect((await sam.take('sheetAnswer')).accepted).toBe(true);
-    expect(sheets).toHaveLength(1);
-    expect(sheetAsks()).toEqual([]);
-    expect(status.sheets).toEqual({ autoAccept: true });
+    await until(() => expect(notices()).toHaveLength(1));
+    expect(notices()[0]!.conflicts.map((c) => c.field)).toEqual(['ac']);
+    expect(sheets).toEqual([]);
   });
 
   it('refuses numbers out of the card’s range before anything reads them', async () => {
@@ -777,8 +817,7 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     expect(sheetAsks()).toEqual([]);
   });
 
-  it('asks the GM for a new character, always, and hands the new card to the asker', async () => {
-    await hub.setSheetAutoAccept(true);
+  it('asks the GM for a new character, and hands the new card to the asker', async () => {
     const sam = await phone();
     sam.send({ type: 'hello' });
     sam.send({ type: 'sheetOffer', offer: offer(17), label: 'Sam' });
@@ -824,14 +863,11 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
   it('lets a device holding a PC ask for a second one, and hands it over beside the first', async () => {
     const alex = await phone();
     await alex.join('wren', 'Alex');
-    // An update for the PC held waits for the GM beside the ask, and outlasts its Cancel.
-    alex.send({ type: 'sheetOffer', creatureId: 'wren', offer: offer(15) });
-    await until(() => expect(sheetAsks()).toHaveLength(1));
     alex.send({ type: 'sheetOffer', offer: offer(17), label: 'Alex' });
     expect((await alex.take('waiting')).creatureName).toBe('Brannoc Hale');
-    await until(() => expect(sheetAsks()).toHaveLength(2));
+    await until(() => expect(sheetAsks()).toHaveLength(1));
     alex.send({ type: 'cancel' });
-    await until(() => expect(sheetAsks().map((a) => a.pcId)).toEqual(['wren']));
+    await until(() => expect(sheetAsks()).toEqual([]));
     alex.send({ type: 'sheetOffer', offer: offer(17), label: 'Alex' });
     await alex.take('waiting');
     const ask = await until(() => {

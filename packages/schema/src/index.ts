@@ -11,3 +11,4 @@ export * from './icons';
 export * from './music';
 export * from './noteTemplate';
 export * from './character';
+export * from './sync';

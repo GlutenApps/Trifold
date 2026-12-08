@@ -6,11 +6,9 @@ import {
   checkSheet,
   combatantFor,
   hpUnderMax,
-  signed,
   type Finding,
   type SheetOfferStatus,
 } from '@trifold/rules';
-import { ABILITIES } from '@trifold/schema';
 import type { Character, ConditionInstance, PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
@@ -18,13 +16,10 @@ import { blankPc } from '../campaign/CharacterEditors';
 import { classDefinitions } from '../character/classDefinitions';
 
 /**
- * Sheet updates on the GM's side (docs/PLAYER-MODE.md, Sheet updates; ADR 0071): what an offer
- * would change on a PC card, for the Player devices pop-up, and writing one the DM accepted.
- * The console is the only writer of PC files; main hands it accepted offers as events.
+ * A player's changes on the GM's side (docs/PLAYER-MODE.md, Sheet updates; ADR 0071, ADR 0093):
+ * writing to a PC card the values main took from its player's sheet, and making the card for a
+ * new PC the GM added. The console is the only writer of PC files; main hands it them as events.
  */
-
-/** A bonus as the diff shows it: signed, or a dash when the card has none. */
-const bonus = (n: number | undefined) => (n === undefined ? '—' : signed(n));
 
 /**
  * The PC card with an offer's numbers in it. Play state (HP, conditions) is left alone, unless the
@@ -88,45 +83,8 @@ function withStatus<T extends Omit<PCCard, 'spellSaveDc' | 'sheetUrl'>>(
 const conditionText = (c: { name: string; level?: number | undefined }) =>
   c.level ? `${c.name} ${c.level}` : c.name;
 
-/** "Level 4 → 5", "Max HP 31 → 38": what accepting the offer would change on the card. */
-export function sheetChanges(pc: PCCard, offer: SheetOffer): string[] {
-  const n = offer.numbers;
-  const out: string[] = [];
-  const diff = (label: string, from: string | number, to: string | number) => {
-    if (String(from) !== String(to)) out.push(`${label} ${from || '—'} → ${to || '—'}`);
-  };
-  diff('Name', pc.name, offer.name);
-  diff('Class', pc.classText, n.classText);
-  diff('Level', pc.level, n.level);
-  diff('Max HP', pc.maxHp, n.maxHp);
-  diff('AC', pc.ac, n.ac);
-  diff('Initiative', bonus(pc.initiativeBonus), bonus(n.initiativeBonus));
-  diff('Speed', pc.speed, n.speed);
-  diff('Passive Perception', pc.passives.perception, n.passives.perception);
-  diff('Passive Insight', pc.passives.insight, n.passives.insight);
-  diff('Passive Investigation', pc.passives.investigation, n.passives.investigation);
-  for (const a of ABILITIES) diff(`${a.toUpperCase()} save`, bonus(pc.saves[a]), bonus(n.saves[a]));
-  diff('Spell save DC', pc.spellSaveDc ?? '—', n.spellSaveDc ?? '—');
-  if (offer.sheetUrl && offer.sheetUrl !== pc.sheetUrl) out.push('A new character sheet link');
-  // Played away from the table (ADR 0090): HP and conditions as the player's sheet has them.
-  const st = offer.status;
-  if (st) {
-    const hpOf = (current: number, temp: number) =>
-      `${current}/${n.maxHp}${temp ? ` +${temp}` : ''}`;
-    diff(
-      'HP',
-      hpOf(hpUnderMax(pc.currentHp ?? pc.maxHp, n.maxHp), pc.tempHp ?? 0),
-      hpOf(hpUnderMax(st.currentHp, n.maxHp), st.tempHp),
-    );
-    const had = (pc.conditions ?? []).map(conditionText).sort().join(', ');
-    const has = st.conditions.map(conditionText).sort().join(', ');
-    if (had !== has) out.push(`Conditions ${had || 'none'} → ${has || 'none'}`);
-  }
-  return out;
-}
-
 /**
- * An accepted offer: written to the PC card, and to its combatant when it is in a fight. With no
+ * A player's sheet values main took (ADR 0093): written to the PC card, and to its combatant when it is in a fight. With no
  * PC, a new card is made from the offer and handed to the player who asked (ADR 0072).
  */
 export async function applyTableSheet(event: TableSheetEvent): Promise<void> {

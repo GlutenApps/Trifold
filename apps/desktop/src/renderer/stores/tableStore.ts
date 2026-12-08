@@ -29,18 +29,30 @@ interface TableState {
     locked: boolean,
   ): Promise<void>;
   setSummoning(summoning: { mode: 'on' | 'approval' | 'off'; cap: number }): Promise<void>;
-  /** Accept or Dismiss a player's sheet update (ADR 0071). */
+  /** Add or Dismiss a player's ask for a new PC from their sheet (ADR 0072). */
   answerSheet(requestId: string, accept: boolean): Promise<void>;
-  setSheetAutoAccept(on: boolean): Promise<void>;
+  /** The GM's pick for a value both a player's sheet and the card changed (ADR 0093). */
+  pickSheet(noticeId: string, field: string, pick: 'sheet' | 'card'): Promise<void>;
+  /** Got it on a player's changes (ADR 0093). */
+  readSheetNotice(noticeId: string): Promise<void>;
   setJoinOnTv(on: boolean): void;
   receive(status: TableStatus): void;
 }
 
-/** How many players wait for the DM: joins to approve and sheets offered (ADR 0043). */
-export function usePlayersWaiting(): number {
-  return useTableStore(
-    (s) => (s.status?.approvals.length ?? 0) + (s.status?.sheetOffers?.length ?? 0),
+/**
+ * How many players wait for the DM (ADR 0043): joins to approve, new PCs asked for, and players'
+ * changes not yet read (ADR 0093).
+ */
+export function waitingOf(status: TableStatus | null): number {
+  return (
+    (status?.approvals.length ?? 0) +
+    (status?.sheetOffers?.length ?? 0) +
+    (status?.sheetNotices?.length ?? 0)
   );
+}
+
+export function usePlayersWaiting(): number {
+  return useTableStore((s) => waitingOf(s.status));
 }
 
 export const useTableStore = create<TableState>((set) => {
@@ -64,7 +76,9 @@ export const useTableStore = create<TableState>((set) => {
     setSummoning: (summoning) => run(() => window.trifold.table.setSummoning(summoning)),
     answerSheet: (requestId, accept) =>
       run(() => window.trifold.table.answerSheet(requestId, accept)),
-    setSheetAutoAccept: (on) => run(() => window.trifold.table.setSheetAutoAccept(on)),
+    pickSheet: (noticeId, field, pick) =>
+      run(() => window.trifold.table.pickSheet(noticeId, field, pick)),
+    readSheetNotice: (noticeId) => run(() => window.trifold.table.readSheetNotice(noticeId)),
     setJoinOnTv: (joinOnTv) => set({ joinOnTv }),
     receive: (status) => set({ status }),
   };

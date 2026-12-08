@@ -2,13 +2,14 @@ import { z } from 'zod';
 import { CharacterContent } from './campaign';
 import { CharacterEdition } from './character';
 import { IsoDateTime, SafeId } from './common';
+import { SyncBase, SyncNotice } from './sync';
 
 /**
  * A joined campaign (docs/PLAYER-MODE.md): a campaign this Library plays in, run by a GM's
  * Trifold elsewhere. It is a local shell that points at the GM's table, never a copy of the
  * GM's campaign: `joined/<campaignId>/joined.json`, with the player's own notes beside it.
  */
-export const JOINED_SCHEMA_VERSION = 2;
+export const JOINED_SCHEMA_VERSION = 3;
 
 /**
  * The GM's campaign id, which also names the folder. It arrives from the network, so it is held
@@ -32,10 +33,10 @@ export const SheetPairing = z.object({
   pcId: z.string().min(1).max(64).nullable(),
   characterId: z.string().min(1).max(64),
   /**
-   * The last sheet update the GM answered for this PC (ADR 0071), accepted or dismissed, as the
-   * offer's key: the same numbers are not offered again.
+   * What the sheet and the PC's card last showed when they were in step (ADR 0093): what tells a
+   * change on one side from a change on the other. Null until the first connection with this PC.
    */
-  answered: z.string().max(8000).nullable().default(null),
+  synced: SyncBase.nullable().default(null),
 });
 export type SheetPairing = z.infer<typeof SheetPairing>;
 
@@ -61,6 +62,8 @@ export const JoinedCampaign = z.object({
    * each character has at most one pairing, and at most one has no PC yet.
    */
   sheets: z.array(SheetPairing).max(64).default([]),
+  /** What the GM changed on the player's characters while apart, until Got it (ADR 0093). */
+  notices: z.array(SyncNotice).max(100).default([]),
   joinedAt: IsoDateTime,
   /** When this Library was last connected to the campaign's table. */
   lastLiveAt: IsoDateTime.nullable().default(null),

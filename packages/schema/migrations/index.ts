@@ -8,6 +8,7 @@ import { MUSIC_SCHEMA_VERSION } from '../src/music';
 import { NOTE_TEMPLATE_SCHEMA_VERSION } from '../src/noteTemplate';
 import { RECORD_SCHEMA_VERSION } from '../src/record';
 import { SOURCE_SCHEMA_VERSION } from '../src/source';
+import { SHEET_NOTICES_SCHEMA_VERSION } from '../src/sync';
 
 /**
  * Forward-only migrations for every stored file kind (CLAUDE.md ground rule 6).
@@ -35,6 +36,7 @@ export type FileKind =
   | 'session'
   | 'players'
   | 'joined'
+  | 'sheetNotices'
   | 'character';
 
 export type JsonObject = Record<string, unknown>;
@@ -81,6 +83,7 @@ export const CURRENT_SCHEMA_VERSION: VersionTable = {
   session: CAMPAIGN_SCHEMA_VERSION,
   players: CAMPAIGN_SCHEMA_VERSION,
   joined: JOINED_SCHEMA_VERSION,
+  sheetNotices: SHEET_NOTICES_SCHEMA_VERSION,
   character: CHARACTER_SCHEMA_VERSION,
 };
 
@@ -178,7 +181,24 @@ export const MIGRATIONS: MigrationRegistry = {
         };
       },
     },
+    {
+      from: 2,
+      to: 3,
+      // ADR 0093: the GM's last answer goes; each pairing's last synced values are found again at
+      // the next connection, the sheet's numbers going to the card as a new link's would.
+      migrate: (doc) => ({
+        ...doc,
+        sheets: Array.isArray(doc['sheets'])
+          ? doc['sheets'].map((s: unknown) => {
+              if (!s || typeof s !== 'object') return s;
+              const { answered: _answered, ...rest } = s as JsonObject;
+              return { ...rest, synced: null };
+            })
+          : doc['sheets'],
+      }),
+    },
   ],
+  sheetNotices: [],
   character: [
     {
       from: 1,

@@ -401,21 +401,20 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
           ).sheets?.[0]?.characterId as string | undefined,
       )
       .toBeTruthy();
-    // Sheet updates (ADR 0071): linking offered the sheet's numbers for the PC held. The GM sees
-    // what would change and dismisses it; the player is told. Then the player names the
-    // character as the card is named, the new numbers are offered, and the GM accepts them.
+    // The player owns the character (ADR 0093): linking sends the sheet's numbers to the card at
+    // once, and the GM is told what changed, with nothing to accept or dismiss. The player then
+    // names the character as the card was named, and that change reaches the card the same way.
     const gmMod = process.platform === 'darwin' ? 'Meta' : 'Control';
     await gmPage.keyboard.press(`${gmMod}+t`);
     await gmPage.getByRole('button', { name: 'Player devices', exact: true }).click();
-    const offerRow = pop.getByTestId('sheet-offer');
-    await expect(offerRow).toContainText('offers new numbers for Brannoc Hale', {
-      timeout: 15_000,
-    });
-    await expect(offerRow).toContainText('Name Brannoc Hale → Sam’s rogue');
-    await expect(offerRow).toContainText(/AC \d+ → 13/);
-    await offerRow.getByRole('button', { name: 'Dismiss Brannoc Hale’s new numbers' }).click();
-    await expect(page.getByTestId('sheet-answer')).toContainText('kept the numbers they have');
-    await page.getByRole('button', { name: 'Edit Sam’s rogue' }).click();
+    const notice = pop.getByTestId('sheet-notice');
+    await expect(notice).toContainText('changes to Brannoc Hale', { timeout: 15_000 });
+    await expect(notice).toContainText('Name Brannoc Hale → Sam’s rogue');
+    await expect(notice).toContainText(/AC \d+ → 13/);
+    await expect(notice.getByRole('button', { name: /dismiss/i })).toHaveCount(0);
+    await notice.getByRole('button', { name: /^Got it/ }).click();
+    await expect(notice).toHaveCount(0);
+    await page.getByRole('button', { name: 'Edit Sam’s rogue', exact: true }).click();
     await page
       .getByTestId('sheet-editor')
       .getByRole('textbox', { name: 'Character name' })
@@ -424,11 +423,8 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .getByRole('region', { name: 'Editing' })
       .getByRole('button', { name: 'Done', exact: true })
       .click();
-    await expect(offerRow).toContainText(/AC \d+ → 13/, { timeout: 15_000 });
-    await expect(offerRow).not.toContainText('Name Brannoc');
-    await offerRow.getByRole('button', { name: 'Accept Brannoc Hale’s new numbers' }).click();
-    await expect(offerRow).toHaveCount(0);
-    await expect(page.getByTestId('sheet-answer')).toContainText('took its numbers');
+    await expect(notice).toContainText('Name Sam’s rogue → Brannoc Hale', { timeout: 15_000 });
+    await notice.getByRole('button', { name: /^Got it/ }).click();
     await expect(row).toContainText('AC 13', { timeout: 10_000 });
     // Linked, the setup card is gone, and the GM reads the sheet on the PC card (ADR 0078).
     await expect(table.getByTestId('sheet-setup')).toHaveCount(0);
@@ -460,6 +456,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .selectOption({ label: 'Brannoc Hale' });
     await page.getByRole('button', { name: 'Ask your GM to add Brannoc Hale' }).click();
     await expect(table.getByText('Asked the GM for Brannoc Hale…')).toBeVisible();
+    const offerRow = pop.getByTestId('sheet-offer');
     await expect(offerRow).toContainText('asks to add Brannoc Hale as a new PC', {
       timeout: 15_000,
     });

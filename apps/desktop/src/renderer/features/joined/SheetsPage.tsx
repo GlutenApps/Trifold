@@ -19,6 +19,7 @@ import { CreatureStatus, TurnBadge } from './CreatureStatus';
 import { sendIntent } from '../../../playerUi/connection';
 import { creatureKey, orderMine } from '../../../playerUi/creatures';
 import { usePlayerTable } from './PlayerTable';
+import { SyncNotices } from './SyncNotices';
 
 /**
  * Sheets (docs/PLAYER-MODE.md, "My characters and Sheets"; ADR 0069): the player console's
@@ -164,6 +165,7 @@ export function SheetsPage() {
   return (
     <div className="sheets-page" data-testid="sheets-page">
       <CharacterSaveError />
+      {me && <SyncNotices pcId={me.id} />}
       {(mine.length > 1 || forms.length > 0) && (
         <div className="subtablist" role="tablist" aria-label="Whose sheet">
           {mine.map((c) => {
