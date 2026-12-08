@@ -132,7 +132,13 @@ describe('MyCharactersTool', () => {
     // Nothing that changes the table: only opening a sheet, and linking one (ADR 0069).
     expect(
       screen.queryAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Open Brannoc’s sheet', 'New character', 'Open Wolf’s sheet']);
+    ).toEqual([
+      'Open Brannoc’s sheet',
+      'New character',
+      'Open Wolf’s sheet',
+      // Add a character (ADR 0093) works offline too.
+      'New character to add',
+    ]);
 
     // The table comes up: the live rows take over by themselves.
     table.link('open');

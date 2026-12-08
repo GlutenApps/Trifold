@@ -273,6 +273,8 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       leave: (campaignId) => ctx.joined.leave(campaignId),
       linkCharacter: (campaignId, pcId, characterId) =>
         ctx.joined.linkCharacter(campaignId, pcId, characterId),
+      unpairCharacter: (campaignId, characterId) =>
+        ctx.joined.unpairCharacter(campaignId, characterId),
       keepSynced: (campaignId, pcId, characterId, synced) =>
         ctx.joined.keepSynced(campaignId, pcId, characterId, synced),
       addNotice: (campaignId, notice) => ctx.joined.addNotice(campaignId, notice),
@@ -358,9 +360,6 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       setSummoning(summoning) {
         return ctx.table.setSummoning(summoning);
       },
-      answerSheet(requestId, accept) {
-        return ctx.table.answerSheet(requestId, accept);
-      },
       answerHomebrew(requestId, accept) {
         return ctx.table.answerHomebrew(requestId, accept);
       },
@@ -370,8 +369,8 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       readSheetNotice(noticeId) {
         return ctx.table.readSheetNotice(noticeId);
       },
-      grantNewPc(requestId, pcId) {
-        return ctx.table.grantNewPc(requestId, pcId);
+      grantNewPc(requestId, pcId, made) {
+        return ctx.table.grantNewPc(requestId, pcId, made === true);
       },
     },
     presenter: {

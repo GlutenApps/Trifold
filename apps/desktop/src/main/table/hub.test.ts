@@ -265,7 +265,6 @@ const phone = async (origin?: string): Promise<Phone> => {
   return p;
 };
 const held = (): string[] => status.devices.flatMap((d) => d.claims.map((c) => c.id));
-const sheetAsks = () => status.sheetOffers ?? [];
 const homebrewAsks = () => status.homebrewOffers ?? [];
 const previewEnds = (): string[] =>
   tokens.flatMap((t) => (t.kind === 'previewEnd' ? [t.tokenId] : []));
@@ -814,69 +813,94 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     await sam.join('brannoc', 'Sam');
     sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(99) });
     expect((await sam.take('error')).message).toBe('bad message');
-    expect(sheetAsks()).toEqual([]);
+    expect(sheets).toEqual([]);
   });
 
-  it('asks the GM for a new character, and hands the new card to the asker', async () => {
+  it('teaches a card the character it is for, quietly (ADR 0093)', async () => {
+    cardAt(17);
     const sam = await phone();
-    sam.send({ type: 'hello' });
-    sam.send({ type: 'sheetOffer', offer: offer(17), label: 'Sam' });
-    expect((await sam.take('waiting')).creatureName).toBe('Brannoc Hale');
-    const ask = await until(() => {
-      expect(sheetAsks()).toHaveLength(1);
-      return sheetAsks()[0]!;
+    await sam.join('brannoc', 'Sam');
+    const base = { sheet: values(17), card: values(17) };
+    sam.send({
+      type: 'sheetOffer',
+      creatureId: 'brannoc',
+      offer: offer(17),
+      base,
+      character: 'K1',
     });
-    expect(ask).toMatchObject({ label: 'Sam', pcId: null, creatureName: 'Brannoc Hale' });
-    await hub.answerSheet(ask.requestId, true);
-    expect(sheets).toEqual([
-      { deviceLabel: 'Sam', pcId: null, offer: offer(17), requestId: ask.requestId },
-    ]);
+    await until(() => expect(sheets).toHaveLength(1));
+    expect(sheets[0]).toMatchObject({ pcId: 'brannoc', character: 'K1' });
+    expect(notices()).toEqual([]);
+  });
+
+  it('adds a character brought at once, tells the GM of a new card, and hands it over (ADR 0093)', async () => {
+    const sam = await phone();
+    expect(sam.got[0]).toMatchObject({ type: 'campaign', addsCharacters: true });
+    sam.send({ type: 'hello' });
+    sam.send({ type: 'sheetOffer', offer: offer(17), label: 'Sam', character: 'K1' });
+    expect((await sam.take('waiting')).creatureName).toBe('Brannoc Hale');
+    await until(() => expect(sheets).toHaveLength(1));
+    const { requestId } = sheets[0]!;
+    expect(sheets[0]).toEqual({
+      deviceLabel: 'Sam',
+      pcId: null,
+      offer: offer(17),
+      requestId: expect.any(String),
+      character: 'K1',
+    });
+    // Sent again while on its way: not added twice.
+    sam.send({ type: 'sheetOffer', offer: offer(17), label: 'Sam', character: 'K1' });
+    await sam.take('waiting');
+    expect(sheets).toHaveLength(1);
     // The console made the card: here it is the PC already on the table.
-    await hub.grantNewPc(ask.requestId, 'wren');
+    await hub.grantNewPc(requestId!, 'wren', true);
     await sam.take('token');
     expect((await sam.take('sheetAnswer')).accepted).toBe(true);
     await sam.take('state', (s) => s.mine.some((c) => c.id === 'wren'));
-    // The same numbers for the new card are already on it.
-    sam.send({ type: 'sheetOffer', creatureId: 'wren', offer: offer(17) });
-    expect((await sam.take('sheetAnswer')).accepted).toBe(true);
-    expect(sheets).toHaveLength(1);
-  });
-
-  it('tells the asker when the GM does not add the new character, and drops the ask with its page', async () => {
-    const sam = await phone();
-    sam.send({ type: 'hello' });
-    sam.send({ type: 'sheetOffer', offer: offer(17) });
-    const ask = await until(() => {
-      expect(sheetAsks()).toHaveLength(1);
-      return sheetAsks()[0]!;
+    await until(() => expect(notices()).toHaveLength(1));
+    expect(notices()[0]).toMatchObject({
+      event: 'added',
+      from: 'Sam',
+      pcId: 'wren',
+      name: 'Brannoc Hale',
+      changes: ['Fighter 3 · AC 17 · 28 HP'],
+      conflicts: [],
     });
-    await hub.answerSheet(ask.requestId, false);
-    expect((await sam.take('error')).message).toBe(
-      'The GM didn’t add Brannoc Hale as a new character.',
-    );
-    sam.send({ type: 'sheetOffer', offer: offer(17) });
-    await until(() => expect(sheetAsks()).toHaveLength(1));
-    await sam.close();
-    await until(() => expect(sheetAsks()).toEqual([]));
   });
 
-  it('lets a device holding a PC ask for a second one, and hands it over beside the first', async () => {
+  it('gives back a card another device holds only once it is released there', async () => {
     const alex = await phone();
     await alex.join('wren', 'Alex');
-    alex.send({ type: 'sheetOffer', offer: offer(17), label: 'Alex' });
+    const sam = await phone();
+    sam.send({ type: 'hello' });
+    sam.send({ type: 'sheetOffer', offer: offer(17), label: 'Sam', character: 'K1' });
+    await until(() => expect(sheets).toHaveLength(1));
+    await hub.grantNewPc(sheets[0]!.requestId!, 'wren', false);
+    expect((await sam.take('error')).message).toBe(
+      'Wren Ashby is with another device. Release it there first.',
+    );
+    expect(held()).toEqual(['wren']);
+    // A card it had already is no news to the GM.
+    expect(notices()).toEqual([]);
+  });
+
+  it('lets a device holding a PC bring a second one, and hands it over beside the first', async () => {
+    const alex = await phone();
+    await alex.join('wren', 'Alex');
+    alex.send({ type: 'sheetOffer', offer: offer(17), label: 'Alex', character: 'K2' });
     expect((await alex.take('waiting')).creatureName).toBe('Brannoc Hale');
-    await until(() => expect(sheetAsks()).toHaveLength(1));
+    await until(() => expect(sheets).toHaveLength(1));
+    // Cancelled: the card is still made, but nobody is waiting for it now.
     alex.send({ type: 'cancel' });
-    await until(() => expect(sheetAsks()).toEqual([]));
-    alex.send({ type: 'sheetOffer', offer: offer(17), label: 'Alex' });
+    // A bad message after it comes back once the cancel was read.
+    alex.send({ type: 'sheetOffer', creatureId: 'wren', offer: offer(99) });
+    await alex.take('error');
+    await hub.grantNewPc(sheets[0]!.requestId!, 'brannoc', false);
+    expect(held()).toEqual(['wren']);
+    alex.send({ type: 'sheetOffer', offer: offer(17), label: 'Alex', character: 'K2' });
     await alex.take('waiting');
-    const ask = await until(() => {
-      const found = sheetAsks().find((a) => a.pcId === null);
-      expect(found).toBeTruthy();
-      return found!;
-    });
-    await hub.answerSheet(ask.requestId, true);
-    await hub.grantNewPc(ask.requestId, 'brannoc');
+    await until(() => expect(sheets).toHaveLength(2));
+    await hub.grantNewPc(sheets[1]!.requestId!, 'brannoc', false);
     expect((await alex.take('sheetAnswer')).accepted).toBe(true);
     const state = await alex.take('state', (s) => s.mine.some((c) => c.id === 'brannoc'));
     expect(state.mine.map((c) => c.id).sort()).toEqual(['brannoc', 'wren']);

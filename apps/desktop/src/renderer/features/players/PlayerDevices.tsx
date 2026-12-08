@@ -83,7 +83,6 @@ function PlayerDevicesBody({ status, on }: { status: TableStatus | null; on: boo
     setReclaimMode,
     answer,
     setMovementLock,
-    answerSheet,
   } = useTableStore();
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -213,46 +212,6 @@ function PlayerDevicesBody({ status, on }: { status: TableStatus | null; on: boo
             </ul>
           )}
           <SheetNotices notices={status!.sheetNotices ?? []} />
-          {(status!.sheetOffers?.length ?? 0) > 0 && (
-            <ul className="device-list approvals" aria-label="New characters">
-              {status!.sheetOffers!.map((o) => {
-                // A new PC from a player's sheet (ADR 0072): what the card would say.
-                const n = o.offer.numbers;
-                return (
-                  <li
-                    key={o.requestId}
-                    className="approval-row sheet-offer"
-                    data-testid="sheet-offer"
-                  >
-                    <span className="grow">
-                      {o.label || 'A player'} asks to add {o.creatureName} as a new PC
-                      <span className="muted small sheet-changes">
-                        {[n.classText || `Level ${n.level}`, `AC ${n.ac}`, `${n.maxHp} HP`].join(
-                          ' · ',
-                        )}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      className="btn primary"
-                      aria-label={`Add ${o.creatureName} as a PC`}
-                      onClick={() => void answerSheet(o.requestId, true)}
-                    >
-                      Add PC
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      aria-label={`Don’t add ${o.creatureName}`}
-                      onClick={() => void answerSheet(o.requestId, false)}
-                    >
-                      Dismiss
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
           <label className="field inline">
             <input
               type="checkbox"

@@ -285,6 +285,7 @@ export function viewFor(
         ...(c.approvals?.length ? { approvals: c.approvals } : {}),
         ...(c.card ? { card: c.card } : {}),
         ...(c.pending?.length ? { pending: c.pending } : {}),
+        ...(c.character ? { character: c.character } : {}),
         ...(tokenId ? { tokenId } : {}),
       };
     });

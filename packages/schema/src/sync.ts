@@ -61,6 +61,11 @@ export const SyncNotice = z.object({
   conflicts: z.array(SyncConflict).max(40).default([]),
   /** The GM's side only: the sheet's values the conflicts are between, to write the one picked. */
   offer: SyncValues.optional(),
+  /**
+   * What happened to the character as a whole (ADR 0093): `added`, a player brought it and the
+   * table made or gave back its card. Absent for changes to its values.
+   */
+  event: z.enum(['added']).optional(),
 });
 export type SyncNotice = z.infer<typeof SyncNotice>;
 

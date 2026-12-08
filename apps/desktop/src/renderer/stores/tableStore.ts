@@ -29,8 +29,6 @@ interface TableState {
     locked: boolean,
   ): Promise<void>;
   setSummoning(summoning: { mode: 'on' | 'approval' | 'off'; cap: number }): Promise<void>;
-  /** Add or Dismiss a player's ask for a new PC from their sheet (ADR 0072). */
-  answerSheet(requestId: string, accept: boolean): Promise<void>;
   /** The GM's pick for a value both a player's sheet and the card changed (ADR 0093). */
   pickSheet(noticeId: string, field: string, pick: 'sheet' | 'card'): Promise<void>;
   /** Got it on a player's changes (ADR 0093). */
@@ -40,15 +38,11 @@ interface TableState {
 }
 
 /**
- * How many players wait for the DM (ADR 0043): joins to approve, new PCs asked for, and players'
- * changes not yet read (ADR 0093).
+ * How many players wait for the DM (ADR 0043): joins to approve, and players' changes and
+ * characters brought, not yet read (ADR 0093).
  */
 export function waitingOf(status: TableStatus | null): number {
-  return (
-    (status?.approvals.length ?? 0) +
-    (status?.sheetOffers?.length ?? 0) +
-    (status?.sheetNotices?.length ?? 0)
-  );
+  return (status?.approvals.length ?? 0) + (status?.sheetNotices?.length ?? 0);
 }
 
 export function usePlayersWaiting(): number {
@@ -74,8 +68,6 @@ export const useTableStore = create<TableState>((set) => {
     setMovementLock: (target, locked) =>
       run(() => window.trifold.table.setMovementLock(target, locked)),
     setSummoning: (summoning) => run(() => window.trifold.table.setSummoning(summoning)),
-    answerSheet: (requestId, accept) =>
-      run(() => window.trifold.table.answerSheet(requestId, accept)),
     pickSheet: (noticeId, field, pick) =>
       run(() => window.trifold.table.pickSheet(noticeId, field, pick)),
     readSheetNotice: (noticeId) => run(() => window.trifold.table.readSheetNotice(noticeId)),

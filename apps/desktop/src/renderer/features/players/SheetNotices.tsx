@@ -18,7 +18,7 @@ export function SheetNotices({ notices }: { notices: readonly SheetNoticeSummary
         return (
           <li key={n.id} className="approval-row sheet-notice" data-testid="sheet-notice">
             <span className="grow">
-              {from}’s changes to {n.name}
+              {n.event === 'added' ? `${from} brought ${n.name}` : `${from}’s changes to ${n.name}`}
               {n.changes.length > 0 && (
                 <span className="muted small sheet-changes">{n.changes.join(' · ')}</span>
               )}
@@ -57,7 +57,11 @@ export function SheetNotices({ notices }: { notices: readonly SheetNoticeSummary
               className="btn"
               disabled={waiting}
               title={waiting ? 'Pick each value first' : undefined}
-              aria-label={`Got it: ${from}’s changes to ${n.name}`}
+              aria-label={
+                n.event === 'added'
+                  ? `Got it: ${from} brought ${n.name}`
+                  : `Got it: ${from}’s changes to ${n.name}`
+              }
               onClick={() => void readSheetNotice(n.id)}
             >
               Got it

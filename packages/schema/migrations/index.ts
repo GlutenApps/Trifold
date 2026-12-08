@@ -143,6 +143,9 @@ export const MIGRATIONS: MigrationRegistry = {
       migrate: ({ dndBeyondUrl, ...doc }) =>
         SheetUrl.safeParse(dndBeyondUrl).success ? { ...doc, sheetUrl: dndBeyondUrl } : doc,
     },
+    // ADR 0093: the card keeps the player's character it is for (`character`). Nothing older
+    // changes; the bump keeps an older build from dropping it.
+    { from: 2, to: 3, migrate: (doc) => doc },
   ],
   encounter: [],
   adventure: [],

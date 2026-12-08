@@ -148,6 +148,11 @@ export interface Connection {
    * names it (ADR 0091); only a player's Trifold sends them.
    */
   sheetAnswer: { accepted: boolean; at: number; creatureId?: string } | null;
+  /**
+   * The table adds a player's characters itself and pairs cards by character (ADR 0093); false
+   * for an older table, or before it has said.
+   */
+  addsCharacters: boolean;
   send(msg: ClientMessage): void;
 }
 
@@ -169,6 +174,7 @@ export function useConnection(
   const [released, setReleased] = useState<Connection['released']>(null);
   const [dragEnded, setDragEnded] = useState<Connection['dragEnded']>(null);
   const [sheetAnswer, setSheetAnswer] = useState<Connection['sheetAnswer']>(null);
+  const [addsCharacters, setAddsCharacters] = useState(false);
   // What the device held at the last state, to see a creature newly held.
   const held = useRef<ReadonlySet<string>>(new Set());
 
@@ -180,6 +186,7 @@ export function useConnection(
           switch (msg.type) {
             case 'campaign':
               syncClock(msg.now);
+              setAddsCharacters(!!msg.addsCharacters);
               break;
             case 'token':
               break;
@@ -238,6 +245,7 @@ export function useConnection(
     clearReleased: () => setReleased(null),
     dragEnded,
     sheetAnswer,
+    addsCharacters,
     send: (msg) => client.send(msg),
   };
 }

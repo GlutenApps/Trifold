@@ -17,6 +17,7 @@ import { useSourcesStore } from '../../stores/sourcesStore';
 import { logTableRoll, useTableRollStore } from '../../stores/tableRollStore';
 import { useConnection, type Connection } from '../../../playerUi/connection';
 import { createBridgeClient, withTableUrls } from './bridgeClient';
+import { useCampaignCharacters } from './campaignCharacters';
 import { useSheetSync } from './sheetSync';
 
 /**
@@ -90,7 +91,9 @@ export function PlayerTableProvider({
   // Otherwise there is nobody to ask, and every roll is private.
   const canRollAtTable = conn.link === 'open' && (conn.view?.mine.length ?? 0) > 0;
   const { send } = conn;
-  // Each paired character kept in step with its PC card (ADR 0093).
+  // Every character in the campaign brought to the table, and each paired one kept in step with
+  // its PC card (ADR 0093).
+  useCampaignCharacters(conn, campaign.displayName);
   useSheetSync(conn);
   useEffect(() => {
     if (!canRollAtTable) return;

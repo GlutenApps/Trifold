@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CompendiumRecord, RecordKind } from '@trifold/schema';
+import { PC_SCHEMA_VERSION, type CompendiumRecord, type RecordKind } from '@trifold/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IndexDb } from '../index/IndexDb';
 import { LibraryStore } from '../library/LibraryStore';
@@ -135,7 +135,7 @@ describe('importCampaignXml', () => {
   it('merges PCs by name into the open campaign', async () => {
     await campaigns.create('Existing');
     await campaigns.savePc({
-      schemaVersion: 2,
+      schemaVersion: PC_SCHEMA_VERSION,
       id: '',
       name: 'Thora',
       playerName: 'Sam',

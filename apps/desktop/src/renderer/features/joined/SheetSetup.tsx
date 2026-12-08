@@ -12,7 +12,8 @@ import {
  * Setting up a character at the table (ADR 0078). Holding a PC with no sheet linked, the player
  * is asked for one on the VTT tab: a character of their Library (one named like the PC first),
  * a new one built or imported from a PDF with the PC's name, or not now. Holding nothing, the
- * same choices make the character they bring, which they then ask the GM to add.
+ * same choices make the character they bring: a table that adds characters itself (ADR 0093) adds
+ * it at once, and an older one waits for the player to ask the GM to add it.
  *
  * Linking sends the sheet's numbers to the GM to accept (ADR 0071) and the sheet itself to read
  * on the PC card (ADR 0078); nothing else is needed from the player.
@@ -21,12 +22,15 @@ export function SheetSetup({
   pcId = null,
   pcName,
   onNotNow,
+  adds = false,
 }: {
   /** The PC held whose sheet this sets up; null (or absent) for the character brought. */
   pcId?: string | null;
   /** The PC held; absent while the player holds nothing and brings a new character. */
   pcName?: string;
   onNotNow?(): void;
+  /** Bringing one to a table that adds characters itself (ADR 0093): no asking the GM. */
+  adds?: boolean;
 }) {
   const { characters, loaded } = useLibraryCharacters();
   const linkCharacter = useJoinedStore((s) => s.linkCharacter);
@@ -59,7 +63,9 @@ export function SheetSetup({
       <p className="muted small">
         {pcName
           ? 'Your GM’s card holds only the numbers the table needs. Link your character sheet to read it and roll from it here; your GM gets its numbers to accept, and can read it.'
-          : 'Link a character from your Library, or make one, then ask your GM to add it to the party.'}
+          : adds
+            ? 'Link a character from your Library, or make one: it joins the party, and your GM is told.'
+            : 'Link a character from your Library, or make one, then ask your GM to add it to the party.'}
       </p>
       <div className="row sheet-setup-choices">
         {match && (

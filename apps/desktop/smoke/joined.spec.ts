@@ -378,7 +378,11 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .getByRole('combobox', { name: 'Link a character' })
       .selectOption({ label: 'Sam’s rogue' });
     await expect(page.getByTestId('character-link')).toContainText('Your sheet: Sam’s rogue');
-    await row.getByRole('button', { name: 'Open Brannoc Hale’s sheet' }).click();
+    // The sheet's name goes onto the card at once (ADR 0093), so the row is named for it.
+    await page
+      .getByTestId('my-characters')
+      .getByRole('button', { name: 'Open Sam’s rogue’s sheet' })
+      .click({ timeout: 15_000 });
     const sheet = page.getByTestId('sheet-view');
     await expect(sheet).toContainText('Sam’s rogue');
     await expect(sheet.getByLabel('Numbers')).toContainText('13');
@@ -441,9 +445,9 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await gmPage.keyboard.press(`${gmMod}+t`);
     await gmPage.getByRole('button', { name: 'Player devices', exact: true }).click();
 
-    // New PC from player sheet (ADR 0072): holding nothing, the player picks their character for
-    // the next PC (its pairing with the PC released moves, ADR 0091) and asks the GM to add it;
-    // the GM adds it, and the new card is the player's at once, with that sheet.
+    // Bringing a character (ADR 0093): holding nothing, the player picks their character, and the
+    // table adds it by itself. The card it had knows it (the sheet taught it), so it comes back:
+    // no second card, and nothing for the GM to read.
     await page.getByRole('tab', { name: 'VTT', exact: true }).click();
     await page
       .getByTestId('my-characters')
@@ -454,23 +458,15 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .getByRole('region', { name: 'Bringing a new character?' })
       .getByRole('combobox', { name: 'Use a character from your Library' })
       .selectOption({ label: 'Brannoc Hale' });
-    await page.getByRole('button', { name: 'Ask your GM to add Brannoc Hale' }).click();
-    await expect(table.getByText('Asked the GM for Brannoc Hale…')).toBeVisible();
-    const offerRow = pop.getByTestId('sheet-offer');
-    await expect(offerRow).toContainText('asks to add Brannoc Hale as a new PC', {
-      timeout: 15_000,
-    });
-    await offerRow.getByRole('button', { name: 'Add Brannoc Hale as a PC' }).click();
     await expect(table.getByRole('heading', { name: 'Pick your character' })).toHaveCount(0, {
       timeout: 15_000,
     });
     await expect(row).toContainText('AC 13');
-    await expect(page.getByTestId('sheet-answer')).toContainText('took its numbers');
-    await gmPage.keyboard.press('Escape');
-    await page.getByRole('tab', { name: 'VTT', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Ask your GM to add/ })).toHaveCount(0);
+    await expect(pop.getByTestId('sheet-notice')).toHaveCount(0);
 
-    // Take another character (ADR 0091): the PC held stays, and the GM's table sends the picker
-    // to a device holding one, with the PC released above in it and the new one left out.
+    // Take another character (ADR 0091): the PC held stays and is left out of the picker. A new
+    // character brought there gets a new card at once, and the GM is told who brought whom.
     await page
       .getByTestId('my-characters')
       .getByRole('button', { name: 'Take another character' })
@@ -478,17 +474,26 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(table.getByTestId('taking-another')).toContainText('You keep Brannoc Hale.');
     await expect(
       table.locator('.pc-pick-list').getByRole('button', { name: /Brannoc Hale/ }),
-    ).toHaveCount(1, { timeout: 15_000 });
-    await expect(table.getByRole('region', { name: 'Bringing a new character?' })).toBeVisible();
-    await table.getByRole('button', { name: 'Back to the map' }).click();
-    await expect(table.getByRole('heading', { name: 'Pick your character' })).toHaveCount(0);
+    ).toHaveCount(0);
+    await table
+      .getByRole('region', { name: 'Bringing a new character?' })
+      .getByRole('combobox', { name: 'Use a character from your Library' })
+      .selectOption({ label: 'Tamsin' });
+    const brought = pop.getByTestId('sheet-notice').filter({ hasText: 'brought Tamsin' });
+    await expect(brought).toContainText('Fighter 2 · AC 16 · 20 HP', { timeout: 15_000 });
+    await brought.getByRole('button', { name: /^Got it/ }).click();
+    await expect(table.getByTestId('taking-another')).toHaveCount(0, { timeout: 15_000 });
     await expect(table.locator('.pc-map')).toBeVisible();
+    await expect(
+      page.getByTestId('my-characters').getByTestId('my-character').filter({ hasText: 'Tamsin' }),
+    ).toBeVisible();
+    await gmPage.keyboard.press('Escape');
 
     // With the dock collapsed to its icons, a tool opens as a fly-out and still reads the table.
     await page.getByRole('button', { name: 'Collapse dock to icons' }).click();
     await page.getByRole('button', { name: 'My characters tool' }).click();
     const fly = page.getByRole('dialog', { name: 'My characters' });
-    await expect(fly.getByTestId('my-character')).toContainText('Brannoc Hale');
+    await expect(fly.getByTestId('my-character').filter({ hasText: 'Brannoc Hale' })).toBeVisible();
     await page.getByRole('button', { name: 'Initiative tool' }).click();
     await expect(
       page.getByRole('dialog', { name: 'Initiative' }).getByTestId('initiative-tool'),
@@ -751,8 +756,11 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(table.getByRole('alert')).toContainText('not an address on your local network');
     await table.getByRole('button', { name: 'Cancel' }).click();
     await expect(table.locator('.pc-map')).toBeVisible();
-    const lastRow = page.getByTestId('my-characters').getByTestId('my-character');
-    await expect(lastRow).toContainText('Brannoc Hale');
+    const lastRow = page
+      .getByTestId('my-characters')
+      .getByTestId('my-character')
+      .filter({ hasText: 'Brannoc Hale' });
+    await expect(lastRow).toBeVisible();
     // Nothing to change at the table while away: only opening its sheet (ADR 0069), and its own
     // sheet's pairing, which is the player's (ADR 0091).
     await expect(lastRow.getByRole('button')).toHaveCount(2);
@@ -760,6 +768,14 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       'Open Brannoc Hale’s sheet',
     );
     await expect(lastRow.getByRole('button').last()).toHaveText('Unlink');
+    // Add a character works away from the table too (ADR 0093): it waits for the next connection.
+    await page
+      .getByTestId('my-characters')
+      .getByRole('combobox', { name: 'Add a character' })
+      .selectOption({ label: 'Orrin Vale' });
+    await expect(page.getByTestId('waiting-character')).toContainText(
+      'Orrin ValeJoins the table when you next connect.',
+    );
     // After closing and opening the campaign it comes from main's cache, the picture included.
     await page.getByRole('button', { name: 'Campaign: The Lantern at Greyford' }).click();
     await page.getByRole('menuitem', { name: 'Close campaign' }).click();

@@ -81,16 +81,16 @@ interface HomebrewOffer {
   record: CompendiumRecord;
 }
 
-/** A new PC asked for from a sheet (ADR 0072), held in memory only. */
-interface SheetOfferRequest {
+/** A character a player brought (ADR 0072, ADR 0093), on its way to a card; in memory only. */
+interface NewPcRequest {
   requestId: string;
-  deviceId: string | null;
-  /** Always null: a PC held takes its player's changes at once (ADR 0093). */
-  pcId: null;
   offer: SheetOffer;
-  /** A new PC's asker, and the name its device will carry. */
+  /** The page that brought it; gone once it closed or cancelled. */
   client?: Client;
-  label?: string;
+  /** The name its device will carry. */
+  label: string;
+  /** The player's character, by its id in their Library. */
+  character?: string;
 }
 
 /** What the desk needs of the hub. */
@@ -117,10 +117,9 @@ export interface SheetDeskHost {
 }
 
 export class SheetDesk {
-  private sheetOffers: SheetOfferRequest[] = [];
   private homebrewOffers: HomebrewOffer[] = [];
-  /** New PCs the DM accepted, waiting for the console to make their cards (ADR 0072). */
-  private newPcs = new Map<string, SheetOfferRequest>();
+  /** Characters brought, waiting for the console's card (ADR 0072, ADR 0093). */
+  private newPcs = new Map<string, NewPcRequest>();
   /** The last update per PC (ADR 0093), so the same one sent again is not taken twice. */
   private lastUpdate = new Map<string, string>();
   /** The last sheet shared per PC (ADR 0078), as text, so the same one is not sent on twice. */
@@ -130,7 +129,6 @@ export class SheetDesk {
 
   /** The table stopped: nothing waits any more. */
   clear(): void {
-    this.sheetOffers = [];
     this.homebrewOffers = [];
     this.lastUpdate.clear();
     this.sheetShares.clear();
@@ -138,28 +136,20 @@ export class SheetDesk {
   }
 
   /**
-   * A page closed or cancelled: a new PC it asked for has nobody to go to now (ADR 0072). A
-   * player's changes to a PC held were applied as they came (ADR 0093), so nothing else waits.
+   * A page closed or cancelled: a character it brought has nobody to go to now. Its card is
+   * still made, and the GM told; the player's Trifold finds it by its character next time
+   * (ADR 0093).
    */
   forget(client: Client): void {
-    this.sheetOffers = this.sheetOffers.filter((o) => o.client !== client);
+    for (const request of this.newPcs.values()) {
+      if (request.client === client) delete request.client;
+    }
   }
 
   /** What waits for the DM, for the table's status. */
-  status(): Pick<TableStatus, 'sheetOffers' | 'sheetNotices' | 'homebrewOffers'> {
-    const players = this.host.players();
+  status(): Pick<TableStatus, 'sheetNotices' | 'homebrewOffers'> {
     return {
       sheetNotices: (this.host.notices()?.notices ?? []).map(({ offer: _offer, ...n }) => n),
-      sheetOffers: this.sheetOffers.map((o) => ({
-        requestId: o.requestId,
-        label:
-          o.label ||
-          players?.devices.find((d) => d.deviceId === o.deviceId)?.label ||
-          DEVICE_LABEL_FALLBACK,
-        pcId: o.pcId,
-        creatureName: o.pcId ? this.host.nameOf('pc', o.pcId) : o.offer.name,
-        offer: o.offer,
-      })),
       homebrewOffers: this.homebrewOffers.map((o) => ({
         requestId: o.requestId,
         label: o.label,
@@ -255,7 +245,13 @@ export class SheetDesk {
    * way. Without it, from a Trifold before ADR 0093, every value that differs is the GM's to pick,
    * so nothing is written over unseen; that Trifold hears its update answered at once.
    */
-  sheetOffer(client: Client, pcId: string, offer: SheetOffer, base?: SyncBase): void {
+  sheetOffer(
+    client: Client,
+    pcId: string,
+    offer: SheetOffer,
+    base?: SyncBase,
+    character?: string,
+  ): void {
     const { host } = this;
     const players = host.players()!;
     const creature = host.snapshot()?.creatures.find((c) => c.kind === 'pc' && c.id === pcId);
@@ -267,7 +263,7 @@ export class SheetDesk {
     if (!base) host.send(client, { type: 'sheetAnswer', accepted: true, creatureId: pcId });
     const card = creature.card;
     if (!card) return;
-    const key = JSON.stringify({ offer, base: base ?? null });
+    const key = JSON.stringify({ offer, base: base ?? null, character: character ?? null });
     if (this.lastUpdate.get(pcId) === key) return;
     this.lastUpdate.set(pcId, key);
     // An offer without a status (an older Trifold's, when nothing changed away) keeps the card's.
@@ -281,9 +277,13 @@ export class SheetDesk {
         };
     const waiting = new Set(this.pending(pcId));
     const conflicts = plan.conflicts.filter((f) => !waiting.has(f));
-    if (!plan.toCard.length && !conflicts.length) return;
+    // The card learns which character it is for (ADR 0093), quietly: a card made by hand, or
+    // before cards knew, then pairs by it like one the table made.
+    const learn = !!character && creature.character !== character;
+    if (!plan.toCard.length && !conflicts.length && !learn) return;
     const from = host.deviceLabel(client) || DEVICE_LABEL_FALLBACK;
-    if (plan.toCard.length) this.write(from, pcId, card, sheet, plan.toCard);
+    if (plan.toCard.length || learn) this.write(from, pcId, card, sheet, plan.toCard, character);
+    if (!plan.toCard.length && !conflicts.length) return;
     this.tell({
       from,
       pcId,
@@ -316,12 +316,18 @@ export class SheetDesk {
     card: SyncValues,
     sheet: SyncValues,
     fields: readonly SyncField[],
+    character?: string,
   ): void {
     const values = withFields(card, sheet, fields);
     // Play state goes to the card only when it is one of the values written.
     const status = fields.some((f) => !NUMBER_FIELDS.includes(f));
     const { status: _status, ...numbers } = values;
-    this.host.onSheet?.({ deviceLabel: from, pcId, offer: status ? values : numbers });
+    this.host.onSheet?.({
+      deviceLabel: from,
+      pcId,
+      offer: status ? values : numbers,
+      ...(character ? { character } : {}),
+    });
   }
 
   /**
@@ -401,65 +407,72 @@ export class SheetDesk {
   }
 
   /**
-   * New PC from player sheet (ADR 0072): a device asks the DM to add its player's character.
-   * It waits for the GM's Add PC: a new card is the GM's to make (ADR 0093 step 2 makes it
-   * automatic). A device already holding a PC may ask too (ADR 0091): a player bringing a
-   * second character keeps the first.
+   * A character a player brought (ADR 0072, ADR 0093): added at once, with no Add PC. The
+   * console gives back the card it already has for `character`, or makes one from the offer, then
+   * hands it here (grantNewPc). A device holding a PC may bring another (ADR 0091), and several
+   * may be on their way at once; the same one sent again while on its way is not added twice.
    */
-  newPcOffer(client: Client, offer: SheetOffer, label: string): void {
+  newPcOffer(client: Client, offer: SheetOffer, label: string, character?: string): void {
     const { host } = this;
-    this.sheetOffers = [
-      // One new PC asked for per page.
-      ...this.sheetOffers.filter((o) => o.client !== client),
-      {
-        requestId: ulid(),
-        deviceId: client.deviceId,
-        pcId: null,
-        offer,
-        client,
-        label: label.trim() || host.deviceLabel(client),
-      },
-    ];
+    const key = character ?? `name:${offer.name}`;
+    const already = [...this.newPcs.values()].some(
+      (r) => r.client === client && (r.character ?? `name:${r.offer.name}`) === key,
+    );
     host.send(client, { type: 'waiting', creatureName: offer.name });
-    host.logger.info('table server: a player asked for a new PC from their sheet');
-    host.emit();
+    if (already) return;
+    const request: NewPcRequest = {
+      requestId: ulid(),
+      offer,
+      client,
+      label: label.trim() || host.deviceLabel(client),
+      ...(character ? { character } : {}),
+    };
+    this.newPcs.set(request.requestId, request);
+    host.onSheet?.({
+      deviceLabel: request.label || DEVICE_LABEL_FALLBACK,
+      pcId: null,
+      offer,
+      requestId: request.requestId,
+      ...(character ? { character } : {}),
+    });
+    host.logger.info('table server: a player brought a character');
   }
 
-  /** The console made the card a player asked for: it goes to that device as a claim. */
-  async grantNewPc(requestId: string, pcId: string): Promise<void> {
+  /**
+   * The console has the card for a character brought (ADR 0093): it goes to the device that
+   * brought it, unless another device holds it (one device per character). A card made for it
+   * tells the GM who brought whom.
+   */
+  async grantNewPc(requestId: string, pcId: string, made: boolean): Promise<void> {
     const request = this.newPcs.get(requestId);
     this.newPcs.delete(requestId);
-    const client = request?.client;
-    if (request && client && isOpen(client)) {
-      await this.host.grant(client, 'pc', pcId, request.label ?? '');
-      // An older Trifold waits to hear its ask answered (ADR 0071); a newer one finds the card's
-      // values already its sheet's (ADR 0093).
-      this.host.send(client, { type: 'sheetAnswer', accepted: true, creatureId: pcId });
-    }
-  }
-
-  /** Add or Dismiss a new PC asked for (ADR 0072). */
-  answerSheet(requestId: string, accept: boolean): void {
-    const request = this.sheetOffers.find((o) => o.requestId === requestId);
-    this.sheetOffers = this.sheetOffers.filter((o) => o.requestId !== requestId);
     if (!request) return;
     const { host } = this;
-    const client = request.client;
-    if (accept) {
-      // The console makes the card, then hands it back (grantNewPc).
-      this.newPcs.set(request.requestId, request);
-      host.onSheet?.({
-        deviceLabel: request.label || DEVICE_LABEL_FALLBACK,
-        pcId: null,
-        offer: request.offer,
-        requestId: request.requestId,
-      });
-    } else if (client && isOpen(client)) {
-      host.send(client, {
-        type: 'error',
-        message: `The GM didn’t add ${request.offer.name} as a new character.`,
+    const from = request.label || DEVICE_LABEL_FALLBACK;
+    if (made) {
+      const n = request.offer.numbers;
+      this.tell({
+        from,
+        pcId,
+        name: request.offer.name,
+        changes: [[n.classText || `Level ${n.level}`, `AC ${n.ac}`, `${n.maxHp} HP`].join(' · ')],
+        conflicts: [],
+        event: 'added',
       });
     }
-    host.logger.info(`table server: new PC ${accept ? 'accepted' : 'dismissed'}`);
+    const client = request.client;
+    if (!client || !isOpen(client)) return;
+    const held = host.players()?.claimOf('pc', pcId);
+    if (held && client.deviceId && held.deviceId === client.deviceId) return;
+    if (held) {
+      return host.reject(
+        client,
+        `${host.nameOf('pc', pcId) || request.offer.name} is with another device. Release it there first.`,
+      );
+    }
+    await host.grant(client, 'pc', pcId, request.label);
+    // An older Trifold waits to hear its ask answered (ADR 0071); a newer one pairs the card by
+    // its character (ADR 0093).
+    host.send(client, { type: 'sheetAnswer', accepted: true, creatureId: pcId });
   }
 }

@@ -142,6 +142,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
       status: StatusSchema.optional(),
     }),
     base: z.object({ sheet: SyncValuesSchema, card: SyncValuesSchema }).optional(),
+    character: z.string().min(1).max(64).optional(),
   }),
   // A sheet to read on the PC card (ADR 0078): allowed past MESSAGE_BYTES, like a homebrew offer.
   // Taken at any schema version, so a sheet from an older Trifold is not a bad message.

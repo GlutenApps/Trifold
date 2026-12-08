@@ -15,6 +15,7 @@ import { CharacterLink, openSheet } from './CharacterLink';
 import { CreatureStatus, TurnBadge } from './CreatureStatus';
 import { lastSeenText, linkSentence, usePlayerTable } from './PlayerTable';
 import { SyncNotices } from './SyncNotices';
+import { AddCharacter, WaitingCharacters } from './WaitingCharacters';
 import '../../../playerUi/web.css';
 
 /**
@@ -94,6 +95,8 @@ export function MyCharactersTool() {
             </li>
           ))}
         </ul>
+        <WaitingCharacters />
+        <AddCharacter />
       </div>
     );
   }
@@ -108,7 +111,8 @@ export function MyCharactersTool() {
             ? `${linkSentence(conn.link)} Your characters show here when you are at the table.`
             : 'Pick your character on the VTT tab.'}
         </p>
-        <CharacterLink pcId={null} />
+        <WaitingCharacters />
+        <AddCharacter />
       </div>
     );
   }
@@ -251,6 +255,8 @@ export function MyCharactersTool() {
           );
         })}
       </ul>
+      <WaitingCharacters />
+      <AddCharacter />
       <div className="row my-characters-actions">
         {view.summoning && view.summoning.mode !== 'off' && me.kind !== 'summon' && (
           <button type="button" className="btn small" onClick={() => setAdding(true)}>

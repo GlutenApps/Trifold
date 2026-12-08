@@ -60,8 +60,7 @@ export async function takeOffTables(
   const joined = useJoinedStore.getState();
   try {
     for (const j of pairedAt(joined.joined, character.id, except)) {
-      const pcId = j.sheets.find((s) => s.characterId === character.id)?.pcId ?? null;
-      await window.trifold.joined.linkCharacter(j.campaignId, pcId, null);
+      await window.trifold.joined.unpairCharacter(j.campaignId, character.id);
     }
     return null;
   } catch (err) {

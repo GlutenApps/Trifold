@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Character, CHARACTER_SCHEMA_VERSION, PCCard } from '@trifold/schema';
+import { Character, CHARACTER_SCHEMA_VERSION, PCCard, PC_SCHEMA_VERSION } from '@trifold/schema';
 import { blankSheet } from '../character/derive';
 import { fitSheetShare, jsonBytes, playerSheetOf, SHEET_SHARE_BYTES } from './sheetShare';
 
@@ -50,7 +50,7 @@ describe('playerSheetOf', () => {
 
   it('fits on a PC card', () => {
     const pc = PCCard.parse({
-      schemaVersion: 2,
+      schemaVersion: PC_SCHEMA_VERSION,
       id: 'p1',
       name: 'Odessa',
       playerSheet: {
