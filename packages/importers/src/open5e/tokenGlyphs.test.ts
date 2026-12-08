@@ -29,7 +29,7 @@ const tables = IconTables.parse(
 
 /**
  * Types whose generic icon is the creature itself: a dragon's head, a giant. Any other monster
- * left on its type's icon (a beast's eye, a monstrosity's tentacle) needs a keyword.
+ * left on its type's icon (a beast's paw, a monstrosity's tentacle) needs a keyword.
  */
 const GENERIC_IS_FINE = new Set(['dragon', 'giant']);
 
@@ -60,7 +60,7 @@ for (const [file, label] of [
         return glyphOf(m!)?.icon;
       };
       expect(icon('Hunter Shark')).toBe('shark-jaws');
-      expect(icon('Swarm of Bats')).toBe('bat-wing');
+      expect(icon('Swarm of Bats')).toBe('bat');
       expect(icon('Swarm of Rats')).toBe('rat');
       expect(icon('Swarm of Insects')).toBe('insect-jaws');
       expect(icon('Warhorse Skeleton')).toBe('skeleton-inside');
@@ -68,12 +68,18 @@ for (const [file, label] of [
       expect(icon('Worg')).toBe('direwolf');
       expect(icon('Sea Hag')).toBe('witch-face');
       expect(icon('Tyrannosaurus Rex')).toBe('dinosaur-rex');
+      expect(icon('Wight')).toBe('dread-skull');
+      expect(icon('Wraith')).toBe('grim-reaper');
+      expect(icon('Gelatinous Cube')).toBe('transparent-slime');
+      expect(icon('Polar Bear')).toBe('polar-bear');
+      expect(icon('Panther')).toBe('feline');
+      expect(icon('Pit Fiend')).toBe('diablo-skull');
     });
 
     it.skipIf(!byName.has('Goblin Warrior'))('reads goblin, gnoll and kobold warriors', () => {
       for (const [name, icon] of [
         ['Goblin Warrior', 'goblin-head'],
-        ['Hobgoblin Warrior', 'goblin-head'],
+        ['Hobgoblin Warrior', 'orc-head'],
         ['Gnoll Warrior', 'hyena-head'],
         ['Kobold Warrior', 'lizardman'],
         ['Merfolk Skirmisher', 'mermaid'],
