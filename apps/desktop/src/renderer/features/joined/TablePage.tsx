@@ -6,7 +6,8 @@ import { Picker } from '../../../playerUi/Picker';
 import { TableStage, tvOverlays } from '../../../playerUi/TableStage';
 import { TvBottom, TvTop } from '../../../playerUi/TvOverlays';
 import { useMovePlan } from '../../../playerUi/useMovePlan';
-import { offeredStatus, rulerLabel, tableNumbers } from '@trifold/rules';
+import { rulerLabel } from '@trifold/rules';
+import { broughtOffer } from './campaignCharacters';
 import { ChangeAddress } from './ChangeAddress';
 import { useState } from 'react';
 import { usePairedCharacter } from './CharacterLink';
@@ -139,14 +140,15 @@ function SetUpSheet({ campaignId, view }: { campaignId: string; view: ClientView
 }
 
 /**
- * Holding nothing (ADR 0072, ADR 0078): a player bringing their own character links or makes it,
- * then asks the GM to add it as a new PC. The GM makes the card from its numbers and hands it
- * over.
+ * Holding nothing (ADR 0072, ADR 0078, ADR 0093): a player bringing their own character links or
+ * makes it. A table that adds characters itself does so at once (`useCampaignCharacters`); an
+ * older one waits for Ask your GM to add, and its GM makes the card and hands it over.
  */
 function BringNewCharacter({ conn, label }: { conn: Connection; label: string }) {
-  // The character for the next PC held (ADR 0091): the card the GM makes from it gets it.
+  // The first character waiting for a card (ADR 0091).
   const { character, loaded } = usePairedCharacter(null);
-  if (!character) return loaded ? <SheetSetup /> : null;
+  if (!character) return loaded ? <SheetSetup adds={conn.addsCharacters} /> : null;
+  if (conn.addsCharacters) return null;
   return (
     <div className="row ask-new-pc" data-testid="ask-new-pc">
       <span className="muted small grow">Not on the list?</span>
@@ -157,13 +159,7 @@ function BringNewCharacter({ conn, label }: { conn: Connection; label: string })
           conn.send({
             type: 'sheetOffer',
             label,
-            offer: {
-              name: character.name,
-              numbers: tableNumbers(character),
-              ...(character.sheetUrl ? { sheetUrl: character.sheetUrl } : {}),
-              // Played away from a table first (ADR 0090): the new card starts where it is.
-              ...(offeredStatus(character) ? { status: offeredStatus(character)! } : {}),
-            },
+            offer: broughtOffer(character),
           })
         }
       >

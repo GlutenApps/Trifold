@@ -62,6 +62,11 @@ interface JoinedState {
    */
   linkCharacter(pcId: string | null, characterId: string | null): Promise<void>;
   /**
+   * A character waiting for its card leaves the campaign before it reached the table (ADR 0093):
+   * its pairing goes and its campaign becomes No campaign, so it is not brought.
+   */
+  removeWaiting(characterId: string): Promise<void>;
+  /**
    * Opens a joined campaign's player console, or goes back to it when it is the open one. A
    * campaign this Library is running is closed first, unless something of it is live.
    */
@@ -239,6 +244,21 @@ export const useJoinedStore = create<JoinedState>((set, get) => ({
           campaign: { campaignId: next.campaignId, name: next.campaignName },
         });
       }
+    } catch (err) {
+      fail(err);
+    }
+  },
+
+  async removeWaiting(characterId) {
+    const current = get().current;
+    if (!current) return;
+    // Out of the campaign first, so nothing sets it waiting again in between.
+    const characters = useCharacterStore.getState();
+    if (characters.characters.some((c) => c.id === characterId)) {
+      characters.change(characterId, { campaign: undefined });
+    }
+    try {
+      joinedChanged(await window.trifold.joined.unpairCharacter(current.campaignId, characterId));
     } catch (err) {
       fail(err);
     }

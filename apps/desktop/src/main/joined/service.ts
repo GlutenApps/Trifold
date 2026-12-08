@@ -38,7 +38,7 @@ import type { LibrarySession } from '../library/session';
 import { errorMessage, type Logger } from '../log';
 import type { FoundTable } from '../table/mdns';
 import { TableDiscovery } from './discovery';
-import { fillPending, keepSynced, pair, pairingOf, unpairCharacter } from './pairings';
+import { pairHeld, keepSynced, pair, pairingOf, unpairCharacter } from './pairings';
 import {
   formatTableAddress,
   LanClient,
@@ -590,6 +590,21 @@ export class JoinedService {
     return summarize(next);
   }
 
+  /** Takes a character's pairing away, with a PC or waiting for one (ADR 0093). */
+  async unpairCharacter(campaignId: string, characterId: string): Promise<JoinedSummary> {
+    const next = await this.queued((store) =>
+      store.changeSheets(campaignId, (sheets) => unpairCharacter(sheets, characterId)),
+    );
+    if (!next) throw new Error('This campaign is not joined.');
+    const current = this.current;
+    if (current?.campaignId === campaignId) {
+      const before = current.sheets;
+      current.sheets = next.sheets;
+      this.serveHeld(current, before);
+    }
+    return summarize(next);
+  }
+
   /**
    * Which joined campaign each paired character is in (ADR 0091). The pairing wins over the
    * character's own campaign, which the characters list then brings in line. A character paired
@@ -977,9 +992,12 @@ export class JoinedService {
         if (message.type === 'shared') return this.syncShared(current, message.hash);
         if (message.type === 'state') {
           this.rememberView(current.campaignId, message);
+          const pcs = message.mine.filter((c) => c.kind === 'pc');
           this.holdPcs(
             current,
-            message.mine.flatMap((c) => (c.kind === 'pc' ? [c.id] : [])),
+            pcs.map((c) => ({ id: c.id, ...(c.character ? { character: c.character } : {}) })),
+            // A table that keeps sheets in step names each card's character (ADR 0093).
+            pcs.some((c) => c.card),
           );
         }
         this.opts.onMessage?.({ campaignId: current.campaignId, message });
@@ -1004,24 +1022,31 @@ export class JoinedService {
   }
 
   /**
-   * The PCs the table says this Library holds (ADR 0091): the pairing with no PC yet goes to the
-   * first PC newly held that has none, and each PC newly held is offered its sheet's numbers and
-   * shared it. Only a PC newly held: a player who holds one without a sheet and asks for a second
-   * character keeps the character they brought for the new card.
+   * The PCs the table says this Library holds (ADR 0091, ADR 0093): each newly held finds its
+   * character (`pairHeld`), and each is shared its sheet. Only a PC newly held takes a waiting
+   * character by order from an older table: a player who holds one without a sheet and brings a
+   * second character keeps the character they brought for the new card.
    */
-  private holdPcs(current: OpenCampaign, pcIds: string[]): void {
+  private holdPcs(
+    current: OpenCampaign,
+    pcs: { id: string; character?: string }[],
+    byCharacter: boolean,
+  ): void {
+    const pcIds = pcs.map((pc) => pc.id);
     for (const [pcId, held] of current.held) {
       if (pcIds.includes(pcId)) continue;
       if (held.timer) clearTimeout(held.timer);
       current.held.delete(pcId);
     }
     const fresh = pcIds.filter((id) => !current.held.has(id));
-    const filled = fillPending(current.sheets, fresh);
+    const filled = pairHeld(current.sheets, pcs, fresh, byCharacter);
     if (filled !== current.sheets) {
+      const before = current.sheets;
       current.sheets = filled;
+      this.serveHeld(current, before);
       this.save('the sheet’s PC', async (store) => {
         const next = await store.changeSheets(current.campaignId, (sheets) =>
-          fillPending(sheets, fresh),
+          pairHeld(sheets, pcs, fresh, byCharacter),
         );
         if (next) this.opts.onChanged?.(summarize(next));
       });

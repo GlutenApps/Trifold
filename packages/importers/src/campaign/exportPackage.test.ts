@@ -7,6 +7,7 @@ import {
   Note,
   NPC,
   PCCard,
+  PC_SCHEMA_VERSION,
   PinnedRoll,
   Session,
   Scene,
@@ -82,7 +83,7 @@ function parts(): CampaignParts {
     }),
     pcs: [
       PCCard.parse({
-        schemaVersion: 2,
+        schemaVersion: PC_SCHEMA_VERSION,
         id: 'PC1',
         name: 'Thora',
         maxHp: 30,

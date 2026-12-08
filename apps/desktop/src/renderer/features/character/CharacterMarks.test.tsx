@@ -163,7 +163,7 @@ describe('Dead and Archived on the card (ADR 0091)', () => {
     expect(window.trifold.joined.linkCharacter).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Archive' }));
     await waitFor(() =>
-      expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('g1', 'p1', null),
+      expect(window.trifold.joined.unpairCharacter).toHaveBeenCalledWith('g1', 'a'),
     );
     await waitFor(() => expect(cards()).toEqual([]));
     expect(useCharacterStore.getState().characters[0]!.archived).toBe(true);

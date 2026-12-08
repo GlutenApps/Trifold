@@ -1,12 +1,13 @@
 import type { SheetPairing, SyncBase } from '@trifold/schema';
 
 /**
- * A joined campaign's pairings (ADR 0091): which of the player's characters is the sheet for
- * which PC held at the table. Each PC and each character has at most one pairing, and at most one
- * pairing has no PC yet (`pcId: null`). These change a list and hand back a new one.
+ * A joined campaign's pairings (ADR 0091, ADR 0093): which of the player's characters is the
+ * sheet for which PC held at the table. Each PC and each character has at most one pairing; a
+ * pairing with no PC yet (`pcId: null`) is a character waiting for its card, and several may
+ * wait. These change a list and hand back a new one.
  */
 
-/** The pairing for a PC, or for the next PC (`null`). */
+/** The pairing for a PC, or the first character waiting for one (`null`). */
 export function pairingOf(
   sheets: readonly SheetPairing[],
   pcId: string | null,
@@ -15,8 +16,9 @@ export function pairingOf(
 }
 
 /**
- * Pairs a character with a PC (or with the next PC, `null`), or takes the PC's pairing away with
- * a null character. The character's pairing with any other PC goes; what was last in step
+ * Pairs a character with a PC, or sets it waiting for one (`null`), or takes a PC's pairing away
+ * with a null character. The character's pairing with any other PC goes, and so does the PC's
+ * with another character; other characters waiting stay (ADR 0093). What was last in step
  * (ADR 0093) is kept only when the same character stays with the same PC.
  */
 export function pair(
@@ -24,9 +26,13 @@ export function pair(
   pcId: string | null,
   characterId: string | null,
 ): SheetPairing[] {
-  const before = pairingOf(sheets, pcId);
+  const before =
+    pcId === null
+      ? sheets.find((s) => s.pcId === null && s.characterId === characterId)
+      : pairingOf(sheets, pcId);
   const rest = sheets.filter(
-    (s) => s.pcId !== pcId && (characterId === null || s.characterId !== characterId),
+    (s) =>
+      (pcId === null || s.pcId !== pcId) && (characterId === null || s.characterId !== characterId),
   );
   if (characterId === null) return rest;
   const synced = before?.characterId === characterId ? before.synced : null;
@@ -42,19 +48,36 @@ export function unpairCharacter(
 }
 
 /**
- * The pairing with no PC yet goes to the first of these PCs that has none (ADR 0091): the
- * caller passes the PCs newly held, so it is the PC the GM made for Ask your GM to add, or the
- * one held when a link from before pairings first connects. The same list when nothing changes.
+ * The PCs newly held find their characters (ADR 0091, ADR 0093). A table that adds characters
+ * itself names each card's character: a pairing for that character, waiting or with a PC no
+ * longer held, moves to it, unless the PC has a sheet already. An older table names none: the
+ * first character waiting goes to the first of the PCs newly held that has none, which is the
+ * card its GM made for Ask your GM to add. The same list when nothing changes.
  */
-export function fillPending(
+export function pairHeld(
   sheets: readonly SheetPairing[],
-  heldPcIds: readonly string[],
+  held: readonly { id: string; character?: string | undefined }[],
+  fresh: readonly string[],
+  byCharacter: boolean,
 ): readonly SheetPairing[] {
-  const pending = pairingOf(sheets, null);
-  if (!pending) return sheets;
-  const free = heldPcIds.find((id) => !pairingOf(sheets, id));
-  if (!free) return sheets;
-  return sheets.map((s) => (s === pending ? { ...s, pcId: free } : s));
+  if (!byCharacter) {
+    const pending = pairingOf(sheets, null);
+    if (!pending) return sheets;
+    const free = fresh.find((id) => !pairingOf(sheets, id));
+    if (!free) return sheets;
+    return sheets.map((s) => (s === pending ? { ...s, pcId: free } : s));
+  }
+  const heldIds = new Set(held.map((pc) => pc.id));
+  let next = sheets;
+  for (const pc of held) {
+    if (!pc.character || pairingOf(next, pc.id)) continue;
+    const found = next.find(
+      (s) => s.characterId === pc.character && (s.pcId === null || !heldIds.has(s.pcId)),
+    );
+    if (!found) continue;
+    next = next.map((s) => (s === found ? { ...s, pcId: pc.id, synced: null } : s));
+  }
+  return next;
 }
 
 /**

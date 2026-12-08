@@ -25,6 +25,7 @@ const connection = (
   clearReleased: vi.fn(),
   dragEnded: null,
   sheetAnswer: null,
+  addsCharacters: false,
   send,
 });
 

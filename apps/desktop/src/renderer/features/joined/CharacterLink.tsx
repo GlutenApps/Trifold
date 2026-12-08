@@ -201,8 +201,12 @@ export function CharacterLink({
           type="button"
           className="btn small"
           aria-label={pcName ? `Unlink ${character.name} from ${pcName}` : undefined}
-          title="Unlink: the character stays in your Library"
-          onClick={() => void linkCharacter(pcId, null)}
+          title="Unlink: the character stays in your Library, in no campaign"
+          onClick={() => {
+            // Out of the campaign too (ADR 0093): a character in it is brought to the table.
+            useCharacterStore.getState().change(character.id, { campaign: undefined });
+            void linkCharacter(pcId, null);
+          }}
         >
           Unlink
         </button>

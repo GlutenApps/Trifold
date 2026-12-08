@@ -158,18 +158,57 @@ describe('a status accepted while its character is in the fight (ADR 0090)', () 
   });
 });
 
-describe('New PC from player sheet (ADR 0072)', () => {
-  it('makes a card from the offer and hands it to the player who asked', async () => {
+describe('a character a player brought (ADR 0072, ADR 0093)', () => {
+  it('makes a card that knows its character and hands it to the player', async () => {
     const savePc = vi.fn(async (pc: PCCard) => ({ ...pc, id: 'new-pc' }));
     useCampaignStore.setState({
       current: { campaign: { id: 'c1' }, pcs: [], scenes: [] } as never,
       savePc: savePc as never,
     });
-    await applyTableSheet({ deviceLabel: 'Sam', pcId: null, offer: levelUp, requestId: 'r9' });
+    await applyTableSheet({
+      deviceLabel: 'Sam',
+      pcId: null,
+      offer: levelUp,
+      requestId: 'r9',
+      character: 'K1',
+    });
     expect(savePc).toHaveBeenCalledWith(
-      expect.objectContaining({ id: '', name: 'Brannoc Hale', level: 5, maxHp: 24 }),
+      expect.objectContaining({ id: '', name: 'Brannoc Hale', level: 5, character: 'K1' }),
     );
-    expect(window.trifold.table.grantNewPc).toHaveBeenCalledWith('r9', 'new-pc');
+    expect(window.trifold.table.grantNewPc).toHaveBeenCalledWith('r9', 'new-pc', true);
+  });
+
+  it('gives back the card the campaign already has for that character', async () => {
+    const savePc = vi.fn(async (pc: PCCard) => pc);
+    useCampaignStore.setState({
+      current: {
+        campaign: { id: 'c1' },
+        pcs: [{ ...brannoc, character: 'K1', playerControllable: false }],
+        scenes: [],
+      } as never,
+      savePc: savePc as never,
+    });
+    await applyTableSheet({
+      deviceLabel: 'Sam',
+      pcId: null,
+      offer: levelUp,
+      requestId: 'r9',
+      character: 'K1',
+    });
+    expect(savePc).not.toHaveBeenCalled();
+    expect(window.trifold.table.grantNewPc).toHaveBeenCalledWith('r9', 'brannoc', false);
+  });
+
+  it('teaches a card its character when a sheet for it says so', () => {
+    const savePc = vi.fn(async (pc: PCCard) => pc);
+    useCampaignStore.setState({
+      current: { campaign: { id: 'c1' }, pcs: [brannoc], scenes: [] } as never,
+      savePc: savePc as never,
+    });
+    void applyTableSheet({ deviceLabel: 'Sam', pcId: 'brannoc', offer: levelUp, character: 'K1' });
+    expect(savePc).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'brannoc', character: 'K1' }),
+    );
   });
 });
 
@@ -217,7 +256,6 @@ describe('players’ changes in the Player devices pop-up (ADR 0093)', () => {
       } as never,
     });
     useTableStore.setState({ status: ON, joinOnTv: false, error: null });
-    vi.mocked(window.trifold.table.answerSheet).mockResolvedValue(ON);
     vi.mocked(window.trifold.table.pickSheet).mockResolvedValue(ON);
     vi.mocked(window.trifold.table.readSheetNotice).mockResolvedValue(ON);
   });
@@ -269,29 +307,28 @@ describe('players’ changes in the Player devices pop-up (ADR 0093)', () => {
     expect(window.trifold.table.readSheetNotice).toHaveBeenCalledWith('n1');
   });
 
-  it('asks before adding a new PC from a player’s sheet', async () => {
+  it('says who brought a new character, with no Add or Dismiss', () => {
     useTableStore.setState({
       status: {
         ...ON,
-        sheetNotices: [],
-        sheetOffers: [
+        sheetNotices: [
           {
-            requestId: 'r2',
-            label: 'Wren’s laptop',
-            pcId: null,
-            creatureName: 'Wren',
-            offer: { ...levelUp, name: 'Wren' },
+            id: 'n2',
+            at: '2026-12-07T18:00:00.000Z',
+            from: 'Wren’s laptop',
+            pcId: 'wren',
+            name: 'Wren',
+            changes: ['Fighter · AC 16 · 24 HP'],
+            conflicts: [],
+            event: 'added',
           },
         ],
       },
     });
     render(<PlayerDevicesPop open onToggle={() => undefined} onClose={() => undefined} />);
-    const offer = screen.getByTestId('sheet-offer');
-    expect(offer).toHaveTextContent('Wren’s laptop asks to add Wren as a new PC');
-    expect(offer).toHaveTextContent('Fighter · AC 16 · 24 HP');
-    await act(async () => {
-      fireEvent.click(within(offer).getByRole('button', { name: 'Add Wren as a PC' }));
-    });
-    expect(window.trifold.table.answerSheet).toHaveBeenCalledWith('r2', true);
+    const notice = screen.getByTestId('sheet-notice');
+    expect(notice).toHaveTextContent('Wren’s laptop brought Wren');
+    expect(notice).toHaveTextContent('Fighter · AC 16 · 24 HP');
+    expect(within(notice).getAllByRole('button')).toHaveLength(1);
   });
 });

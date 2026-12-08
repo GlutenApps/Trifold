@@ -352,6 +352,53 @@ describe('JoinedService: an open campaign', () => {
     );
   });
 
+  it('pairs each new card with the character it names, never by order (ADR 0093)', async () => {
+    const { service, net, file } = await setup({});
+    await service.open('c1');
+    const ws = net.all[0]!;
+    const card = {
+      name: 'x',
+      numbers: TableNumbers.parse({}),
+      status: { currentHp: 10, tempHp: 0, conditions: [] },
+    };
+    const state = (mine: Array<[string, string?]>): ServerMessage => ({
+      type: 'state',
+      campaignName: 'Greyford',
+      live: true,
+      mine: mine.map(([id, character]) => ({
+        kind: 'pc' as const,
+        id,
+        name: id,
+        hp: { current: 20, max: 24, temp: 0 },
+        ac: 16,
+        conditions: [],
+        inFight: false,
+        needsInitiative: false,
+        editable: { hp: true, maxHp: true, ac: true, conditions: true },
+        movementLocked: false,
+        card,
+        ...(character ? { character } : {}),
+      })),
+      picker: [],
+      map: null,
+      reclaimMode: 'open',
+    });
+    ws.receive(campaign);
+    await service.linkCharacter('c1', null, 'K1');
+    await service.linkCharacter('c1', null, 'K2');
+    // Two cards made at once, K2's first; and a pre-generated one that names nobody.
+    ws.receive(state([['p2', 'K2'], ['p1', 'K1'], ['p9']]));
+    await vi.waitFor(async () =>
+      expect(((await file()) as { sheets?: unknown }).sheets).toEqual(
+        expect.arrayContaining([
+          { pcId: 'p1', characterId: 'K1', synced: null },
+          { pcId: 'p2', characterId: 'K2', synced: null },
+        ]),
+      ),
+    );
+    expect(((await file()) as { sheets: unknown[] }).sheets).toHaveLength(2);
+  });
+
   it('goes where the search finds the table when the old address stops answering', async () => {
     const { service, net } = await setup();
     await service.open('c1');

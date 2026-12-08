@@ -84,21 +84,37 @@ const conditionText = (c: { name: string; level?: number | undefined }) =>
   c.level ? `${c.name} ${c.level}` : c.name;
 
 /**
- * A player's sheet values main took (ADR 0093): written to the PC card, and to its combatant when it is in a fight. With no
- * PC, a new card is made from the offer and handed to the player who asked (ADR 0072).
+ * A player's sheet values main took (ADR 0093): written to the PC card, and to its combatant
+ * when it is in a fight. With no PC, a character a player brought: the card the campaign has for
+ * it goes back to them, or a new one is made from the offer (ADR 0072), and main hands it over.
  */
 export async function applyTableSheet(event: TableSheetEvent): Promise<void> {
   const campaign = useCampaignStore.getState();
   if (event.pcId === null) {
-    const made = await campaign.savePc(
-      withSheetOffer({ ...blankPc(), maxHp: 10, ac: 10 }, event.offer),
-    );
-    if (made && event.requestId) await window.trifold.table.grantNewPc(event.requestId, made.id);
+    // A character brought again gets back the card it had (ADR 0093), even one not offered.
+    const had = event.character
+      ? campaign.current?.pcs.find((p) => p.character === event.character)
+      : undefined;
+    if (had) {
+      if (event.requestId) await window.trifold.table.grantNewPc(event.requestId, had.id, false);
+      return;
+    }
+    const made = await campaign.savePc({
+      ...withSheetOffer({ ...blankPc(), maxHp: 10, ac: 10 }, event.offer),
+      ...(event.character ? { character: event.character } : {}),
+    });
+    if (made && event.requestId) {
+      await window.trifold.table.grantNewPc(event.requestId, made.id, true);
+    }
     return;
   }
   const pc = campaign.current?.pcs.find((p) => p.id === event.pcId);
   if (!pc) return;
-  const next = withSheetOffer(pc, event.offer);
+  const next = {
+    ...withSheetOffer(pc, event.offer),
+    // The card learns which character it is for (ADR 0093).
+    ...(event.character ? { character: event.character } : {}),
+  };
   void campaign.savePc(next);
   const combat = useCombatStore.getState();
   const fighter = combatantFor(combat.state?.combatants ?? [], 'pc', event.pcId);

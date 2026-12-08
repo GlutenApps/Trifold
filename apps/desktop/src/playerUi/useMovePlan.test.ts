@@ -39,6 +39,7 @@ function setup(onBegin?: (tokenId: string) => void) {
     clearReleased: vi.fn(),
     dragEnded,
     sheetAnswer: null,
+    addsCharacters: false,
     send: (m) => void sent.push(m),
   });
   const hook = renderHook(

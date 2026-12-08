@@ -8,6 +8,7 @@ import {
   CampaignExportOptions,
   defaultLibrarySettings,
   nowIso,
+  PC_SCHEMA_VERSION,
   type CompendiumRecord,
   type RecordRef,
 } from '@trifold/schema';
@@ -74,7 +75,7 @@ describe('CampaignPackager', () => {
     await writeFile(join(a.root, 'campaigns', slug, 'tokens', 'thora.png'), 'png-thora');
     await writeFile(join(a.root, 'campaigns', slug, 'images', 'bridge.png'), 'png-bridge');
     await a.campaigns.savePc({
-      schemaVersion: 2,
+      schemaVersion: PC_SCHEMA_VERSION,
       id: 'PC1',
       name: 'Thora',
       playerName: '',

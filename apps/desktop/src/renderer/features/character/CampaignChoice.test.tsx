@@ -91,12 +91,12 @@ describe('CampaignChoice', () => {
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith({ campaignId: 'K1', name: 'Copper Ward' }),
     );
-    expect(window.trifold.joined.linkCharacter).toHaveBeenCalledWith('J1', 'P1', null);
+    expect(window.trifold.joined.unpairCharacter).toHaveBeenCalledWith('J1', 'C1');
   });
 
   it('stays put and says so when the table cannot be left', async () => {
     const user = userEvent.setup();
-    vi.mocked(window.trifold.joined.linkCharacter).mockRejectedValue(new Error('disk full'));
+    vi.mocked(window.trifold.joined.unpairCharacter).mockRejectedValue(new Error('disk full'));
     const onChange = choose({ campaignId: 'J1', name: 'Greyford' }, { linked: true });
     const select = screen.getByRole('combobox', { name: 'Campaign' });
     await waitFor(() => expect(within(select).getAllByRole('option')).toHaveLength(3));

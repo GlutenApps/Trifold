@@ -188,7 +188,8 @@ export function syncRound(o: {
     const key = JSON.stringify({ offer, base });
     if (o.sent.get(pc.id) !== key) {
       o.sent.set(pc.id, key);
-      o.send({ type: 'sheetOffer', creatureId: pc.id, offer, base });
+      // The character goes with it, so the card learns which one it is for.
+      o.send({ type: 'sheetOffer', creatureId: pc.id, offer, base, character: character.id });
     }
   }
 

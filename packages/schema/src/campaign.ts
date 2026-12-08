@@ -12,7 +12,7 @@ export const CAMPAIGN_SCHEMA_VERSION = 1;
  * PC cards have their own version since `dndBeyondUrl` became `sheetUrl` (ADR 0070): the other
  * campaign files are still at `CAMPAIGN_SCHEMA_VERSION`.
  */
-export const PC_SCHEMA_VERSION = 2;
+export const PC_SCHEMA_VERSION = 3;
 
 const int = z.number().int();
 
@@ -226,6 +226,11 @@ export const PCCard = z.object({
   tokenStyleOverride: TokenStyle.optional(),
   /** Offered to players at the table to claim (ADR 0043); absent means on, false means not. */
   playerControllable: z.boolean().optional(),
+  /**
+   * The player's character this card is for (ADR 0093), by its id in the player's Library: a
+   * player's Trifold pairs the card by it, and a character brought again gets this card back.
+   */
+  character: z.string().min(1).max(64).optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

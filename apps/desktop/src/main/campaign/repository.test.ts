@@ -4,14 +4,14 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
 import { testLogger } from '../test/support';
-import type { Combatant, PCCard } from '@trifold/schema';
+import { PC_SCHEMA_VERSION, type Combatant, type PCCard } from '@trifold/schema';
 import { CampaignEntities } from './entities';
 import { CampaignRepository, entityFile } from './repository';
 
 /** A PC card as the editor sends it: no id, so the repository creates it. */
 function card(name: string, extra: Partial<PCCard> = {}): PCCard {
   return {
-    schemaVersion: 2,
+    schemaVersion: PC_SCHEMA_VERSION,
     id: '',
     name,
     playerName: '',

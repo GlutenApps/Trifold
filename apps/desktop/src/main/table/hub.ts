@@ -680,6 +680,8 @@ export class TableHub {
         protocol: TABLE_PROTOCOL,
         ...(this.opts.appVersion ? { appVersion: this.opts.appVersion } : {}),
         ...(this.snapshot?.rules ? { rules: this.snapshot.rules } : {}),
+        // A player's characters are added and paired by the table itself (ADR 0093).
+        addsCharacters: true,
       });
     }
     this.emit();
@@ -768,8 +770,8 @@ export class TableHub {
         return this.roll(client, msg.expression, msg.for, msg.initiative, msg.as);
       case 'sheetOffer':
         return msg.creatureId
-          ? this.desk.sheetOffer(client, msg.creatureId, msg.offer, msg.base)
-          : this.desk.newPcOffer(client, msg.offer, msg.label ?? '');
+          ? this.desk.sheetOffer(client, msg.creatureId, msg.offer, msg.base, msg.character)
+          : this.desk.newPcOffer(client, msg.offer, msg.label ?? '', msg.character);
       case 'sheetShare':
         return this.desk.sheetShare(client, msg.creatureId, msg.character);
       case 'homebrewOffer':
@@ -787,15 +789,8 @@ export class TableHub {
   }
 
   /** The console made the card a player asked for: it goes to that device as a claim. */
-  async grantNewPc(requestId: string, pcId: string): Promise<TableStatus> {
-    await this.desk.grantNewPc(requestId, pcId);
-    this.emit();
-    return this.status();
-  }
-
-  /** Add or Dismiss a new PC asked for (ADR 0072). */
-  async answerSheet(requestId: string, accept: boolean): Promise<TableStatus> {
-    this.desk.answerSheet(requestId, accept);
+  async grantNewPc(requestId: string, pcId: string, made: boolean): Promise<TableStatus> {
+    await this.desk.grantNewPc(requestId, pcId, made);
     this.emit();
     return this.status();
   }

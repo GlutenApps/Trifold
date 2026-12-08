@@ -225,6 +225,8 @@ export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
       ...turnOf(f),
       editable: { hp: true, maxHp: true, ac: true, conditions: true },
       card: pcSyncValues(pc, f),
+      // The player's character the card is for (ADR 0093): main sends it to its device only.
+      ...(pc.character ? { character: pc.character } : {}),
       // The GM's answers to its sheet's rules check (ADR 0086): main sends them to its device only.
       ...(pc.approvals?.length
         ? {

@@ -156,6 +156,8 @@ export interface TableCreature extends CreatureStats {
   card?: SyncValues;
   /** A PC's values both sides changed while apart, waiting for the GM to pick (ADR 0093). */
   pending?: SyncField[];
+  /** A PC's: the player's character the card is for (ADR 0093), for its device only. */
+  character?: string;
 }
 
 /**
@@ -349,6 +351,11 @@ export interface CreatureView extends CreatureStats {
   card?: SyncValues;
   /** A PC's values waiting for the GM to pick between the sheet's and the card's (ADR 0093). */
   pending?: SyncField[];
+  /**
+   * A PC's: the player's character its card is for (ADR 0093), by its id in the player's
+   * Library. The player's Trifold pairs the PC with that character by it.
+   */
+  character?: string;
 }
 
 export interface PickerEntry {
@@ -413,6 +420,11 @@ export type ServerMessage =
       appVersion?: string;
       /** The campaign's rules and setting (ADR 0086); absent from tables older than the setting. */
       rules?: TableCampaignRules;
+      /**
+       * The table adds a player's characters itself, and pairs cards by `character` (ADR 0093).
+       * Absent from older tables, whose GM adds each new PC by hand.
+       */
+      addsCharacters?: boolean;
     }
   | ({ type: 'state' } & ClientView)
   /** A new device token, sent once right after a first claim. */
@@ -486,8 +498,8 @@ export type ClientMessage =
     }
   /**
    * The held PC's numbers from the player's linked character, for the GM to accept (ADR 0071).
-   * Without `creatureId`, a device holding nothing asks the GM to add the character as a new PC
-   * (ADR 0072); `label` is the name the GM's device list shows.
+   * Without `creatureId`, the device brings the character as a new PC (ADR 0072, ADR 0093): the
+   * table adds it, or gives back its card; `label` is the name the GM's device list shows.
    */
   | {
       type: 'sheetOffer';
@@ -500,6 +512,12 @@ export type ClientMessage =
        * Trifold, every value that differs is the GM's to pick.
        */
       base?: SyncBase;
+      /**
+       * The player's character it comes from, by its id in their Library (ADR 0093). Without
+       * `creatureId`, the table adds it as a PC at once, or gives back the card it already has
+       * for it; with one, the card learns which character it is for.
+       */
+      character?: string;
     }
   /**
    * The held PC's sheet from the player's linked character, for the GM to read on the PC card

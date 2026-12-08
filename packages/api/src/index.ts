@@ -966,17 +966,6 @@ export interface TableStatus {
   /** Player summoning: on, on with approval, or off, and the cap per character. */
   summoning: { mode: SummonMode; cap: number };
   /**
-   * Players asking the DM for a new PC from their sheet (ADR 0072), oldest first. `pcId` is
-   * always null: changes to a PC held apply and arrive as `sheetNotices` (ADR 0093).
-   */
-  sheetOffers?: Array<{
-    requestId: string;
-    label: string;
-    pcId: string | null;
-    creatureName: string;
-    offer: SheetOffer;
-  }>;
-  /**
    * What players changed on their PCs (ADR 0093), oldest first, kept until the GM's Got it: each
    * change already applied, and each value both sides changed waiting for the GM's pick.
    */
@@ -1017,6 +1006,8 @@ export interface SheetNoticeSummary {
     card: string;
     picked?: 'sheet' | 'card';
   }>;
+  /** `added`: the player brought the character, and the table made its card (ADR 0093). */
+  event?: 'added';
 }
 
 /**
@@ -1026,12 +1017,15 @@ export interface SheetNoticeSummary {
 export interface TableSheetEvent {
   deviceLabel: string;
   /**
-   * The PC card to write; null to make a new one from the offer (ADR 0072), after which the
-   * console hands the new card's id back with `table.grantNewPc(requestId, pcId)`.
+   * The PC card to write; null for a character a player brought (ADR 0072, ADR 0093): the
+   * console gives back the card it has for `character`, or makes one from the offer, and hands
+   * its id back with `table.grantNewPc(requestId, pcId, made)`.
    */
   pcId: string | null;
   offer: SheetOffer;
   requestId?: string;
+  /** The player's character the card is for (ADR 0093), kept on the card. */
+  character?: string;
 }
 
 /**
@@ -1168,8 +1162,6 @@ export interface TrifoldApi {
     ): Promise<TableStatus>;
     /** Player summoning's mode and cap per character. */
     setSummoning(summoning: { mode: SummonMode; cap: number }): Promise<TableStatus>;
-    /** Add or Dismiss a player's ask for a new PC from their sheet (ADR 0072). */
-    answerSheet(requestId: string, accept: boolean): Promise<TableStatus>;
     /**
      * A value both the player's sheet and the PC card changed while apart (ADR 0093): the GM picks
      * the sheet's, which is written to the card, or the card's, which the sheet then takes.
@@ -1183,10 +1175,10 @@ export interface TrifoldApi {
      */
     answerHomebrew(requestId: string, accept: boolean): Promise<TableStatus>;
     /**
-     * The console made the PC card a player asked for (ADR 0072): it goes to the device that
-     * asked, as a claim.
+     * The console has the PC card for a character a player brought (ADR 0072, ADR 0093): it goes
+     * to the device that brought it, as a claim. `made` says the card is new, and the GM is told.
      */
-    grantNewPc(requestId: string, pcId: string): Promise<TableStatus>;
+    grantNewPc(requestId: string, pcId: string, made: boolean): Promise<TableStatus>;
   };
   /** Records in more than one place (ADR 0063). */
   duplicates: {
@@ -1256,6 +1248,11 @@ export interface TrifoldApi {
       pcId: string | null,
       characterId: string | null,
     ): Promise<JoinedSummary>;
+    /**
+     * Takes a character's pairing away in a joined campaign, whichever PC it is with or while it
+     * waits for one (ADR 0093). Resolves to the campaign; throws when it is not joined.
+     */
+    unpairCharacter(campaignId: string, characterId: string): Promise<JoinedSummary>;
     /**
      * Keeps what a PC's paired sheet and its card last showed in step (ADR 0093), while the same
      * character is paired with it. Resolves to the campaign; null when not joined.
@@ -1797,7 +1794,6 @@ export const API_METHODS = {
     'give',
     'setMovementLock',
     'setSummoning',
-    'answerSheet',
     'pickSheet',
     'readSheetNotice',
     'grantNewPc',
@@ -1811,6 +1807,7 @@ export const API_METHODS = {
     'join',
     'leave',
     'linkCharacter',
+    'unpairCharacter',
     'keepSynced',
     'addNotice',
     'setNotice',

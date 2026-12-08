@@ -185,6 +185,16 @@ export function installBridgeMock(): TrifoldBridge {
       keepSynced: vi.fn(async () => null),
       addNotice: vi.fn(async () => null),
       setNotice: vi.fn(async () => null),
+      unpairCharacter: vi.fn(async (campaignId: string) => ({
+        campaignId,
+        campaignName: '',
+        displayName: '',
+        sheets: [],
+        joinedAt: '2026-11-23T00:00:00.000Z',
+        lastLiveAt: null,
+        openedAt: null,
+        claimed: false,
+      })),
       booksMissing: vi.fn(async () => [] as string[]),
       // A joined campaign opens; a test of one that is not mocks null.
       open: vi.fn(async (campaignId: string) => ({
@@ -227,7 +237,6 @@ export function installBridgeMock(): TrifoldBridge {
       give: vi.fn(async () => TABLE_OFF),
       setMovementLock: vi.fn(async () => TABLE_OFF),
       setSummoning: vi.fn(async () => TABLE_OFF),
-      answerSheet: vi.fn(async () => TABLE_OFF),
       pickSheet: vi.fn(async () => TABLE_OFF),
       readSheetNotice: vi.fn(async () => TABLE_OFF),
       grantNewPc: vi.fn(async () => TABLE_OFF),

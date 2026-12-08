@@ -1,4 +1,9 @@
-import type { Encounter, MonsterRecord, PCCard } from '@trifold/schema';
+import {
+  PC_SCHEMA_VERSION,
+  type Encounter,
+  type MonsterRecord,
+  type PCCard,
+} from '@trifold/schema';
 import { describe, expect, it } from 'vitest';
 import { monsterNamed, sampleRecords } from '../../test/fixtures';
 import { buildCombatants, countersFromMonster, withParty } from './build';
@@ -8,7 +13,7 @@ const byId = new Map(records.map((r) => [r.id, r]));
 const monster = (name: string): MonsterRecord => monsterNamed(records, name);
 
 const pc: PCCard = {
-  schemaVersion: 2,
+  schemaVersion: PC_SCHEMA_VERSION,
   id: 'pc1',
   name: 'Thora',
   playerName: 'Sam',
