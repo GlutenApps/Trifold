@@ -501,6 +501,14 @@ export function createApi(ctx: ApiContext): TrifoldApi {
         });
         return copyStatus(ctx.config, ctx.session);
       },
+      async interrupted() {
+        return requireBackups().interruptedRestores();
+      },
+      async removeInterrupted(id) {
+        const service = requireBackups();
+        await service.removeInterruptedRestore(id);
+        return service.interruptedRestores();
+      },
     },
 
     icons: {

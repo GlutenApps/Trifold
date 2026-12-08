@@ -1,6 +1,12 @@
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { useCallback, useEffect, useState } from 'react';
-import type { BackupCopyStatus, BackupFileInfo, BackupInfo, LibraryInfo } from '@trifold/api';
+import type {
+  BackupCopyStatus,
+  BackupFileInfo,
+  BackupInfo,
+  InterruptedRestore,
+  LibraryInfo,
+} from '@trifold/api';
 import { useAppStore } from '../../stores/appStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { reloadForLibrary } from '../../stores/libraryChange';
@@ -107,6 +113,77 @@ function SharingWarning({ effects }: { effects: readonly string[] }) {
 }
 
 /**
+ * A restore that stopped part-way (ADR 0015): the Library may be part old, part backup. It stays
+ * until its leftover folders are deleted, offering the pre-restore backup that undoes it.
+ */
+function InterruptedBanner({
+  stopped,
+  asking,
+  busy,
+  onAsk,
+  onRestore,
+  onDelete,
+}: {
+  stopped: InterruptedRestore;
+  asking: 'restore' | 'delete' | null;
+  busy: boolean;
+  onAsk(what: 'restore' | 'delete' | null): void;
+  onRestore(name: string): void;
+  onDelete(): void;
+}) {
+  const folders = stopped.folders.join(' and ');
+  return (
+    <div className="banner error wraps" role="alert" data-testid="restore-interrupted">
+      <span>
+        <strong>A restore stopped part-way</strong> ({formatWhen(stopped.startedAt)}). The Library
+        may be part old, part backup.{' '}
+        {stopped.safety
+          ? `Restoring ${stopped.safety}, saved just before it, brings the Library back as it was.`
+          : `No backup from just before it was found. What it replaced is in ${stopped.folders[0]} in the Library folder.`}{' '}
+        Once the Library is as you want it, delete the restore’s leftover folders.
+      </span>
+      {asking === 'restore' && stopped.safety ? (
+        <InlineConfirm
+          name={stopped.safety}
+          verb="Restore"
+          question={`Replace the Library with ${stopped.safety}?`}
+          onConfirm={() => onRestore(stopped.safety!)}
+          onKeep={() => onAsk(null)}
+        />
+      ) : asking === 'delete' ? (
+        <InlineConfirm
+          name={folders}
+          question={`Delete ${folders}? They hold the only copy of what the restore replaced.`}
+          onConfirm={onDelete}
+          onKeep={() => onAsk(null)}
+        />
+      ) : (
+        <span className="row">
+          {stopped.safety && (
+            <button
+              type="button"
+              className="btn small"
+              disabled={busy}
+              onClick={() => onAsk('restore')}
+            >
+              Restore the pre-restore backup
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn small"
+            disabled={busy}
+            onClick={() => onAsk('delete')}
+          >
+            Delete leftover folders
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
  * Settings › Backups (DESIGN.md §4.2 and §10 M1 item 8, ADR 0015; layout ADR 0054): the schedule,
  * back up now, the second location, and restore from a file or the list.
  */
@@ -120,6 +197,8 @@ export function BackupsSection() {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [picked, setPicked] = useState<BackupFileInfo | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [interrupted, setInterrupted] = useState<InterruptedRestore[]>([]);
+  const [asking, setAsking] = useState<{ id: string; what: 'restore' | 'delete' } | null>(null);
   const settings = library?.settings?.backups ?? null;
   const hasLibrary = library?.ok === true;
   const sharing = useSharingEffects();
@@ -129,6 +208,11 @@ export function BackupsSection() {
       setBackups(await window.trifold.backups.list());
     } catch {
       setBackups([]);
+    }
+    try {
+      setInterrupted(await window.trifold.backups.interrupted());
+    } catch {
+      setInterrupted([]);
     }
   }, []);
 
@@ -202,6 +286,12 @@ export function BackupsSection() {
       await restoreWith(name, () => window.trifold.backups.restore(name));
     });
 
+  const deleteLeftovers = (id: string) =>
+    run(`leftovers-${id}`, async () => {
+      setAsking(null);
+      setInterrupted(await window.trifold.backups.removeInterrupted(id));
+    });
+
   const pickFile = () =>
     run('pick', async () => {
       setPicked(await window.trifold.backups.chooseFile());
@@ -225,6 +315,20 @@ export function BackupsSection() {
 
   return (
     <SettingsSection id="backups" icon="shield" title="Backups" testId="backups-card">
+      {interrupted.map((stopped) => (
+        <InterruptedBanner
+          key={stopped.id}
+          stopped={stopped}
+          asking={asking?.id === stopped.id ? asking.what : null}
+          busy={busy !== null}
+          onAsk={(what) => setAsking(what ? { id: stopped.id, what } : null)}
+          onRestore={(name) => {
+            setAsking(null);
+            void restore(name);
+          }}
+          onDelete={() => void deleteLeftovers(stopped.id)}
+        />
+      ))}
       <SettingRow
         label="Daily backup"
         htmlFor="backup-daily"

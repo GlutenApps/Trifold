@@ -296,6 +296,42 @@ describe('BackupService', () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('.restore-old-c holds'));
   });
 
+  it('lists a stopped restore with the pre-restore zip made just before it, until deleted', async () => {
+    await mkdir(join(root, 'backups'), { recursive: true });
+    for (const name of [
+      '2026-12-01-090000-pre-restore.zip',
+      '2026-12-01-100000-pre-restore.zip', // the one just before
+      '2026-12-01-100001.zip', // manual, not a pre-restore zip
+      '2026-12-01-110000-pre-restore.zip', // after it
+    ]) {
+      await writeFile(join(root, 'backups', name), '');
+    }
+    const id = '2026-12-01-100000-abc123';
+    await mkdir(join(root, `.restore-${id}`, 'campaigns'), { recursive: true });
+    await mkdir(join(root, `.restore-old-${id}`, 'campaigns'), { recursive: true });
+    await mkdir(join(root, '.restore-old-finished')); // not stopped: no staging beside it
+
+    expect(await service.interruptedRestores()).toEqual([
+      {
+        id,
+        startedAt: '2026-12-01T10:00:00.000Z',
+        safety: '2026-12-01-100000-pre-restore.zip',
+        folders: [`.restore-old-${id}`, `.restore-${id}`],
+      },
+    ]);
+    await service.removeInterruptedRestore(id);
+    expect(await service.interruptedRestores()).toEqual([]);
+    expect(await restoreFolders(root)).toEqual(['.restore-old-finished']);
+  });
+
+  it('names no pre-restore zip for a stopped restore when none is older', async () => {
+    const id = '2026-12-01-100000-abc123';
+    await mkdir(join(root, `.restore-${id}`));
+    await mkdir(join(root, `.restore-old-${id}`));
+    const [stopped] = await service.interruptedRestores();
+    expect(stopped?.safety).toBeNull();
+  });
+
   it('restores a zip from anywhere on disk', async () => {
     const backup = await service.create('manual');
     const elsewhere = await mkdtemp(join(tmpdir(), 'trifold-elsewhere-'));

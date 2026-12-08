@@ -6,6 +6,7 @@ All notable changes to Trifold. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- **Settings › Backups says when a restore stopped part-way.** Where only the log did, a red banner now stays at the top of Backups until it is dealt with: the Library may be part old, part backup, and **Restore the pre-restore backup** brings it back as it was. **Delete leftover folders**, after a confirm, removes the two folders the restore left in the Library folder.
 - **Library › Images shows the token a creature gets when it has no art**: its icon on a disc, as the map draws it, for creatures and for NPCs whose stat block has no art either. **Generic icon** beside the name means nothing in the name was recognised, so the token shows its creature type's icon; tick **Generic icon** to list only those.
 
 ### Changed

@@ -70,6 +70,60 @@ describe('BackupsSection', () => {
     expect(screen.getByTestId('backup-copy-status')).toHaveAttribute('role', 'alert');
   });
 
+  it('warns of a stopped restore, offers its pre-restore zip, and deletes the leftovers', async () => {
+    const stopped = {
+      id: '2026-12-01-100000-abc123',
+      startedAt: '2026-12-01T10:00:00.000Z',
+      safety: '2026-12-01-100000-pre-restore.zip',
+      folders: ['.restore-old-2026-12-01-100000-abc123', '.restore-2026-12-01-100000-abc123'],
+    };
+    vi.mocked(window.trifold.backups.interrupted).mockResolvedValue([stopped]);
+    render(<BackupsSection />);
+    const banner = await screen.findByTestId('restore-interrupted');
+    expect(banner).toHaveAttribute('role', 'alert');
+    expect(banner).toHaveTextContent('A restore stopped part-way');
+    expect(banner).toHaveTextContent(`Restoring ${stopped.safety}`);
+
+    await userEvent.click(
+      within(banner).getByRole('button', { name: 'Restore the pre-restore backup' }),
+    );
+    await userEvent.click(within(banner).getByRole('button', { name: 'Restore' }));
+    await waitFor(() =>
+      expect(window.trifold.backups.restore).toHaveBeenCalledWith(stopped.safety),
+    );
+
+    await userEvent.click(
+      within(await screen.findByTestId('restore-interrupted')).getByRole('button', {
+        name: 'Delete leftover folders',
+      }),
+    );
+    expect(screen.getByTestId('restore-interrupted')).toHaveTextContent(
+      'They hold the only copy of what the restore replaced',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(window.trifold.backups.removeInterrupted).toHaveBeenCalledWith(stopped.id),
+    );
+    await waitFor(() => expect(screen.queryByTestId('restore-interrupted')).toBeNull());
+  });
+
+  it('says where the old files are when no pre-restore zip was found', async () => {
+    vi.mocked(window.trifold.backups.interrupted).mockResolvedValue([
+      {
+        id: 'x',
+        startedAt: '2026-12-01T10:00:00.000Z',
+        safety: null,
+        folders: ['.restore-old-x', '.restore-x'],
+      },
+    ]);
+    render(<BackupsSection />);
+    const banner = await screen.findByTestId('restore-interrupted');
+    expect(banner).toHaveTextContent('What it replaced is in .restore-old-x');
+    expect(
+      within(banner).queryByRole('button', { name: 'Restore the pre-restore backup' }),
+    ).toBeNull();
+  });
+
   it('restores a picked file after an inline confirm that says what it holds', async () => {
     vi.mocked(window.trifold.backups.chooseFile).mockResolvedValue(PICKED);
     render(<BackupsSection />);
