@@ -1,6 +1,6 @@
 # ADR 0029 · Beta and Later replace M2 and M3
 
-**Status:** accepted, 2026-11-11. Amends DESIGN.md §1.2 (rulers), §2 (token art, music, fog of
+**Status:** accepted, 2026-11-11; its release phases amended by ADR 0095 (2026-12-09). Amends DESIGN.md §1.2 (rulers), §2 (token art, music, fog of
 war), §6.2, §6.3, §6.4, §6.5, §6.6, §6.7, §6.8 and §10.
 
 ## Context

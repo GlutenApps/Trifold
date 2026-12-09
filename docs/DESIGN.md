@@ -509,91 +509,113 @@ Around that core the app also has the console shell with layouts, global search 
 ### Releases
 
 - **Alpha (current):** GitHub Releases, Windows and macOS, unsigned, for a few testers on several machines, to find and fix the major bugs. The README covers the SmartScreen and Gatekeeper steps; macOS builds are signed ad hoc so Gatekeeper shows its ordinary prompt.
-- **Beta:** Windows only, on itch.io, once the Windows build is code-signed. Mac testers stay on GitHub Releases.
-- **1.0:** macOS notarization (Developer ID, hardened runtime) and a public Mac release.
+- **Beta:** when the app is ready, by the "Before the beta" part of the list below: the same GitHub Releases, Windows and macOS, still unsigned, for a wider group of testers (ADR 0095).
+- **Store releases:** the Microsoft Store as the main Windows route, and the Mac App Store for macOS, after the beta (item 1). SignPath turned the project down in 2026-12 until it is older and has more users, so the itch.io beta of ADR 0029 is dropped.
 
 ### What comes next
 
-Everything planned or wanted and not built is in this list, and only here (ADR 0088). Other documents keep their designs and reasons, and point here by item number; an ADR's "Not done" line names an item rather than listing ideas of its own. The groups are in the order they are built, and the items within groups 1, 2, 5 and 6 too (ADR 0087, set by Ian on 2026-12-04). Groups 3 and 4 came together on 2026-12-04 from the other documents and are not ordered yet. New ideas join the end of group 2, or group 7 when large, until Ian orders them. Sizes are rough: S a day or so, M a few days, L a week or more.
+Everything planned or wanted and not built is in this list, and only here (ADR 0088). Other documents keep their designs and reasons, and point here by item number; an ADR's "Not done" line names an item rather than listing ideas of its own. An item keeps its number when it moves; a new item takes the next free number. The list has two parts (ADR 0095, set by Ian on 2026-12-09). **Before the beta** is what the app needs before Ian calls it ready to ship, built in its order: bugs, the ADR audit, features left incomplete, new features, then a code audit. **After the beta** waits for testers' feedback to order it. Bugs that Ian or testers find join group 1; new ideas join the end of group 4, or group 10 when large, until Ian orders them. Sizes are rough: S a day or so, M a few days, L a week or more.
 
-Built from the beta list: the opt-in update check and in-app updates on Windows, editing a creature where it is, replace references, per-campaign sources, fog of war (shapes), the CR scaler, the movement ruler, the session log, rules in the compendium, creature art, the player connector and player mode. Built from the first group of this list (2026-12-04): the picture in the character editor (#157), creature art in campaign export (#158), "no longer available" for a character that leaves a campaign (#159), duplicating a campaign (#160), and max HP worked out from the build log with the count of ASIs or feats in the rules check (#161). Built from the second group (2026-12-05): fuller spell rolls from the bundled SRD, with cantrip steps, healing and the caster's modifier (`DATA-FORMATS.md` §4). Built from the seventh group (2026-12-08): the combat tracker's main component split up, `CombatView` into its bar, banners, rows and drawer lanes, side pane, log, damage pop-up and an actions hook, with no change in behaviour.
+Built from the beta list: the opt-in update check and in-app updates on Windows, editing a creature where it is, replace references, per-campaign sources, fog of war (shapes), the CR scaler, the movement ruler, the session log, rules in the compendium, creature art, the player connector and player mode. Built from this list since (2026-12-04 to 12-08): the picture in the character editor (#157), creature art in campaign export (#158), "no longer available" for a character that leaves a campaign (#159), duplicating a campaign (#160), max HP worked out from the build log with the count of ASIs or feats in the rules check (#161), fuller spell rolls from the bundled SRD (`DATA-FORMATS.md` §4), the first full code audit with its fixes (#163 to #247), a beta release with the Library UI pass (v0.5.0-beta.5), and the combat tracker's `CombatView` split into its parts (#260).
 
-**1. Before the public beta** (mostly decisions)
+#### Before the beta
 
-1. **Windows code signing**, so SmartScreen stops warning (`RELEASING.md`). Waits on the decision about the licence and the signing service.
-2. **A legal review** of sharing a GM's imported, non-SRD books with players (`PLAYER-MODE.md` Open questions), and of whether the app may recognise things from outside the SRD by bare name. The code audit took every such name out of the code, tests and docs (ADR 0085, Names); the review says whether any may come back, such as icon keywords for creatures a GM imports.
-3. **The CLA bot** (CLA Assistant) on the repository, set up by its owner before outside pull requests are taken (ADR 0056). S
-4. **A full code audit with Fable** (`claude-fable-5-2`), as done after earlier large pushes: duplicated and dead code, patterns that drifted apart, conventions in `CLAUDE.md` not followed, and gaps in tests, read across the whole repo. Its findings are fixed in themed PRs with no change in behaviour, and the checks stay green after each. Again after each large push. M–L
-5. **A beta release** with the Library UI pass, so testers' feedback can reorder groups 2 to 4.
+**1. Bugs** (fixed first; this group grows as testers report them)
 
-**2. Features**
+- **41. The 2024 encounter budget and CR tables** in `packages/rules/src/tables.ts` checked against the published rules (§7.4). Low at levels 19 and 20 looks shifted by a row (6,400 and 8,500 where 5,500 and 6,400 are expected). S
+- **58. The rules check's starting class**: it takes the sheet's first class row as the class the character started in, for saving throws and 1st-level hit points (`check.ts`), not the build log's starting class. A PDF or hand-made sheet that lists another class first gets false findings. S
+- **59. Pact Magic slots kept apart everywhere**: only Level up sets `sheet.pactSlots`; the builders, the PDF import and Update from PDF do not, so a multiclass Warlock's short rest gives back the wrong slots until its next Level up. Nothing clears `pactSlots` after the slots are edited by hand. S
+- **60. The casting ability on a first casting class**: Level up does not set `spellcastingAbility` when a character takes its first class that casts. S
+- **61. Saved files guarded before their next version bump**: Settings fall back to their defaults on any read failure (`AppConfigStore`); a players, music or joined file from a newer Trifold is set aside rather than refused (`readJsonOrSetAside`); campaign files gained fields at version 1 that the table connection reads. S–M
 
-6. **XML export of homebrew or any source** (§6.2, `DATA-FORMATS.md` §2.15). M
-7. **Table rolls in both consoles**: a dedicated place to show them rather than only the roll log, and a GM-only setting (`PLAYER-MODE.md` Table rolls). M
-8. **Private handouts or messages** between the GM and one player (`PLAYER-MODE.md` schedule item 15). M
-9. **A player's own token art**, from their character's picture (`PLAYER-MODE.md` schedule item 15). S–M
-10. **Archiving campaigns**: an **Archive** action on a campaign card (running or playing) that takes a finished campaign out of the Campaigns page and the top bar's switcher until **Show archived** brings it back. Nothing is deleted. Recent-first order, the switcher's five most recent and the filter (built) cover most Libraries; this is for one with dozens of campaigns. S–M
+**2. The ADR audit**
 
-**3. The character sheet** (not ordered; from the audit in `CHARACTER-SHEET.md`, whose number and first-suggestion priority, A to C, are in brackets)
+- **62. Every ADR checked against the code**, and the set reorganised: most decisions were changed by later ADRs amending earlier ones rather than being marked superseded, so the rule in force can take a chain of ADRs to find. Each ADR says what is true now or points to what replaced it, the decision log says the same, and the docs' and code comments' references to ADRs and to this list's item numbers are brought up to date. M–L
 
-11. **Actions grouped by what they cost**: All, Attack, Action, Bonus action, Reaction, Other, as filter chips on the Actions tab (9, A). M
-12. **Concentration at the table**: prompt the Constitution save when the table records damage, and end concentration at 0 HP. Both need the table's HP events in the sheet (ADR 0083). M
-13. **Consumables and ammunition** that count down when used (6, B). S–M
-14. **Weight and encumbrance**, switched on per character (7, B). M
-15. **Custom actions**: a feature with its own roll and action type (10, B). M
-16. **Attack and damage in one roll**, with critical hits doubling the dice, versatile damage and extra damage lines (11, B). M
-17. **Weapon properties and mastery** shown on the attack (12, B). S
-18. **The preparation count**: "Prepared 7 of 9" on Spells (16, B). S
-19. **Always-prepared spells**, and a wizard's spellbook apart from what is prepared (17, B). S–M
-20. **Exhaustion applied** to the sheet's rolls and speed while connected (22, B). M
-21. **The table's death saves** in the turn bar at 0 HP (24, B). S
-22. **Who the character is**: personality traits, ideals, bonds, flaws, appearance, backstory and allies as named fields (25, B). S
-23. **Print or export the sheet to PDF** (30, B). M
-24. **Smaller sheet details**: an item's value and notes (8), containers that hold other items (3), Pact Magic shown as its own pool (18), costly material components (19), alignment, age and similar details (27), XP or milestones with a Level up nudge (28), languages and tools as lists (29), and favourites at the top of Actions (32). All C; S each.
-25. **Class rules Level up does not cover yet** (ADR 0085): a new class's multiclass proficiencies (the 2024 snapshot lacks each class's list); the 2024 Metamagic and Eldritch Invocation options (not in the snapshot either); a subclass's own choices and limited uses (the Champion's Additional Fighting Style); swapping a choice later (a Fighting Style on a new Fighter level, a weapon mastery after a Long Rest); and the 2014 Rogue's thieves' tools Expertise. M
-26. **A character's name and picture from the phone page**, the picture uploaded and saved as its creature art at 512 px (`PLAYER-CONNECTOR.md`). S–M
+**3. Features left incomplete**
 
-**4. The console and the table, smaller ideas** (not ordered; each was a "Not done" line in the ADR named)
+- **63. Multiclassing, the rest** (ADR 0085): a new class's multiclass proficiencies, with each class's list (the 2024 snapshot lacks them); a spellcasting ability per casting class, with its own save DC and spell attack, and each spell knowing its class; Pact Magic shown as its own pool on the Spells tab. M
+- **10. Archiving campaigns**: an **Archive** action on a campaign card (running or playing) that takes a finished campaign out of the Campaigns page and the top bar's switcher until **Show archived** brings it back, as characters already do (ADR 0091). Nothing is deleted. S
+- **12. Concentration at the table**: prompt the Constitution save when the table records damage, and end concentration at 0 HP. Built for Library play (ADR 0090); at a table both need the table's HP events in the sheet (ADR 0083). M
+- **21. The table's death saves** in the turn bar at 0 HP, as Library play already shows them (`CHARACTER-SHEET.md` 24). S
+- **64. Hotkeys for the Campaign and Encounters tools**, as Compendium and VTT have (ADR 0004). S
+- **25. Class rules Level up does not cover yet** (ADR 0085): a subclass's own choices and limited uses (the Champion's Additional Fighting Style); swapping a choice later (a Fighting Style on a new Fighter level, a weapon mastery after a Long Rest); and the 2014 Rogue's thieves' tools Expertise. The 2024 Metamagic and Eldritch Invocation options wait for data the snapshot does not hold. M
 
-27. **The shell**: hotkeys for the major tools, a third stage group and more minor tools (ADR 0004). S–M
-28. **The tray**: dragging sections to reorder, a hotkey per slot, more than four sections, and pinning from a timer or counter row (ADR 0023). S–M
-29. **Pop-up tools** that remember their size, can be dragged, and open more than one at once (ADR 0009). M
-30. **Search**: tracks and playlists in global search, and a hotkey to open a result in the other group (ADR 0017); compendium results in the Library's search, and a campaign filter there (ADR 0024). S–M
-31. **Quick notes**: in-game timestamps, a capture template, and tagging a note to an NPC or an encounter while writing it (ADR 0018, §6.3). M
-32. **Counters**: a player-facing name, choosing where on the TV they sit, ticking with combat rounds, resetting on a rest, and reordering from the keyboard (ADR 0019). S–M
-33. **Timers**: counting up past zero, adding time to a running timer, a timer tied to combat rounds, and a choice of chimes (ADR 0021). S–M
-34. **The TV**: a picture-in-picture of the live output while another scene is selected (ADR 0008), and a per-scene cut in place of the fade (§6.5). S–M
-35. **Web tabs**: find in page, downloads from a page, and an app-mode window with the system browser's own profile (ADR 0011). M
-36. **Roll sounds** (§6.7). S
-37. **The table server's port** in Settings (`PLAYER-CONNECTOR.md`). S
-38. **Backups**: encrypted backups, more than one copy location, relinking music after a restore, and moving `index.sqlite` out of a synced Library (ADR 0015). M
-39. **The brand's last pieces**: a tray icon, the player-window watermark and a static first-run splash (`brand/BRAND.md`). S
+**4. New features**
 
-**5. When what they need arrives** (a file, a report or a machine)
+- **6. XML export of homebrew or any source** (§6.2, `DATA-FORMATS.md` §2.15). M
+- **7. Table rolls in both consoles**: a dedicated place to show them rather than only the roll log, and a GM-only setting (`PLAYER-MODE.md` Table rolls). M
+- **8. Private handouts or messages** between the GM and one player (`PLAYER-MODE.md` schedule item 15). M
+- **9. A player's own token art**, from their character's picture (`PLAYER-MODE.md` schedule item 15). S–M
+- **65. Pictures in notes**: insert a picture (a world map, a character's portrait) into a note, copied into the campaign as other images are. The notes editor already shows pictures; nothing yet adds one. NPCs already have their picture through creature art (ADR 0033). M
+- **66. The player camera's zoom**: a zoom control for Fit tokens and Follow active, which today use a fixed framing (two cells of margin, at least 8 cells wide; 16 cells wide when following), and a clearer Use my view, which copies the GM's current view once and so matches Fit map until the GM zooms or pans. S–M
+- **17. Weapon properties and mastery** shown on the attack (`CHARACTER-SHEET.md` 12). S
+- **18. The preparation count**: "Prepared 7 of 9" on Spells (`CHARACTER-SHEET.md` 16). S
+- **22. Who the character is**: personality traits, ideals, bonds, flaws, appearance, backstory and allies as named fields (`CHARACTER-SHEET.md` 25). S
 
-40. **The Fight Club GM export** checked against a real file (`DATA-FORMATS.md` §3.3). The importer reads a `<campaign>` with one `<pc>` and merges by name, tested on a synthetic file only.
-41. **The 2024 encounter budget and CR tables** in `packages/rules/src/tables.ts` checked against the published rules (§7.4).
-42. **Mixed-DPI displays for the player window on macOS**, checked by hand as Windows was (ADR 0006).
-43. **Manual PDF field matching**, if real sheets fail to import (`PLAYER-MODE.md` schedule item 14). M
-44. **The encounter assistant** (§6.4), if quick scale turns out not to be enough.
+**5. The code audit**
 
-**6. Before 1.0**
+- **4. A full code audit with Fable** (`claude-fable-5-2`) of what changed since the last one: duplicated and dead code, patterns that drifted apart, conventions in `CLAUDE.md` not followed, and gaps in tests. Its findings are fixed in themed PRs, and the checks stay green after each. Again after each large push. M–L
 
-45. **macOS notarization** (Developer ID, hardened runtime) and a public Mac release (Releases, above).
-46. **The sample campaign's maps** replaced with openly licensed ones, or 2-Minute Tabletop's written permission obtained: they are CC BY-NC 4.0 (ADR 0016, `RELEASING.md`). S–M
-47. **The sample campaign's handout letter picture** replaced (Ian, 2026-11-19). S
+#### After the beta
 
-**7. Large, and later**
+**6. Releases and legal**
 
-48. **The 2024 Rules Glossary** in the compendium. The SRD 5.2.1 has it; the snapshot it is fetched from does not, so it needs its own build-time step (ADR 0041). M–L
-49. **Fog of war with a freehand brush and soft edges** (§6.5). M–L
-50. **Hex grids** (§6.5). L
-51. **Subclass editors** (subclasses need a data model first; §6.2). L
-52. **Optional open third-party content** (§6.1), each document's license checked and shipped with its notices. L
-53. **Situational effects** turned on and off on the sheet (Bless, Rage, a magic weapon's bonus): an effects model, which SRD data rarely describes in a form a program can read (`CHARACTER-SHEET.md` 23). L
-54. **The full sheet on a phone**, at the phone page's width (`CHARACTER-SHEET.md` 31). L
-55. **The phone's audio inside Trifold's mixer**, so levels and panic mute reach it. It needs native code on each platform (ADR 0007). L
-56. **Remote play** (`PLAYER-MODE.md` Part 4, paused): off-site players over peer-to-peer connections, with its own ADR and the open questions there settled first. XL
+- **1. Store releases**: the Microsoft Store as the main Windows route, which signs the package itself (so no SmartScreen warning) and updates it, in place of `electron-updater` for that build; and the Mac App Store for macOS, whose sandbox limits where the Library and music folders can be and needs network entitlements for the table server. Its own ADR first. L
+- **45. A Mac build outside the store** (Developer ID, notarization, hardened runtime), if the App Store's sandbox does not fit or the store is not enough. M
+- **2. A legal review** of sharing a GM's imported, non-SRD books with players (`PLAYER-MODE.md` Open questions), and of whether the app may recognise things from outside the SRD by bare name. The code audit took every such name out of the code, tests and docs (ADR 0085, Names); the review says whether any may come back, such as icon keywords for creatures a GM imports.
+- **3. The CLA bot** (CLA Assistant) on the repository, set up by its owner before outside pull requests are taken (ADR 0056). S
+- **46. The sample campaign's maps** replaced with openly licensed ones, or 2-Minute Tabletop's written permission obtained: they are CC BY-NC 4.0 (ADR 0016, `RELEASING.md`). S–M
+- **47. The sample campaign's handout letter picture** replaced (Ian, 2026-11-19). S
+
+**7. The character sheet** (not ordered; from the audit in `CHARACTER-SHEET.md`, whose number and first-suggestion priority, A to C, are in brackets)
+
+- **11. Actions grouped by what they cost**: All, Attack, Action, Bonus action, Reaction, Other, as filter chips on the Actions tab (9, A). M
+- **13. Consumables and ammunition** that count down when used (6, B). S–M
+- **14. Weight and encumbrance**, switched on per character (7, B). M
+- **15. Custom actions**: a feature with its own roll and action type (10, B). M
+- **16. Attack and damage in one roll**, with critical hits doubling the dice, versatile damage and extra damage lines (11, B). M
+- **19. Always-prepared spells**, and a wizard's spellbook apart from what is prepared (17, B). S–M
+- **20. Exhaustion applied** to the sheet's rolls and speed while connected (22, B). M
+- **23. Print or export the sheet to PDF** (30, B). M
+- **24. Smaller sheet details**: an item's value and notes (8), containers that hold other items (3; items can already be grouped by where they are kept), costly material components (19), alignment, age and similar details (27), XP or milestones with a Level up nudge (28), languages and tools stored as lists (29; the editor already shows them as chips), and favourites at the top of Actions (32). All C; S each. Pact Magic as its own pool (18) is item 63.
+- **26. A character's name and picture from the phone page**, the picture uploaded and saved as its creature art at 512 px (`PLAYER-CONNECTOR.md`). S–M
+
+**8. The console and the table, smaller ideas** (not ordered; each was a "Not done" line in the ADR named)
+
+- **27. The shell**: a third stage group and more minor tools (ADR 0004). Hotkeys for the major tools are item 64. S–M
+- **28. The tray**: dragging sections to reorder, a hotkey per slot, more than four sections, and pinning from a timer or counter row (ADR 0023). S–M
+- **29. Pop-up tools** that remember their size, can be dragged, and open more than one at once (ADR 0009). M
+- **30. Search**: tracks and playlists in global search, and a hotkey to open a result in the other group (ADR 0017); compendium results in the Library's search, and a campaign filter there (ADR 0024). S–M
+- **31. Quick notes**: in-game timestamps, a capture template, and tagging a note to an NPC or an encounter while writing it (ADR 0018, §6.3). M
+- **32. Counters**: a player-facing name, choosing where on the TV they sit, ticking with combat rounds, resetting on a rest, and reordering from the keyboard (ADR 0019). S–M
+- **33. Timers**: counting up past zero, adding time to a running timer, a timer tied to combat rounds, and a choice of chimes (ADR 0021). S–M
+- **34. The TV**: a picture-in-picture of the live output while another scene is selected (ADR 0008), and a per-scene cut in place of the fade (§6.5). S–M
+- **35. Web tabs**: find in page, downloads from a page, and an app-mode window with the system browser's own profile (ADR 0011). M
+- **36. Roll sounds** (§6.7). S
+- **37. The table server's port** in Settings (`PLAYER-CONNECTOR.md`). S
+- **38. Backups**: encrypted backups, more than one copy location, relinking music after a restore, and moving `index.sqlite` out of a synced Library (ADR 0015). M
+- **39. The brand's last pieces**: a tray icon, the player-window watermark and a static first-run splash (`brand/BRAND.md`). S
+
+**9. When what they need arrives** (a file, a report or a machine)
+
+- **40. The Fight Club GM export** checked against a real file (`DATA-FORMATS.md` §3.3). The importer reads a `<campaign>` with one `<pc>` and merges by name, tested on a synthetic file only.
+- **42. Mixed-DPI displays for the player window on macOS**, checked by hand as Windows was (ADR 0006).
+- **43. Manual PDF field matching**, if real sheets fail to import (`PLAYER-MODE.md` schedule item 14). M
+- **44. The encounter assistant** (§6.4), if quick scale turns out not to be enough.
+
+**10. Large, and later**
+
+- **48. The 2024 Rules Glossary** in the compendium. The SRD 5.2.1 has it; the snapshot it is fetched from does not, so it needs its own build-time step (ADR 0041). M–L
+- **67. Importing a book from its PDF**: a GM's own book read into records on their computer, as an XML file is today. Book layouts (two columns, stat blocks across pages, tables) make this far less reliable than XML, so it starts with a trial on real books and its own ADR, and it waits on the legal review (item 2) for anything shared with players. L–XL
+- **49. Fog of war with a freehand brush and soft edges** (§6.5). M–L
+- **50. Hex grids** (§6.5). L
+- **51. Subclass editors** (subclasses need a data model first; §6.2). L
+- **52. Optional open third-party content** (§6.1), each document's license checked and shipped with its notices. L
+- **53. Situational effects** turned on and off on the sheet (Bless, Rage, a magic weapon's bonus): an effects model, which SRD data rarely describes in a form a program can read (`CHARACTER-SHEET.md` 23). L
+- **54. The full sheet on a phone**, at the phone page's width (`CHARACTER-SHEET.md` 31). L
+- **55. The phone's audio inside Trifold's mixer**, so levels and panic mute reach it. It needs native code on each platform (ADR 0007). L
+- **56. Remote play** (`PLAYER-MODE.md` Part 4, paused): off-site players over peer-to-peer connections, with its own ADR and the open questions there settled first. XL
 
 Ambience and effects layers, stingers and ducking, `[[links]]` between notes, drag-and-drop art on records, pre-filling PCs from an online character service, uploading backups to a cloud service, and a cloud or account affordance in the shell are out of scope (ADR 0029, ground rule 1). Importing a player's exported PDF sheet, once in Later, is built with player characters (ADR 0073).
 

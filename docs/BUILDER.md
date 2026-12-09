@@ -83,6 +83,6 @@ All built since: spells, feats, species and backgrounds from imported books, thr
 ## Decisions (Ian, 2026-11-23)
 
 1. Names: **New character** offers External character or Trifold character; a Trifold character starts as **Guided builder**, **Blank sheet** or **Import from PDF**.
-2. Multiclassing waits for a later version.
+2. Multiclassing waits for a later version. (Since built: ADR 0085; what is left is `DESIGN.md` §10 item 63.)
 3. Ability scores: standard array, point buy and rolled.
 4. Level up HP: fixed by default, or rolled.
