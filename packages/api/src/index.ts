@@ -123,7 +123,7 @@ export interface AppInfo {
   userDataPath: string;
   /**
    * Set when this computer's settings file (config.json) could not be used as usual: kept under
-   * another name, or from a newer Trifold and so not saved to (DESIGN.md §10 item 61).
+   * another name, or from a newer Trifold and so not saved to (DATA-FORMATS.md §5).
    */
   configNote: string | null;
 }
@@ -307,8 +307,8 @@ export interface PresenterState {
   /** The one timer marked Show on TV, or null (ADR 0021). */
   timer: LiveTimer | null;
   /**
-   * The movement ruler the DM is drawing on the live map (Beta 9), or null. Only one the players
-   * may see is sent: never one that starts or ends under fog, nor one on a hidden token.
+   * The movement ruler the DM is drawing on the live map (DESIGN.md §6.5), or null. Only one the
+   * players may see is sent: never one that starts or ends under fog, nor one on a hidden token.
    */
   ruler?: LiveRuler | null;
   /** The area shape the DM drew on the live map (ADR 0050), or null. */
@@ -1470,7 +1470,7 @@ export interface TrifoldApi {
       options?: CampaignStartOptions,
     ): Promise<CampaignPackageResult>;
     /**
-     * Duplicate (DESIGN.md §10 item 5): copies a campaign in this Library under new ids, named
+     * Duplicate (DESIGN.md §6.3): copies a campaign in this Library under new ids, named
      * "… (copy)", without its players' devices, claims and shared sheets.
      */
     duplicate(campaignId: string): Promise<CampaignSummary>;
@@ -1749,7 +1749,7 @@ export interface TrifoldApi {
     save(record: CompendiumRecord): Promise<CompendiumRecord>;
     remove(recordId: string): Promise<void>;
     /**
-     * Add to my compendium (ADR 0035): copies a campaign creature into the Library's homebrew
+     * Use in all campaigns (ADR 0035, ADR 0037): copies a campaign creature into the Library's homebrew
      * under its own name, keeping its `basedOn`. The campaign keeps its own.
      */
     addToLibrary(recordId: string): Promise<CompendiumRecord>;

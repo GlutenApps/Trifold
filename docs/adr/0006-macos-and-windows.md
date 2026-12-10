@@ -1,7 +1,11 @@
 # ADR 0006 · One app for Windows and macOS
 
 **Status:** accepted, 2026-11-06. Changes the "Windows-only" row of the decision log in
-`DESIGN.md` §2.
+`DESIGN.md` §2. In force, amended by ADR 0007 (phone audio differs by platform: Trifold is the
+receiver on Windows, a guide on macOS) and ADR 0045 (in-app updates run only in the installed
+Windows build). Not built: a hands-on check of mixed-DPI displays for the player window on macOS
+(DESIGN §10 item 42); signed macOS builds, through the Mac App Store or a Developer ID build
+with notarization (DESIGN §10 items 1 and 45).
 
 ## Context
 
@@ -46,6 +50,6 @@ identical and unaware of the OS.
   NTFS and the default APFS.
 - The macOS build has not yet been exercised on real hardware by the maintainer; CI's macOS
   job is the gate until it has. Mixed-DPI and second-display behaviour on macOS needs the
-  same hands-on check that Windows had (DESIGN.md §11).
+  same hands-on check that Windows had (DESIGN.md §10 item 42).
 - Code signing and notarization are still M3. Until then, Gatekeeper warns on first launch and
   the README carries the Open Anyway steps.

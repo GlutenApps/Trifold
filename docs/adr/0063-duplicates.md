@@ -1,6 +1,6 @@
 # ADR 0063 — Duplicates are settled one record at a time
 
-**Status:** accepted, 2026-11-23. Completes the replacement of ADR 0027's drag order begun in ADR 0061.
+**Status:** accepted, 2026-11-23. Completes the replacement of ADR 0027's drag order begun in ADR 0061. In force, amended by ADR 0065 (the SRD's copy is labelled "SRD" on the Duplicates tab, and deleting a book drops the choices of its copies).
 
 ## Context
 

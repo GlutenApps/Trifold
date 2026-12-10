@@ -1,7 +1,7 @@
 # ADR 0039 · The NPC form holds its stat block
 
 **Status:** accepted, 2026-11-14. Extends ADR 0037 (where NPCs and stat blocks live) and ADR 0038
-(the CR scaler); `DESIGN.md` §6.3.
+(the CR scaler); `DESIGN.md` §6.3. In force.
 
 ## Context
 

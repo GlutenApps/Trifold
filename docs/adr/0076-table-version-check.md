@@ -1,6 +1,6 @@
 # ADR 0076 — Version check between Trifolds at a table
 
-**Status:** accepted, 2026-11-23. Item 8 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23.
+**Status:** accepted, 2026-11-23. Item 8 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23. In force.
 
 ## Context
 

@@ -2,7 +2,19 @@
 
 **Status:** accepted, 2026-11-15. Amends `DESIGN.md` §6.2 and the way Beta 3 (Save to
 compendium) and Beta 4 (Replace references) are presented; sets where the CR scaler (Beta 8)
-lives; gives Beta 5's campaign-only stat blocks their storage.
+lives; gives Beta 5's campaign-only stat blocks their storage. In force, amended by ADR 0037
+(the Save step offers This campaign only and All campaigns, Add to my compendium is Use in all
+campaigns, and campaign creatures' source pill reads This campaign), ADR 0041 (rules have no Edit)
+and ADR 0060 (a record the GM shares with a player has no Edit).
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- **Update Grik** → **Update it**, beside **Save as new**
+  (`apps/desktop/src/renderer/features/compendium/creatureSave.ts`).
+- The schema's `CompendiumRecord.scaled` → `MonsterData.scaled`, as ADR 0038 names it
+  (`packages/schema/src/compendium.ts`).
 
 ## Context
 

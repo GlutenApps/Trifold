@@ -5,7 +5,9 @@ import type { Scene } from '@trifold/schema';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { activeFog, isRevealed } from './fog';
 
-/** A measurement on the console map (Beta 9): from and to as square centres in map pixels. */
+/**
+ * A measurement on the console map (DESIGN.md §6.5): from and to as square centres in map pixels.
+ */
 export interface Measure {
   from: Point;
   to: Point;
@@ -15,8 +17,8 @@ export interface Measure {
 }
 
 /**
- * The movement ruler (Beta 9): the ruler tool's measurement, how far a dragged token has moved,
- * and the TV's copy of whichever is showing while this map is live.
+ * The movement ruler (DESIGN.md §6.5): the ruler tool's measurement, how far a dragged token has
+ * moved, and the TV's copy of whichever is showing while this map is live.
  */
 export function useRulerTool(
   scene: Scene,
@@ -57,7 +59,7 @@ export function useRulerTool(
     rulerStart.current = null;
   };
 
-  // ---------- movement ruler on the TV (Beta 9) ----------
+  // ---------- movement ruler on the TV (DESIGN.md §6.5) ----------
   /** What the console shows: a token being dragged, else the ruler tool's measurement. */
   const measure = tokenMeasure ?? ruler;
   const setLiveRuler = usePresenterStore((s) => s.setRuler);

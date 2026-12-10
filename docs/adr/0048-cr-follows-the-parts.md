@@ -1,6 +1,10 @@
 # ADR 0048 · The CR scaler's CR follows what is ticked
 
-**Status:** accepted, 2026-11-20. Amends ADR 0038. Point 5 replaced by ADR 0051 (attacks follow the CR in quick scale too).
+**Status:** accepted, 2026-11-20. Amends ADR 0038. Partly superseded: point 5 by ADR 0051
+(attacks follow the CR in quick scale too); the rest is in force, amended by ADR 0051 (the extra
+or fewer attacks move toward a typical count for the new CR at any step, not only at 4 CR or
+more; the CR blends in steps on the CR list; legendary actions and an area attack are parts with
+their own tick boxes; Tune mode gives each part its own CR).
 
 ## Context
 

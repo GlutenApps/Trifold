@@ -21,7 +21,7 @@ import { Icon } from '../shell/icons';
 type Data = MonsterRecord['data'];
 
 /**
- * The CR scaler (DESIGN.md §6.2, Beta 8, ADR 0038, ADR 0051), always on show at the top of the
+ * The CR scaler (DESIGN.md §6.2, ADR 0038, ADR 0051), always on show at the top of the
  * monster editor's Challenge section. Two ways in:
  * - Quick: step the CR down or up (or pick one), see each change as old → new, untick any part to
  *   leave it. Every part starts ticked, and the CR follows what is ticked (ADR 0048).

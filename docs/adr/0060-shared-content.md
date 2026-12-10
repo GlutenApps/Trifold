@@ -1,6 +1,6 @@
 # ADR 0060 — What a campaign shares with its players
 
-**Status:** accepted, 2026-11-23. Imported content is now shared by book, not by file (ADR 0067); a campaign's whole-file shares from before still work. Character sheets that lean on shared content are not built yet (`docs/PLAYER-MODE.md`, Part 3).
+**Status:** accepted, 2026-11-23. In force, amended by ADR 0062 (a campaign can share collections of books, read through the index), ADR 0067 (imported content is shared by book from the Books tab and the campaign's Shared sources; nothing writes `sourceIds` any more, though a campaign's whole-file shares from before still work, and the per-file choice under Edit source is gone) and ADR 0086 (the character builder reads shared content, a character that leaves the campaign shows a shared option that is gone as no longer available, and players can send homebrew to the GM, listed under **Sent by players** on Shared sources). Not built: a legal review of sharing imported books (DESIGN §10 item 2).
 
 ## Context
 
@@ -41,5 +41,5 @@ A shared source marked as user content shows a warning beside the list.
 
 ## Still open
 
-- Character sheets that keep working after the campaign is left (Part 3).
-- A legal review of sharing imported sources, noted as open when this was planned.
+- Character sheets that keep working after the campaign is left (Part 3): the sheet keeps its options, and one from shared content that is gone shows as no longer available (ADR 0086).
+- A legal review of sharing imported sources, noted as open when this was planned: DESIGN §10 item 2.

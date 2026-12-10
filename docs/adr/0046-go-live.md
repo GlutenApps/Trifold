@@ -1,7 +1,16 @@
 # ADR 0046 · Go live, and the active scene
 
 **Status:** accepted, 2026-11-20. Amends ADR 0004 (sending scenes), ADR 0008 (the TV tab) and
-ADR 0030 (taking a scene off the TV).
+ADR 0030 (taking a scene off the TV). In force, amended by ADR 0054 (Settings › Displays is now
+the **Table display** section) and ADR 0057 (a device is told its own creatures' turn even with
+the initiative strip off).
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- Phones show "Waiting for the DM to go live" → "Waiting for the GM to go live.", as all
+  player-facing text now says GM (`apps/desktop/src/playerUi/TableStage.tsx`).
 
 ## Context
 

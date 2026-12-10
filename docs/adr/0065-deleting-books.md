@@ -1,6 +1,6 @@
 # ADR 0065 — Deleting books
 
-**Status:** accepted, 2026-11-23. Extends books (ADR 0061).
+**Status:** accepted, 2026-11-23. Extends books (ADR 0061). In force.
 
 ## Context
 

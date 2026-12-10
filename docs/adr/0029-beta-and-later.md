@@ -1,7 +1,14 @@
 # ADR 0029 · Beta and Later replace M2 and M3
 
-**Status:** accepted, 2026-11-11; its release phases amended by ADR 0095 (2026-12-09). Amends DESIGN.md §1.2 (rulers), §2 (token art, music, fog of
-war), §6.2, §6.3, §6.4, §6.5, §6.6, §6.7, §6.8 and §10.
+**Status:** accepted, 2026-11-11. Amends DESIGN.md §1.2 (rulers), §2 (token art, music, fog of
+war), §6.2, §6.3, §6.4, §6.5, §6.6, §6.7, §6.8 and §10. Partly superseded: the ordered Beta list
+and the Later list by ADR 0087 and ADR 0088 (everything not built is one numbered list,
+`DESIGN.md` §10 "What comes next"), and the release phases by ADR 0095 (the beta ships unsigned
+on GitHub Releases for Windows and macOS; store releases replace the store-hosted Windows beta and Mac
+notarization at 1.0). The renames, fog of war as a shape mask, the ruler, rules as a compendium
+kind and the removals are in force. Also amended by ADR 0032 (the player connector joins the
+beta), ADR 0034 (the update check's addresses) and ADR 0043 (the local table server); the PDF
+character sheet import left in Later is built (ADR 0073).
 
 ## Context
 
@@ -17,7 +24,7 @@ changed direction on a few items. The lists no longer said what comes next or in
   compendium; replace references; per-campaign sources; encounter assistant; fog of war (phase 1);
   CR scaler; movement ruler; session log; rules in the compendium; bulk art matching; XML export.
 - **Release phases:** an alpha on GitHub Releases (Windows and macOS, unsigned, a few testers, to
-  shake out major bugs); a Windows-only beta on itch.io; macOS notarization and a public Mac
+  shake out major bugs); a Windows-only beta on an indie games store; macOS notarization and a public Mac
   release at 1.0. Notarization costs a yearly Apple Developer membership and only removes the
   first-launch prompt; the builds are signed ad hoc, so Mac testers get past Gatekeeper with Open
   Anyway (README) rather than a "damaged" error, and take updates from GitHub until 1.0.
@@ -41,7 +48,7 @@ changed direction on a few items. The lists no longer said what comes next or in
     names something; revisit only if DMs ask for links.
   - **Drag-and-drop art on records and PC cards.** Set art… on a token is enough; bulk matching
     covers the many-files case.
-  - **Pre-fill from D&D Beyond's undocumented character endpoint.** It is unsupported, breaks
+  - **Pre-fill from an online character service's undocumented endpoint.** It is unsupported, breaks
     without notice, conflicts with that service's terms on automated access, and would be a network
     call to a named site. Later instead holds importing the PDF character sheet the player exports,
     read locally, if that PDF carries form fields (verify with a real export).

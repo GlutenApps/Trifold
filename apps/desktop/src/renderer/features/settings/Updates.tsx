@@ -8,7 +8,7 @@ import { formatWhen } from '../../format';
 import { SettingRow, SettingsSection } from './SettingsLayout';
 
 /**
- * The update check's screens (ADR 0034, ADR 0045, DESIGN.md §10 Beta 2): the Settings section, the
+ * The update check's screens (ADR 0034, ADR 0045, DESIGN.md §9): the Settings section, the
  * top bar's button when a newer version is out or ready to install, and the Library's one-time
  * question. Main does the checking and downloading; nothing here touches the network. No copy
  * names the release host (CLAUDE.md ground rule 1): it is "the public release list".

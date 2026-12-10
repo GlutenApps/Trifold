@@ -1,6 +1,6 @@
 # ADR 0079 — Every launch starts on the Library, and a console that fails says so
 
-**Status:** accepted, 2026-11-24. Ian's call, after a beta tester's Trifold stopped opening.
+**Status:** accepted, 2026-11-24. Ian's call, after a beta tester's Trifold stopped opening. In force.
 
 ## Context
 

@@ -10,8 +10,8 @@ import { editionLabel } from '../../format';
 
 /**
  * Library › Compendium › New homebrew (ADR 0026): pick a kind, then start blank or copy an
- * existing record of that kind. Either way the editor opens beside the list; a blank record is
- * written only when it is saved, a copy is written at once (as Duplicate to homebrew does).
+ * existing record of that kind. Either way the editor opens beside the list, and nothing is
+ * written until Save: a copy is a draft too (ADR 0035).
  */
 const KINDS: RecordKind[] = [
   'monster',

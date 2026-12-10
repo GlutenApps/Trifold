@@ -1,6 +1,6 @@
 # ADR 0067 — Sharing is by book; Files is housekeeping
 
-**Status:** accepted, 2026-11-23. Completes books as the unit (ADR 0061); changes how ADR 0060 shares imported content.
+**Status:** accepted, 2026-11-23. Completes books as the unit (ADR 0061); changes how ADR 0060 shares imported content. In force.
 
 ## Context
 

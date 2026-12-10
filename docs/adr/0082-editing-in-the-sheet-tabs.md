@@ -1,6 +1,6 @@
 # ADR 0082 — Spells and equipment are changed in their own tabs
 
-**Status:** accepted, 2026-11-24. Ian's call, after trying places (ADR 0081).
+**Status:** accepted, 2026-11-24. Ian's call, after trying places (ADR 0081). In force, amended by ADR 0083 and ADR 0089 (a spell row's actions are again Prepare, Cast and Remove, with upcasting in the opened spell's Cast at) and ADR 0084 (a cantrip has no Prepare; the editor is the sheet in its editing state, with these same rows).
 
 ## Context
 

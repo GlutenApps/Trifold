@@ -1,6 +1,6 @@
 # ADR 0066 — The compendium filters by book
 
-**Status:** accepted, 2026-11-23. Follows books as the unit (ADR 0061).
+**Status:** accepted, 2026-11-23. Follows books as the unit (ADR 0061). In force.
 
 ## Context
 

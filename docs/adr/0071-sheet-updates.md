@@ -1,6 +1,16 @@
 # ADR 0071 — Sheet updates
 
-**Status:** accepted, 2026-11-23. Part 3, phase 5 of `docs/PLAYER-MODE.md` ("Sheet updates"); follows ADRs 0068 to 0070.
+**Status:** accepted, 2026-11-23. Part 3, phase 5 of `docs/PLAYER-MODE.md` ("Sheet updates"); follows ADRs 0068 to 0070. Partly superseded: the GM's **Accept** and **Dismiss**, **Accept sheet updates automatically** (`sheets.autoAccept`) and the kept answer (`sheetAnswered`) by ADR 0093, where a sheet's changes reach the card at once, each side is told in a notice, and the GM picks only where both sides changed a value. The rest is in force (`sheetOffer` and its checks, when an offer goes, the dot on Player devices, and the values the card takes), amended by:
+
+- **ADR 0090:** an offer also carries current HP, temporary HP and conditions.
+- **ADR 0091:** an offer goes for each PC the Library holds, with its paired character; `sheetAnswer` names its PC.
+- **ADR 0093:** an offer carries the last synced values (`base`); `sheetAnswer` is sent only to a player's Trifold from before it, and for a new card.
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- Main (`JoinedService`) offers → the player console sends each offer, against the synced values in `joined.json` (`apps/desktop/src/renderer/features/joined/sheetSync.ts`).
 
 ## Context
 

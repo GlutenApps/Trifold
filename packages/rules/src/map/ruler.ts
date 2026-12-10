@@ -2,7 +2,7 @@ import type { GridSpec } from '@trifold/schema';
 import type { Point } from './mapMath';
 
 /**
- * The movement ruler (DESIGN.md §6.5, Beta 9): distances in squares and feet on a square grid.
+ * The movement ruler (DESIGN.md §6.5): distances in squares and feet on a square grid.
  * Every square is 5 ft, diagonals too (the default rule in the 2014 and 2024 books), so a
  * distance is the larger of the two axis counts. Pure; the map editor draws with it and the TV
  * shows the same line.

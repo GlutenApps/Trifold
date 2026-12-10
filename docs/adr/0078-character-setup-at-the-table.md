@@ -1,6 +1,16 @@
 # ADR 0078 — Setting up a character at the table, and the GM's copy of the sheet
 
-**Status:** accepted, 2026-11-24. Found in the 0.5.0-beta.1 table test; follows ADRs 0068 to 0072.
+**Status:** accepted, 2026-11-24. Found in the 0.5.0-beta.1 table test; follows ADRs 0068 to 0072. In force, amended by:
+
+- **ADR 0085 and ADR 0086:** the GM's Trifold runs the rules check on a shared sheet, and a homebrew record (`homebrewOffer`) may also pass the 16 KiB cap, up to 256 KiB.
+- **ADR 0091:** the prompt above the map, the share and My characters work per held PC; `PlayerSheet` also leaves out the character's campaign and its Dead and Archived marks.
+- **ADR 0093:** a linked sheet's numbers reach the card without Accept; PC cards are at version 3; a table that adds characters itself does so at once, so **Ask your GM to add <name>** shows only at a table from before it.
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- `PlayerSheet` is the character without `notes` and `build` → it also leaves out the character's picture (`portrait`), a file in the player's own Library (`packages/schema/src/character.ts`).
 
 ## Context
 

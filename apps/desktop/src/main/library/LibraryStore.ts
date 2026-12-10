@@ -39,7 +39,7 @@ export const LIBRARY_FILE = 'library.json';
 
 /**
  * A Library file written by a newer Trifold, refused by `readJsonOrSetAside` and left as it is
- * (DESIGN.md §10 item 61). Its message is for the banner of the tool that asked.
+ * (DATA-FORMATS.md §5). Its message is for the banner of the tool that asked.
  */
 export class FileTooNewError extends Error {
   override name = 'FileTooNewError';
@@ -147,7 +147,7 @@ export class LibraryStore {
    * Reads a file its owner starts fresh without: null when there is none. A damaged one is
    * first moved aside as `<name>.unreadable-<time>`, because the owner goes on to write a new one
    * in its place and that would be the end of whatever the old one held. `warn` is told what
-   * happened. One written by a newer Trifold is neither read nor moved (DESIGN.md §10 item 61):
+   * happened. One written by a newer Trifold is neither read nor moved (DATA-FORMATS.md §5):
    * this throws `FileTooNewError`, which says so in the banner of whatever asked, and the file
    * waits as it is for the newer Trifold.
    */

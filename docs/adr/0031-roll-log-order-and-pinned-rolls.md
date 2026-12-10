@@ -1,6 +1,8 @@
 # ADR 0031 · The roll log reads oldest first, and rolls can be pinned
 
-**Status:** accepted, 2026-11-12. Refines `DESIGN.md` §6.7 and ADR 0009 (the Dice pop-up).
+**Status:** accepted, 2026-11-12. Refines `DESIGN.md` §6.7 and ADR 0009 (the Dice pop-up). In
+force, amended by ADR 0059 (players' table rolls join the roll log with the source `table`,
+which a pin keeps).
 
 ## Context
 

@@ -1,6 +1,21 @@
 # ADR 0080 — The character sheet's layout, and what looks pressable
 
-**Status:** accepted, 2026-11-24. Ian's call, from a mockup made outside the code and brought back with two changes.
+**Status:** accepted, 2026-11-24. Ian's call, from a mockup made outside the code and brought back with two changes. In force, amended by:
+
+- **ADR 0081:** a line under the four tiles gives defences, senses and other speeds; item charges are pips too; Equip and Attune are row toggles.
+- **ADR 0082:** Spells and Equipment have Add in their headings and their own row actions; on a sheet that can be changed, Equipment always shows, and Spells does for a caster.
+- **ADR 0083:** Cast uses the lowest free slot at the spell's level or above; the turn bar shows what the character concentrates on.
+- **ADR 0084:** the editor is the sheet in its editing state, with no pips; a number set by hand shows in gold; a cantrip has no Prepare.
+- **ADR 0089:** an opened spell has **Cast at**, one line per slot level with its dice.
+- **ADR 0090:** the Library sheet has the same turn bar, with death saves at 0 HP and **Recent rolls**.
+- **ADR 0091:** at 0 HP the turn bar also offers **Dead**, kept until **Mark alive**.
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- Unprepared spells are dimmed and badged "not prepared" → a prepared spell's row is tinted, with a bar at its edge, and an unprepared one has no badge; a screen reader still hears "not prepared" (`apps/desktop/src/renderer/features/character/viewSpells.tsx`).
+- A toggle hides unprepared spells → a **Known** / **Prepared** pair, which starts on Prepared (`apps/desktop/src/renderer/features/character/useSheetActions.ts`).
 
 ## Context
 

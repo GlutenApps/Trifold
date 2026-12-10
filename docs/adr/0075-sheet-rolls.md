@@ -1,6 +1,6 @@
 # ADR 0075 — Rolling from the sheet
 
-**Status:** accepted, 2026-11-23. Item 7 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23. Extends ADR 0059 (table rolls).
+**Status:** accepted, 2026-11-23. Item 7 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23. Extends ADR 0059 (table rolls). In force, amended by ADR 0080 (Roll with and the last roll sit in the sheet's turn bar), ADR 0089 (Cast at's dice roll from an opened spell), ADR 0090 (the Library sheet rolls too, always privately) and ADR 0091 (`roll` gains `as`, naming which held creature rolled).
 
 ## Context
 

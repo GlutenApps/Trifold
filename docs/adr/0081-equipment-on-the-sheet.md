@@ -1,6 +1,6 @@
 # ADR 0081 — Equipment on the sheet: equipped, attuned, where it is kept, coins, charges
 
-**Status:** accepted, 2026-11-24. Ian's call, on the first plan from the character sheet dev list (docs/CHARACTER-SHEET.md, items 1 to 5, 20 and 21).
+**Status:** accepted, 2026-11-24. Ian's call, on the first plan from the character sheet dev list (docs/CHARACTER-SHEET.md, items 1 to 5, 20 and 21). In force.
 
 ## Context
 

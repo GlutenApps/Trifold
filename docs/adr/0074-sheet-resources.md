@@ -1,6 +1,15 @@
 # ADR 0074 — Resources on the Trifold sheet
 
-**Status:** accepted, 2026-11-23. Item 6 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23. Away from a table, the Library sheet now keeps HP and death saves itself, and its hit dice and long rest heal it (ADR 0090).
+**Status:** accepted, 2026-11-23. Item 6 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23. In force, amended by:
+
+- **ADR 0080:** every resource is a row of pips; spell slots sit on their own spell level's heading, not under Resources; rests say what came back in the turn bar's readout.
+- **ADR 0081:** items carry charges too (short, long or dawn), as pips that rests bring back.
+- **ADR 0083:** a long rest also ends concentration.
+- **ADR 0084:** resources are tracked on the sheet only; the editor sets what they count.
+- **ADR 0085:** a class's hit die comes from its definition; `sheet.pactSlots` says which slots are Pact Magic's beside another caster; the builder and Level up set the SRD classes' limited uses.
+- **ADR 0090:** away from a table the Library sheet keeps HP and death saves itself, and a hit die or a long rest heals it.
+
+Not built: the table's death saves on the player's sheet (DESIGN §10 item 21).
 
 ## Context
 

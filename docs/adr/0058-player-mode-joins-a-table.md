@@ -1,6 +1,12 @@
 # ADR 0058 — Player mode: a Trifold that joins another Trifold's table
 
-**Status:** accepted, 2026-11-23. Being built behind a flag; `docs/PLAYER-MODE.md` is the plan.
+**Status:** accepted, 2026-11-23. Built behind a flag; `docs/PLAYER-MODE.md` is the plan. In force, amended by ADR 0076 (the two Trifolds check each other's version before anything else, and the table's advertisement also carries its protocol and app version), ADR 0091 (`joined.json` pairs each PC this Library holds with one of the player's characters, in place of one linked character) and ADR 0093 (`joined.json` at version 3, keeping what each sheet and card last agreed on and the GM's notices). Not built: remote play over the internet (DESIGN §10 item 56).
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- Behind the `TRIFOLD_PLAYER_MODE` flag until finished → the flag is gone: player mode is on in every install since 0.5.0, and a new Library asks Game master or Player first (ADR 0077). Nothing under `apps/desktop/src` reads the flag any more (`docs/PLAYER-MODE.md`, schedule item 12).
 
 ## Context
 

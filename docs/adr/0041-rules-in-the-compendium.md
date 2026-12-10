@@ -2,6 +2,7 @@
 
 **Status:** accepted, 2026-11-15. Builds Beta 11 (`DESIGN.md` §10) and the Rules kind sketched in
 §6.7, which asked to verify first that the SRD documents carry the rules as separate sections.
+In force. Not built: the 2024 Rules Glossary (DESIGN §10 item 48).
 
 ## Context
 

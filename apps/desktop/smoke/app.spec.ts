@@ -730,7 +730,8 @@ test('console, Library, import, search, stat block and player window all work en
     await expect(player.getByTestId('fog')).toHaveCount(0);
     await fogTools.getByRole('button', { name: 'Done' }).click();
 
-    // Movement ruler (Beta 9): drag to measure; the TV shows the same reading; Escape clears it.
+    // Movement ruler (DESIGN.md §6.5): drag to measure; the TV shows the same reading; Escape
+    // clears it.
     await console_.getByRole('button', { name: 'Ruler' }).click();
     await console_.mouse.move(mid.x - 100, mid.y);
     await console_.mouse.down();

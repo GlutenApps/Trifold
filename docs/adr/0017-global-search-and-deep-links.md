@@ -1,7 +1,17 @@
 # ADR 0017 · Global search in the top bar, over one deep-link contract
 
 **Status:** accepted, 2026-11-09. Refines `DESIGN.md` §6 (adds §6.9) and §9; amends ADR 0009
-(a pop-up without a header).
+(a pop-up without a header). In force, amended by ADR 0024 (the same field in the Library
+searches every campaign).
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- Search was the GM's console only → a player's console searches the same way over the player's
+  own notes in the joined campaign, the web tabs and the compendium; a note opens in Quick notes,
+  and a closed tab also lands away from the player's VTT tab (`apps/desktop/src/renderer/stores/searchStore.ts`,
+  `apps/desktop/src/renderer/navigate.ts`).
 
 ## Context
 

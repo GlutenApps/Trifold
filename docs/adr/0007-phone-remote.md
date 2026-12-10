@@ -2,7 +2,10 @@
 
 **Status:** accepted, 2026-11-06. Trifold is the Bluetooth audio receiver on Windows; macOS
 relies on AirPlay Receiver. A LAN remote for Trifold's own player was built the same day and
-removed again as not useful: the phone's own apps are the remote.
+removed again as not useful: the phone's own apps are the remote. In force, amended by ADR 0029
+(Trifold's ambience and effects layers no longer play, so nothing of Trifold's plays over the
+phone's music, and the Music tool is not extended). Not built: the phone's audio inside Trifold's
+mixer (DESIGN §10 item 55).
 
 ## Context
 

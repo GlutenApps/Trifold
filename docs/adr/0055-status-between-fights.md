@@ -1,6 +1,7 @@
 # ADR 0055 · HP and conditions between fights, from the Campaign tab
 
 **Status:** accepted, 2026-11-21. Extends ADR 0012 (what carries between fights) and ADR 0049.
+In force.
 
 ## Context
 

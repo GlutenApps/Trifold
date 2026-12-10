@@ -10,7 +10,7 @@ import { identityOf } from './creatureSave';
 import { useCompendiumRecord } from './useCompendiumRecord';
 
 /**
- * Replace references on a homebrew monster's page (DESIGN.md §6.2, Beta 4): use this copy in
+ * Replace references on a homebrew monster's page (DESIGN.md §6.2): use this copy in
  * place of its original across the open campaign, or put the original back. Each shows what it
  * would change before anything is written; the counts come from the campaign as it is now.
  */

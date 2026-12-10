@@ -2,7 +2,7 @@ import { signed } from './numbers';
 import { CR_ORDER, crToNumber, normalizeCr, proficiencyBonusForCr, xpForCr } from './tables';
 
 /**
- * The CR scaler (DESIGN.md §6.2, Beta 8, ADR 0038, ADR 0051): a monster moved to another CR by
+ * The CR scaler (DESIGN.md §6.2, ADR 0038, ADR 0051): a monster moved to another CR by
  * shifting each number by how much the typical value moves between the two CRs. AC, attack
  * bonuses and save DCs shift by a difference; HP and damage scale by a ratio, rewritten as dice of
  * the same size; saving throws and skills follow the proficiency bonus. A small step keeps the

@@ -1,6 +1,23 @@
 # ADR 0068 — Characters: External and Trifold
 
-**Status:** accepted, 2026-11-23. Part 3, phase 5 of `docs/PLAYER-MODE.md`, first part: the character file, its numbers and the Library's Characters page. The Sheets tab, linking in a joined campaign, the `sheetUrl` migration and sheet updates follow.
+**Status:** accepted, 2026-11-23. Part 3, phase 5 of `docs/PLAYER-MODE.md`, first part: the character file, its numbers and the Library's Characters page. The Sheets tab, linking in a joined campaign, the `sheetUrl` migration and sheet updates follow. In force, amended by:
+
+- **ADR 0073 and ADR 0082:** refs are set now: a PDF import links its rows to compendium records by key, and Add in the Spells and Equipment tabs links what it adds.
+- **ADR 0084:** the editor is the sheet in its editing state. A number set by hand shows in gold with the worked-out value in its tooltip, and each section's one **Set by hand** toggle sets or clears it.
+- **ADR 0086:** New character asks **For which campaign?**, whose rules and content the builder uses.
+- **ADR 0090:** the sheet keeps current HP, temporary HP, conditions and death saves (`sheet.status`) away from a table.
+- **ADR 0091:** the character file is at version 3, with `campaign` (was `builtFor`), `dead` and `archived`; Library › Characters gains a campaign filter, a search, the campaign pill, Archive and Duplicate.
+
+Not built: a character following its campaign's rules once linked (DESIGN §10 item 75). New character starts from the campaign's rules; after that the character keeps its own.
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- Library › Characters is behind `TRIFOLD_PLAYER_MODE` → the flag is gone and the page is in every install, since 0.5.0-beta.1 (`docs/PLAYER-MODE.md`, schedule item 12).
+- The file is at version 1 → version 2 came first, an identity bump so older builds refuse files with fields they would drop (`packages/schema/migrations/index.ts`); ADR 0091 made it 3.
+- **Import character…** on the page → it is the third choice in New character, **Character file** (`apps/desktop/src/renderer/features/character/NewCharacterPanel.tsx`).
+- The list → a grid of cards, each with the character's picture, its line, External or Trifold, its rules and Open (`apps/desktop/src/renderer/features/character/CharactersPage.tsx`).
 
 ## Context
 

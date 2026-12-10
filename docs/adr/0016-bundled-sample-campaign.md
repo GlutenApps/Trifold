@@ -1,6 +1,10 @@
 # ADR 0016 · A sample campaign ships with the app
 
 **Status:** accepted, 2026-11-07. Refines DESIGN.md §3 (Campaign) and §8 (content licensing).
+In force, amended by ADR 0056 (the repository is GPL-3.0-or-later, not MIT; the maps keep their
+non-commercial licence) and ADR 0077 (a new Library first asks Game master or Player, and only a
+game master's answer adds the sample). Not built: the maps replaced with openly licensed ones
+(DESIGN §10 item 46) and the handout letter picture replaced (DESIGN §10 item 47).
 
 ## Context
 

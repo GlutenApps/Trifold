@@ -1,6 +1,6 @@
 # ADR 0052 · Hordes: CR that fights true, attacks in threes, swarms that bite
 
-**Status:** accepted, 2026-11-21. Amends ADR 0047, replacing its points 4 and 5.
+**Status:** accepted, 2026-11-21. Amends ADR 0047, replacing its points 4 and 5. In force.
 
 ## Context
 

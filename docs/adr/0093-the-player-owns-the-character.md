@@ -1,9 +1,18 @@
 # ADR 0093 — The player owns the character: changes apply, and the other side is told
 
-**Status:** accepted, 2026-12-07 (Ian).
+**Status:** accepted, 2026-12-07 (Ian). In force.
 
 - **Amends:** ADR 0071 (sheet updates: Accept and Dismiss go), ADR 0072 (New PC from player sheet: no longer a request), ADR 0090 (how HP and conditions follow the table) and ADR 0091 (one character waiting for the next PC; Take another character stays); `DATA-FORMATS.md` (`joined.json`, the PC card, `players.json`); `PLAYER-CONNECTOR.md` (messages); `PLAYER-MODE.md`, "My characters and Sheets" and "Sheet updates".
 - **Prompted by:** a player with two characters in a campaign seeing only one in My characters, and a GM's Dismiss being able to undo a player's work.
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- The GM's notices kept in `players.json` → in their own file, `campaigns/<slug>/sheet-notices.json` at version 1, written only by main; `players.json` keeps its version and simply loses `sheets.autoAccept` (`packages/schema/src/sync.ts`, `apps/desktop/src/main/table/sheetNotices.ts`).
+- `CreatureView` gains `numbers` → it gains `card`, the card's values (name, numbers, sheet link, HP and conditions), with `pending`, the values still waiting for the GM's pick (`packages/rules/src/table/types.ts`).
+- `sheetAnswer` goes, with a `resolved` message → there is no `resolved` message: the player's Trifold learns the GM's pick when the value leaves `pending` and reads the card. `sheetAnswer` stays, always accepted, for an offer without `base` from a player's Trifold before this, and when a new character's card is handed over (`apps/desktop/src/main/table/sheets.ts`).
+- `answered` migrates to `synced`, and synced values replace the changed-away mark → `synced` keeps both sides' values (`{ sheet, card }`); the migration drops `answered` and starts `synced` at null, found again at the next connection, where the sheet's changed-away mark (ADR 0090), still kept, decides whether its HP and conditions or the card's are the starting point (`freshBase` in `packages/rules/src/table/sync.ts`; `packages/schema/migrations/index.ts`).
 
 ## Context
 

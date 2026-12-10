@@ -750,7 +750,7 @@ describe('MapEditor: fog of war (ADR 0029)', () => {
   });
 });
 
-describe('MapEditor: movement ruler (Beta 9)', () => {
+describe('MapEditor: movement ruler (DESIGN.md §6.5)', () => {
   beforeEach(() => {
     latest = blank;
     useCampaignStore.setState({

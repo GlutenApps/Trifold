@@ -9,7 +9,7 @@ import { usePresenterStore } from '../../stores/presenterStore';
 import { plural } from '../../format';
 
 /**
- * The session log (DESIGN.md §6.3, Beta 10, ADR 0040). The first thing that happens at the table
+ * The session log (DESIGN.md §6.3, ADR 0040). The first thing that happens at the table
  * (a fight ends, a scene goes on the TV, an NPC dies) opens a session, and everything after joins
  * it while play goes on: a session takes new events until it has been quiet for SESSION_GAP_MS,
  * so a game that runs past midnight stays one session. The pure helpers come first; the recorder

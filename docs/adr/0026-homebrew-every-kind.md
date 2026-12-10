@@ -2,7 +2,12 @@
 
 **Status:** accepted, 2026-11-11. Amends DESIGN.md §6.2 (editors other than the monster's were
 M2, classes M3), ADR 0025 (Rebuild index sat on Sources) and the record view of DESIGN.md §6.1
-(the Stat block / Source text toggle and the 2024 / Legacy toggle).
+(the Stat block / Source text toggle and the 2024 / Legacy toggle). In force, amended by
+ADR 0027 (the editors are laid out in titled sections), ADR 0035 (one **Edit** on every record
+replaces Duplicate to homebrew; a record that cannot change is edited as a copy, and nothing is
+written until Save, a copy from New homebrew included) and ADR 0041 (the new Rules kind is
+read-only: no editor, not offered under New homebrew). Not built: subclass editors (DESIGN §10
+item 51).
 
 ## Context
 

@@ -1,9 +1,16 @@
 # ADR 0091 — A character's campaign, and which character is at the table
 
-**Status:** accepted, 2026-12-06 (Ian).
+**Status:** accepted, 2026-12-06 (Ian). In force, amended by ADR 0093: every character in the campaign is brought to the table, so several can wait for a card (not one) and each is added without Ask your GM; moving or archiving a character takes it out of the campaign and releases its PC; `joined.json` is at version 3, with synced values in place of `answered`; `sheetAnswer` stays only for a player's Trifold from before ADR 0093.
 
 - **Amends:** ADR 0069 (linking a character), ADR 0072 (New PC from player sheet), ADR 0078 (character setup at the table), ADR 0086 (`builtFor`) and ADR 0090 (the turn bar at 0 HP); `DATA-FORMATS.md` §5.7 and its `joined.json` row; `PLAYER-MODE.md`, "My characters and Sheets" and "A character that leaves the campaign".
 - **Prompted by:** a campaign filter for Library › Characters.
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- Unpairing leaves the character in the campaign → **Unlink** in My characters also takes it out of the campaign, to No campaign, since a character in a campaign is brought to its table (`apps/desktop/src/renderer/features/joined/CharacterLink.tsx`).
+- A character from another campaign says so in a sentence ("Ash is in Greyford. Picking Ash moves Ash here.") → the pick list says it in the option: "Ash (in Greyford: moves here)" (`CharacterLink.tsx`, `WaitingCharacters.tsx` in `apps/desktop/src/renderer/features/joined/`).
 
 ## Context
 

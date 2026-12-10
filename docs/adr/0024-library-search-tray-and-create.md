@@ -1,7 +1,19 @@
 # ADR 0024 · The Library searches every campaign, keeps a fixed tray, and has one Create campaign
 
 **Status:** accepted, 2026-11-11. Amends ADR 0017 (global search was console-only), ADR 0023
-(the DM chooses the tray everywhere) and ADR 0015 (Import campaign… was its own button).
+(the DM chooses the tray everywhere) and ADR 0015 (Import campaign… was its own button). In
+force, amended by ADR 0077 (in a player's Library, Join a campaign is the primary button and
+Create campaign the plain one) and ADR 0086 (starting a campaign asks for its Player Character
+Content).
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- Create campaign's panel offers New blank campaign, Import a Trifold campaign and Import from
+  Game Master → it is numbered steps taken one at a time, starting with three tiles, **Blank
+  campaign**, **Trifold campaign file** and **Game Master XML**; a chosen Trifold file goes on to
+  its own import panel (`apps/desktop/src/renderer/features/library/CampaignsPage.tsx`).
 
 ## Context
 

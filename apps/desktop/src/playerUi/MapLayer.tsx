@@ -114,9 +114,9 @@ export function FogLayer({
 }
 
 /**
- * The movement ruler (Beta 9) in map pixels: a line between square centres, a dot at each end and
- * the reading beside the far end. `zoom` is how many screen pixels one map pixel takes, so the
- * line and the label keep their size on screen on either display.
+ * The movement ruler (DESIGN.md §6.5) in map pixels: a line between square centres, a dot at
+ * each end and the reading beside the far end. `zoom` is how many screen pixels one map pixel
+ * takes, so the line and the label keep their size on screen on either display.
  */
 export function RulerLayer({
   width,
@@ -269,7 +269,7 @@ export function MapLayer({
 }: {
   scene: MapScene;
   combat: CombatSummary | null;
-  /** The DM's movement ruler on this map, when the players may see it (Beta 9). */
+  /** The DM's movement ruler on this map, when the players may see it (DESIGN.md §6.5). */
   ruler?: LiveRuler | null;
   /** The DM's area shape on this map (ADR 0050). */
   area?: LiveArea | null;

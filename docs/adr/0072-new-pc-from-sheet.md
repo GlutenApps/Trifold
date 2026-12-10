@@ -1,6 +1,6 @@
 # ADR 0072 — New PC from player sheet
 
-**Status:** accepted, 2026-11-23. Completes Part 3, phase 5 of `docs/PLAYER-MODE.md` ("Sheet updates": New PC from player sheet).
+**Status:** accepted, 2026-11-23. Completes Part 3, phase 5 of `docs/PLAYER-MODE.md` ("Sheet updates": New PC from player sheet). Partly superseded: the request that waits for the GM (**Add PC** and **Dismiss**) by ADR 0093, where the GM's Trifold adds a character a player brings at once and tells the GM; **Ask your GM to add <name>** shows only at a table from before ADR 0093. The rest is in force (`sheetOffer` without a `creatureId`, the console making the card, and the hub handing it to the device), amended by ADR 0091 (a device that holds a PC may bring another; the character waits in a pairing with no PC) and ADR 0093 (the offer names the character, several may wait, and a card the GM already has for that character is given back instead of a second).
 
 ## Context
 

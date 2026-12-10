@@ -1,6 +1,6 @@
 # ADR 0057 — Your turn and you're next on a player's device
 
-**Status:** accepted, 2026-11-22.
+**Status:** accepted, 2026-11-22. In force.
 
 ## Context
 

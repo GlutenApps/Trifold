@@ -1,6 +1,6 @@
 # ADR 0092 — Finding NPCs in a campaign
 
-**Status:** accepted, 2026-12-06 (Ian).
+**Status:** accepted, 2026-12-06 (Ian). In force.
 
 - **Amends:** `DESIGN.md` §6 (the campaign's NPCs tab).
 - **Comes from:** the discussion that led to ADR 0091, which kept NPCs on their campaign's NPCs tab instead of on Library › Characters.

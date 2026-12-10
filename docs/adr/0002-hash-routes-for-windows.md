@@ -1,6 +1,12 @@
 # ADR 0002 — Window routes use the URL hash
 
-**Status:** accepted, 2026-09-27.
+**Status:** accepted, 2026-09-27. In force, amended by ADR 0017 (deep links are typed navigation inside the console, not a hash router; the hash still only picks the window).
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- The renderer reads the hash once at startup → it also follows `hashchange`, so a changed hash swaps the route (`apps/desktop/src/renderer/App.tsx`).
 
 ## Context
 

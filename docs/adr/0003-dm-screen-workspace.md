@@ -1,6 +1,6 @@
 # ADR 0003 — The console is a DM screen of panels, not a page per section
 
-**Status:** superseded by ADR 0004 (stage, dock and live strip), 2026-09-28.
+**Status:** Partly superseded: the workspace of panel columns, the rail, the tray and its drawers, and combat as its own panel by ADR 0004 (stage, dock and live strip), 2026-09-28, with combat then folded into Encounters by ADR 0005; the rest is in force, amended by ADR 0094 (one palette in place of the Slate and bone hues). Still in force: features render inside panels (no page `h1`, stretch to the panel body, scroll inside it); a control has one home, and a copy elsewhere has a different accessible name (the live strip is a mirror, ADR 0008); the DM's named layouts (apply, `Ctrl+1`…`Ctrl+9`, overwrite, rename, reorder, delete) with the Prep, Table and Combat starters that can be deleted and brought back; `Ctrl+Shift+M` to maximize; and Outfit and IBM Plex Mono, bundled under the OFL.
 
 ## Context
 

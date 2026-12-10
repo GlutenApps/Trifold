@@ -1,6 +1,6 @@
 # ADR 0050 · Area shapes on the map
 
-**Status:** accepted, 2026-11-20.
+**Status:** accepted, 2026-11-20; amended 2026-11-21 (shapes from a creature, below). In force.
 
 ## Context
 

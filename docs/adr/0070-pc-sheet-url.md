@@ -1,6 +1,6 @@
 # ADR 0070 — The PC card's sheet link
 
-**Status:** accepted, 2026-11-23. Part 3, phase 5 of `docs/PLAYER-MODE.md` ("Way 1: keep the sheet elsewhere").
+**Status:** accepted, 2026-11-23. Part 3, phase 5 of `docs/PLAYER-MODE.md` ("Way 1: keep the sheet elsewhere"). In force, amended by ADR 0093 (PC files are at version 3, for the card's `character` and `left`).
 
 ## Context
 

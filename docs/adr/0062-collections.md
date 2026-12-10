@@ -1,6 +1,6 @@
 # ADR 0062 — Collections of books, used and shared by campaigns
 
-**Status:** accepted, 2026-11-23. Builds on ADR 0061 (books) and ADR 0060 (shared content).
+**Status:** accepted, 2026-11-23. Builds on ADR 0061 (books) and ADR 0060 (shared content). In force, amended by ADR 0065 (deleting a book takes it out of every collection), ADR 0066 (collections are offered in the compendium's Book filter) and ADR 0067 (a file's Shows in is no longer a control, so collections are how a campaign is limited to some books; a file limited before keeps its limit, and books can also be shared one by one).
 
 ## Context
 

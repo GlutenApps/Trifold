@@ -1,6 +1,6 @@
 # ADR 0014 · A panel floor, a folding stage, and one set of layout switch points
 
-**Status:** accepted, 2026-11-07. Refines ADR 0004 §3 (stage and dock) and ADR 0009 (dock states), and DESIGN.md §9.
+**Status:** accepted, 2026-11-07. Refines ADR 0004 §3 (stage and dock) and ADR 0009 (dock states), and DESIGN.md §9. In force. Not built: more than two stage groups for wide screens (DESIGN §10 item 27).
 
 ## Context
 

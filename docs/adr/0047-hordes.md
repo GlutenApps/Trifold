@@ -1,6 +1,10 @@
 # ADR 0047 · Individuals and hordes
 
-**Status:** accepted, 2026-11-20. Replaces the campaign's group initiative setting (DESIGN.md §6.4). Points 4 and 5 replaced by ADR 0052 (attacks in groups of three, area damage per member, CR from the audit fit).
+**Status:** accepted, 2026-11-20. Replaces the campaign's group initiative setting (DESIGN.md
+§6.4). Partly superseded: points 4 and 5 by ADR 0052 (a horde attacks once for every three
+members standing, an area effect hurts each member it catches, and its CR comes from the audit
+fit and sets its XP); the rest is in force, amended by ADR 0052 (one hit fells at most three
+members).
 
 ## Context
 
