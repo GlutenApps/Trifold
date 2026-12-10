@@ -98,6 +98,7 @@ An architecture decision record (ADR) is a short file about one choice that refi
 | [0091](0091-a-characters-campaign-and-the-table.md) | A character has one campaign (`campaign`, replacing `builtFor`) and many can share one; in a joined campaign each held PC is paired with its own character in place of the single `characterId`; Dead and Archived marks; Library › Characters gains a campaign filter. |
 | [0092](0092-finding-npcs.md) | The NPCs tab gains a filter row: find, location and role lists built from the NPCs' own values, status, and group by location or role. |
 | [0094](0094-one-palette.md) | Sixteen hand-picked colours (ten neutrals, six hues) and steps worked out from them by one rule; meanings as aliases; enemy red, ally blue, neutral grey; rust only for the brand and on-air; map surfaces keep the dark hues; tests hold the copies. |
+| [0095](0095-the-beta-to-do.md) | DESIGN §10 in two parts: before the beta (bugs, ADR audit, incomplete features, a few new ones, a code audit, in that order) and after it; items keep their numbers; the beta ships unsigned on GitHub when the app is ready; the Microsoft Store and Mac App Store replace the itch.io beta and notarization at 1.0. |
 
 ## Decision log
 
@@ -170,5 +171,5 @@ Product-level decisions by area, as they were settled. Rationale is in the ADRs 
 | Editing a character | Edit turns the sheet into its editing state and Done back; Library › Characters opens the sheet, with Edit; every value is changed where it is read, saved at once, with Undo. See ADR 0084. |
 | Character rules from any book | the builder, Level up and a rules check read class definitions from every book a character may use; imported and hand-made characters can level up once their class is known. See ADR 0085. |
 | Player Character Content | each campaign says what its players build from, asked when it is started or imported, with per-option approvals and an only-these-books list. See ADR 0086. |
-| What comes next | everything planned and not built is one numbered list in DESIGN §10, in seven groups; other documents point to it by item number. See ADR 0087 and ADR 0088. |
+| What comes next | everything planned and not built is one numbered list in DESIGN §10, before the beta and after it; an item keeps its number when it moves, and other documents point to it by that number. See ADR 0087, ADR 0088 and ADR 0095. |
 | Web tabs | The stage `+` menu adds a web tab: an address the DM typed, hosted in a sandboxed Electron webview in one persistent session, so a hosted document or sheet sits beside the console as a tab and reopens where it was left at the next launch. Library-wide list stored with the layouts; close parks, remove forgets; modifier hotkeys reach through the page; every tab has Open in system browser. See ADR 0011. |

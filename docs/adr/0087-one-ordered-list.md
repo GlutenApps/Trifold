@@ -1,6 +1,6 @@
 # ADR 0087 · One ordered list replaces Beta and Later
 
-**Status:** accepted, 2026-12-04 (Ian), amended the same day by ADR 0088 (everything not built joins the list). Amends ADR 0029 and `DESIGN.md` §10.
+**Status:** accepted, 2026-12-04 (Ian), amended the same day by ADR 0088 (everything not built joins the list), and on 2026-12-09 by ADR 0095 (two parts, before and after the beta; store releases). Amends ADR 0029 and `DESIGN.md` §10.
 
 ## Context
 

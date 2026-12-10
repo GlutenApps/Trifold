@@ -1,6 +1,6 @@
 # ADR 0088 · Everything not built is in the one list
 
-**Status:** accepted, 2026-12-04 (Ian). Amends ADR 0087 and `DESIGN.md` §10 and §11.
+**Status:** accepted, 2026-12-04 (Ian); its groups amended by ADR 0095 (2026-12-09). Amends ADR 0087 and `DESIGN.md` §10 and §11.
 
 ## Context
 
