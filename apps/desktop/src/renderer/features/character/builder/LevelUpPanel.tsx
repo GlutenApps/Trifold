@@ -13,9 +13,13 @@ import {
   levelUpSpells,
   levelUpSubclass,
   logFromSheet,
+  multiclassGain,
+  multiclassGainText,
   newFeaturesAt,
   normalizeKey,
   outsideCastersReason,
+  SKILL_NAMES,
+  skillKey,
 } from '@trifold/rules';
 import {
   ABILITIES,
@@ -23,6 +27,8 @@ import {
   type Character,
   type CharacterBuild,
   type Sheet,
+  type Skill,
+  SKILLS,
 } from '@trifold/schema';
 import { bookOf, useContentFor } from '../classDefinitions';
 import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
@@ -123,6 +129,9 @@ function LevelUpBody({
   const [featKey, setFeatKey] = useState('');
   const [featAbility, setFeatAbility] = useState<Ability | ''>('');
   const [spellKeys, setSpellKeys] = useState<string[]>([]);
+  // A new class's skill and tool, where its multiclass proficiencies leave one to pick.
+  const [mcSkill, setMcSkill] = useState<Skill | ''>('');
+  const [mcTool, setMcTool] = useState('');
 
   if (!startRow && named.length > 1) {
     return (
@@ -241,7 +250,27 @@ function LevelUpBody({
     ...levelSubclass,
   });
 
+  // A new class's proficiencies (ADR 0085 item 6): the multiclass rules' list for its edition.
+  const gain = row
+    ? null
+    : multiclassGain(
+        option,
+        legacy ? '2014' : '2024',
+        legacy ? options.srd2014.multiclassGains : undefined,
+      );
+  const mcSkills: Skill[] = !gain?.skill
+    ? []
+    : (gain.skill === 'any' || option.skills.from === 'any'
+        ? [...SKILLS]
+        : option.skills.from.flatMap((n) => {
+            const k = skillKey(n);
+            return k ? [k] : [];
+          })
+      ).filter((k) => !sheet.skills[k]);
+  const mcReady = (!mcSkills.length || !!mcSkill) && (!gain?.toolChoice || !!mcTool.trim());
+
   const ready =
+    mcReady &&
     hitPoints !== null &&
     (!atSubclass || !!subclass) &&
     (!atAsi || !!improvement) &&
@@ -276,6 +305,8 @@ function LevelUpBody({
             setFeatKey('');
             setA1('');
             setA2('');
+            setMcSkill('');
+            setMcTool('');
           }}
         >
           {sheet.classes.map((r, i) => {
@@ -303,11 +334,49 @@ function LevelUpBody({
           )}
         </select>
       </label>
-      {!row && (
+      {!row && !gain && (
         <p className="small muted" data-testid="levelup-new-class">
-          A new class gives only some of its starting proficiencies, as its description says: add
-          them on the sheet. Its saving throws and starting equipment are not added.
+          A new class gives only some of its starting proficiencies, as its book says: add them on
+          the sheet. Its saving throws and starting equipment are not added.
         </p>
+      )}
+      {gain && (
+        <fieldset className="builder-increase" data-testid="levelup-new-class">
+          <legend>Proficiencies from {option.name}</legend>
+          <p className="small muted">
+            {multiclassGainText(gain, option.name) || 'None'}. A new class gives only these; its
+            saving throws and starting equipment are not added.
+          </p>
+          {mcSkills.length > 0 && (
+            <label className="field">
+              Skill
+              <select
+                aria-label={`Skill from ${option.name}`}
+                value={mcSkill}
+                onChange={(e) => setMcSkill(e.target.value as Skill | '')}
+              >
+                <option value="">Choose…</option>
+                {mcSkills.map((k) => (
+                  <option key={k} value={k}>
+                    {SKILL_NAMES[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {gain.toolChoice && (
+            <label className="field">
+              {gain.toolChoice}
+              <input
+                type="text"
+                aria-label={`${gain.toolChoice} from ${option.name}`}
+                value={mcTool}
+                maxLength={80}
+                onChange={(e) => setMcTool(e.target.value)}
+              />
+            </label>
+          )}
+        </fieldset>
       )}
 
       <fieldset className="builder-increase">
@@ -544,6 +613,15 @@ function LevelUpBody({
               ...levelSubclass,
               ...(improvement ? { improvement } : {}),
               ...(picked?.length ? { picks: picked } : {}),
+              ...(gain
+                ? {
+                    multiclass: {
+                      gain,
+                      ...(mcSkill ? { skill: mcSkill } : {}),
+                      ...(mcTool.trim() ? { tool: mcTool.trim() } : {}),
+                    },
+                  }
+                : {}),
               spells: spellKeys.flatMap((k) => {
                 const r = lists.spells.find((x) => x.key === k);
                 return r
