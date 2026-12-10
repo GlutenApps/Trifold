@@ -231,6 +231,25 @@ describe('JoinedService', () => {
     await expect(joined.linkCharacter('nope', null, 'K1')).rejects.toThrow('not joined');
   });
 
+  it('archives a joined campaign in this Library and brings it back (DESIGN.md §6.3)', async () => {
+    const joined = await service();
+    found = [table('c1', 'Greyford')];
+    await joined.startSearch();
+    await joined.join({
+      campaignId: 'c1',
+      campaignName: 'Greyford',
+      displayName: 'Sam',
+      address: '192.168.1.23:8130',
+    });
+    expect((await joined.setArchived('c1', true)).archived).toBe(true);
+    const file = JSON.parse(await readFile(join(root, 'joined', 'c1', 'joined.json'), 'utf8'));
+    expect(file.archived).toBe(true);
+    expect((await joined.list())[0]?.archived).toBe(true);
+    const back = await joined.setArchived('c1', false);
+    expect(back).not.toHaveProperty('archived');
+    await expect(joined.setArchived('nope', true)).rejects.toThrow('not joined');
+  });
+
   it('keeps a character paired in one joined campaign, the latest opened winning (ADR 0091)', async () => {
     const joined = await service();
     const store = new JoinedStore(await LibraryStore.open(root));

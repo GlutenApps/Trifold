@@ -857,6 +857,8 @@ export interface CampaignSummary {
   preferredEdition?: CharacterEdition;
   /** Its picture on the Library card: a campaign-relative path, for `mediaUrl`. */
   cover?: string;
+  /** Archived (DESIGN.md §6.3): listed only under Show archived. */
+  archived?: true;
 }
 
 /** Everything the console needs when a campaign is open. */
@@ -1290,6 +1292,11 @@ export interface TrifoldApi {
      */
     leaveCharacter(campaignId: string, characterId: string): Promise<JoinedSummary>;
     /**
+     * Archives a joined campaign or brings it back (DESIGN.md §6.3), in this Library only:
+     * the table hears nothing. Resolves to the campaign; throws when it is not joined.
+     */
+    setArchived(campaignId: string, archived: boolean): Promise<JoinedSummary>;
+    /**
      * Keeps what a PC's paired sheet and its card last showed in step (ADR 0093), while the same
      * character is paired with it. Resolves to the campaign; null when not joined.
      */
@@ -1435,6 +1442,11 @@ export interface TrifoldApi {
     update(patch: Partial<Campaign>): Promise<Campaign>;
     /** Deletes the campaign folder for good, closing the campaign first if it is open. */
     remove(campaignId: string): Promise<void>;
+    /**
+     * Archives a campaign or brings it back (DESIGN.md §6.3): `archived` in its
+     * `campaign.json`, open or not. Nothing else in it changes.
+     */
+    setArchived(campaignId: string, archived: boolean): Promise<void>;
     /** Native file picker for campaign XML. Resolves to null when cancelled. */
     chooseXmlFile(): Promise<string | null>;
     /**
@@ -1848,6 +1860,7 @@ export const API_METHODS = {
     'leave',
     'linkCharacter',
     'leaveCharacter',
+    'setArchived',
     'keepSynced',
     'addNotice',
     'setNotice',
@@ -1898,6 +1911,7 @@ export const API_METHODS = {
     'choosePackage',
     'importPackage',
     'duplicate',
+    'setArchived',
     'sample',
     'addSample',
   ],
@@ -2025,6 +2039,8 @@ export interface JoinedSummary {
   preferredEdition?: CharacterEdition;
   allowLegacy?: boolean;
   characterContent?: CharacterContent;
+  /** Archived by the player (DESIGN.md §6.3): listed only under Show archived. */
+  archived?: true;
 }
 
 /** A table on the local network that Join a campaign can list. */

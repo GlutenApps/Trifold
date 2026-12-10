@@ -146,6 +146,11 @@ export const Campaign = z.object({
   activeAdventureId: z.string().nullable().default(null),
   /** The campaign's picture on its Library card: a campaign-relative PNG in `tokens/`. */
   cover: z.string().optional(),
+  /**
+   * Archived (DESIGN.md §6.3): a finished campaign, out of the Campaigns page and the top
+   * bar's switcher until Show archived. Nothing in it changes.
+   */
+  archived: z.boolean().optional(),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

@@ -129,6 +129,19 @@ describe('TopBar campaign switcher', () => {
     expect(menu().queryByRole('group', { name: 'Playing' })).toBeNull();
   });
 
+  it('leaves archived campaigns out, but not the open one, and offers them on the page', async () => {
+    const campaigns = running(3).map((c, i) => (i > 0 ? { ...c, archived: true as const } : c));
+    const tables = playing(2).map((j, i) => (i === 1 ? { ...j, archived: true as const } : j));
+    setLists(campaigns, tables);
+    openRunning(campaigns[2]!);
+    render(<TopBar />);
+    await userEvent.click(screen.getByRole('button', { name: 'Campaign: Campaign 3' }));
+    // Campaign 2 is archived; Campaign 3 is archived too, but open.
+    expect(names('Running')).toEqual(['Campaign 1', 'Campaign 3']);
+    expect(names('Playing')).toEqual(['Table 1']);
+    expect(menu().getByRole('menuitem', { name: 'More campaigns…' })).toBeInTheDocument();
+  });
+
   it('lists the five most recent of each kind, keeps the open one, and offers the rest', async () => {
     const campaigns = running(8);
     setLists(campaigns, playing(7));

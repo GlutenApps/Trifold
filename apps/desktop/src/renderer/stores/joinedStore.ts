@@ -55,6 +55,8 @@ interface JoinedState {
   /** Joins the campaign at a table. Resolves to whether it worked. */
   join(table: FoundTableSummary, displayName: string): Promise<boolean>;
   leave(campaignId: string): Promise<void>;
+  /** Archives a joined campaign or brings it back, in this Library (DESIGN.md §6.3). */
+  setArchived(campaignId: string, archived: boolean): Promise<void>;
   /**
    * Pairs one of the player's characters with a PC held in the open campaign, or with the next
    * PC (`pcId` null), or takes the PC's pairing away with null (ADR 0068, ADR 0091). A character
@@ -103,6 +105,14 @@ export const useJoinedStore = create<JoinedState>((set, get) => ({
   tables: [],
   searching: false,
   error: null,
+
+  async setArchived(campaignId, archived) {
+    try {
+      joinedChanged(await window.trifold.joined.setArchived(campaignId, archived));
+    } catch (err) {
+      fail(err);
+    }
+  },
 
   async load() {
     try {

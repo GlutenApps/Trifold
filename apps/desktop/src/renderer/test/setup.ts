@@ -196,6 +196,17 @@ export function installBridgeMock(): TrifoldBridge {
         openedAt: null,
         claimed: false,
       })),
+      setArchived: vi.fn(async (campaignId: string, archived: boolean) => ({
+        campaignId,
+        campaignName: '',
+        displayName: '',
+        sheets: [],
+        joinedAt: '2026-11-23T00:00:00.000Z',
+        lastLiveAt: null,
+        openedAt: null,
+        claimed: false,
+        ...(archived ? { archived: true as const } : {}),
+      })),
       booksMissing: vi.fn(async () => [] as string[]),
       // A joined campaign opens; a test of one that is not mocks null.
       open: vi.fn(async (campaignId: string) => ({
@@ -396,6 +407,7 @@ export function installBridgeMock(): TrifoldBridge {
       duplicate: vi.fn(async () => {
         throw new Error('not mocked');
       }),
+      setArchived: vi.fn(async () => undefined),
       sample: vi.fn(async () => ({ available: false, present: false, name: null })),
       addSample: vi.fn(async () => {
         throw new Error('not mocked');

@@ -106,3 +106,36 @@ export function CardPicture({
     </div>
   );
 }
+
+/**
+ * Archive or Unarchive on a campaign card (DESIGN.md §6.3), as on a character's (ADR 0091):
+ * an archived campaign leaves the Campaigns page and the switcher until Show archived. Nothing
+ * in it changes, so it asks nothing first.
+ */
+export function ArchiveButton({
+  name,
+  archived,
+  onToggle,
+}: {
+  name: string;
+  archived: boolean;
+  onToggle(): void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`chrome-btn${archived ? ' on' : ''}`}
+      aria-pressed={archived}
+      aria-label={archived ? `Unarchive ${name}` : `Archive ${name}`}
+      title={archived ? 'Unarchive: back in the lists' : 'Archive: hide from the lists'}
+      onClick={onToggle}
+    >
+      <Icon name="folder" />
+    </button>
+  );
+}
+
+/** "archived", before when a campaign was opened, while archived ones are shown. */
+export function ArchivedBadge() {
+  return <span className="badge">archived</span>;
+}

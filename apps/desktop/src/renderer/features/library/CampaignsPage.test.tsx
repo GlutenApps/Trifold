@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignSummary } from '@trifold/api';
 import { useCampaignStore } from '../../stores/campaignStore';
+import { useJoinedStore } from '../../stores/joinedStore';
 import { useShellStore } from '../../stores/shellStore';
 import { CampaignsPage } from './CampaignsPage';
 import { formatDate } from '../../format';
@@ -93,6 +94,72 @@ describe('CampaignsPage cards', () => {
     await user.click(screen.getByRole('button', { name: 'Duplicate Sunken Keep' }));
     expect(window.trifold.campaigns.duplicate).toHaveBeenCalledWith('c1');
     expect(await screen.findByText('Sunken Keep (copy)')).toBeInTheDocument();
+  });
+
+  it('archives a campaign out of the list, and Show archived brings it back (DESIGN.md §6.3)', async () => {
+    const user = userEvent.setup();
+    const greyford = { ...summary, id: 'c2', slug: 'greyford', name: 'Greyford' };
+    useCampaignStore.setState({ campaigns: [summary, greyford] });
+    window.trifold.campaigns.list = vi.fn(async () => [
+      { ...summary, archived: true as const },
+      greyford,
+    ]);
+    render(<CampaignsPage />);
+    // Nothing is archived yet: no Show archived.
+    expect(screen.queryByRole('checkbox', { name: 'Show archived' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Archive Sunken Keep' }));
+    expect(window.trifold.campaigns.setArchived).toHaveBeenCalledWith('c1', true);
+    await waitFor(() => expect(screen.queryByText('Sunken Keep')).toBeNull());
+    expect(screen.getByText('Greyford')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Show archived' }));
+    expect(screen.getByText('Sunken Keep')).toBeInTheDocument();
+    expect(screen.getByText('archived')).toBeInTheDocument();
+    window.trifold.campaigns.list = vi.fn(async () => [summary, greyford]);
+    await user.click(screen.getByRole('button', { name: 'Unarchive Sunken Keep' }));
+    expect(window.trifold.campaigns.setArchived).toHaveBeenCalledWith('c1', false);
+    await waitFor(() => expect(screen.queryByText('archived')).toBeNull());
+  });
+
+  it('says when every running campaign is archived, and keeps the open one in view', () => {
+    useCampaignStore.setState({ campaigns: [{ ...summary, archived: true }] });
+    const { unmount } = render(<CampaignsPage />);
+    expect(screen.getByText(/Every campaign you run is archived/)).toBeInTheDocument();
+    unmount();
+    useCampaignStore.setState({
+      current: { campaign: { id: 'c1', name: 'Sunken Keep' }, scenes: [] } as never,
+    });
+    render(<CampaignsPage />);
+    expect(screen.getByText('Sunken Keep')).toBeInTheDocument();
+    useCampaignStore.setState({ current: null });
+  });
+
+  it('archives a campaign the player plays in, in the Playing list', async () => {
+    const user = userEvent.setup();
+    const joined = {
+      campaignId: 'j1',
+      campaignName: 'Mirefen',
+      displayName: 'Sam',
+      sheets: [],
+      joinedAt: '2026-11-23T00:00:00.000Z',
+      lastLiveAt: null,
+      openedAt: null,
+      claimed: false,
+    };
+    useJoinedStore.setState({ joined: [joined], current: null });
+    window.trifold.joined.list = vi.fn(async () => [joined]);
+    vi.mocked(window.trifold.joined.setArchived).mockResolvedValueOnce({
+      ...joined,
+      archived: true,
+    });
+    render(<CampaignsPage />);
+    await screen.findByText('Mirefen');
+    await user.click(screen.getByRole('button', { name: 'Archive Mirefen' }));
+    expect(window.trifold.joined.setArchived).toHaveBeenCalledWith('j1', true);
+    await waitFor(() => expect(screen.queryByText('Mirefen')).toBeNull());
+    expect(screen.getByText(/Every campaign you play in is archived/)).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Show archived' }));
+    expect(screen.getByText('Mirefen')).toBeInTheDocument();
+    useJoinedStore.setState({ joined: [] });
   });
 
   it('says why a duplicate failed', async () => {

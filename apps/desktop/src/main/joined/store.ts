@@ -126,6 +126,7 @@ export class JoinedStore {
         | 'preferredEdition'
         | 'allowLegacy'
         | 'characterContent'
+        | 'archived'
       >
     >,
   ): Promise<JoinedCampaign | null> {
