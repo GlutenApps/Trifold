@@ -35,9 +35,13 @@ test('console, Library, import, search, stat block and player window all work en
   // Without ELECTRON_RUN_AS_NODE, and against a packaged build when TRIFOLD_SMOKE_EXE names one
   // (see launch.ts).
   const app = await launchTrifold(userData, library);
+  // The first launch on a fresh CI runner is the cold one (the binaries read and scanned for the
+  // first time): on Windows its window has taken over the default 30 s to appear, and only in
+  // this spec, the first. It gets longer, and the test with it.
+  test.slow();
 
   try {
-    const console_ = await app.firstWindow();
+    const console_ = await app.firstWindow({ timeout: 90_000 });
     /** Library nav rows, stage tabs and dock tool toggles, by their exact names. */
     const libNav = (name: string) =>
       console_
