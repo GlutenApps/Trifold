@@ -23,6 +23,7 @@ ADR 0087 ordered the list in seven groups and made "before the public beta" most
 - **Items keep their numbers when they move.** New items take the next free number (58 on), so every reference to an item number in the docs stays good. Items 5 and 57 are done and leave the list.
 - **Store releases replace the itch.io beta and Mac notarization at 1.0.** The Microsoft Store is the main Windows route (it signs and updates the package), and the Mac App Store is the macOS route. Both come after the beta, under item 1, with their own ADR before work starts. A notarized Mac build outside the store stays as a fallback (item 45).
 - **New requests from testers:** pictures in notes (item 65) and the player camera's zoom (item 66) go before the beta, and importing a book from its PDF (item 67) goes to the large items.
+- **Messages replace private handouts** (item 8, 2026-12-10): conversations that always include the GM, with one player or a group, saved in the campaign, carrying text, pictures, compendium references, notes, items to add to an inventory and shared rolls. Rolls stay their own tool and share their card with item 7. It stays before the beta, now sized L.
 
 ## Consequences
 

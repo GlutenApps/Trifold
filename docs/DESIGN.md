@@ -545,7 +545,13 @@ Built from the beta list: the opt-in update check and in-app updates on Windows,
 
 - **6. XML export of homebrew or any source** (§6.2, `DATA-FORMATS.md` §2.15). M
 - **7. Table rolls in both consoles**: a dedicated place to show them rather than only the roll log, and a GM-only setting (`PLAYER-MODE.md` Table rolls). M
-- **8. Private handouts or messages** between the GM and one player (`PLAYER-MODE.md` schedule item 15). M
+- **8. Messages** between the GM and the players, in place of private handouts (`PLAYER-MODE.md` schedule item 15; decided by Ian, 2026-12-10):
+  - **Who:** every conversation includes the GM, with one player or a group (a split party).
+  - **Where:** in the side panel of both consoles, and behind its own button on the phone page. Never on the TV, and no pop-ups during combat: an unread badge instead.
+  - **What a message can carry:** text; a picture from anyone, shrunk on upload; a reference to a compendium record from the campaign's sources; a campaign note as a read-only handout; an item the receiver can add to their character's inventory, so the GM can give items and players can pass them to each other; and a roll.
+  - **Rolls stay their own tool.** A roll is shared into a conversation from the roll log, and a dice button in a conversation rolls into it (a private roll when the GM is its only other member). The roll card is the one item 7 shows.
+  - **Saved:** conversations are kept in the campaign, and a player gets what they missed when they connect.
+  - **Before building:** its own ADR, which also settles what a player sees of a record from a source the GM has not shared. L
 - **9. A player's own token art**, from their character's picture (`PLAYER-MODE.md` schedule item 15). S–M
 - **65. Pictures in notes**: insert a picture (a world map, a character's portrait) into a note, copied into the campaign as other images are. The notes editor already shows pictures; nothing yet adds one. NPCs already have their picture through creature art (ADR 0033). M
 - **66. The player camera's zoom**: a zoom control for Fit tokens and Follow active, which today use a fixed framing (two cells of margin, at least 8 cells wide; 16 cells wide when following), and a clearer Use my view, which copies the GM's current view once and so matches Fit map until the GM zooms or pans. S–M
