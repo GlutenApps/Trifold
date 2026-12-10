@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Campaign,
+  CAMPAIGN_SCHEMA_VERSION,
   CampaignCounter,
   CampaignTimer,
   Encounter,
@@ -73,7 +74,7 @@ function parts(): CampaignParts {
   };
   return {
     campaign: Campaign.parse({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: 'CAMP',
       name: 'Sunken Keep',
       slug: 'sunken-keep',
@@ -96,7 +97,7 @@ function parts(): CampaignParts {
     ],
     encounters: [
       Encounter.parse({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: 'ENC',
         name: 'Bridge ambush',
         combatants: [
@@ -112,7 +113,7 @@ function parts(): CampaignParts {
     adventures: [],
     notes: [
       Note.parse({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: 'NOTE',
         title: 'Session 1',
         links: [{ kind: 'npc', id: 'NPC', name: 'Varis' }],
@@ -122,7 +123,7 @@ function parts(): CampaignParts {
     ],
     npcs: [
       NPC.parse({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: 'NPC',
         name: 'Varis',
         recordRef: homebrewWolf,
@@ -134,7 +135,7 @@ function parts(): CampaignParts {
     ],
     scenes: [
       Scene.parse({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: 'SCN',
         kind: 'map',
         title: 'Bridge',
@@ -157,7 +158,7 @@ function parts(): CampaignParts {
     ],
     counters: [
       CampaignCounter.parse({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: 'CTR',
         name: 'Ritual rounds',
         showOnTv: true,
@@ -170,7 +171,7 @@ function parts(): CampaignParts {
     ],
     timers: [
       CampaignTimer.parse({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: 'TMR',
         name: 'Decide',
         durationSec: 60,
@@ -180,7 +181,7 @@ function parts(): CampaignParts {
     ],
     pinnedRolls: [
       PinnedRoll.parse({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: 'PIN',
         name: "Kael's stats",
         label: '4d6kh3',
@@ -194,7 +195,7 @@ function parts(): CampaignParts {
     ],
     sessions: [
       Session.parse({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: 'SES',
         recap: 'The party reached the keep.',
         events: [{ kind: 'scene', at: now, sceneId: 'SC', title: 'The keep' }],

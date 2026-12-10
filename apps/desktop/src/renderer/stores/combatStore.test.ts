@@ -285,7 +285,7 @@ describe('the fight and the map (ADR 0012)', () => {
     dead: false,
   };
   const cave: Scene = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: 's1',
     kind: 'blankGrid',
     title: 'Cave',
@@ -302,7 +302,7 @@ describe('the fight and the map (ADR 0012)', () => {
     updatedAt: now,
   };
   const enc: Encounter = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: 'enc',
     name: 'Cave fight',
     sceneId: 's1',
@@ -518,7 +518,7 @@ describe('adding to a running fight', () => {
 describe('pausing fights (ADR 0022)', () => {
   const waiting = (id: string, name: string): Encounter =>
     ({
-      schemaVersion: 1,
+      schemaVersion: 2,
       id,
       name,
       combatants: [],

@@ -34,7 +34,7 @@ function note(
   body = '',
 ): Note {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id,
     kind,
     title,

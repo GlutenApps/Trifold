@@ -113,7 +113,7 @@ describe('CampaignPackager', () => {
       updatedAt: nowIso(),
     });
     await a.campaigns.saveEncounter({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: 'ENC1',
       name: 'Bridge ambush',
       combatants: [
@@ -378,7 +378,7 @@ describe('CampaignPackager', () => {
     expect(grik.sourceId).toBe(`campaign:${slug}`);
     await a.campaigns.open(campaignId);
     await a.campaigns.saveEncounter({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: '',
       name: 'Lookouts',
       combatants: [

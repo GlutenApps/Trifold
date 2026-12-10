@@ -15,7 +15,7 @@ const now = '2026-11-10T12:00:00.000Z';
 
 function counter(id: string, name: string, extra: Partial<CampaignCounter> = {}): CampaignCounter {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id,
     name,
     initial: 3,

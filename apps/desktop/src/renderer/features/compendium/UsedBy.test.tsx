@@ -8,7 +8,7 @@ const now = '2026-11-13T00:00:00.000Z';
 
 function npc(id: string, name: string, recordRef?: NPC['recordRef']): NPC {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id,
     name,
     role: '',

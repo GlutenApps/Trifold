@@ -21,7 +21,7 @@ const brannoc: Token = {
   dead: false,
 };
 const grid: Scene = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 's1',
   kind: 'blankGrid',
   title: 'Bridge',

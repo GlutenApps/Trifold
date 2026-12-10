@@ -117,6 +117,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
           node: process.versions.node,
           platform: process.platform,
           userDataPath: app.getPath('userData'),
+          configNote: ctx.config.note,
         };
       },
       async openSystemPage(page) {

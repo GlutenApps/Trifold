@@ -14,6 +14,7 @@ const info = (): AppInfo => ({
   node: '0',
   platform: 'win32',
   userDataPath: 'C:\\test',
+  configNote: null,
 });
 
 const greyford: FoundTableSummary = {

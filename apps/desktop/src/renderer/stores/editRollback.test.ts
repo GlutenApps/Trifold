@@ -11,7 +11,7 @@ import { useTimersStore } from './timersStore';
 const at = '2026-11-10T12:00:00.000Z';
 
 const counter = (id: string, extra: Partial<CampaignCounter> = {}): CampaignCounter => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id,
   name: 'Torches',
   initial: 6,
@@ -24,7 +24,7 @@ const counter = (id: string, extra: Partial<CampaignCounter> = {}): CampaignCoun
 });
 
 const timer = (id: string, extra: Partial<CampaignTimer> = {}): CampaignTimer => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id,
   name: 'Ritual',
   durationSec: 60,

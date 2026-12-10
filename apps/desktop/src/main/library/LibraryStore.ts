@@ -6,6 +6,7 @@ import {
   LIBRARY_SCHEMA_VERSION,
   LibrarySettings,
   migrate,
+  NewerFileError,
   type FileKind,
   errorMessage,
 } from '@trifold/schema';
@@ -35,6 +36,23 @@ export const LIBRARY_LAYOUT = [
 ] as const;
 
 export const LIBRARY_FILE = 'library.json';
+
+/**
+ * A Library file written by a newer Trifold, refused by `readJsonOrSetAside` and left as it is
+ * (DESIGN.md §10 item 61). Its message is for the banner of the tool that asked.
+ */
+export class FileTooNewError extends Error {
+  override name = 'FileTooNewError';
+  constructor(
+    readonly relative: string,
+    override readonly cause: NewerFileError,
+  ) {
+    const name = relative.split(/[\\/]/).pop() ?? relative;
+    super(
+      `${name} was saved by a newer version of Trifold, so this one leaves it as it is. Update Trifold to use it.`,
+    );
+  }
+}
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -126,10 +144,12 @@ export class LibraryStore {
   }
 
   /**
-   * Reads a file its owner starts fresh without: null when there is none. A file that is there
-   * but cannot be read (damaged, or written by a newer Trifold) is first moved aside as
-   * `<name>.unreadable-<time>`, because the owner goes on to write a new one in its place and
-   * that would be the end of whatever the old one held. `warn` is told what happened.
+   * Reads a file its owner starts fresh without: null when there is none. A damaged one is
+   * first moved aside as `<name>.unreadable-<time>`, because the owner goes on to write a new one
+   * in its place and that would be the end of whatever the old one held. `warn` is told what
+   * happened. One written by a newer Trifold is neither read nor moved (DESIGN.md §10 item 61):
+   * this throws `FileTooNewError`, which says so in the banner of whatever asked, and the file
+   * waits as it is for the newer Trifold.
    */
   async readJsonOrSetAside<T>(
     relative: string,
@@ -141,6 +161,7 @@ export class LibraryStore {
       return await this.readJson(relative, schema, kind);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      if (err instanceof NewerFileError) throw new FileTooNewError(relative, err);
       const why = errorMessage(err);
       const aside = `${relative}.unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}`;
       try {

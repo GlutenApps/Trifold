@@ -2,7 +2,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { CampaignCounter, CampaignTimer, PinnedRoll, Scene, Session } from '@trifold/schema';
+import {
+  CAMPAIGN_SCHEMA_VERSION,
+  type CampaignCounter,
+  type CampaignTimer,
+  type PinnedRoll,
+  type Scene,
+  type Session,
+} from '@trifold/schema';
 import { LibraryStore } from '../library/LibraryStore';
 import { testLogger } from '../test/support';
 import { CampaignEntities } from './entities';
@@ -28,7 +35,7 @@ describe('CampaignEntities scenes', () => {
     const night = { ...day, path: 'images/n.png', displayPath: 'images/n.jpg' };
     const now = '2026-09-28T00:00:00.000Z';
     const saved = await new CampaignEntities(repo).saveScene({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: '',
       kind: 'map',
       title: 'Old mill',
@@ -55,7 +62,7 @@ describe('CampaignEntities scenes', () => {
     const now = '2026-09-28T00:00:00.000Z';
     const scene = (title: string, kind: Scene['kind'], parentId: string | null, order: number) =>
       ({
-        schemaVersion: 1,
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
         id: '',
         kind,
         title,
@@ -89,7 +96,7 @@ describe('CampaignEntities scenes', () => {
 
 describe('CampaignEntities notes', () => {
   const note = (id: string, title: string, createdAt: string) => ({
-    schemaVersion: 1 as const,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION as typeof CAMPAIGN_SCHEMA_VERSION,
     id,
     kind: 'note' as const,
     title,
@@ -111,7 +118,7 @@ describe('CampaignEntities notes', () => {
     await entities.saveNote(note('n4', 'Night falls', '2026-09-01T10:00:02.000Z'));
     await entities.saveNote(note('n3', 'Market day', '2026-09-01T10:00:02.000Z'));
     await entities.saveAdventure({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: '',
       name: 'Act one',
       summary: '',
@@ -293,7 +300,7 @@ describe('captureNote (ADR 0018)', () => {
 describe('counters (ADR 0019)', () => {
   const now = '2026-11-10T00:00:00.000Z';
   const draft = (name: string, over: Partial<CampaignCounter> = {}): CampaignCounter => ({
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: '',
     name,
     initial: 3,
@@ -366,7 +373,7 @@ describe('counters (ADR 0019)', () => {
 describe('timers (ADR 0021)', () => {
   const now = '2026-11-10T00:00:00.000Z';
   const draft = (name: string, over: Partial<CampaignTimer> = {}): CampaignTimer => ({
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: '',
     name,
     durationSec: 60,
@@ -419,7 +426,7 @@ describe('timers (ADR 0021)', () => {
 describe('pinned rolls', () => {
   const at = '2026-11-12T00:00:00.000Z';
   const draft = (over: Partial<PinnedRoll> = {}): PinnedRoll => ({
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: '',
     name: '',
     label: '2d6+3',
@@ -466,7 +473,7 @@ describe('pinned rolls', () => {
 
 describe('sessions (ADR 0040)', () => {
   const draft = (over: Partial<Session> = {}): Session => ({
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: '',
     title: '',
     recap: '',

@@ -9,6 +9,7 @@ import { SettingsPage } from './SettingsPage';
 /** Library › Settings (ADR 0054): sections in order, and the settings added with it. */
 beforeEach(() => {
   useAppStore.setState({
+    info: null,
     library: {
       ok: true,
       path: '/library',
@@ -52,6 +53,26 @@ describe('SettingsPage', () => {
       'Troubleshooting',
       'About',
     ]);
+  });
+
+  it('says at the top when this computer’s settings file could not be used as usual', () => {
+    const { unmount } = render(<SettingsPage />);
+    expect(screen.queryByTestId('config-note')).toBeNull();
+    unmount();
+    const note = 'Trifold’s settings on this computer were saved by a newer version of Trifold.';
+    useAppStore.setState({
+      info: {
+        version: '0.0.0-test',
+        electron: '0',
+        chrome: '0',
+        node: '0',
+        platform: 'win32',
+        userDataPath: 'C:\\test',
+        configNote: note,
+      },
+    });
+    render(<SettingsPage />);
+    expect(screen.getByTestId('config-note')).toHaveTextContent(note);
   });
 
   it('names screens by number, picks the TV and identifies them', async () => {
