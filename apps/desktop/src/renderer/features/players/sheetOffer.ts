@@ -188,5 +188,5 @@ async function toApprove(
   if (!characterContentOf(campaign.settings).approveAutomatically) return null;
   if (character.kind !== 'trifold' || !character.sheet) return null;
   const defs = await classDefinitions(character.edition, campaign.id);
-  return checkSheet(character.sheet, defs, character.edition);
+  return checkSheet(character.sheet, defs, character.edition, character.build);
 }

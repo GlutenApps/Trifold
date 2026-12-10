@@ -19,6 +19,7 @@ import {
   type ClassOption,
 } from './definitions';
 import { characterLevel, classLine, deriveSheet, featureHitPoints, scoreModifier } from './derive';
+import { currentLog, sameClass } from './levelUp';
 import {
   castsOutsideMulticlassRules,
   multiclassSlots,
@@ -195,7 +196,10 @@ export function checkSheet(
   build?: CharacterBuild,
 ): Finding[] {
   if (!defs.classes.length) return [];
-  const rows = sheet.classes.filter((c) => c.name.trim());
+  const rows = startingClassFirst(
+    sheet.classes.filter((c) => c.name.trim()),
+    currentLog(sheet, build),
+  );
   if (!rows.length) return [];
   const matched = rows.map((c) => ({ row: c, cls: findClass(c, defs) }));
   const known = matched.filter((m): m is KnownClass => !!m.cls);
@@ -221,6 +225,15 @@ export function checkSheet(
     ...laterFeatureFindings(ctx, sheetKeys),
     ...(build && ctx.allKnown ? improvementFindings(ctx, build) : []),
   ];
+}
+
+/**
+ * The class rows with the one the character started in first: saves and 1st-level hit points come
+ * from it. The build log names it; without a log that fits the sheet, the sheet's first row.
+ */
+function startingClassFirst(rows: Sheet['classes'], log: CharacterBuild | undefined) {
+  const start = log ? rows.findIndex((r) => sameClass(r, log.class)) : -1;
+  return start > 0 ? [rows[start]!, ...rows.filter((_, i) => i !== start)] : rows;
 }
 
 /** A note for each class with no definition: its class rules are not checked. */
@@ -279,7 +292,7 @@ function hitPointFindings({ sheet, rows, known }: CheckContext): Finding[] {
   return out;
 }
 
-/** Saves come from the first class only; features can add more. */
+/** Saves come from the starting class only; features can add more. */
 function saveFindings({ sheet, matched }: CheckContext): Finding[] {
   const out: Finding[] = [];
   const first = matched[0];

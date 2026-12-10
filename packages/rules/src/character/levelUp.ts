@@ -11,6 +11,7 @@ import { normalizeKey } from '../normalizeKey';
 import { clamp } from '../numbers';
 import { featureRow, spellRow } from './buildShared';
 import {
+  castingAbilityOf,
   classSlots,
   findClass,
   findSubclass,
@@ -200,7 +201,8 @@ const logStart = (build: CharacterBuild) => build.asImported?.level ?? 1;
 const sameRef = (a: SheetRef, b: SheetRef) =>
   a.key === b.key || (!!normalizeKey(a.name) && normalizeKey(a.name) === normalizeKey(b.name));
 
-const sameClass = (row: Sheet['classes'][number] | undefined, ref: SheetRef) =>
+/** The sheet's class row is the class the reference names, by key or by name. */
+export const sameClass = (row: Sheet['classes'][number] | undefined, ref: SheetRef) =>
   !!row &&
   (row.ref?.key === ref.key || normalizeKey(row.name) === normalizeKey(ref.name)) &&
   !!normalizeKey(row.name);
@@ -431,6 +433,15 @@ function slotsAfter(
   return any(fromSubclass) ? noPact(fromSubclass) : asItIs;
 }
 
+/** The class's casting ability as a sheet field, or nothing for a class that casts none. */
+function castingAbilityFor(
+  cls: ClassOption,
+  edition: CharacterBuild['edition'],
+): Pick<Sheet, 'spellcastingAbility'> | Record<string, never> {
+  const ability = castingAbilityOf(cls, edition === '2014' ? '2014' : '2024');
+  return ability ? { spellcastingAbility: ability } : {};
+}
+
 /**
  * Whether Level up adds a level's feature to the sheet. One whose name the sheet does not list
  * is new. One it does list is not added twice (a sheet typed by hand or read from a PDF may
@@ -519,6 +530,8 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       return { ...log, rolls: [...log.rolls, clamp(roll, 1, 20)] };
     })(),
     features,
+    // A first class that casts brings the ability it casts with; one already set stays.
+    ...(c.sheet.spellcastingAbility ? {} : castingAbilityFor(c.cls, c.build.edition)),
     ...slotsAfter(c, classes, levelled, level),
     spells: [...c.sheet.spells, ...(c.spells ?? []).map((s) => spellRow(s, s.level > 0, c.newId))],
   };

@@ -48,6 +48,7 @@ export * from './character/check';
 export * from './character/contentCheck';
 export * from './character/importedClass';
 export * from './character/resources';
+export * from './character/shortRestSlots';
 export * from './character/build2014';
 export * from './character/buildSheet2014';
 export * from './recentCampaigns';
