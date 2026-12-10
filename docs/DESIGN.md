@@ -543,8 +543,17 @@ Built from the beta list: the opt-in update check and in-app updates on Windows,
 
 **4. New features**
 
+Built in this order: small, independent items first, then pictures in notes, table rolls and a player's token art, which build the pieces that messages use.
+
+- **66. The player camera's zoom**: a zoom control for Fit tokens and Follow active, which today use a fixed framing (two cells of margin, at least 8 cells wide; 16 cells wide when following), and a clearer Use my view, which copies the GM's current view once and so matches Fit map until the GM zooms or pans. S–M
+- **17. Weapon properties and mastery** shown on the attack (`CHARACTER-SHEET.md` 12). S
+- **18. The preparation count**: "Prepared 7 of 9" on Spells (`CHARACTER-SHEET.md` 16). S
+- **22. Who the character is**: personality traits, ideals, bonds, flaws, appearance, backstory and allies as named fields (`CHARACTER-SHEET.md` 25). S
 - **6. XML export of homebrew or any source** (§6.2, `DATA-FORMATS.md` §2.15). M
-- **7. Table rolls in both consoles**: a dedicated place to show them rather than only the roll log, and a GM-only setting (`PLAYER-MODE.md` Table rolls). M
+- **65. Pictures in notes**: insert a picture (a world map, a character's portrait) into a note, copied into the campaign as other images are. The notes editor already shows pictures; nothing yet adds one. NPCs already have their picture through creature art (ADR 0033). It builds inserting and shrinking pictures, which messages use (item 8). M
+- **7. Table rolls in both consoles**: a dedicated place to show them rather than only the roll log, and a GM-only setting (`PLAYER-MODE.md` Table rolls). It makes the roll card that messages show (item 8). M
+- **9. A player's own token art**, from their character's picture (`PLAYER-MODE.md` schedule item 15). It builds the way for a picture to travel from a player to the GM, which items 26 and 8 use. S–M
+- **26. A character's name and picture from the phone page**, the picture uploaded and saved as its creature art at 512 px (`PLAYER-CONNECTOR.md`). S–M
 - **8. Messages** between the GM and the players, in place of private handouts (`PLAYER-MODE.md` schedule item 15; decided by Ian, 2026-12-10):
   - **Who:** every conversation includes the GM, with one player or a group (a split party).
   - **Where:** in the side panel of both consoles, and behind its own button on the phone page. Never on the TV, and no pop-ups during combat: an unread badge instead.
@@ -557,12 +566,6 @@ Built from the beta list: the opt-in update check and in-app updates on Windows,
     - **A creature:** sent with its full stat block, inside that message only. It does not join the player's compendium, as ADR 0060 keeps creatures out of shared content. Its book must still be shared, through the same inline confirm.
     - **Players** attach only records they can already open.
   - **Before building:** its own ADR. L
-- **9. A player's own token art**, from their character's picture (`PLAYER-MODE.md` schedule item 15). S–M
-- **65. Pictures in notes**: insert a picture (a world map, a character's portrait) into a note, copied into the campaign as other images are. The notes editor already shows pictures; nothing yet adds one. NPCs already have their picture through creature art (ADR 0033). M
-- **66. The player camera's zoom**: a zoom control for Fit tokens and Follow active, which today use a fixed framing (two cells of margin, at least 8 cells wide; 16 cells wide when following), and a clearer Use my view, which copies the GM's current view once and so matches Fit map until the GM zooms or pans. S–M
-- **17. Weapon properties and mastery** shown on the attack (`CHARACTER-SHEET.md` 12). S
-- **18. The preparation count**: "Prepared 7 of 9" on Spells (`CHARACTER-SHEET.md` 16). S
-- **22. Who the character is**: personality traits, ideals, bonds, flaws, appearance, backstory and allies as named fields (`CHARACTER-SHEET.md` 25). S
 
 **5. The code audit**
 
@@ -590,7 +593,6 @@ Built from the beta list: the opt-in update check and in-app updates on Windows,
 - **20. Exhaustion applied** to the sheet's rolls and speed while connected (22, B). M
 - **23. Print or export the sheet to PDF** (30, B). M
 - **24. Smaller sheet details**: an item's value and notes (8), containers that hold other items (3; items can already be grouped by where they are kept), costly material components (19), alignment, age and similar details (27), XP or milestones with a Level up nudge (28), languages and tools stored as lists (29; the editor already shows them as chips), and favourites at the top of Actions (32). All C; S each. Pact Magic as its own pool (18) is item 63.
-- **26. A character's name and picture from the phone page**, the picture uploaded and saved as its creature art at 512 px (`PLAYER-CONNECTOR.md`). S–M
 
 **8. The console and the table, smaller ideas** (not ordered; each was a "Not done" line in the ADR named)
 
