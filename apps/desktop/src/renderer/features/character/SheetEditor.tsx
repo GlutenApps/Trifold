@@ -8,6 +8,8 @@ import {
   levelUpBlocked,
   rebuildLog,
   workedOutHitPoints,
+  changesShortRestSlots,
+  withShortRestSlots,
 } from '@trifold/rules';
 import type { Character, DerivedKey, Sheet } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
@@ -271,11 +273,21 @@ export function SheetEditor({
   const n = deriveSheet(sheet);
   const history = useEditHistory(id, character);
   const latestSheet = () => history.current().sheet ?? sheet;
+  // Level up works on any character whose class its books define (ADR 0085 §4).
+  // In the content set of the campaign the character plays in (ADR 0086).
+  const contentFor = useContentFor(character);
+  const definitions = useClassDefinitions(character.edition, contentFor);
+  // Classes or slots changed by hand: what a short rest gives back follows them (ADR 0085).
+  const withRest = (next: Sheet, patch: Partial<Sheet>) =>
+    definitions && changesShortRestSlots(patch)
+      ? withShortRestSlots(next, definitions, character.edition)
+      : next;
   const ed: EditApi = {
     character,
     sheet,
     n,
-    set: (patch, label) => history.apply({ sheet: { ...latestSheet(), ...patch } }, label),
+    set: (patch, label) =>
+      history.apply({ sheet: withRest({ ...latestSheet(), ...patch }, patch) }, label),
     setCharacter: (patch, label) => history.apply(patch, label),
     override: (key: DerivedKey, value, label) => {
       const overrides = { ...latestSheet().overrides };
@@ -293,10 +305,6 @@ export function SheetEditor({
   const empty = !sheet.species && !sheet.background && !classLine(sheet);
   const [who, setWho] = useState(empty);
   const [levelling, setLevelling] = useState(false);
-  // Level up works on any character whose class its books define (ADR 0085 §4).
-  // In the content set of the campaign the character plays in (ADR 0086).
-  const contentFor = useContentFor(character);
-  const definitions = useClassDefinitions(character.edition, contentFor);
   const levelUpWhyNot = definitions
     ? levelUpBlocked(sheet, character.build, definitions.classes)
     : 'Reading the class rules…';

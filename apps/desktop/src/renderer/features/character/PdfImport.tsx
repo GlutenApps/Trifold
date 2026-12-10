@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { PdfSheetPreview } from '@trifold/api';
-import { levelsReplaced } from '@trifold/rules';
+import { levelsReplaced, withShortRestSlots } from '@trifold/rules';
 import {
   errorMessage,
   type Character,
@@ -8,6 +8,7 @@ import {
   type CharacterEdition,
   type Sheet,
 } from '@trifold/schema';
+import { useClassDefinitions } from './classDefinitions';
 import { previewCharacter } from './previewCharacter';
 import { SheetView } from './SheetView';
 
@@ -44,11 +45,17 @@ export function PdfImport({
   onDone(preview: PdfSheetPreview, name: string, edition: CharacterEdition): void;
   onCancel(): void;
 }) {
-  const [preview, setPreview] = useState<PdfSheetPreview | null>(initial ?? null);
+  const [read, setPreview] = useState<PdfSheetPreview | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [chosenName, setChosenName] = useState(name.trim() ? name : (initial?.name ?? ''));
   const [edition, setEdition] = useState<CharacterEdition>(initial?.edition ?? '2024');
+  // What a short rest gives back follows the sheet's classes, as after Level up (ADR 0085).
+  const definitions = useClassDefinitions(edition, campaign?.campaignId ?? null);
+  const preview =
+    read && definitions
+      ? { ...read, sheet: withShortRestSlots(read.sheet, definitions, edition) }
+      : read;
 
   const choose = async () => {
     setBusy(true);

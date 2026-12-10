@@ -563,6 +563,19 @@ describe('Multiclassing (ADR 0085 item 6)', () => {
     // The Wizard's own 1st-level slots: the only class that casts.
     expect(out.sheet.slots).toEqual([2]);
     expect(out.sheet.maxHp).toBe(16);
+    // The first class that casts brings the ability it casts with; one already set stays.
+    const sage = { ...wizard, primaryAbility: 'Intelligence' };
+    const first = (over: Partial<Sheet> = {}) =>
+      levelUpSheet({
+        sheet: { ...sheet(3), ...over },
+        build: start,
+        cls: sage,
+        classRef: wizardRef,
+        hitPoints: 4,
+        definitions: { classes: [fighter, sage] },
+      }).sheet.spellcastingAbility;
+    expect(first()).toBe('int');
+    expect(first({ spellcastingAbility: 'wis' })).toBe('wis');
     expect(out.build).toMatchObject({
       class: fighterRef,
       classes: [{ class: wizardRef }],
