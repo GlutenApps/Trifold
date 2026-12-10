@@ -36,7 +36,7 @@ const sheetOf = (over: Partial<Sheet>) =>
     ...over,
   });
 
-describe('a spellcasting ability per casting class (DESIGN §10 item 63)', () => {
+describe('a spellcasting ability per casting class (ADR 0085 item 6)', () => {
   it('gives each casting class its own spell attack and save DC once two cast', () => {
     const one = sheetOf({ classes: [{ name: 'Wizard', level: 3, subclass: '' }] });
     expect(castingByClass(one, deriveSheet(one))).toEqual([]);

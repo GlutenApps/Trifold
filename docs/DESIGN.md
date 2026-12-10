@@ -530,7 +530,6 @@ Done on 2026-12-10 (item 62, ADR 0096): every ADR says what is in force or point
 
 **3. Features left incomplete**
 
-- **63. Multiclassing, the rest** (ADR 0085; a new class's proficiencies and a casting ability per class are built): Pact Magic shown as its own pool on the Spells tab. S
 - **10. Archiving campaigns**: an **Archive** action on a campaign card (running or playing) that takes a finished campaign out of the Campaigns page and the top bar's switcher until **Show archived** brings it back, as characters already do (ADR 0091). Nothing is deleted. S
 - **12. Concentration at the table**: prompt the Constitution save when the table records damage, and end concentration at 0 HP. Built for Library play (ADR 0090); at a table both need the table's HP events in the sheet (ADR 0083). M
 - **21. The table's death saves** in the turn bar at 0 HP, as Library play already shows them (`CHARACTER-SHEET.md` 24). S
@@ -589,7 +588,7 @@ Built in this order: small, independent items first, then pictures in notes, tab
 - **19. Always-prepared spells**, and a wizard's spellbook apart from what is prepared (17, B). S–M
 - **20. Exhaustion applied** to the sheet's rolls and speed while connected (22, B). M
 - **23. Print or export the sheet to PDF** (30, B). M
-- **24. Smaller sheet details**: an item's value and notes (8), containers that hold other items (3; items can already be grouped by where they are kept), costly material components (19), alignment, age and similar details (27), XP or milestones with a Level up nudge (28), languages and tools stored as lists (29; the editor already shows them as chips), and favourites at the top of Actions (32). All C; S each. Pact Magic as its own pool (18) is item 63.
+- **24. Smaller sheet details**: an item's value and notes (8), containers that hold other items (3; items can already be grouped by where they are kept), costly material components (19), alignment, age and similar details (27), XP or milestones with a Level up nudge (28), languages and tools stored as lists (29; the editor already shows them as chips), and favourites at the top of Actions (32). All C; S each. Pact Magic as its own pool (18) is built (ADR 0085).
 
 **8. The console and the table, smaller ideas** (not ordered; each was a "Not done" line in the ADR named)
 

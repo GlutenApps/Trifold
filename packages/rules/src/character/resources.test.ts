@@ -9,8 +9,11 @@ import {
   endConcentration,
   hitDieOf,
   longRest,
+  pactPool,
   pactSlotsText,
+  setPoolUsed,
   setSlotsUsed,
+  slotPools,
   slotChoices,
   shortRest,
   slotsAt,
@@ -155,6 +158,56 @@ describe('rests', () => {
       const over = shortRest(both([0, 3], { slots: [], pactSlots: { level: 2, count: 9 } }));
       expect(over.sheet.slotsUsed).toEqual([0, 0]);
       expect(over.sheet.slotsUsed!.every((n) => n >= 0)).toBe(true);
+    });
+
+    it('keeps the Pact Magic slots as their own pool: spent first, and back on a short rest', () => {
+      // Two pact slots and two of the Wizard's at 2nd level, none spent.
+      const fresh = both([0, 0]);
+      expect(slotPools(fresh, 2)).toEqual({
+        other: { max: 2, left: 2 },
+        pact: { max: 2, left: 2 },
+      });
+      expect(slotPools(fresh, 1)).toEqual({ other: { max: 4, left: 4 }, pact: null });
+      // Casting at 2nd level spends a pact slot first, then the Wizard's.
+      const once = spendSlot(fresh, 2)!;
+      expect(once.slotsUsed).toEqual([0, 1]);
+      expect(once.pactSlots).toEqual({ level: 2, count: 2, used: 1 });
+      const thrice = spendSlot(spendSlot(once, 2)!, 2)!;
+      expect(slotPools(thrice, 2)).toEqual({
+        other: { max: 2, left: 1 },
+        pact: { max: 2, left: 0 },
+      });
+      // A Wizard slot marked by its pips stays the Wizard's: the short rest gives back the pact
+      // slots only.
+      const wizardSpent = setPoolUsed(fresh, 2, 'other', 2);
+      expect(wizardSpent.slotsUsed).toEqual([0, 2]);
+      expect(pactPool(wizardSpent)).toMatchObject({ used: 0, left: 2 });
+      expect(shortRest(wizardSpent).sheet.slotsUsed).toEqual([0, 2]);
+      expect(shortRest(wizardSpent).restored).toEqual([]);
+      const rested = shortRest(thrice);
+      expect(rested.sheet.slotsUsed).toEqual([0, 1]);
+      expect(rested.sheet.pactSlots).toEqual({ level: 2, count: 2, used: 0 });
+      // The pact pips mark only the pact pool.
+      const pips = setPoolUsed(wizardSpent, 2, 'pact', 1);
+      expect(pips.slotsUsed).toEqual([0, 3]);
+      expect(slotPools(pips, 2)).toEqual({
+        other: { max: 2, left: 0 },
+        pact: { max: 2, left: 1 },
+      });
+      expect(longRest(pips, '2024').sheet.pactSlots).toEqual({ level: 2, count: 2, used: 0 });
+    });
+
+    it('reads a sheet from before the pool was kept as the first spent being Pact Magic’s', () => {
+      expect(pactPool(both([0, 3]))).toEqual({ level: 2, max: 2, left: 0, used: 2 });
+      expect(slotPools(both([0, 1]), 2)).toEqual({
+        other: { max: 2, left: 2 },
+        pact: { max: 2, left: 1 },
+      });
+      // Every slot at the level Pact Magic's: one pool, no other.
+      expect(slotPools(both([0, 0], { slots: [4, 2] }), 2)).toEqual({
+        other: null,
+        pact: { max: 2, left: 2 },
+      });
     });
 
     it('still gets every slot back on a long rest', () => {
