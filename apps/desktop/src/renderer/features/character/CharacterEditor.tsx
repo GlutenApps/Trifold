@@ -53,8 +53,9 @@ export function DeleteCharacterConfirm({
       onDelete={onDelete}
       onCancel={onCancel}
     >
-      Delete <strong>{character.name}</strong> from this Library. Campaigns linked to it keep what
-      their GM accepted. Export it first to keep a copy. Type DELETE to confirm.
+      Delete <strong>{character.name}</strong> from this Library. Campaigns linked to it keep its
+      card, with the numbers the table last had. Export it first to keep a copy. Type DELETE to
+      confirm.
     </TypedDeleteConfirm>
   );
 }

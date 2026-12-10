@@ -104,8 +104,11 @@ export function SheetView({
    * holding the character at a connected table, where they are kept instead; null when away.
    */
   away?: { heldAt: string | null };
-  /** The table's HP, to say when its maximum differs from the sheet's. */
-  tableHp?: { max: number } | undefined;
+  /**
+   * The table's HP, to say when its maximum differs from the sheet's: for a moment while a change
+   * travels, or while the GM picks between the two (`choosing`, ADR 0093).
+   */
+  tableHp?: { max: number; choosing: boolean } | undefined;
 }) {
   const t = tableNumbers(character);
   const sheet = character.kind === 'trifold' ? character.sheet : undefined;
@@ -418,7 +421,11 @@ export function SheetView({
             tableHp.max !== t.maxHp && (
               <span
                 className="badge"
-                title={`The table uses ${tableHp.max} until your GM accepts the new number`}
+                title={
+                  tableHp.choosing
+                    ? `The table uses ${tableHp.max} while your GM picks between it and your sheet's ${t.maxHp}`
+                    : `The table uses ${tableHp.max} until your sheet's number reaches it`
+                }
               >
                 table {tableHp.max}
               </span>

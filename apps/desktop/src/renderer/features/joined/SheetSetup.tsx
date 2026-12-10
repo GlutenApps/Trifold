@@ -62,7 +62,7 @@ export function SheetSetup({
       <h3>{title}</h3>
       <p className="muted small">
         {pcName
-          ? 'Your GM’s card holds only the numbers the table needs. Link your character sheet to read it and roll from it here; your GM gets its numbers to accept, and can read it.'
+          ? 'Your GM’s card holds only the numbers the table needs. Link your character sheet to read it and roll from it here; its numbers go to your GM’s card, and your GM can read it.'
           : adds
             ? 'Link a character from your Library, or make one: it joins the party, and your GM is told.'
             : 'Link a character from your Library, or make one, then ask your GM to add it to the party.'}

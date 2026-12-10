@@ -253,7 +253,11 @@ export function SheetsPage() {
             picture={<CharacterPicture character={character} size="head" />}
             onEdit={() => setEditing(true)}
             live={view && me ? <LiveStatus creature={me} /> : undefined}
-            tableHp={view && me?.hp ? { max: me.hp.max } : undefined}
+            tableHp={
+              view && me?.hp
+                ? { max: me.hp.max, choosing: !!me.pending?.includes('maxHp') }
+                : undefined
+            }
             // The GM's answers to the rules check (ADR 0086) come with the PC the player holds.
             approvals={me?.approvals}
             // Rolling (ADR 0075): an initiative roll while the fight waits for it is entered there.

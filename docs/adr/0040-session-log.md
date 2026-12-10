@@ -3,6 +3,14 @@
 **Status:** accepted, 2026-11-14. Builds Beta 10 (`DESIGN.md` §10) and the session log sketched in
 §6.3. In force. Not built: global search inside recaps (DESIGN §10 item 30).
 
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- A scene is recorded when it goes on the TV → when it is shown while the table is live (ADR 0046):
+  a scene set active while preparing is recorded when Go live starts, and not before
+  (`apps/desktop/src/renderer/features/campaign/sessionLog.ts`).
+
 ## Context
 
 A DM wants to look back over a campaign: what happened each night, how much XP the party has

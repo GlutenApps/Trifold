@@ -1,31 +1,36 @@
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { endLive } from '../../stores/live';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { useShellStore } from '../../stores/shellStore';
 
 /**
- * One campaign at a time (ADR 0004, spaces). Closing while a scene is on the TV or a fight
- * is running asks first; "Stop sharing and close" blacks out the TV and leaves the fight.
+ * One campaign at a time (ADR 0004, spaces). Closing while the table is live (ADR 0046) asks
+ * first; "End live and close" closes the TV and sends phones to wait. Either way a running fight
+ * is left, saved with its encounter for later.
  */
 
 let pending: (() => Promise<void>) | null = null;
 
+/** Whether the table is live: the TV open and phones seeing the table (ADR 0046). */
 export function somethingLive(): boolean {
-  const presenter = usePresenterStore.getState().state;
-  const combat = useCombatStore.getState().state;
-  return (!!presenter.scene && !presenter.blackout) || !!combat;
+  return usePresenterStore.getState().state.live;
 }
 
-async function stopSharing(): Promise<void> {
-  const presenter = usePresenterStore.getState();
-  if (presenter.state.scene && !presenter.state.blackout) presenter.toggleBlackout();
+function leaveFight(): void {
   if (useCombatStore.getState().state) useCombatStore.getState().leave();
 }
 
-/** Runs `action` now, or after the DM confirms the stop-sharing warning. */
+async function stopSharing(): Promise<void> {
+  leaveFight();
+  if (somethingLive()) await endLive();
+}
+
+/** Runs `action` now, or after the DM confirms the end-live warning. */
 function guarded(action: () => Promise<void>): void {
   if (!somethingLive()) {
+    leaveFight();
     void action();
     return;
   }

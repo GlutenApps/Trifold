@@ -94,11 +94,11 @@ A tree of notes and folders on the left, the open note on the right. The toolbar
 
 ### Sessions
 
-The session log keeps itself. The first fight that ends, scene you send to the TV or NPC that dies starts a session, and everything after joins it until play stops for six hours, so a game that runs past midnight stays one session. Sessions are listed newest first under the campaign's XP so far (in total and per PC). The newest is open: its fights (XP, XP per PC, rounds, who fell), the scenes shown and who died, a **Title** (left empty it reads *Session 3* and so on) and a **Recap** you write like a note, saved as you type. Older sessions fold to one line; click one to open it. The **+** starts a session now, for a recap written before anything happens. The trash icon deletes a session after asking; the encounters keep their own results.
+The session log keeps itself. The first fight that ends, scene shown while you are live (a scene set active before you go live counts when you go live) or NPC that dies starts a session, and everything after joins it until play stops for six hours, so a game that runs past midnight stays one session. Sessions are listed newest first under the campaign's XP so far (in total and per PC). The newest is open: its fights (XP, XP per PC, rounds, who fell), the scenes shown and who died, a **Title** (left empty it reads *Session 3* and so on) and a **Recap** you write like a note, saved as you type. Older sessions fold to one line; click one to open it. The **+** starts a session now, for a recap written before anything happens. The trash icon deletes a session after asking; the encounters keep their own results.
 
 ### Switching and closing
 
-Trifold always opens on **Library › Campaigns**; open a campaign there and its console is as you left it. Pick another campaign from the top bar menu and the current one closes. If a scene is on the TV or a fight is running, Trifold asks first ("Something is on the TV"): **Keep running**, or **Stop sharing and close**, which blacks out the TV and leaves the fight saved with its encounter for later.
+Trifold always opens on **Library › Campaigns**; open a campaign there and its console is as you left it. Pick another campaign from the top bar menu and the current one closes. If the table is live, Trifold asks first ("The table is live"): **Keep running**, or **End live and close**, which closes the TV and sends phones to wait. A running fight stays saved with its encounter for later.
 
 ## Encounters and combat
 
