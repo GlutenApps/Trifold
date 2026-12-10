@@ -190,6 +190,46 @@ describe('the rules check (ADR 0085)', () => {
     expect(kinds(steady)).toEqual([]);
   });
 
+  it('takes saves and 1st-level hit points from the class the build log started in', () => {
+    // A Wizard 1 / Fighter 3 sheet that lists the Wizard first, started as a Fighter.
+    const multi = sheet({
+      classes: [
+        { name: 'Wizard', level: 1 },
+        { name: 'Fighter', subclass: 'Champion', level: 3 },
+      ],
+      maxHp: 20,
+      saves: ['str', 'con'],
+      features: [
+        ...FIGHTER_3,
+        feature('Arcane Recovery'),
+        feature('Ritual Adept'),
+        feature('Spellcasting'),
+      ],
+    });
+    const build: CharacterBuild = {
+      edition: '2024',
+      class: { kind: 'class', key: 'fighter', name: 'Fighter' },
+      classes: [{ class: { kind: 'class', key: 'wizard', name: 'Wizard' } }],
+      size: 'Medium',
+      classSkills: [],
+      hitPoints: [10, 6, 6, 4],
+      improvements: [],
+    };
+    const found = (b?: CharacterBuild) =>
+      checkSheet(multi, defs, '2024', b).filter((f) => f.kind === 'save' || f.kind === 'hitPoints');
+    // Started as a Fighter: its saves, and at least 12 at 1st level then 1 + 2 a level, so 21.
+    expect(found(build)).toEqual([
+      expect.objectContaining({ id: 'hp.20.21', rules: expect.stringContaining('at least 21') }),
+    ]);
+    // With no log the first row is the starting class: Wizard saves, and at least 8 + 3 × 3 = 17.
+    expect(found().map((f) => f.id)).toEqual([
+      'save.str',
+      'save.con',
+      'save-missing.int',
+      'save-missing.wis',
+    ]);
+  });
+
   it('checks a single caster’s slots, by edition, and leaves others alone', () => {
     const wiz = (level: number, slots: number[]) =>
       sheet({
