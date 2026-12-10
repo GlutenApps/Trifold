@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
 import { testLogger } from '../test/support';
-import { PC_SCHEMA_VERSION, type Combatant, type PCCard } from '@trifold/schema';
+import {
+  CAMPAIGN_SCHEMA_VERSION,
+  PC_SCHEMA_VERSION,
+  type Combatant,
+  type PCCard,
+} from '@trifold/schema';
 import { CampaignEntities } from './entities';
 import { CampaignRepository, entityFile } from './repository';
 
@@ -133,7 +138,7 @@ describe('CampaignRepository', () => {
   it('saves encounters, combat state and results', async () => {
     await repo.create('Fights');
     const e = await repo.saveEncounter({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: '',
       name: 'Ambush',
       combatants: [],
@@ -200,7 +205,7 @@ describe('what a fight leaves behind (ADR 0012)', () => {
     const thora = await repo.savePc(card('Thora'));
     const pell = await repo.savePc(card('Pell'));
     const grak = await new CampaignEntities(repo).saveNpc({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: '',
       name: 'Grak',
       role: '',
@@ -211,7 +216,7 @@ describe('what a fight leaves behind (ADR 0012)', () => {
       updatedAt: '',
     });
     const e = await repo.saveEncounter({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: '',
       name: 'Ambush',
       combatants: [],
@@ -343,7 +348,7 @@ describe('copying from another campaign', () => {
       edition: '2014' as const,
     };
     const mara = await entities.saveNpc({
-      schemaVersion: 1,
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
       id: '',
       name: 'Mara Venn',
       recordRef,

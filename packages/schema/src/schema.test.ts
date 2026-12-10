@@ -252,7 +252,7 @@ describe('Source', () => {
 
 describe('Scene', () => {
   const base = {
-    schemaVersion: 1,
+    schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     id: 's1',
     kind: 'map',
     title: 'Old mill',
@@ -410,7 +410,13 @@ describe('what a fight leaves behind (ADR 0012)', () => {
   });
 
   it('keeps an NPC’s HP block only once it has fought', () => {
-    const base = { schemaVersion: 1, id: 'n', name: 'Grak', createdAt: now, updatedAt: now };
+    const base = {
+      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+      id: 'n',
+      name: 'Grak',
+      createdAt: now,
+      updatedAt: now,
+    };
     expect(NPC.parse(base).hp).toBeUndefined();
     expect(NPC.parse({ ...base, hp: { current: 3, max: 7 } }).hp).toEqual({
       current: 3,

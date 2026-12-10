@@ -111,6 +111,15 @@ describe('PlayersStore', () => {
     expect(quiet).toEqual([]);
   });
 
+  it('refuses a players.json from a newer Trifold and leaves it as it is', async () => {
+    const newer = JSON.stringify({ schemaVersion: 99, devices: [], claims: [] });
+    await store.writeText('campaigns/n/players.json', newer);
+    await expect(PlayersStore.open(store, 'campaigns/n/players.json')).rejects.toThrow(
+      /players\.json was saved by a newer version of Trifold/,
+    );
+    expect(await readdir(join(root, 'campaigns', 'n'))).toEqual(['players.json']);
+    expect(await readFile(join(root, 'campaigns', 'n', 'players.json'), 'utf8')).toBe(newer);
+  });
   it('keeps a PIN only as a salted hash, and checks it', async () => {
     const stored = hashPin('0042');
     // A salt and a hash in hex, and nothing else. (Not "does not contain 0042": random hex

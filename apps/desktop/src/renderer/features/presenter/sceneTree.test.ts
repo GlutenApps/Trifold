@@ -9,7 +9,7 @@ function scene(
   kind: Scene['kind'] = 'title',
 ): Scene {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id,
     kind,
     title: id,

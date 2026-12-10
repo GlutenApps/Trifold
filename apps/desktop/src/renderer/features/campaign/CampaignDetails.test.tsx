@@ -21,7 +21,7 @@ vi.mock('../character/classDefinitions', () => ({
 
 const now = '2026-12-04T00:00:00.000Z';
 const base = Campaign.parse({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'c1',
   name: 'Sunken Keep',
   slug: 'sunken-keep',

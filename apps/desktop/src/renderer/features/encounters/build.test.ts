@@ -34,7 +34,7 @@ function encounter(overrides: Partial<Encounter> = {}): Encounter {
   const aboleth = monster('Aboleth');
   const goblin = monster('Goblin Warrior [5.5e]');
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: 'e1',
     name: 'Test',
     notes: '',
@@ -267,7 +267,7 @@ describe('what carries between fights (ADR 0012)', () => {
   it('fights a named NPC as its stat block with the HP it was left with', () => {
     const goblin = monster('Goblin Warrior [5.5e]');
     const npc = {
-      schemaVersion: 1 as const,
+      schemaVersion: 2 as const,
       id: 'npc1',
       name: 'Grak',
       recordRef: { recordId: goblin.id, sourceId: 'src', key: goblin.key, edition: goblin.edition },

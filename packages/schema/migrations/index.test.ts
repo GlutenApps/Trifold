@@ -204,6 +204,28 @@ describe('migrate', () => {
     expect(refused).toThrow(/newer than this app supports \(6\)/);
   });
 
+  it('brings every version 1 campaign file forward unchanged but for its version (campaign 1 → 2)', () => {
+    const kinds = [
+      'campaign',
+      'encounter',
+      'adventure',
+      'note',
+      'npc',
+      'scene',
+      'counter',
+      'timer',
+      'pinnedRoll',
+      'session',
+      'players',
+    ] as const;
+    for (const kind of kinds) {
+      const old = { schemaVersion: 1, id: 'x', name: 'Old mill', shared: { books: ['b'] } };
+      expect(migrate(kind, old)).toEqual({ ...old, schemaVersion: 2 });
+      // A newer one is refused, so this build never saves over what it cannot read.
+      expect(() => migrate(kind, { schemaVersion: 3 })).toThrow(NewerFileError);
+    }
+  });
+
   it('brings a version 1 character forward unchanged but for its version (character 1 → 2)', () => {
     const old = {
       schemaVersion: 1,

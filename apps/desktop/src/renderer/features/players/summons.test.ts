@@ -25,7 +25,7 @@ const owlRef = { recordId: 'owl', sourceId: 'srd', key: 'owl', edition: '2024' a
 
 function scene(tokens: Token[]): Scene {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: 's1',
     kind: 'blankGrid',
     title: 'Bridge',

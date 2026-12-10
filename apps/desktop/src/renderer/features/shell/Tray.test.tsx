@@ -18,7 +18,7 @@ import { Pop } from './Pop';
 const at = '2026-11-10T12:00:00.000Z';
 
 const timer = (id: string, name: string, order = 0): CampaignTimer => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id,
   name,
   durationSec: 90,
@@ -29,7 +29,7 @@ const timer = (id: string, name: string, order = 0): CampaignTimer => ({
 });
 
 const counter = (id: string, name: string, order = 0): CampaignCounter => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id,
   name,
   initial: 3,

@@ -16,7 +16,7 @@ function bundle(): CampaignBundle {
   const now = '2026-09-28T00:00:00.000Z';
   return {
     campaign: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: 'c1',
       slug: 'sunken-keep',
       name: 'Sunken Keep',
@@ -434,7 +434,7 @@ describe('AppShell', () => {
     openCampaign();
     const at = '2026-09-28T00:00:00.000Z';
     const counters = ['A', 'B', 'C', 'D', 'E'].map((name, order) => ({
-      schemaVersion: 1 as const,
+      schemaVersion: 2 as const,
       id: name,
       name,
       initial: 0,
@@ -462,7 +462,7 @@ describe('AppShell', () => {
     openCampaign();
     const at = '2026-09-28T00:00:00.000Z';
     const timers = ['A', 'B'].map((name, order) => ({
-      schemaVersion: 1 as const,
+      schemaVersion: 2 as const,
       id: name,
       name,
       durationSec: 60,

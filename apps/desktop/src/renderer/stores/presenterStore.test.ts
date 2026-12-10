@@ -5,7 +5,7 @@ import { liveSceneFrom } from './presenterStore';
 
 function scene(kind: Scene['kind'], extra: Partial<Scene> = {}): Scene {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: `s-${kind}`,
     kind,
     title: 'Title',

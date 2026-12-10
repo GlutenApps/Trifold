@@ -30,7 +30,7 @@ const lantern: Token = {
   dead: false,
 };
 const yard: Scene = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 's1',
   kind: 'blankGrid',
   title: 'Lamp yard',

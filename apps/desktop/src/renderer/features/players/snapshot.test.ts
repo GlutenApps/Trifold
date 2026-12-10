@@ -49,7 +49,7 @@ const token = (id: string, extra: Partial<Token>): Token => ({
 });
 
 const map = (tokens: Token[], extra: Partial<Scene> = {}): Scene => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'bridge',
   kind: 'map',
   title: 'Holding the bridges',

@@ -31,7 +31,7 @@ const campaign: JoinedSummary = {
 };
 
 const note = (id: string, title: string, at: string): Note => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id,
   kind: 'note',
   title,
@@ -177,7 +177,7 @@ describe('Dice in a player console', () => {
       [],
       [
         {
-          schemaVersion: 1,
+          schemaVersion: 2,
           id: 'p1',
           name: 'Stealth',
           label: '1d20+5',
