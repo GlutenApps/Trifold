@@ -571,6 +571,7 @@ export function EdSpells({
     ) + 1,
   );
   const levels = Array.from({ length: top + 1 }, (_, l) => l);
+  const named = sheet.classes.flatMap((c, i) => (c.name.trim() ? [{ c, i }] : []));
   const addSpell = (added: Added) => {
     const spell = spellFromAdded(ulid(), added);
     ops.add(spell, `added ${spell.name}`);
@@ -625,6 +626,37 @@ export function EdSpells({
                 onSet={(v) => ed.override('spellAttack', v, 'set the spell attack')}
               />
             </span>
+          )}
+          {named.length > 1 && (
+            // Several classes (ADR 0085 item 6): each that casts with its own ability, and the
+            // spells of that class with it.
+            <div className="ed-fields" data-testid="class-abilities">
+              {named.map(({ c, i }) => (
+                <label key={i} className="ed-field">
+                  <span className="lbl">{c.name.trim()} casts with</span>
+                  <select
+                    aria-label={`${c.name.trim()} spellcasting ability`}
+                    value={c.spellcastingAbility ?? ''}
+                    onChange={(e) => {
+                      const ability = e.target.value as Ability | '';
+                      const classes = sheet.classes.map((row, j) => {
+                        if (j !== i) return row;
+                        const { spellcastingAbility: _old, ...rest } = row;
+                        return ability ? { ...rest, spellcastingAbility: ability } : rest;
+                      });
+                      ed.set({ classes }, `changed ${c.name.trim()}'s spellcasting ability`);
+                    }}
+                  >
+                    <option value="">Same as above</option>
+                    {ABILITIES.map((a) => (
+                      <option key={a} value={a}>
+                        {ABILITY_NAMES[a]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
           )}
           {sheet.pactSlots ? (
             // The sheet knows which slots are Pact Magic's: there is nothing to switch.
@@ -762,6 +794,29 @@ export function EdSpells({
                                   ))}
                                 </select>
                               </label>
+                              {named.length > 1 && (
+                                <label className="ed-field">
+                                  <span className="lbl">Class</span>
+                                  <select
+                                    aria-label={`${name} class`}
+                                    value={s.class ?? ''}
+                                    onChange={(e) =>
+                                      ops.patch(
+                                        s.id,
+                                        { class: e.target.value || undefined },
+                                        `changed ${name}'s class`,
+                                      )
+                                    }
+                                  >
+                                    <option value="">Not set</option>
+                                    {named.map(({ c, i }) => (
+                                      <option key={i} value={c.name.trim()}>
+                                        {c.name.trim()}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
                             </div>
                           </EditPanel>
                         )

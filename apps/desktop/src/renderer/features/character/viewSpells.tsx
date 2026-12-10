@@ -4,6 +4,8 @@ import {
   spellRollDice,
   spellRollsFor,
   type SheetNumbers,
+  castingByClass,
+  spellAbility,
 } from '@trifold/rules';
 import type { Roll as RecordRoll, Sheet } from '@trifold/schema';
 import { Icon } from '../shell/icons';
@@ -149,6 +151,8 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
     ]),
   ].sort((a, b) => a - b);
   const unprepared = sheet.spells.some((s) => s.level > 0 && !s.prepared);
+  // Several casting classes (ADR 0085 item 6): a spell attack and save DC for each.
+  const byClass = castingByClass(sheet, n);
   return (
     <Section
       title="Spells"
@@ -156,7 +160,23 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
       className="sh-spells"
       meta={
         <>
-          {n.spellAttack && (
+          {byClass.map((c) => (
+            <span key={c.name} className="sh-kv" data-testid="class-casting">
+              <span className="k">{c.name}</span>
+              <RollNum
+                label={`${c.name} spell attack`}
+                expression={d20(c.spellAttack.value)}
+                onRoll={roll}
+                set={c.spellAttack.overridden}
+              >
+                {signed(c.spellAttack.value)}
+              </RollNum>
+              <span className="num" title={`${c.name} spell save DC`}>
+                DC <SetNum set={c.spellSaveDc.overridden}>{c.spellSaveDc.value}</SetNum>
+              </span>
+            </span>
+          ))}
+          {!byClass.length && n.spellAttack && (
             <span className="sh-kv">
               <span className="k">Spell attack</span>
               <RollNum
@@ -169,7 +189,7 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
               </RollNum>
             </span>
           )}
-          {n.spellSaveDc && (
+          {!byClass.length && n.spellSaveDc && (
             <span className="sh-kv">
               <span className="k">Save DC</span>
               <span className="num">
@@ -263,6 +283,7 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
                         ? `No slot of level ${level} or higher left`
                         : '';
                 const known = facts.get(s.id);
+                const ability = spellAbility(sheet, s);
                 const ends =
                   known?.concentration && sheet.concentrating
                     ? `; ends concentration on ${sheet.concentrating.name}`
@@ -286,11 +307,7 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
                           level={level}
                           choices={choices}
                           rolls={known ? spellRollsFor(known.rolls, level, sheet) : []}
-                          modifier={
-                            sheet.spellcastingAbility
-                              ? n.modifiers[sheet.spellcastingAbility]
-                              : null
-                          }
+                          modifier={ability ? n.modifiers[ability] : null}
                           upcasts={known?.upcasts ?? true}
                           why={unready ? 'Not prepared' : ''}
                           ends={ends}
@@ -301,6 +318,11 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
                     }
                     after={
                       <>
+                        {byClass.length > 0 && s.class && (
+                          <span className="sh-src" title={`Cast as a ${s.class} spell`}>
+                            {s.class}
+                          </span>
+                        )}
                         {known && (known.time || known.range) && (
                           <span
                             className="sh-src sh-spell-meta"

@@ -220,6 +220,34 @@ describe('spells', () => {
     expect(cantrips.queryByText('not prepared')).toBeNull();
   });
 
+  it('gives each casting class its spell attack and save DC, and names a spell’s class', () => {
+    const twoCasters: Character = {
+      ...cleric,
+      sheet: {
+        ...cleric.sheet!,
+        classes: [
+          { name: 'Cleric', subclass: '', level: 3, spellcastingAbility: 'wis' },
+          { name: 'Wizard', subclass: '', level: 2, spellcastingAbility: 'int' },
+        ],
+        spells: [
+          ...cleric.sheet!.spells,
+          { id: 's5', name: 'Magic Missile', level: 1, prepared: true, class: 'Wizard' },
+        ],
+      },
+    };
+    render(<AtTheTable start={twoCasters} />);
+    // Level 5: proficiency +3; Wis +4, Int -1.
+    expect(screen.getAllByTestId('class-casting').map((e) => e.textContent)).toEqual([
+      'Cleric+7DC 15',
+      'Wizard+2DC 10',
+    ]);
+    expect(screen.getByRole('button', { name: 'Roll Wizard spell attack' })).toBeInTheDocument();
+    const row = screen.getByText('Magic Missile').closest('.sh-row')!;
+    expect(within(row as HTMLElement).getByTitle('Cast as a Wizard spell')).toHaveTextContent(
+      'Wizard',
+    );
+  });
+
   it('casts with a slot of the spell’s level, says so, and undoes it', async () => {
     const seen = vi.fn();
     const user = userEvent.setup();
