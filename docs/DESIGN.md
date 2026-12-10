@@ -37,7 +37,7 @@ Trifold is in alpha: unsigned builds for Windows and macOS, for a small group of
 
 ## 2. Decisions
 
-Each design choice that refines or departs from this document has a short record in [`adr/`](adr/README.md): the context, the decision and its consequences. [adr/README.md](adr/README.md) indexes them and keeps the decision log, the history of how the design got here. This document describes the result.
+Each design choice that refines or departs from this document has a short record in [`adr/`](adr/README.md): the context, the decision and its consequences. [adr/README.md](adr/README.md) indexes them by area with what each decides as it stands now, and each ADR's Status line says whether it is still in force (ADR 0096). This document describes the result.
 
 ---
 
@@ -469,7 +469,7 @@ This section is binding for the codebase.
 ## 9. UX notes
 
 - **Two spaces** (ADR 0004). The **Library** holds what every campaign shares: Campaigns, Compendium (sources and homebrew), Images, Music folders and Settings. The **console** is the inside of one open campaign.
-- **The console** is a frameless window with a 34 px top bar (the mark goes to the Library, the campaign breadcrumb switches campaign, then global search, the current layout, Hotkeys and Settings) and three areas:
+- **The console** is a frameless window with a 44 px top bar (the mark goes to the Library, the campaign breadcrumb switches campaign, then global search, the current layout, Hotkeys and Settings) and three areas:
   - a **stage** of one or two tab groups holding the major tabs: Campaign, Compendium, Encounters (the combat tracker while a fight runs) and VTT, plus any web tabs. Every tab keeps its place when switched or closed; two groups put combat beside the map.
   - a right-hand **dock** of the tall tools, always in this order: Scenes, Music, Quick notes, Counters, Timers. It is wide, narrow (360 px) or icons-only with flyouts, and never hidden.
   - a 42 px **live strip**, or tray, with table state only: what is on the TV with blackout and the player window, round and turn with next and previous, music and mute, single counters and timers, and at its right end the shared dice pool with the Dice button. The DM picks up to four sections from a checklist beside Dice, which always stays (ADR 0023). In the Library the strip is fixed to VTT, Music and Dice.
@@ -522,15 +522,14 @@ Built from the beta list: the opt-in update check and in-app updates on Windows,
 
 **1. Bugs** (fixed first; this group grows as testers report them)
 
-- **41. The 2024 encounter budget and CR tables** in `packages/rules/src/tables.ts` checked against the published rules (§7.4). Low at levels 19 and 20 looks shifted by a row (6,400 and 8,500 where 5,500 and 6,400 are expected). S
-- **58. The rules check's starting class**: it takes the sheet's first class row as the class the character started in, for saving throws and 1st-level hit points (`check.ts`), not the build log's starting class. A PDF or hand-made sheet that lists another class first gets false findings. S
-- **59. Pact Magic slots kept apart everywhere**: only Level up sets `sheet.pactSlots`; the builders, the PDF import and Update from PDF do not, so a multiclass Warlock's short rest gives back the wrong slots until its next Level up. Nothing clears `pactSlots` after the slots are edited by hand. S
-- **60. The casting ability on a first casting class**: Level up does not set `spellcastingAbility` when a character takes its first class that casts. S
-- **61. Saved files guarded before their next version bump**: Settings fall back to their defaults on any read failure (`AppConfigStore`); a players, music or joined file from a newer Trifold is set aside rather than refused (`readJsonOrSetAside`); campaign files gained fields at version 1 that the table connection reads. S–M
+- **68. The horde badge's tooltip**: the tracker's standing badge says a horde attacks once a turn and rolls damage for each member (ADR 0047), but since ADR 0052 it attacks once for every three members standing (`CombatantRow.tsx`). S
+- **69. Sheet wording from before the player owned the character**: three places still say the GM accepts a sheet's numbers, though since ADR 0093 they apply at once: the "table N" badge's tooltip on the sheet (`SheetView.tsx`), the note above Use a Library character at the table (`SheetSetup.tsx`) and Delete character's confirmation (`CharacterEditor.tsx`). S
+- **70. Closing a campaign that is not live**: the close warning reads the active scene, blackout and the fight but not Go live (ADR 0046), so it says "Something is on the TV" while the TV is closed, and says nothing while the table is live with no scene and no fight (`somethingLive` in `campaignFlow.ts`). S
+- **71. The session log and Go live**: the log records a scene when it is set active, live or not, so a scene picked while preparing is logged as shown and can open a session (ADR 0040, ADR 0046; `sessionLog.ts`). Proposed: log a scene only while live, and the active scene when Go live starts. S
 
 **2. The ADR audit**
 
-- **62. Every ADR checked against the code**, and the set reorganised: most decisions were changed by later ADRs amending earlier ones rather than being marked superseded, so the rule in force can take a chain of ADRs to find. Each ADR says what is true now or points to what replaced it, the decision log says the same, and the docs' and code comments' references to ADRs and to this list's item numbers are brought up to date. M–L
+Done on 2026-12-10 (item 62, ADR 0096): every ADR says what is in force or points to what replaced it, and the ADR index is arranged by area.
 
 **3. Features left incomplete**
 
@@ -581,6 +580,7 @@ Built in this order: small, independent items first, then pictures in notes, tab
 - **3. The CLA bot** (CLA Assistant) on the repository, set up by its owner before outside pull requests are taken (ADR 0056). S
 - **46. The sample campaign's maps** replaced with openly licensed ones, or 2-Minute Tabletop's written permission obtained: they are CC BY-NC 4.0 (ADR 0016, `RELEASING.md`). S–M
 - **47. The sample campaign's handout letter picture** replaced (Ian, 2026-11-19). S
+- **76. The update's publisher check** (ADR 0045): the installed Windows build checks the downloaded installer's code-signing publisher, once the GitHub installer is signed. S
 
 **7. The character sheet** (not ordered; from the audit in `CHARACTER-SHEET.md`, whose number and first-suggestion priority, A to C, are in brackets)
 
@@ -599,7 +599,7 @@ Built in this order: small, independent items first, then pictures in notes, tab
 - **27. The shell**: a third stage group and more minor tools (ADR 0004). Hotkeys for the major tools are item 64. S–M
 - **28. The tray**: dragging sections to reorder, a hotkey per slot, more than four sections, and pinning from a timer or counter row (ADR 0023). S–M
 - **29. Pop-up tools** that remember their size, can be dragged, and open more than one at once (ADR 0009). M
-- **30. Search**: tracks and playlists in global search, and a hotkey to open a result in the other group (ADR 0017); compendium results in the Library's search, and a campaign filter there (ADR 0024). S–M
+- **30. Search**: tracks and playlists in global search, and a hotkey to open a result in the other group (ADR 0017); compendium results in the Library's search, and a campaign filter there (ADR 0024); the text of session recaps (ADR 0040). S–M
 - **31. Quick notes**: in-game timestamps, a capture template, and tagging a note to an NPC or an encounter while writing it (ADR 0018, §6.3). M
 - **32. Counters**: a player-facing name, choosing where on the TV they sit, ticking with combat rounds, resetting on a rest, and reordering from the keyboard (ADR 0019). S–M
 - **33. Timers**: counting up past zero, adding time to a running timer, a timer tied to combat rounds, and a choice of chimes (ADR 0021). S–M
@@ -609,6 +609,10 @@ Built in this order: small, independent items first, then pictures in notes, tab
 - **37. The table server's port** in Settings (`PLAYER-CONNECTOR.md`). S
 - **38. Backups**: encrypted backups, more than one copy location, relinking music after a restore, and moving `index.sqlite` out of a synced Library (ADR 0015). M
 - **39. The brand's last pieces**: a tray icon, the player-window watermark and a static first-run splash (`brand/BRAND.md`). S
+- **72. Notes**: an outline for long notes, a pinned-notes reader beside a fight, the notes tree's folded folders kept across restarts, and moving a focused row with Alt and the arrow keys (ADR 0010). S–M
+- **73. A handout on the TV**: a console control for the player window's handout over the live scene, which it can already show (ADR 0008, §6.5). Item 8 covers handouts to one player. S
+- **74. More table rolls**: rolling from the phone page, and the GM's rolls shown to players outside messages (ADR 0059). M
+- **75. A character takes its campaign's rules**: a character linked or moved into a campaign follows its 2014 or 2024 rules, as New character already starts from them (ADR 0068, `PLAYER-MODE.md` Editions). S
 
 **9. When what they need arrives** (a file, a report or a machine)
 

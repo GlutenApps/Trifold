@@ -7,7 +7,7 @@ the initiative strip off).
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Phones show "Waiting for the DM to go live" → "Waiting for the GM to go live.", as all
   player-facing text now says GM (`apps/desktop/src/playerUi/TableStage.tsx`).

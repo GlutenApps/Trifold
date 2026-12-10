@@ -7,7 +7,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Unpairing leaves the character in the campaign → **Unlink** in My characters also takes it out of the campaign, to No campaign, since a character in a campaign is brought to its table (`apps/desktop/src/renderer/features/joined/CharacterLink.tsx`).
 - A character from another campaign says so in a sentence ("Ash is in Greyford. Picking Ash moves Ash here.") → the pick list says it in the option: "Ash (in Greyford: moves here)" (`CharacterLink.tsx`, `WaitingCharacters.tsx` in `apps/desktop/src/renderer/features/joined/`).

@@ -10,7 +10,7 @@ collections sees only their books from the imported files).
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - A source limited only to deleted campaigns reads "No campaign" → "In no campaign"
   (`apps/desktop/src/renderer/features/settings/SourcesCard.tsx`).

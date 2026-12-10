@@ -91,7 +91,7 @@ export const CURRENT_SCHEMA_VERSION: VersionTable = {
  * Every kind at `CAMPAIGN_SCHEMA_VERSION`. Changes nothing: campaign files gained fields while at
  * version 1 (the campaign's shared books, rules and setting, a scene's map and fog, the table's
  * movement locks and summoning, and more) that an older build would drop when it saves, so from
- * version 2 those builds refuse them instead (DESIGN.md §10 item 61).
+ * version 2 those builds refuse them instead (DATA-FORMATS.md §5).
  */
 const CAMPAIGN_V2: Migration[] = [{ from: 1, to: 2, migrate: (doc) => doc }];
 

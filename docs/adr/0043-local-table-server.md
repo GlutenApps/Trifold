@@ -15,7 +15,7 @@ the data model in `docs/PLAYER-CONNECTOR.md`. Follows ADR 0032. In force, amende
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Answers mDNS for `trifold.local` → `trifold.local`, or the first free name from
   `trifold-2.local` to `trifold-9.local` when another machine on the network holds it

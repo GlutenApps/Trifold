@@ -12,7 +12,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Unprepared spells are dimmed and badged "not prepared" → a prepared spell's row is tinted, with a bar at its edge, and an unprepared one has no badge; a screen reader still hears "not prepared" (`apps/desktop/src/renderer/features/character/viewSpells.tsx`).
 - A toggle hides unprepared spells → a **Known** / **Prepared** pair, which starts on Prepared (`apps/desktop/src/renderer/features/character/useSheetActions.ts`).

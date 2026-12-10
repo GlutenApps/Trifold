@@ -7,7 +7,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - The GM's notices kept in `players.json` → in their own file, `campaigns/<slug>/sheet-notices.json` at version 1, written only by main; `players.json` keeps its version and simply loses `sheets.autoAccept` (`packages/schema/src/sync.ts`, `apps/desktop/src/main/table/sheetNotices.ts`).
 - `CreatureView` gains `numbers` → it gains `card`, the card's values (name, numbers, sheet link, HP and conditions), with `pending`, the values still waiting for the GM's pick (`packages/rules/src/table/types.ts`).

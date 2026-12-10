@@ -10,7 +10,7 @@ import {
 import { removeStaleTemps, writeJsonAtomic } from './library/atomicWrite';
 import { errorMessage, type Logger } from './log';
 
-/** Settings' note when config.json came from a newer Trifold (DESIGN.md §10 item 61). */
+/** Settings' note when config.json came from a newer Trifold (DATA-FORMATS.md §5). */
 export const CONFIG_TOO_NEW =
   'Trifold’s settings on this computer were saved by a newer version of Trifold. This version uses them as they are but keeps any change only until it closes: update Trifold to change them for good.';
 
@@ -31,7 +31,7 @@ export const CONFIG_UNREADABLE =
  * one before, so two at once never drop each other's change; `idle` waits for the last write,
  * which the close flow does before Trifold quits.
  *
- * A file this build cannot use is never written over (DESIGN.md §10 item 61): one from a newer
+ * A file this build cannot use is never written over (DATA-FORMATS.md §5): one from a newer
  * Trifold is used as far as this build understands it and left as it is, changes lasting until
  * Trifold closes; a damaged one is first kept under another name. `note` says which, for Settings.
  */

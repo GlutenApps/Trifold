@@ -4,7 +4,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - The question is asked "while player mode is on" → player mode's flag is gone, so every new Library asks, in every install since 0.5.0-beta.1 (`apps/desktop/src/main/library/session.ts`; `docs/PLAYER-MODE.md`, schedule item 12).
 

@@ -8,7 +8,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - `PlayerSheet` is the character without `notes` and `build` → it also leaves out the character's picture (`portrait`), a file in the player's own Library (`packages/schema/src/character.ts`).
 

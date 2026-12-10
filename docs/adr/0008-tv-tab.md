@@ -6,7 +6,7 @@ Blackout), ADR 0043 (the tab's TV tools gain the Player devices pop-up) and ADR 
 replaces Open TV and the player-window switch; Set active scene and Clear active scene replace
 Send to TV and Take off TV; with nothing on air the strip reads "Not live"). Not built: a
 picture-in-picture of the live output (DESIGN §10 item 34); a console control for handouts,
-which stay parked (the TV still draws one).
+which stay parked (the TV still draws one; DESIGN §10 item 73).
 
 ## Context
 

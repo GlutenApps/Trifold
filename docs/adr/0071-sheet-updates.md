@@ -8,7 +8,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Main (`JoinedService`) offers → the player console sends each offer, against the synced values in `joined.json` (`apps/desktop/src/renderer/features/joined/sheetSync.ts`).
 

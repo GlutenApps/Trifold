@@ -6,7 +6,7 @@ searches every campaign).
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Search was the GM's console only → a player's console searches the same way over the player's
   own notes in the joined campaign, the web tabs and the compendium; a note opens in Quick notes,

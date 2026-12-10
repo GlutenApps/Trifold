@@ -4,7 +4,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - The renderer reads the hash once at startup → it also follows `hashchange`, so a changed hash swaps the route (`apps/desktop/src/renderer/App.tsx`).
 

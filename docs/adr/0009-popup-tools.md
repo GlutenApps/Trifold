@@ -11,7 +11,7 @@ built: pop-ups that remember their size, can be dragged, and open more than one 
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Dice keeps the flyout width → every pop-up, Dice included, is 440 px; only the search
   results take their own width (`apps/desktop/src/renderer/styles/shell.css`, `.fly.pop`).

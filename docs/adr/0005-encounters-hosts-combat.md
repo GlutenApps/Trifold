@@ -4,7 +4,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Starter layouts: Table is Map + Campaign beside Encounters + Compendium, and Combat maximizes Encounters → Table is VTT beside Campaign, Encounters and Compendium; Combat is Campaign, Compendium and VTT beside Encounters, not maximized (`apps/desktop/src/renderer/stores/shellLayout.ts`, `STARTER_PRESETS`).
 - **Place encounter…** in the map's Creatures group → it sits in the action bar under the map, beside Start combat, Remove party and Reveal creatures (`apps/desktop/src/renderer/features/presenter/MapActions.tsx`).

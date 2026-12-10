@@ -8,7 +8,7 @@ Content).
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Create campaign's panel offers New blank campaign, Import a Trifold campaign and Import from
   Game Master → it is numbered steps taken one at a time, starting with three tiles, **Blank

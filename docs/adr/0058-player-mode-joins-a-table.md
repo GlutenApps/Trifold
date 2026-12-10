@@ -4,7 +4,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Behind the `TRIFOLD_PLAYER_MODE` flag until finished → the flag is gone: player mode is on in every install since 0.5.0, and a new Library asks Game master or Player first (ADR 0077). Nothing under `apps/desktop/src` reads the flag any more (`docs/PLAYER-MODE.md`, schedule item 12).
 

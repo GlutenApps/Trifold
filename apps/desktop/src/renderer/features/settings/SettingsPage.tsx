@@ -526,7 +526,7 @@ function AboutSection() {
 }
 
 /**
- * Why this computer's settings may not last (DESIGN.md §10 item 61): its config.json could not be
+ * Why this computer's settings may not last (DATA-FORMATS.md §5): its config.json could not be
  * read and was kept under another name, or came from a newer Trifold and is not saved to.
  */
 function ConfigNote() {

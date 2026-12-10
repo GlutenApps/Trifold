@@ -8,7 +8,7 @@ updates; other builds still open the release page).
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - A check when the switch is turned on, if a day has passed → a check every time the DM turns
   the switch on (`setEnabled` in `apps/desktop/src/main/updates.ts`).

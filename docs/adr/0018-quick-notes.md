@@ -6,7 +6,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Escape drops the draft → so does a **Cancel** button, shown once the form has a title or a
   body (`apps/desktop/src/renderer/features/campaign/QuickNotesTool.tsx`).

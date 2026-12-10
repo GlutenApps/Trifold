@@ -7,7 +7,7 @@ console).
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - A layout saved without a tray gets `['map', 'encounters', 'music']` → it gets
   `['map', 'music', 'encounters']`; the strip draws them in its fixed order either way, so the

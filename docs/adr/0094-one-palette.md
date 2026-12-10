@@ -7,7 +7,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - The map surfaces declare the dark hues again → they also keep the dark theme's `--neutral`, `--accent` and `--accent-contrast`, so a selected token's ring and a two-tone token's glyph stay bone on a map in the light theme (`apps/desktop/src/renderer/styles/global.css`).
 

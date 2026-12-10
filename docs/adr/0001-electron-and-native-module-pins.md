@@ -4,7 +4,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Unit tests never import `better-sqlite3`; only the smoke test exercises the index → tests that open a real SQLite file (`*.sqlite.test.ts`) run under Electron's own Node through `scripts/test-sqlite.mjs`, as the second half of `pnpm test`; plain Vitest excludes them (`vitest.config.ts`, `vitest.sqlite.config.ts`).
 

@@ -9,7 +9,7 @@ and ADR 0060 (a record the GM shares with a player has no Edit).
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - **Update Grik** → **Update it**, beside **Save as new**
   (`apps/desktop/src/renderer/features/compendium/creatureSave.ts`).

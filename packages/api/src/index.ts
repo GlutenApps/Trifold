@@ -123,7 +123,7 @@ export interface AppInfo {
   userDataPath: string;
   /**
    * Set when this computer's settings file (config.json) could not be used as usual: kept under
-   * another name, or from a newer Trifold and so not saved to (DESIGN.md §10 item 61).
+   * another name, or from a newer Trifold and so not saved to (DATA-FORMATS.md §5).
    */
   configNote: string | null;
 }

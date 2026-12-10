@@ -8,11 +8,11 @@
 - **ADR 0090:** the sheet keeps current HP, temporary HP, conditions and death saves (`sheet.status`) away from a table.
 - **ADR 0091:** the character file is at version 3, with `campaign` (was `builtFor`), `dead` and `archived`; Library › Characters gains a campaign filter, a search, the campaign pill, Archive and Duplicate.
 
-Not built: a character following its campaign's rules once linked. New character starts from the campaign's rules; after that the character keeps its own.
+Not built: a character following its campaign's rules once linked (DESIGN §10 item 75). New character starts from the campaign's rules; after that the character keeps its own.
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - Library › Characters is behind `TRIFOLD_PLAYER_MODE` → the flag is gone and the page is in every install, since 0.5.0-beta.1 (`docs/PLAYER-MODE.md`, schedule item 12).
 - The file is at version 1 → version 2 came first, an identity bump so older builds refuse files with fields they would drop (`packages/schema/migrations/index.ts`); ADR 0091 made it 3.

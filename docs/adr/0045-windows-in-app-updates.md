@@ -4,7 +4,7 @@
 by ADR 0053 (**Restart now** runs the installer with its progress window, not silently) and ADR
 0095 (SignPath declined, so the builds stay unsigned; a Microsoft Store build will update through
 the Store, DESIGN §10 item 1). Not built: the Authenticode publisher check, which waits for a
-code-signed installer.
+code-signed installer (DESIGN §10 item 76).
 
 ## Context
 

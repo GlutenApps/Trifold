@@ -9,7 +9,7 @@
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - A companion's or summon's stat block was left for later → built: the view names its record (`statBlock`), and Sheets shows the stat block, read only, under the live HP and conditions (`apps/desktop/src/renderer/features/joined/SheetsPage.tsx`; `docs/PLAYER-MODE.md`, "My characters and Sheets").
 

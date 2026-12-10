@@ -23,7 +23,7 @@ Not built: a third stage group and more minor tools (DESIGN §10 item 27).
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - The top bar "costs 34 px" if the frameless window reverts → the top bar is 44 px high, as is the Windows title bar overlay it sits under (`apps/desktop/src/renderer/styles/shell.css`, `.topbar`; `apps/desktop/src/main/windows.ts`).
 

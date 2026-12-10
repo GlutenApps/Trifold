@@ -6,7 +6,7 @@ scene; the behaviour is unchanged).
 
 ## Since then
 
-Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+Checked against the code on 2026-12-10 (ADR 0096):
 
 - The accessible names `Take <scene> off the TV` and `Take the scene off the TV (tray)` →
   `Clear <scene> as the active scene` on the Scenes row and `Clear the active scene (tray)` on
