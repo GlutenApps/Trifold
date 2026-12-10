@@ -1,7 +1,25 @@
 # ADR 0043 · A local table server for the player connector
 
 **Status:** accepted, 2026-11-14. Amends `DESIGN.md` §1.2 and §2, `CLAUDE.md` ground rule 1 and
-the data model in `docs/PLAYER-CONNECTOR.md`. Follows ADR 0032.
+the data model in `docs/PLAYER-CONNECTOR.md`. Follows ADR 0032. In force, amended by:
+
+- **ADR 0046:** phones show the map only while the DM is live; not live, they wait.
+- **ADR 0057:** a device is told its own creatures' turn even with the initiative strip off.
+- **ADR 0058:** the responder also advertises the table as `_trifold._tcp.local` with the
+  campaign's name, and a player's Trifold joins it as a device (a fourth network use).
+- **ADR 0060:** the server also sends players what their campaign shares with them.
+- **ADR 0076:** the table states its protocol and app version, and a player's Trifold on another
+  protocol does not join.
+- **ADR 0093:** the GM's unread notices of players' sheet changes are kept beside `players.json`,
+  in `sheet-notices.json`.
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- Answers mDNS for `trifold.local` → `trifold.local`, or the first free name from
+  `trifold-2.local` to `trifold-9.local` when another machine on the network holds it
+  (`apps/desktop/src/main/table/mdns.ts`).
 
 ## Context
 

@@ -170,7 +170,7 @@ The book is the first group with the bracketed tag after it, so every page of a 
 
 - A trailing `[5.5e]` on `name` marks a 2024 record. It is stripped from `displayName`, and `edition` is `2024`.
 - `(Legacy)`, `(UA)` and `(TP)` in a name are stripped into `tags`: `legacy`, `unearthed-arcana`, `third-party`.
-- A record whose source book is in the source's 2024 list (`edition2024Books` in `source.json`) is `2024` even without the suffix. An entry with brackets names one book exactly, as the Books tab writes it, so marking one printing (`… (2025)`) leaves another (`… (2014)`) alone; an entry without brackets, as a DM may type it in Settings, matches any printing of that title except one whose bracketed year is before 2024 (`isMarked2024`, ADR 0065). The list is chosen per imported file on Library › Compendium › Sources; a newly imported file starts from the Library-wide list in `library.json`. Typical entries are `Monster Manual (2025)`, `Player's Handbook (2024)` and `Dungeon Master's Guide (2024)`. `init` is not an edition signal: some 2024 monsters lack it and some older ones have it.
+- A record whose source book is in the source's 2024 list (`edition2024Books` in `source.json`) is `2024` even without the suffix. An entry with brackets names one book exactly, as the Books tab writes it, so marking one printing (`… (2025)`) leaves another (`… (2014)`) alone; an entry without brackets, as a DM may type it in Settings, matches any printing of that title except one whose bracketed year is before 2024 (`isMarked2024`, ADR 0065). The list is chosen per imported file on Library › Compendium › Sources; a newly imported file starts from the Library-wide list in `library.json`. Typical entries are a book's title with its printing year, such as `Example Bestiary (2025)`. `init` is not an edition signal: some 2024 monsters lack it and some older ones have it.
 - Otherwise the record takes the source's `defaultEdition` (`2014` for imported files). The edition values are `2024`, `2014` and `unknown`.
 - The same creature often exists twice (`Aboleth` and `Aboleth [5.5e]`). Both have `key = "aboleth"`, and the compendium shows them as one entry with an edition switch.
 
@@ -248,7 +248,7 @@ Fields **(observed)**:
 - `<passive>`, `<languages>`, `<resist>`, `<vulnerable>`, `<immune>`, `<conditionImmune>`, `<senses>`, `<description>`.
 - `<cr>` numeric: `-1` = 1/4, `0` = 1/2, `n` = n, absent = 1. `-2` (seen on a sheep) is read as 1/8 and anything lower as 0 **(verify)**.
 - `<environment>` bitmask, ignored.
-- `<trait>` and `<action>` as in §2.2, except that a trait named `Source` holds the citation (`Monster Manual, p. 341`; its first line is used), and `<attack>` is structured: `<attack><name>Bite</name><atk>6</atk><dmg>2d10+4</dmg></attack>`, with `<atk>` absent for save effects. A plain-text triple is accepted too.
+- `<trait>` and `<action>` as in §2.2, except that a trait named `Source` holds the citation (`Example Bestiary, p. 341`; its first line is used), and `<attack>` is structured: `<attack><name>Bite</name><atk>6</atk><dmg>2d10+4</dmg></attack>`, with `<atk>` absent for save effects. A plain-text triple is accepted too.
 - Spellcasters embed `<spell>` records (numeric `<school>` 1–8 in alphabetical order, `<v>1</v><s>1</s><m>1</m><materials>`, repeated `<sclass>`, `<roll>`), plus `<slots>4,3,3,1,0,0,0,0,0,0,</slots>` (trailing comma dropped) and `<slotsCurrent>`.
 
 Trifold rewrites these nodes into the compendium shape (`gmNative.ts`) and runs the ordinary monster and spell normalizers. PCs become PC cards: the name from `<label>`, class and level split from `<name>`, merged by name in merge mode. NPCs keep a link to their stat block. Stat blocks and spells from the file go into a source named `<campaign> (campaign file)`, shown only in that campaign (`campaignIds`, §5.1).
@@ -318,7 +318,7 @@ Backups are zips named by date (`2026-11-16.zip`, with `-quit` or `-pre-restore`
   "enabled": true,
   "campaignIds": null,
   "defaultEdition": "2014",
-  "edition2024Books": ["Monster Manual (2025)", "Player's Handbook (2024)"],
+  "edition2024Books": ["Example Bestiary (2025)", "Example Handbook (2024)"],
   "deletedBooks": ["example book third party"],
   "license": { "nonSrd": true, "attribution": null },
   "importedAt": "2026-09-27T18:42:00Z",

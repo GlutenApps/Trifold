@@ -1,13 +1,24 @@
 # ADR 0034 · An opt-in check for app updates
 
 **Status:** accepted, 2026-11-14. Builds `DESIGN.md` §10 Beta 2; amends `CLAUDE.md` ground rule 1
-and settles the open point in ADR 0029's consequences. Amended by ADR 0045: the check now runs at
-every launch and daily, and the installed Windows build downloads and installs signed updates.
+and settles the open point in ADR 0029's consequences. In force, amended by ADR 0045 (the check
+runs a few seconds after every launch and daily while Trifold is open, a failed one retries after
+5 minutes, 30 minutes and 2 hours, and the installed Windows build downloads and installs signed
+updates; other builds still open the release page).
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- A check when the switch is turned on, if a day has passed → a check every time the DM turns
+  the switch on (`setEnabled` in `apps/desktop/src/main/updates.ts`).
+- **Download** → **Download <version>**; on the installed Windows build it shows only when the
+  background download failed (`apps/desktop/src/renderer/features/settings/Updates.tsx`).
 
 ## Context
 
-Testers install from GitHub releases now and from itch.io in the beta. Neither updates itself
-outside the itch app, so a tester only learns of a fix by being told. `library.json` reserved
+Testers install from GitHub releases now and from an indie games store in the beta. Neither updates itself
+outside that store's own app, so a tester only learns of a fix by being told. `library.json` reserved
 `checkForUpdates` from the start and ground rule 1 allowed a user-enabled check, but the same rule
 says nothing in the repo or the UI names a site, and an update check has to ask somewhere.
 
@@ -43,8 +54,8 @@ says nothing in the repo or the UI names a site, and an update check has to ask 
 
 - Ground rule 1 now names two network uses the DM starts: web tabs (ADR 0011) and, once switched
   on, this check. Everything else stays local.
-- Testers who downloaded from itch.io in a browser are sent to the GitHub release page too; the
-  itch app updates its own installs.
+- Testers who downloaded from the games store in a browser are sent to the GitHub release page
+  too; the store's own app updates its own installs.
 - Nothing is found until a release is published (not a draft) on GitHub, so the release workflow
   must end with publishing the draft, as `docs/RELEASING.md` already says.
 - Asking the host reveals the DM's IP address to it, as any web request does. The question and

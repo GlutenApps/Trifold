@@ -1,6 +1,10 @@
 # ADR 0025 · Library › Compendium has one Sources button instead of Browse, Sources and Homebrew
 
-**Status:** accepted, 2026-11-11. Amends ADR 0004 (Library › Compendium's three segments).
+**Status:** accepted, 2026-11-11. Amends ADR 0004 (Library › Compendium's three segments). In
+force, amended by ADR 0026 (Rebuild index moved to Settings › Library), ADR 0061, ADR 0063 and
+ADR 0067 (the Sources card opens on Books, with Files and Duplicates tabs; 2024 rules are marked
+on Books, replacing the 2024 books list) and ADR 0066 (the Book filter replaces the Source
+filter; Homebrew is picked there, under the sources that are not books).
 
 ## Context
 

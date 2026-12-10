@@ -1,6 +1,6 @@
 # ADR 0059 — Table rolls are made on the GM's machine
 
-**Status:** accepted, 2026-11-23.
+**Status:** accepted, 2026-11-23. In force, amended by ADR 0075 (the Sheets tab's rolls follow the Table and Private switch too, and `roll` gains `for` and `initiative`) and ADR 0091 (`roll` gains `as`, so a roll is named for whichever held creature it is for). Not built: a place of their own for table rolls in both consoles and a GM-only setting (DESIGN §10 item 7); GM rolls shown to players, planned only as rolls shared in messages (DESIGN §10 item 8); rolls from the phone page.
 
 ## Context
 

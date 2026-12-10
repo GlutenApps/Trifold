@@ -1,6 +1,8 @@
 # ADR 0056 · Trifold is licensed under the GPL, version 3 or later
 
-**Status:** accepted, 2026-11-21. Replaces the MIT licence chosen for v0.3.0.
+**Status:** accepted, 2026-11-21. Replaces the MIT licence chosen for v0.3.0. In force. Not
+built: the CLA bot on the repository (DESIGN §10 item 3), and the sample campaign's maps are still
+CC BY-NC 4.0, to be replaced (DESIGN §10 item 46).
 
 ## Context
 

@@ -1,7 +1,18 @@
 # ADR 0018 · Quick notes in the dock, filed in a Quick Notes folder
 
 **Status:** accepted, 2026-11-09. Amends ADR 0009 (a third dock tool) and refines ADR 0010
-(notes). Implements `DESIGN.md` §6.3, quick notes.
+(notes). Implements `DESIGN.md` §6.3, quick notes. In force, amended by ADR 0019 and ADR 0021
+(the dock now has five tools).
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- Escape drops the draft → so does a **Cancel** button, shown once the form has a title or a
+  body (`apps/desktop/src/renderer/features/campaign/QuickNotesTool.tsx`).
+- Quick notes was the DM's → a player's console has Quick notes too, over the player's own notes
+  in a joined campaign: every note there is a quick note, and Move to and Open in Notes are not
+  offered (`apps/desktop/src/renderer/features/campaign/QuickNotesTool.tsx`, `apps/desktop/src/renderer/features/campaign/notesSource.ts`).
 
 ## Context
 

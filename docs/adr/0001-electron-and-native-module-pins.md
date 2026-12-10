@@ -1,6 +1,12 @@
 # ADR 0001 — Electron and better-sqlite3 version pins
 
-**Status:** accepted, 2026-09-27.
+**Status:** accepted, 2026-09-27. In force.
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- Unit tests never import `better-sqlite3`; only the smoke test exercises the index → tests that open a real SQLite file (`*.sqlite.test.ts`) run under Electron's own Node through `scripts/test-sqlite.mjs`, as the second half of `pnpm test`; plain Vitest excludes them (`vitest.config.ts`, `vitest.sqlite.config.ts`).
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR 0086 — Player Character Content: what a campaign's characters are built from
 
-**Status:** accepted, 2026-12-03 (Ian). Built: what was built, and the order of work, are at the end.
+**Status:** accepted, 2026-12-03 (Ian). In force, amended by ADR 0091 (`builtFor` became the character's `campaign`, which can be changed by hand or at a table; "no longer available" names the book, not the campaign). Built, all three steps of the order of work at the end, as Built so far describes, which differs from the plan in places (the GM's answers are kept on the PC card, not in the setting).
 
 - **Builds on:** ADR 0060 and ADR 0067 (shared content, by book).
 - **Uses:** ADR 0085's content sets and rules check.

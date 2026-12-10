@@ -206,8 +206,8 @@ export const PCCard = z.object({
   sheetUrl: StoredSheetUrl,
   /**
    * The player's character sheet as their Trifold last shared it (ADR 0078), to read here. The
-   * player owns it and it changes nothing on the card: its table numbers still reach the card
-   * only through Accept (ADR 0071).
+   * player owns it; its table numbers reach the card as sheet changes, which apply at once with
+   * a notice to the GM (ADR 0093).
    */
   playerSheet: z
     .object({
@@ -755,7 +755,7 @@ export const PinnedRoll = z.object({
 });
 export type PinnedRoll = z.infer<typeof PinnedRoll>;
 
-// ---------- session log (Beta 10, ADR 0040) ----------
+// ---------- session log (DESIGN.md §6.3, ADR 0040) ----------
 
 /** Something that happened in a session, recorded as it happened. */
 export const SessionEvent = z.discriminatedUnion('kind', [

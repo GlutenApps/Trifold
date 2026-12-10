@@ -1,6 +1,6 @@
 # ADR 0013 · One control scale and the UI guidelines
 
-**Status:** accepted, 2026-11-07. Refines DESIGN.md §9 and the sizes in `docs/TOKENS.md`.
+**Status:** accepted, 2026-11-07. Refines DESIGN.md §9 and the sizes in `docs/TOKENS.md`. In force, amended by ADR 0020 (row actions are always on screen and quiet until the row is hovered, focused or selected, not hidden; the Encounters list is quiet too) and ADR 0094 (one palette of sixteen colours and named steps; no literal colours).
 
 ## Context
 

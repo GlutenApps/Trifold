@@ -1,12 +1,12 @@
 # ADR 0073 — Import from PDF
 
-**Status:** accepted, 2026-11-23. Builds Part 3, Way 2 of `docs/PLAYER-MODE.md` (import an exported PDF sheet) and the **Import from PDF** start in `docs/BUILDER.md`; amends both where they say a PDF without a form gets only a message.
+**Status:** accepted, 2026-11-23. Builds Part 3, Way 2 of `docs/PLAYER-MODE.md` (import an exported PDF sheet) and the **Import from PDF** start in `docs/BUILDER.md`; amends both where they say a PDF without a form gets only a message. In force, amended by ADR 0081 (each coin is kept as itself, not summed into gold pieces), ADR 0084 (**Update from PDF…** is in the sheet's edit bar) and ADR 0085 (Level up builds a `build` from an imported sheet on first use, and Update from PDF rebuilds it, naming the levels added in Trifold it would replace).
 
 ## Context
 
-Way 2 planned to read a PDF's form fields with a pure JavaScript library, map them by known field names per layout, show a plain message for flattened PDFs, and check the mappings against real exports first. Ian supplied a corpus of 17 sheets, kept out of the repo in `fixtures/local/pdf-sheets/`: his own export from D&D Beyond, filled and blank sheets on the official 2014 field names, a community sheet with dropdown scores, printed-to-PDF and scanned copies, and sheets typeset with no fields at all.
+Way 2 planned to read a PDF's form fields with a pure JavaScript library, map them by known field names per layout, show a plain message for flattened PDFs, and check the mappings against real exports first. Ian supplied a corpus of 17 sheets, kept out of the repo in `fixtures/local/pdf-sheets/`: his own export from an online character service, filled and blank sheets on the official 2014 field names, a community sheet with dropdown scores, printed-to-PDF and scanned copies, and sheets typeset with no fields at all.
 
-The corpus notes said the current D&D Beyond export has no form fields and would need positional text extraction or OCR. Reading it with pdf.js shows otherwise: the export has no AcroForm dictionary, so a reader that asks the document's form finds nothing, but every page keeps its widget annotations, named (`CLASS  LEVEL`, `AcrobaticsProf`, `spellName0`) and filled (921 of 1,477). The official 2014 field set and the community sheet read the same way. Only the printed, scanned and typeset sheets have nothing to read by name.
+The corpus notes said that service's current export has no form fields and would need positional text extraction or OCR. Reading it with pdf.js shows otherwise: the export has no AcroForm dictionary, so a reader that asks the document's form finds nothing, but every page keeps its widget annotations, named (`CLASS  LEVEL`, `AcrobaticsProf`, `spellName0`) and filled (921 of 1,477). The official 2014 field set and the community sheet read the same way. Only the printed, scanned and typeset sheets have nothing to read by name.
 
 ## Decision
 
@@ -21,6 +21,6 @@ The corpus notes said the current D&D Beyond export has no form fields and would
 
 ## Consequences
 
-- The current D&D Beyond export, the official 2014 and 2024 sheets, and sheets that reuse their field names import with their numbers, proficiencies, attacks, features, spells, slots, equipment, coins and backstory.
+- That service's current export, the official 2014 and 2024 sheets, and sheets that reuse their field names import with their numbers, proficiencies, attacks, features, spells, slots, equipment, coins and backstory.
 - A printed or scanned sheet still has to be typed in. Reading text by position, and OCR, stay possible later behind the same reader output.
 - Coins are summed into gold pieces, as the sheet holds only `gp`.

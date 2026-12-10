@@ -1,6 +1,6 @@
 # ADR 0051 · CR scaler: Tune mode, the audit's fixes and legendary actions
 
-**Status:** accepted, 2026-11-21. Amends ADR 0038 and ADR 0048.
+**Status:** accepted, 2026-11-21. Amends ADR 0038 and ADR 0048. In force.
 
 ## Context
 

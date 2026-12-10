@@ -1,6 +1,6 @@
 # ADR 0083 — Spells at the table: upcasting, concentration, spell details
 
-**Status:** accepted, 2026-11-25. Ian's call, from the character sheet dev list (docs/CHARACTER-SHEET.md, items 13 to 15). The upcast menu is replaced by Cast at in the opened spell (ADR 0089); the rest stands.
+**Status:** accepted, 2026-11-25. Ian's call, from the character sheet dev list (docs/CHARACTER-SHEET.md, items 13 to 15). Partly superseded: Cast with a higher slot, the upcast menu on the row, by ADR 0089 (Cast at in the opened spell); the rest is in force, amended by ADR 0090 (on the Library sheet, damage while concentrating sets the Constitution save's DC, and 0 HP ends concentration). Not built: the same at a table, where the damage comes from the GM's tracker (DESIGN §10 item 12).
 
 ## Context
 

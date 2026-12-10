@@ -1,6 +1,10 @@
 # ADR 0011 · Web tabs on the stage
 
-**Status:** accepted, 2026-11-06. Clarifies CLAUDE.md ground rule 1 and DESIGN.md §1.2.
+**Status:** accepted, 2026-11-06. Clarifies CLAUDE.md ground rule 1 and DESIGN.md §1.2. In
+force, amended by ADR 0034 and ADR 0045 (the update check), ADR 0043 (the table server) and
+ADR 0058 (joining a table), each of which widens ground rule 1 again beside web tabs. Not built:
+find in page, downloads from a page, and an app-mode window with the system browser's own
+profile (DESIGN §10 item 35).
 
 ## Context
 

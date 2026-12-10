@@ -1,6 +1,6 @@
 # ADR 0064 — Player packs
 
-**Status:** accepted, 2026-11-23. Completes shared content (ADR 0060).
+**Status:** accepted, 2026-11-23. Completes shared content (ADR 0060). In force, amended by ADR 0067 (shared books are offered at export as collections are, `PlayerPackOptions.bookKeys`) and ADR 0086 (the manifest also carries the campaign's Player Character Content, `characterContent`, which the player's Trifold keeps in `joined.json`).
 
 ## Context
 

@@ -1,6 +1,10 @@
 # ADR 0045 · In-app updates on Windows, with a signed manifest
 
-**Status:** accepted, 2026-11-19. Amends ADR 0034 and `CLAUDE.md` ground rule 1. Amended by ADR 0053: the installer shows its progress window instead of running silently.
+**Status:** accepted, 2026-11-19. Amends ADR 0034 and `CLAUDE.md` ground rule 1. In force, amended
+by ADR 0053 (**Restart now** runs the installer with its progress window, not silently) and ADR
+0095 (SignPath declined, so the builds stay unsigned; a Microsoft Store build will update through
+the Store, DESIGN §10 item 1). Not built: the Authenticode publisher check, which waits for a
+code-signed installer.
 
 ## Context
 

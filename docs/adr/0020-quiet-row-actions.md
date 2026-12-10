@@ -1,7 +1,7 @@
 # ADR 0020 · Row actions are always on screen, quiet until their row is in use
 
 **Status:** accepted, 2026-11-10. Amends ADR 0013 (row actions hidden until hover) and
-`docs/UI-GUIDELINES.md` §8 and §11.
+`docs/UI-GUIDELINES.md` §8 and §11. In force.
 
 ## Context
 

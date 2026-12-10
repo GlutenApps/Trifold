@@ -301,7 +301,7 @@ export class CampaignPackager {
   }
 
   /**
-   * Duplicate (DESIGN.md §10 item 5): the campaign copied within this Library, as Import as a
+   * Duplicate (DESIGN.md §6.3): the campaign copied within this Library, as Import as a
    * copy makes one from its own export: new ids and its own folder, named "… (copy)", with its
    * pictures, creatures and console layout. What ties it to players stays behind: devices and
    * claims (`players.json`, which an export never carries), and each PC's shared sheet with the

@@ -3,12 +3,22 @@
 **Status:** accepted, 2026-11-14. Builds Beta 8 (`DESIGN.md` §10) and replaces the "CR scaler"
 sketch in §6.2.
 
+- **Partly superseded:** the attack offer at a step of 4 CR or more (point 4) by ADR 0048 and
+  ADR 0051: the Multiattack moves toward a typical count for the new CR at any step, ticked like
+  every other part, in quick scale too. The rest is in force.
+- **Amended by ADR 0048:** every part starts ticked, and the CR the monster ends at follows the
+  ticked parts, so the button reads **Apply CR N to the form**.
+- **Amended by ADR 0051:** typical values below CR 1 are the SRD's own; odd numbers move part of
+  the way to typical on a big step; legendary actions (and Legendary Resistance) and an area
+  attack follow the CR; a **Quick | Tune** switch; the CR blends in steps on the CR list.
+- **Amended by ADR 0052:** the builder's meter also marks an **Impossible** band.
+
 ## Context
 
 A DM often wants a monster at another CR: a goblin boss for a level-7 party, a dragon for a
 level-4 one. As far as we found, the 2024 rules no longer give a method; the 2014 DMG said to move
 AC, hit points, attack bonus, damage per round and save DC toward a table of typical values per
-CR. Community analyses of the 2024 Monster Manual agree that those five numbers rise roughly in
+CR. Community analyses of the 2024 monster book agree that those five numbers rise roughly in
 straight lines with CR (HP and damage faster past CR 20), and that ability scores, speeds and
 features are left alone.
 

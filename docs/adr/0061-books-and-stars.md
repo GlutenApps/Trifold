@@ -1,6 +1,6 @@
 # ADR 0061 — Books are the unit; starred books replace the source order
 
-**Status:** accepted, 2026-11-23. Supersedes the DM-ordered list of ADR 0027; its default order stays.
+**Status:** accepted, 2026-11-23. Supersedes the DM-ordered list of ADR 0027; its default order stays. In force, amended by ADR 0063 (a copy the GM chose for one record answers before homebrew and starred books), ADR 0065 (books can be deleted, and a 2024 mark with brackets names one printing, so printings no longer share it), ADR 0066 (Browse sets the compendium's Book filter, with no chip of its own, and a book covers only the imported files, so starring a book or turning it off leaves the bundled SRD alone) and ADR 0067 (Files has no Edit source: rules are set on Books, sharing is by book, and a file's Shows in is no longer a control).
 
 ## Context
 
@@ -34,4 +34,4 @@ The DM decided (Ian, 2026-11-23): books are the main unit, files are secondary; 
 
 - **Collections:** built, ADR 0062.
 - **Duplicates:** built, ADR 0063.
-- Sharing and "shows in" by book, replacing the per-file choices on Files.
+- Sharing and "shows in" by book, replacing the per-file choices on Files: built, ADR 0067 (sharing by book; a campaign is limited to some books with collections).

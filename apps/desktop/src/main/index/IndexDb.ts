@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS sources (
   record_count INTEGER NOT NULL DEFAULT 0,
   -- The campaigns this source shows in (ADR 0036): a JSON array of campaign ids, NULL for all.
   campaigns TEXT,
-  -- Source priority (ADR 0027), 0 highest; set by applySourceOrder after every sync.
+  -- Default source order, 0 highest (ADR 0027 as amended by ADR 0061: starred books and the
+  -- chosen copy rank above it); set by applySourceOrder after every sync.
   priority INTEGER NOT NULL DEFAULT 1000000
 );
 CREATE TABLE IF NOT EXISTS records (
@@ -450,7 +451,10 @@ export class IndexDb {
     return parseRecords(rows);
   }
 
-  /** Source priority (ADR 0027): `order[0]` answers first; sources not in it go last. */
+  /**
+   * The default source order (ADR 0027; since ADR 0061 only the default, with starred books
+   * ranked above it): `order[0]` answers first; sources not in it go last.
+   */
   applySourceOrder(order: readonly string[]): void {
     const reset = this.db.prepare('UPDATE sources SET priority = 1000000');
     const set = this.db.prepare('UPDATE sources SET priority = ? WHERE id = ?');

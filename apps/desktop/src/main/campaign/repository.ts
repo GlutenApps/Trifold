@@ -466,8 +466,8 @@ export class CampaignRepository {
   }
 
   /**
-   * Copies another campaign's PC card into the open one (DESIGN.md §10 Bugs, "From another
-   * campaign…"): a new id, full HP, and its portrait file copied across. The original is
+   * Copies another campaign's PC card into the open one (DESIGN.md §6.3, ADR 0037, "Import from
+   * another campaign…"): a new id, full HP, and its portrait file copied across. The original is
    * untouched and the two are independent afterwards.
    */
   async copyPcFrom(campaignId: string, pcId: string): Promise<PCCard> {

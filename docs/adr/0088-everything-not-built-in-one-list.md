@@ -1,6 +1,6 @@
 # ADR 0088 · Everything not built is in the one list
 
-**Status:** accepted, 2026-12-04 (Ian); its groups amended by ADR 0095 (2026-12-09). Amends ADR 0087 and `DESIGN.md` §10 and §11.
+**Status:** accepted, 2026-12-04 (Ian). Amends ADR 0087 and `DESIGN.md` §10 and §11. Partly superseded by ADR 0095 (2026-12-09): its seven groups (now two parts in ten groups; §11's open questions sit in group 9 and in group 1), the rule for new ideas (now the end of group 4, or group 10 when large) and its note that item numbers change when the list is reordered (an item now keeps its number). The rest is in force: everything planned and not built is a numbered item in `DESIGN.md` §10 and nowhere else, and other documents point to it by number.
 
 ## Context
 

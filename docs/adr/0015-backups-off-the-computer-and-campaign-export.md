@@ -1,6 +1,13 @@
 # ADR 0015 · Backups leave the computer; campaigns export on their own
 
-**Status:** accepted, 2026-11-07. Refines DESIGN.md §4.2 and §10 M1 item 8 (backups).
+**Status:** accepted, 2026-11-07. Refines DESIGN.md §4.2 and §10 M1 item 8 (backups). In force,
+amended by ADR 0024 (Import a Trifold campaign is one of the three ways in under Create campaign,
+not its own header button), ADR 0036 (an imported campaign joins the limited sources its files
+use), ADR 0054 (Also copy to is the Second copy row of Settings › Backups) and ADR 0086 (importing
+shows the character content setting the file carries). A package also carries the campaign's own
+creatures (ADR 0035) and their art (ADR 0033), and never `players.json` (ADR 0043). Not built:
+encrypted backups, more than one copy location, relinking music after a restore, and moving
+`index.sqlite` out of a synced Library (DESIGN §10 item 38).
 
 ## Context
 

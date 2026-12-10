@@ -1,7 +1,20 @@
 # ADR 0009 · Dice, Hotkeys and Layouts pop up from their buttons
 
 **Status:** accepted, 2026-11-06. Amends ADR 0004: the dock keeps the tall tools (Music,
-Scenes); Dice, Hotkeys and Layouts leave it.
+Scenes); Dice, Hotkeys and Layouts leave it. In force, amended by ADR 0014 (a dock with sections
+is never under 360 px, and shows as icons when the panels need the room), ADR 0017 (a search
+pop-up without a header), ADR 0018, ADR 0019 and ADR 0021 (Quick notes, Counters and Timers join
+the dock), ADR 0023 (a tray pop-up just left of Dice; the dock's fixed order is Scenes, Music,
+Quick notes, Counters, Timers) and ADR 0031 (the Dice pop-up's log order and pinned rolls). Not
+built: pop-ups that remember their size, can be dragged, and open more than one at once
+(DESIGN §10 item 29).
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- Dice keeps the flyout width → every pop-up, Dice included, is 440 px; only the search
+  results take their own width (`apps/desktop/src/renderer/styles/shell.css`, `.fly.pop`).
 
 ## Context
 

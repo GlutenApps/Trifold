@@ -1,6 +1,17 @@
 # ADR 0069 — The Sheets tab and linking a character
 
-**Status:** accepted, 2026-11-23. Part 3, phase 5 of `docs/PLAYER-MODE.md`, second part; follows ADR 0068.
+**Status:** accepted, 2026-11-23. Part 3, phase 5 of `docs/PLAYER-MODE.md`, second part; follows ADR 0068. In force, amended by:
+
+- **ADR 0078:** Sheets with nothing linked shows the same set-up card as the VTT tab (Use <name>, From your Library…, Build one, Import from PDF), not a sentence pointing at My characters.
+- **ADR 0084:** Edit turns the sheet itself into its editing state; there is no separate editor.
+- **ADR 0091:** a character is paired with each PC the Library holds, not one per campaign: `joined.linkCharacter(campaignId, pcId, characterId)`, Link a character and Unlink on each held PC's row, a sheet per held PC in the switcher, and **Take another character**.
+- **ADR 0093:** My characters lists every character in the campaign, with **Add a character** and **Remove from this campaign**.
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- A companion's or summon's stat block was left for later → built: the view names its record (`statBlock`), and Sheets shows the stat block, read only, under the live HP and conditions (`apps/desktop/src/renderer/features/joined/SheetsPage.tsx`; `docs/PLAYER-MODE.md`, "My characters and Sheets").
 
 ## Context
 

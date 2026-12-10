@@ -1,6 +1,12 @@
 # ADR 0077 — First-run choice: Game master or Player
 
-**Status:** accepted, 2026-11-23. Item 9 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23.
+**Status:** accepted, 2026-11-23. Item 9 of the schedule to release in `docs/PLAYER-MODE.md`, added to Part 3 by Ian on 2026-11-23. In force.
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- The question is asked "while player mode is on" → player mode's flag is gone, so every new Library asks, in every install since 0.5.0-beta.1 (`apps/desktop/src/main/library/session.ts`; `docs/PLAYER-MODE.md`, schedule item 12).
 
 ## Context
 

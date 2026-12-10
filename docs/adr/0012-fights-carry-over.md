@@ -1,6 +1,10 @@
 # ADR 0012 · Fights carry over: HP persists, the tracker drives the map
 
-**Status:** accepted, 2026-11-06. Refines DESIGN.md §6.3, §6.4 and §6.5.
+**Status:** accepted, 2026-11-06. Refines DESIGN.md §6.3, §6.4 and §6.5. In force, amended by
+ADR 0039 (an NPC's carried HP follows its stat block's new maximum), ADR 0044 (who from the party
+joins a fight, for every way of starting one), ADR 0049 (conditions carry between fights like HP;
+Long rest also lowers Exhaustion a level) and ADR 0055 (the DM changes HP and conditions between
+fights from the Party and NPC rows).
 
 ## Context
 

@@ -570,8 +570,9 @@
   line-height: 16px;
 }
 
-/* The movement ruler (Beta 9): the same line and reading on both screens, sized for the screen
-   rather than the map (the line ignores zoom; the label is scaled back by the map's zoom). */
+/* The movement ruler (DESIGN.md §6.5): the same line and reading on both screens, sized for the
+   screen rather than the map (the line ignores zoom; the label is scaled back by the map's
+   zoom). */
 .ruler-layer {
   position: absolute;
   left: 0;

@@ -1,6 +1,7 @@
 # ADR 0053 · Updates show their progress and install in seconds
 
-**Status:** accepted, 2026-11-21. Amends ADR 0045 (the installer no longer runs silently).
+**Status:** accepted, 2026-11-21. Amends ADR 0045 (the installer no longer runs silently). In
+force.
 
 ## Context
 

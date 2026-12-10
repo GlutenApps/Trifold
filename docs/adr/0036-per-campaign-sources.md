@@ -1,7 +1,19 @@
 # ADR 0036 · Per-campaign sources: each source says which campaigns show it
 
 **Status:** accepted, 2026-11-14. Builds Beta 5 (`DESIGN.md` §10) and amends §6.1 and §5.2:
-`Campaign.enabledSourceIds` is superseded by `Source.campaignIds`.
+`Campaign.enabledSourceIds` is superseded by `Source.campaignIds`. Partly superseded: where a
+file's campaigns are set (point 3) by ADR 0067, which took the campaigns panel away: a campaign
+file's row says **Only in** its campaign with **Use in every campaign**, and a campaign is narrowed
+to some books with collections (ADR 0062); the rest is in force, amended by ADR 0060 (a joined
+campaign's shared source shows only while that campaign is open) and ADR 0062 (a campaign in
+collections sees only their books from the imported files).
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- A source limited only to deleted campaigns reads "No campaign" → "In no campaign"
+  (`apps/desktop/src/renderer/features/settings/SourcesCard.tsx`).
 
 ## Context
 

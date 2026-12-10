@@ -2,7 +2,11 @@
 
 **Status:** accepted, 2026-11-11. Amends DESIGN.md §7.2 (the campaign's preferred edition chose
 the row's version) and the compendium list's edition chips; refines ADR 0026's editors and New
-homebrew panel.
+homebrew panel. Partly superseded: the DM's drag order of sources (`sourcePriority`) by ADR 0061
+and ADR 0063 (a per-record choice, homebrew and starred books decide which copy answers; the
+default order stays, and the saved order is no longer read); the rest (one source pill per row
+with **+**, editors in sections, the New homebrew panel, panes that fill the inspector) is in
+force.
 
 ## Context
 

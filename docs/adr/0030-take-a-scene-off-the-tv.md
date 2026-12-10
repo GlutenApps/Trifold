@@ -1,6 +1,17 @@
 # ADR 0030 · Taking a scene off the TV, apart from Blackout
 
-**Status:** accepted, 2026-11-12. Refines ADR 0008 (the TV tab) and `DESIGN.md` §6.5.
+**Status:** accepted, 2026-11-12. Refines ADR 0008 (the TV tab) and `DESIGN.md` §6.5. In force,
+amended by ADR 0046 (Take off TV is renamed **Clear active scene**, and Send to TV is Set active
+scene; the behaviour is unchanged).
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- The accessible names `Take <scene> off the TV` and `Take the scene off the TV (tray)` →
+  `Clear <scene> as the active scene` on the Scenes row and `Clear the active scene (tray)` on
+  the strip (`apps/desktop/src/renderer/features/presenter/ScenesTool.tsx`,
+  `apps/desktop/src/renderer/features/shell/LiveStrip.tsx`).
 
 ## Context
 

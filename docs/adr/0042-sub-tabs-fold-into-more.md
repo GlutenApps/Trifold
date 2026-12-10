@@ -1,6 +1,6 @@
 # ADR 0042 · Sub-tabs fold into More, in table-time order
 
-**Status:** accepted, 2026-11-15.
+**Status:** accepted, 2026-11-15. In force.
 
 ## Context
 

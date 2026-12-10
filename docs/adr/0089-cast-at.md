@@ -1,6 +1,6 @@
 # ADR 0089 — Cast at: one row per spell, its levels inside it
 
-**Status:** accepted, 2026-12-05. Ian's call, after a player found the opened spell offering rolls up to level 9 for a character with level 3 slots. Replaces the upcast menu of ADR 0083.
+**Status:** accepted, 2026-12-05. Ian's call, after a player found the opened spell offering rolls up to level 9 for a character with level 3 slots. Replaces the upcast menu of ADR 0083. In force, amended by ADR 0090 (the Library sheet rolls too, so Cast at's dice are a click there).
 
 ## Context
 

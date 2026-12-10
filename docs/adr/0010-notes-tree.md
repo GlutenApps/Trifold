@@ -1,6 +1,20 @@
 # ADR 0010 · Notes are a tree of folders with an editor beside it
 
-**Status:** accepted, 2026-11-06. Refines `DESIGN.md` §5.2 and §6.3.
+**Status:** accepted, 2026-11-06. Refines `DESIGN.md` §5.2 and §6.3. In force, amended by
+ADR 0017 (deep links open a note at a phrase), ADR 0018 (quick notes, filed in a Quick Notes
+folder), ADR 0029 (`[[links]]` and backlinks are dropped: global search finds the notes that
+name something), ADR 0040 and ADR 0060 (the Campaign tab gains Sessions and Shared sources) and
+ADR 0042 (sub-tabs that do not fit fold into More). Not built: an outline for long notes, a
+pinned-notes reader beside combat, the tree's collapsed state surviving a restart, and moving a
+focused row from the keyboard.
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- The Campaign tab is three sub-tabs, Party, NPCs and Notes → it also has Companions, the
+  creatures players may bring into play, built with the player connector
+  (`apps/desktop/src/renderer/features/campaign/CampaignPage.tsx`, `docs/PLAYER-CONNECTOR.md`).
 
 ## Context
 

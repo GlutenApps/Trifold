@@ -1,6 +1,7 @@
 # ADR 0044 · The fight is whoever is here
 
-**Status:** accepted, 2026-11-14. Amends ADR 0005 and ADR 0012 and `DESIGN.md` §6.3 and §6.5.
+**Status:** accepted, 2026-11-14. Amends ADR 0005 and ADR 0012 and `DESIGN.md` §6.3 and §6.5. In
+force.
 
 ## Context
 

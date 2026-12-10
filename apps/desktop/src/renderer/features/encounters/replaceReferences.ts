@@ -23,7 +23,7 @@ import {
 } from './templates';
 
 /**
- * Replace references (DESIGN.md §6.2, Beta 4): a homebrew copy takes its original's place across
+ * Replace references (DESIGN.md §6.2): a homebrew copy takes its original's place across
  * the open campaign, or the original comes back. Encounter rows (every copy in them), running and
  * paused fights of those encounters (HP, conditions and turn order kept) and map tokens switch;
  * a row's label and HP override stay, they are the DM's per-encounter choices. Campaign NPCs keep

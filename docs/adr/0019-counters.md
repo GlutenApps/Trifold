@@ -1,7 +1,9 @@
 # ADR 0019 · Counters in the dock, one file per counter, up to three on the TV
 
 **Status:** accepted, 2026-11-10. Amends ADR 0009 and ADR 0018 (a fourth dock tool). Refines
-`DESIGN.md` §5.2 (a new campaign object) and §6.3.
+`DESIGN.md` §5.2 (a new campaign object) and §6.3. In force, amended by ADR 0021 (a TV timer sits
+above the counters; the dock has five tools), ADR 0023 (a counter can be a tray section) and
+ADR 0046 (phones show the counters the TV shows).
 
 ## Context
 

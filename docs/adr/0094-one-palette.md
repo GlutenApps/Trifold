@@ -1,9 +1,15 @@
 # ADR 0094 — One palette: sixteen colours and a rule for the rest
 
-**Status:** accepted, 2026-12-08 (Ian).
+**Status:** accepted, 2026-12-08 (Ian). In force.
 
 - **Amends:** ADR 0004 (the Slate and bone palette) and ADR 0013 (colours from tokens); `docs/TOKENS.md`; `docs/UI-GUIDELINES.md`, which gains §13 Colour and loses the accepted exception for four literal colours.
 - **Prompted by:** a review of `global.css` that counted about 32 colours, seven of them reds, and 22 accent tints at 12 different strengths.
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- The map surfaces declare the dark hues again → they also keep the dark theme's `--neutral`, `--accent` and `--accent-contrast`, so a selected token's ring and a two-tone token's glyph stay bone on a map in the light theme (`apps/desktop/src/renderer/styles/global.css`).
 
 ## Context
 

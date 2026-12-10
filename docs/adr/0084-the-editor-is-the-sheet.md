@@ -1,6 +1,6 @@
 # ADR 0084 — The character editor is the sheet in an editing state
 
-**Status:** accepted, 2026-11-25. Ian's call, from a mockup made outside the code (the editor hand-off pack), and the character sheet dev list (docs/CHARACTER-SHEET.md, item 33).
+**Status:** accepted, 2026-11-25. Ian's call, from a mockup made outside the code (the editor hand-off pack), and the character sheet dev list (docs/CHARACTER-SHEET.md, item 33). In force, amended by ADR 0085 (Level up is on any character whose class its books define, not only the builder's; max HP is worked out from the hit point log where there is one, set by hand on top), ADR 0089 (no spell row has an upcast action) and ADR 0091 (**Campaign** beside the rules in the editing state; Archive in the Library bar beside Export and Delete).
 
 ## Context
 

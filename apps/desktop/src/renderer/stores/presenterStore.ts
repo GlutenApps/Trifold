@@ -193,8 +193,8 @@ interface PresenterStore {
   /** The timer marked Show on TV (ADR 0021), or null; the shell keeps it current. */
   setTimer(timer: LiveTimer | null): void;
   /**
-   * The movement ruler to show on the TV, or null (Beta 9). The map editor decides whether the
-   * players may see it; pushes are coalesced to one per frame like a token drag.
+   * The movement ruler to show on the TV, or null (DESIGN.md §6.5). The map editor decides
+   * whether the players may see it; pushes are coalesced to one per frame like a token drag.
    */
   setRuler(ruler: LiveRuler | null): void;
   /** The area shape to show on the TV and phones, or null (ADR 0050); coalesced like the ruler. */

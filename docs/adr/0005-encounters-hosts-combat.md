@@ -1,6 +1,13 @@
 # ADR 0005 · Encounters hosts combat; place an encounter on a map
 
-**Status:** accepted, 2026-09-28. Refines ADR 0004 (stage majors).
+**Status:** accepted, 2026-09-28. Refines ADR 0004 (stage majors). In force, amended by ADR 0008 (the Map tab becomes the TV tab, titled VTT; entry markers are removed), ADR 0022 (Back pauses a fight and any number can wait in progress; Browse encounters and the "Return to fight" banner are gone; placing an encounter still waits until no fight is loaded) and ADR 0044 (who from the party joins a fight, for every way of starting one).
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- Starter layouts: Table is Map + Campaign beside Encounters + Compendium, and Combat maximizes Encounters → Table is VTT beside Campaign, Encounters and Compendium; Combat is Campaign, Compendium and VTT beside Encounters, not maximized (`apps/desktop/src/renderer/stores/shellLayout.ts`, `STARTER_PRESETS`).
+- **Place encounter…** in the map's Creatures group → it sits in the action bar under the map, beside Start combat, Remove party and Reveal creatures (`apps/desktop/src/renderer/features/presenter/MapActions.tsx`).
 
 ## Context
 

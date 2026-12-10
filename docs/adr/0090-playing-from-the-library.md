@@ -1,6 +1,6 @@
 # ADR 0090 — Playing a character from the Library
 
-**Status:** accepted, 2026-12-05. Ian's call, from a beta tester whose GM does not use Trifold and who wants to build and run their character in it. Replaces ADR 0075's line about the Library; widens ADR 0074's rests away from a table.
+**Status:** accepted, 2026-12-05. Ian's call, from a beta tester whose GM does not use Trifold and who wants to build and run their character in it. Replaces ADR 0075's line about the Library; widens ADR 0074's rests away from a table. Partly superseded: joining or rejoining a campaign (changed-away values offered with Accept and Dismiss, the answer kept by the numbers, the sheet taking the card's values once the GM answers) by ADR 0093 (changes apply both ways, each side told in a notice, the GM picking only a value both changed); the rest is in force, amended by ADR 0091 (Dead beside the death saves at 0 HP; a character is in one campaign, paired at one table).
 
 ## Context
 

@@ -1,6 +1,9 @@
 # ADR 0049 · Conditions between fights
 
-**Status:** accepted, 2026-11-20. Extends ADR 0012 (what carries between fights).
+**Status:** accepted, 2026-11-20. Extends ADR 0012 (what carries between fights). In force,
+amended by ADR 0055 (point 6: the DM's controls are a status line under PC rows and NPC rows with
+a stat block or carried HP, with a + menu for conditions in place of the **+ Condition** dropdown,
+and story NPCs show none).
 
 ## Context
 

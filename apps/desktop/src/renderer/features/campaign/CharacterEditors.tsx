@@ -20,7 +20,7 @@ import { PlayerAccess } from '../players/PlayerAccess';
 import { useParty } from './party';
 
 /**
- * The PC card and NPC forms (DESIGN.md §6.3, §10 Bugs) and the "From another campaign…"
+ * The PC card and NPC forms (DESIGN.md §6.3) and the "Import from another campaign…"
  * picker. Both forms share one pattern, the homebrew editors' titled sections (ADR 0027): a short
  * Required section first, then Optional sections folded on a new card and opened on edit when
  * they hold something, so skipping them is plainly fine. Save and add another keeps a new form

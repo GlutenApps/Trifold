@@ -1,6 +1,9 @@
 # ADR 0054 · Settings: one column in order of use, and four settings it was missing
 
-**Status:** accepted, 2026-11-21.
+**Status:** accepted, 2026-11-21. In force, amended by ADR 0056 (About also shows the GPL notice
+with the licence's full text folded, and the bundled libraries' licences under **Open-source
+libraries Trifold uses**) and ADR 0077 (Appearance gains **How you use Trifold**, Game master or
+Player, above Theme).
 
 ## Context
 

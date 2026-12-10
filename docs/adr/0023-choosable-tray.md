@@ -1,7 +1,17 @@
 # ADR 0023 · The DM chooses what the tray shows, up to four sections, saved with the layout
 
 **Status:** accepted, 2026-11-10. Amends ADR 0004 (the live strip's fixed sections), ADR 0019 and
-ADR 0021 (counters and timers gain a home on the strip).
+ADR 0021 (counters and timers gain a home on the strip). In force, amended by ADR 0024 (the
+Library's tray is fixed to VTT, Music and Dice, with no chooser; the choice applies to the
+console).
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- A layout saved without a tray gets `['map', 'encounters', 'music']` → it gets
+  `['map', 'music', 'encounters']`; the strip draws them in its fixed order either way, so the
+  tray looks the same (`DEFAULT_TRAY` in `packages/schema/src/library.ts`).
 
 ## Context
 

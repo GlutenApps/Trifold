@@ -1,7 +1,7 @@
 # ADR 0022 · Back pauses a fight; any number can wait in progress
 
 **Status:** accepted, 2026-11-10. Amends ADR 0005 (one fight at a time, the list a click away).
-Refines `DESIGN.md` §6.4.
+Refines `DESIGN.md` §6.4. In force.
 
 ## Context
 

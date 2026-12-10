@@ -198,7 +198,7 @@ export function MapEditor({
 
   const tokens = useTokenActions({ scene, patch, pcs, npcs, fighters, fighterByToken });
   const { selectedTokenId, selectedToken, selectToken, setSelection, setMenu } = tokens;
-  // ---------- fog of war (ADR 0029), the ruler (Beta 9) and area shapes (ADR 0050) ----------
+  // ---------- fog of war (ADR 0029), the ruler (DESIGN.md §6.5), area shapes (ADR 0050) ----------
   const fogT = useFogTool(scene, patch, mode === 'fog');
   const { fog } = fogT;
   const rulerT = useRulerTool(scene, grid, liveSceneId);

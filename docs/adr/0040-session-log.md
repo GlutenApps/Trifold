@@ -1,7 +1,7 @@
 # ADR 0040 · The session log fills itself and closes after six quiet hours
 
 **Status:** accepted, 2026-11-14. Builds Beta 10 (`DESIGN.md` §10) and the session log sketched in
-§6.3.
+§6.3. In force. Not built: global search inside recaps.
 
 ## Context
 

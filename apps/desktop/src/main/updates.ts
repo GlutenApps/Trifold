@@ -13,7 +13,7 @@ import type { SelfInstaller } from './updateInstaller';
 import { errorMessage } from '@trifold/schema';
 
 /**
- * The update check (ADR 0034, DESIGN.md §10 Beta 2) and in-app updates (ADR 0045). The one
+ * The update check (ADR 0034, DESIGN.md §9) and in-app updates (ADR 0045). The one
  * network feature the app starts by itself, and only after the DM turned it on: a few seconds
  * after launch, once a day while it stays open, and when they press Check now. It reads the
  * project's public releases list and sends no identifier beyond the app's name and version.

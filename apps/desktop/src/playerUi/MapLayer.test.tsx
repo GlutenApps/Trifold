@@ -74,7 +74,7 @@ describe('MapLayer fog (ADR 0029)', () => {
   });
 });
 
-describe('MapLayer ruler (Beta 9)', () => {
+describe('MapLayer ruler (DESIGN.md §6.5)', () => {
   it("draws the DM's measurement on its own map only", () => {
     const ruler = { sceneId: 's1', from: { x: 35, y: 35 }, to: { x: 385, y: 245 }, squares: 5 };
     const { rerender } = render(<MapLayer scene={scene} combat={null} ruler={ruler} />);

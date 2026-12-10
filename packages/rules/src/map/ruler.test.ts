@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GridSpec } from '@trifold/schema';
 import { cellAt, cellCentre, rulerLabel, squaresBetween } from './ruler';
 
-/** The movement ruler (Beta 9): 5 ft a square, diagonals too. */
+/** The movement ruler (DESIGN.md §6.5): 5 ft a square, diagonals too. */
 const grid: GridSpec = {
   cellPx: 50,
   offsetX: 10,

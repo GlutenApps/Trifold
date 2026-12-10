@@ -1,7 +1,8 @@
 # ADR 0037 · One Add NPC, and "This campaign" or "All campaigns"
 
 **Status:** accepted, 2026-11-14. Amends `DESIGN.md` §6.2 (the words of the Save step and the
-campaign creature page) and §6.3 (adding NPCs).
+campaign creature page) and §6.3 (adding NPCs). In force, amended by ADR 0039 (the button under
+a shown stat block reads **Open in compendium**).
 
 ## Context
 

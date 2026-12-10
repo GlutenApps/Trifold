@@ -1,7 +1,11 @@
 # ADR 0028 · Each imported file says which of its books use 2024 rules, when it matters
 
 **Status:** accepted, 2026-11-11. Replaces the Library-wide "2024 rules by source book" text box
-on Library › Compendium › Sources (DATA-FORMATS.md §2.10).
+on Library › Compendium › Sources (DATA-FORMATS.md §2.10). Partly superseded: the per-file
+**Choose 2024 books…** checklist and its book icon by ADR 0061 and ADR 0067 (2024 rules are
+marked by book on the Books tab, which writes each holding file's `edition2024Books` and re-reads
+it; the clash line's button is **Mark rules on Books…**); the rest (the per-file list, the clash
+line, re-parsing in place, the Library-wide list seeding a new import) is in force.
 
 ## Context
 

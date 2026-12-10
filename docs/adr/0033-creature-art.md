@@ -1,6 +1,6 @@
 # ADR 0033 · Creature art replaces bulk art matching
 
-**Status:** accepted, 2026-11-13. Amends `DESIGN.md` §6.8 and §10 (Beta 12).
+**Status:** accepted, 2026-11-13. Amends `DESIGN.md` §6.8 and §10 (Beta 12). In force.
 
 ## Context
 

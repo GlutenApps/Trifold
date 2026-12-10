@@ -1,7 +1,12 @@
 # ADR 0008 · The TV tab: one screen, one list
 
 **Status:** accepted, 2026-11-06. Amends ADR 0004: the Map major becomes the TV major and
-the TV controls minor is removed.
+the TV controls minor is removed. In force, amended by ADR 0030 (Take off TV, apart from
+Blackout), ADR 0043 (the tab's TV tools gain the Player devices pop-up) and ADR 0046 (Go live
+replaces Open TV and the player-window switch; Set active scene and Clear active scene replace
+Send to TV and Take off TV; with nothing on air the strip reads "Not live"). Not built: a
+picture-in-picture of the live output (DESIGN §10 item 34); a console control for handouts,
+which stay parked (the TV still draws one).
 
 ## Context
 

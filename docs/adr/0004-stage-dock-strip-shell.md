@@ -1,6 +1,31 @@
 # ADR 0004 · Console shell: stage, dock and live strip
 
-**Status:** accepted, 2026-09-28. Supersedes ADR 0003 (DM screen workspace). The Combat major is folded into Encounters by ADR 0005. The Map major becomes the TV major and the TV controls minor is removed by ADR 0008. Dice, Hotkeys and Layouts leave the dock for pop-ups anchored to their buttons by ADR 0009.
+**Status:** accepted, 2026-09-28. Supersedes ADR 0003 (DM screen workspace). In force, amended by:
+
+- **ADR 0005:** the Combat major is folded into Encounters.
+- **ADR 0008:** the Map major becomes the TV tab (titled VTT) and the TV controls minor is removed; the live strip is a mirror, never a control's only home.
+- **ADR 0009:** Dice, Hotkeys and Layouts leave the dock for pop-ups anchored to their buttons; the dock is never hidden, and the top bar's dock toggle goes.
+- **ADR 0011:** web tabs join the majors on the stage.
+- **ADR 0014:** a 480 px floor per panel and 360 px per dock; on a narrow window the dock gives way to icons, then two groups fold into one stack.
+- **ADR 0017:** global search in the middle of the top bar.
+- **ADR 0018, ADR 0019 and ADR 0021:** Quick notes, Counters and Timers join the dock.
+- **ADR 0023:** the DM chooses up to four tray sections, with Dice always last; the dock keeps one fixed order (Scenes, Music, Quick notes, Counters, Timers), so dock sections no longer reorder.
+- **ADR 0024:** the Library has its own fixed tray (VTT, Music, Dice).
+- **ADR 0025:** Library › Compendium has one Sources button instead of three segments.
+- **ADR 0033 and ADR 0068:** the Library gains Images and Characters.
+- **ADR 0034 and ADR 0045:** an update button in the top bar.
+- **ADR 0035:** campaign creatures use the full monster editor.
+- **ADR 0046:** Set active scene replaces sending a scene (Enter, double-click and ▶ in Scenes), and Go live replaces the player-window switch.
+- **ADR 0058:** a joined campaign opens a player's console, with its own tabs, tools and saved layouts.
+- **ADR 0094:** one palette in place of the Slate and bone hues.
+
+Not built: a third stage group and more minor tools (DESIGN §10 item 27).
+
+## Since then
+
+Checked against the code on 2026-12-10 (DESIGN §10 item 62):
+
+- The top bar "costs 34 px" if the frameless window reverts → the top bar is 44 px high, as is the Windows title bar overlay it sits under (`apps/desktop/src/renderer/styles/shell.css`, `.topbar`; `apps/desktop/src/main/windows.ts`).
 
 ## Context
 

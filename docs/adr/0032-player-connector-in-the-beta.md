@@ -1,6 +1,10 @@
 # ADR 0032 · The player connector joins the beta
 
-**Status:** accepted, 2026-11-13. Amends `DESIGN.md` §10 (Beta and Later) and ADR 0029.
+**Status:** accepted, 2026-11-13. Amends `DESIGN.md` §10 (Beta and Later) and ADR 0029. In
+force, amended by ADR 0043 (the further ADR it called for: the local table server, ground rule 1
+and the packages), ADR 0087 and ADR 0088 (the Beta list is history; what is left is in
+`DESIGN.md` §10) and ADR 0095 (the beta ships on GitHub Releases for Windows and macOS, not
+Windows only). All four phases are built.
 
 ## Context
 
