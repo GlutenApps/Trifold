@@ -27,6 +27,7 @@ import {
   type ClassAtLevel,
   type OutsideCaster,
 } from './multiclass';
+import { withClassAbilities } from './classCasting';
 import { withMulticlassGain, type MulticlassGain } from './multiclassProficiencies';
 import { newRowId, type NewRowId } from './rowId';
 import { applyPicks, type ChoicePick } from './srdChoices';
@@ -527,9 +528,18 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
 
   const { slotsOnShortRest: _rest, pactSlots: _pact, ...before } = c.sheet;
+  // Several casting classes: each keeps the ability it casts with, and the level's new spells
+  // name their class (ADR 0085 item 6).
+  const edition = c.build.edition === '2014' ? '2014' : '2024';
+  const casting = withClassAbilities(classes, (r, i) => {
+    const cls = i === levelled ? c.cls : findClass(r, { classes: c.definitions?.classes ?? [] });
+    return cls ? (castingAbilityOf(cls, edition) ?? null) : null;
+  });
+  const spellClass =
+    casting.filter((r) => r.spellcastingAbility).length > 1 ? { class: c.cls.name } : {};
   const sheet: Sheet = {
     ...before,
-    classes,
+    classes: casting,
     abilities,
     skills,
     otherProficiencies: gained.otherProficiencies,
@@ -544,7 +554,10 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     // A first class that casts brings the ability it casts with; one already set stays.
     ...(c.sheet.spellcastingAbility ? {} : castingAbilityFor(c.cls, c.build.edition)),
     ...slotsAfter(c, classes, levelled, level),
-    spells: [...c.sheet.spells, ...(c.spells ?? []).map((s) => spellRow(s, s.level > 0, c.newId))],
+    spells: [
+      ...c.sheet.spells,
+      ...(c.spells ?? []).map((s) => ({ ...spellRow(s, s.level > 0, c.newId), ...spellClass })),
+    ],
   };
   // The classes after the starting one, with this one added the first time (ADR 0085 item 6).
   const others = c.build.classes ?? [];
