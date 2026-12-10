@@ -9,7 +9,7 @@ import { SessionsTab } from './SessionsTab';
 
 /** The Sessions sub-tab (ADR 0040). */
 const base = (id: string, startedAt: string, extra: Partial<Session> = {}): Session => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id,
   title: '',
   recap: '',

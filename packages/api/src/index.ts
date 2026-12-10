@@ -121,6 +121,11 @@ export interface AppInfo {
   node: string;
   platform: string;
   userDataPath: string;
+  /**
+   * Set when this computer's settings file (config.json) could not be used as usual: kept under
+   * another name, or from a newer Trifold and so not saved to (DESIGN.md §10 item 61).
+   */
+  configNote: string | null;
 }
 
 /** OS settings pages the "Phone audio" guide opens (ADR 0007); see main/systemPages.ts. */

@@ -13,7 +13,7 @@ const at = '2026-11-10T12:00:00.000Z';
 
 function timer(id: string, name: string, extra: Partial<CampaignTimer> = {}): CampaignTimer {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id,
     name,
     durationSec: 60,

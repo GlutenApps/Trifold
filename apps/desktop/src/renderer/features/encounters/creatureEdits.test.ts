@@ -57,7 +57,7 @@ const row = (id: string, extra: Partial<CombatantTemplate> = {}): CombatantTempl
 });
 
 const encounter = (id: string, combatants: CombatantTemplate[]): Encounter => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id,
   name: id,
   combatants,

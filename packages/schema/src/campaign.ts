@@ -6,7 +6,7 @@ import type { FileKind } from '../migrations/index';
 
 /** Campaign folder objects (DESIGN.md §5.2, DATA-FORMATS.md §5.4). One JSON file per object. */
 
-export const CAMPAIGN_SCHEMA_VERSION = 1;
+export const CAMPAIGN_SCHEMA_VERSION = 2;
 
 /**
  * PC cards have their own version since `dndBeyondUrl` became `sheetUrl` (ADR 0070): the other

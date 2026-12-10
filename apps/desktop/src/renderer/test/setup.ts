@@ -58,6 +58,7 @@ export function installBridgeMock(): TrifoldBridge {
         node: '0',
         platform: 'win32',
         userDataPath: 'C:\\test',
+        configNote: null,
       })),
       openSystemPage: vi.fn(async () => true),
       openExternal: vi.fn(async () => true),

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Source } from '@trifold/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { LIBRARY_LAYOUT, LibraryStore } from './LibraryStore';
+import { FileTooNewError, LIBRARY_LAYOUT, LibraryStore } from './LibraryStore';
 
 let dir: string;
 
@@ -107,6 +107,23 @@ describe('LibraryStore paths and json', () => {
     expect(files).not.toContain('library.json');
     expect(await readFile(join(store.root, 'music', aside!), 'utf8')).toBe('{ "half": ');
     expect(warned).toEqual([expect.stringContaining(`was kept as music/${aside}`)]);
+  });
+
+  it('leaves a file from a newer Trifold where it is and refuses it, telling the banner why', async () => {
+    const store = await LibraryStore.open(join(dir, 'Library'));
+    const warned: string[] = [];
+    const newer = JSON.stringify({ schemaVersion: 99, id: 'x' });
+    await store.writeText('music/library.json', newer);
+    const read = store.readJsonOrSetAside('music/library.json', Source, 'source', (m) =>
+      warned.push(m),
+    );
+    await expect(read).rejects.toBeInstanceOf(FileTooNewError);
+    await expect(read).rejects.toThrow(
+      'library.json was saved by a newer version of Trifold, so this one leaves it as it is. Update Trifold to use it.',
+    );
+    expect(await readdir(join(store.root, 'music'))).toEqual(['library.json', 'playlists']);
+    expect(await readFile(join(store.root, 'music', 'library.json'), 'utf8')).toBe(newer);
+    expect(warned).toEqual([]);
   });
 
   it('refuses paths that escape the root', async () => {

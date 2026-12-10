@@ -54,7 +54,7 @@ const row = (id: string, ref: CombatantTemplate['ref'], cache?: CombatantTemplat
 
 const encounter = (id: string, combatants: CombatantTemplate[], state: unknown = null) =>
   ({
-    schemaVersion: 1,
+    schemaVersion: 2,
     id,
     name: id,
     combatants,

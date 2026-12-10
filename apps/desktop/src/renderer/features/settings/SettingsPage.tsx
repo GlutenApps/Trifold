@@ -525,12 +525,27 @@ function AboutSection() {
   );
 }
 
+/**
+ * Why this computer's settings may not last (DESIGN.md §10 item 61): its config.json could not be
+ * read and was kept under another name, or came from a newer Trifold and is not saved to.
+ */
+function ConfigNote() {
+  const note = useAppStore((s) => s.info?.configNote ?? null);
+  if (!note) return null;
+  return (
+    <div className="banner warn wraps" role="status" data-testid="config-note">
+      <span>{note}</span>
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const library = useAppStore((s) => s.library);
   const hasLibrary = library?.ok === true;
 
   return (
     <div className="settings-page">
+      <ConfigNote />
       <DisplaySection hasLibrary={hasLibrary} />
       <AppearanceSection hasLibrary={hasLibrary} />
       <BackupsSection />

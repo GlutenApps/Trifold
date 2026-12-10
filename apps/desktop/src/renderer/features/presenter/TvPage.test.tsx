@@ -12,7 +12,7 @@ import { TvPage } from './TvPage';
 const now = '2026-11-06T00:00:00.000Z';
 
 const card: Scene = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'card',
   kind: 'title',
   title: 'The Sunken Keep',

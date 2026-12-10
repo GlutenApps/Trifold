@@ -14,7 +14,7 @@ const now = '2026-11-09T12:00:00.000Z';
 
 function note(id: string, title: string, parentId: string | null, extra: Partial<Note> = {}): Note {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id,
     kind: 'note',
     title,

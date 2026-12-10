@@ -14,7 +14,7 @@ import { blankPc } from '../campaign/CharacterEditors';
 const now = '2026-09-28T00:00:00.000Z';
 
 const ambush: Encounter = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'e1',
   name: 'Bridge ambush',
   combatants: [
@@ -49,7 +49,7 @@ const wolf: Token = {
 };
 
 const blank: Scene = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 's1',
   kind: 'blankGrid',
   title: 'Old bridge',
@@ -300,7 +300,7 @@ describe('MapEditor: tools and selection', () => {
 
 describe('MapEditor: placing a campaign NPC', () => {
   const npc = (extra: Partial<NPC>): NPC => ({
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: 'n1',
     name: 'Mara Venn',
     role: 'Bandit captain',

@@ -87,6 +87,14 @@ export const CURRENT_SCHEMA_VERSION: VersionTable = {
   character: CHARACTER_SCHEMA_VERSION,
 };
 
+/**
+ * Every kind at `CAMPAIGN_SCHEMA_VERSION`. Changes nothing: campaign files gained fields while at
+ * version 1 (the campaign's shared books, rules and setting, a scene's map and fog, the table's
+ * movement locks and summoning, and more) that an older build would drop when it saves, so from
+ * version 2 those builds refuse them instead (DESIGN.md §10 item 61).
+ */
+const CAMPAIGN_V2: Migration[] = [{ from: 1, to: 2, migrate: (doc) => doc }];
+
 /** Registered migrations, oldest first. Add an entry whenever a schema version is bumped. */
 export const MIGRATIONS: MigrationRegistry = {
   appConfig: [],
@@ -132,7 +140,7 @@ export const MIGRATIONS: MigrationRegistry = {
   ],
   source: [],
   record: [],
-  campaign: [],
+  campaign: CAMPAIGN_V2,
   pc: [
     {
       from: 1,
@@ -147,19 +155,19 @@ export const MIGRATIONS: MigrationRegistry = {
     // changes; the bump keeps an older build from dropping it.
     { from: 2, to: 3, migrate: (doc) => doc },
   ],
-  encounter: [],
-  adventure: [],
-  note: [],
-  npc: [],
-  scene: [],
+  encounter: CAMPAIGN_V2,
+  adventure: CAMPAIGN_V2,
+  note: CAMPAIGN_V2,
+  npc: CAMPAIGN_V2,
+  scene: CAMPAIGN_V2,
   musicLibrary: [],
   playlist: [],
   noteTemplate: [],
-  counter: [],
-  timer: [],
-  pinnedRoll: [],
-  session: [],
-  players: [],
+  counter: CAMPAIGN_V2,
+  timer: CAMPAIGN_V2,
+  pinnedRoll: CAMPAIGN_V2,
+  session: CAMPAIGN_V2,
+  players: CAMPAIGN_V2,
   joined: [
     {
       from: 1,

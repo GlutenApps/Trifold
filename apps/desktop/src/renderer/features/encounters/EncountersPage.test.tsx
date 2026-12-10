@@ -11,7 +11,7 @@ const now = '2026-09-28T00:00:00.000Z';
 
 function encounter(id: string, name: string): Encounter {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id,
     name,
     combatants: [
@@ -341,7 +341,7 @@ describe('EncountersPage: saves that fail, and what could make one fail', () => 
     const b = bundle();
     b.npcs = [
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'n9',
         name: 'Captain Vey',
         role: '',
