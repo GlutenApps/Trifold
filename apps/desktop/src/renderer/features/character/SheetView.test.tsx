@@ -248,6 +248,34 @@ describe('spells', () => {
     );
   });
 
+  it('shows Pact Magic’s slots as their own pool, spent from their own pips', async () => {
+    const pactSheet: Character = {
+      ...cleric,
+      sheet: {
+        ...cleric.sheet!,
+        classes: [
+          { name: 'Cleric', subclass: '', level: 3 },
+          { name: 'Warlock', subclass: '', level: 2 },
+        ],
+        // Cleric 3's [4, 2] and two 1st-level pact slots.
+        slots: [6, 2],
+        slotsUsed: [],
+        pactSlots: { level: 1, count: 2 },
+      },
+    };
+    let last: Sheet | undefined;
+    const user = userEvent.setup();
+    render(<AtTheTable start={pactSheet} seen={(s) => (last = s)} />);
+    const one = within(screen.getByTestId('spell-level-1'));
+    expect(one.getByText('4 of 4 slots')).toBeInTheDocument();
+    expect(screen.getByTestId('pact-pool')).toHaveTextContent('Pact Magic: 2 of 2 slots');
+    await user.click(one.getByRole('button', { name: 'Level 1 Pact Magic slot 2, available' }));
+    expect(last!.slotsUsed).toEqual([1]);
+    expect(last!.pactSlots).toEqual({ level: 1, count: 2, used: 1 });
+    expect(screen.getByTestId('pact-pool')).toHaveTextContent('Pact Magic: 1 of 2 slots');
+    expect(one.getByText('4 of 4 slots')).toBeInTheDocument();
+  });
+
   it('casts with a slot of the spell’s level, says so, and undoes it', async () => {
     const seen = vi.fn();
     const user = userEvent.setup();

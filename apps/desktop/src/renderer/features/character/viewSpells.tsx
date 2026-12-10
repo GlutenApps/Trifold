@@ -1,10 +1,10 @@
 import {
   slotChoices,
-  slotsAt,
   spellRollDice,
   spellRollsFor,
   type SheetNumbers,
   castingByClass,
+  slotPools,
   spellAbility,
 } from '@trifold/rules';
 import type { Roll as RecordRoll, Sheet } from '@trifold/schema';
@@ -241,8 +241,9 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
             );
           const list = prepOnly && level > 0 ? all.filter((s) => s.prepared) : all;
           const hidden = all.length - list.length;
-          const { max, left } = slotsAt(sheet, level);
-          const rows = list.length + (hidden > 0 ? 1 : 0);
+          // A Pact Magic pool beside another class's slots shows as its own (ADR 0085 item 6).
+          const { other, pact } = slotPools(sheet, level);
+          const rows = list.length + (hidden > 0 ? 1 : 0) + (other && pact ? 1 : 0);
           const block = (
             <div key={level} className="sh-lvl" data-testid={`spell-level-${level}`}>
               <div className="sh-lvl-head">
@@ -250,23 +251,41 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
                 {level === 0 ? (
                   <span className="sh-lvl-count">At will</span>
                 ) : (
-                  max > 0 && (
+                  (other ?? pact) && (
                     <>
                       <span className="sh-lvl-count">
                         <OffNum off={offAt({ type: 'slots' })}>
-                          {left} of {max} slots
+                          {(other ?? pact)!.left} of {(other ?? pact)!.max} slots
+                          {!other && ' (Pact Magic)'}
                         </OffNum>
                       </span>
                       <Pips
-                        label={`Level ${level} slot`}
-                        max={max}
-                        used={max - left}
-                        onChange={save && ((u) => setSlots(level, u))}
+                        label={other ? `Level ${level} slot` : `Level ${level} Pact Magic slot`}
+                        max={(other ?? pact)!.max}
+                        used={(other ?? pact)!.max - (other ?? pact)!.left}
+                        onChange={save && ((u) => setSlots(level, u, other ? 'other' : 'pact'))}
                       />
                     </>
                   )
                 )}
               </div>
+              {other && pact && (
+                <div
+                  className="sh-lvl-head sh-pact"
+                  data-testid="pact-pool"
+                  title="Pact Magic: these come back on a short rest"
+                >
+                  <span className="sh-lvl-count">
+                    Pact Magic: {pact.left} of {pact.max} slots
+                  </span>
+                  <Pips
+                    label={`Level ${level} Pact Magic slot`}
+                    max={pact.max}
+                    used={pact.max - pact.left}
+                    onChange={save && ((u) => setSlots(level, u, 'pact'))}
+                  />
+                </div>
+              )}
               {list.map((s) => {
                 const name = s.name || 'Spell';
                 const unready = level > 0 && !s.prepared;

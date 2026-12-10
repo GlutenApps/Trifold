@@ -3,7 +3,7 @@ import { normalizeKey } from '../normalizeKey';
 import type { Derived, SheetNumbers } from './derive';
 
 /**
- * A spellcasting ability per casting class (ADR 0085 item 6, DESIGN §10 item 63): each class casts
+ * A spellcasting ability per casting class (ADR 0085 item 6): each class casts
  * with its own ability, so a Wizard and Cleric has a save DC and spell attack for each, and each
  * spell is cast with its class's. A class row keeps its own ability (`SheetClass.spellcastingAbility`)
  * and a spell its class (`SheetSpell.class`, by the row's name); absent, the sheet's

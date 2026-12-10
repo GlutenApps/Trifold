@@ -336,9 +336,17 @@ export const Sheet = z.object({
   /**
    * The Pact Magic slots inside `slots`, on a sheet whose slots also hold another class's: a
    * short rest gives back only these. Absent when every slot is Pact Magic's (`slotsOnShortRest`
-   * says so) and on a sheet with no Pact Magic. Set by Level up.
+   * says so) and on a sheet with no Pact Magic. Set by Level up. `used` (version 4): how many of
+   * the slots spent at that level are Pact Magic's, so the Spells tab shows them as their own
+   * pool; absent, the first spent are taken to be (`pactPool`).
    */
-  pactSlots: z.object({ level: int.min(1).max(9), count: int.min(0).max(9) }).optional(),
+  pactSlots: z
+    .object({
+      level: int.min(1).max(9),
+      count: int.min(0).max(9),
+      used: int.min(0).max(9).optional(),
+    })
+    .optional(),
   /** Hit dice spent, by die size ("8" for d8). */
   hitDiceUsed: z.partialRecord(z.enum(['6', '8', '10', '12']), int.min(0).max(20)).optional(),
   /** Heroic Inspiration. */
