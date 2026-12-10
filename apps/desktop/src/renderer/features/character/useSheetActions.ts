@@ -1,3 +1,4 @@
+import { useConcentrationCalls } from '../../stores/concentrationCallStore';
 import { useEffect, useRef, useState } from 'react';
 import {
   castSpell,
@@ -44,11 +45,14 @@ export type SheetActions = ReturnType<typeof useSheetActions>;
  */
 export function useSheetActions({
   sheet,
+  characterId,
   maxHp,
   resources,
   rolls,
 }: {
   sheet: Sheet | undefined;
+  /** The character, for what its table left for it (concentration, ADR 0083). */
+  characterId?: string;
   /** The table's max HP, for a death save and an HP change away from a table. */
   maxHp: number;
   resources: SheetResources | undefined;
@@ -60,7 +64,14 @@ export function useSheetActions({
   // Prepared spells only, at first: what a player looks for in play.
   const [prepOnly, setPrepOnly] = useState(true);
   // Damage while concentrating, away from a table (ADR 0090): the save's DC until it is rolled.
-  const [concDc, setConcDc] = useState<number | null>(null);
+  const [awayDc, setAwayDc] = useState<number | null>(null);
+  // At a table (ADR 0083) the connection leaves it, and the spell 0 HP ended.
+  const tableCall = useConcentrationCalls((s) => (characterId ? s.calls[characterId] : undefined));
+  const concDc = awayDc ?? tableCall?.dc ?? null;
+  const setConcDc = (dc: number | null) => {
+    setAwayDc(dc);
+    if (dc === null && characterId) useConcentrationCalls.getState().clear(characterId);
+  };
 
   const roll = rolls
     ? (
@@ -154,7 +165,19 @@ export function useSheetActions({
       : null;
   // The DC is for the concentration there was; ending it or starting another drops it.
   const concName = sheet?.concentrating?.name;
-  useEffect(() => setConcDc(null), [concName]);
+  useEffect(() => {
+    setAwayDc(null);
+    if (characterId && !useConcentrationCalls.getState().calls[characterId]?.ended)
+      useConcentrationCalls.getState().clear(characterId);
+  }, [concName, characterId]);
+  // Concentration the table's damage ended at 0 HP: said once, in the readout.
+  const endedAt = tableCall?.ended ? tableCall.at : undefined;
+  useEffect(() => {
+    if (!endedAt || !characterId) return;
+    const ended = useConcentrationCalls.getState().calls[characterId]?.ended;
+    useConcentrationCalls.getState().clear(characterId);
+    if (ended) say({ label: 'Concentration', detail: `${ended} ended at 0 HP` });
+  }, [endedAt, characterId]);
   const endConc = () => {
     const now = latest.current;
     if (!now?.concentrating || !save) return;

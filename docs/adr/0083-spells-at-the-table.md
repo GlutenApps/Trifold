@@ -1,6 +1,12 @@
 # ADR 0083 — Spells at the table: upcasting, concentration, spell details
 
-**Status:** accepted, 2026-11-25. Ian's call, from the character sheet dev list (docs/CHARACTER-SHEET.md, items 13 to 15). Partly superseded: Cast with a higher slot, the upcast menu on the row, by ADR 0089 (Cast at in the opened spell); the rest is in force, amended by ADR 0090 (on the Library sheet, damage while concentrating sets the Constitution save's DC, and 0 HP ends concentration). Not built: the same at a table, where the damage comes from the GM's tracker (DESIGN §10 item 12).
+**Status:** accepted, 2026-11-25. Ian's call, from the character sheet dev list (docs/CHARACTER-SHEET.md, items 13 to 15). Partly superseded: Cast with a higher slot, the upcast menu on the row, by ADR 0089 (Cast at in the opened spell); the rest is in force, amended by ADR 0090 (on the Library sheet, damage while concentrating sets the Constitution save's DC, and 0 HP ends concentration). The same at a table was built on 2026-12-10 (Since then).
+
+## Since then
+
+Checked against the code on 2026-12-10 (ADR 0096):
+
+- Concentration at a table, left for later → built. While a player's Trifold is connected, each paired character's PC is watched in the table's view: a fall in its HP and temporary HP is damage (`tableHit` in `packages/rules/src/character/play.ts`). While the sheet concentrates, damage puts the Constitution save's DC beside Con save until it is rolled, and 0 HP ends concentration and says so, as on the Library sheet (ADR 0090; `concentrationAfterHit`). The watch runs for the whole connection, whichever tab is open (`useTableConcentration` in `apps/desktop/src/renderer/features/joined/tableConcentration.ts`), and the sheet shows what it left when drawn. The first view after connecting is where it starts: damage taken while apart asks nothing. A GM lowering a PC's HP or temporary HP by hand reads as damage too.
 
 ## Context
 
@@ -21,4 +27,4 @@ Cast spent a slot of the spell's own level and nothing else. A player could not 
 ## Consequences
 
 - An unlinked spell is never treated as needing concentration; linking it (adding it from the compendium) is how the sheet learns.
-- Not done: `DESIGN.md` §10 item 12. Higher-level effects (more damage, more targets) stay in the spell's text.
+- Not done: higher-level effects (more damage, more targets) stay in the spell's text.

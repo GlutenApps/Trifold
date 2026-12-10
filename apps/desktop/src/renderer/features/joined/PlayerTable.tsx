@@ -20,6 +20,7 @@ import { useConnection, type Connection } from '../../../playerUi/connection';
 import { createBridgeClient, withTableUrls } from './bridgeClient';
 import { useCampaignCharacters } from './campaignCharacters';
 import { useSheetSync } from './sheetSync';
+import { useTableConcentration } from './tableConcentration';
 
 /**
  * The open joined campaign's table, for every panel of the player console
@@ -107,6 +108,8 @@ export function PlayerTableProvider({
   // its PC card (ADR 0093).
   useCampaignCharacters(conn, campaign.displayName);
   useSheetSync(conn);
+  // Damage at the table while concentrating (ADR 0083).
+  useTableConcentration(conn);
   useEffect(() => {
     if (!canRollAtTable) return;
     useTableRollStore.getState().setSend((expression, extra) =>

@@ -9,6 +9,8 @@ import {
   setSheetConditions,
   sheetDeathSaves,
   sheetHp,
+  concentrationAfterHit,
+  tableHit,
 } from './play';
 import { blankSheet } from './derive';
 
@@ -171,5 +173,37 @@ describe('offeredStatus', () => {
       }),
     );
     expect(offered).toEqual({ currentHp: 0, tempHp: 0, conditions: [{ name: 'Poisoned' }] });
+  });
+});
+
+describe('concentration at the table (ADR 0083)', () => {
+  const hp = (current: number, temp = 0) => ({ current, max: 40, temp });
+
+  it('reads a fall in HP and temporary HP as damage, and nothing else', () => {
+    expect(tableHit(hp(30), hp(22))).toEqual({ damage: 8, down: false });
+    // Temporary HP took part of it.
+    expect(tableHit(hp(30, 5), hp(27))).toEqual({ damage: 8, down: false });
+    expect(tableHit(hp(30, 5), hp(30, 1))).toEqual({ damage: 4, down: false });
+    expect(tableHit(hp(6), hp(0))).toEqual({ damage: 6, down: true });
+    // Healing, no change, or no view to compare with: nothing.
+    expect(tableHit(hp(22), hp(30))).toBeNull();
+    expect(tableHit(hp(22), hp(22))).toBeNull();
+    expect(tableHit(hp(22), hp(22, 5))).toBeNull();
+    expect(tableHit(undefined, hp(22))).toBeNull();
+    // Already down: no second drop.
+    expect(tableHit(hp(0), hp(0))).toBeNull();
+  });
+
+  it('gives the save’s DC, or ends concentration at 0 HP', () => {
+    const sheet: Sheet = { ...blankSheet(), concentrating: { name: 'Bless' } };
+    expect(concentrationAfterHit(sheet, { damage: 8, down: false }, '2024')).toEqual({ dc: 10 });
+    expect(concentrationAfterHit(sheet, { damage: 30, down: false }, '2024')).toEqual({ dc: 15 });
+    // Capped at 30 under the 2024 rules only.
+    expect(concentrationAfterHit(sheet, { damage: 80, down: false }, '2024')).toEqual({ dc: 30 });
+    expect(concentrationAfterHit(sheet, { damage: 80, down: false }, '2014')).toEqual({ dc: 40 });
+    const ended = concentrationAfterHit(sheet, { damage: 6, down: true }, '2024');
+    expect(ended).toMatchObject({ ended: 'Bless' });
+    expect(ended && 'sheet' in ended ? ended.sheet.concentrating : 'kept').toBeUndefined();
+    expect(concentrationAfterHit(blankSheet(), { damage: 8, down: false }, '2024')).toBeNull();
   });
 });

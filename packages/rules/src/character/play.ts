@@ -99,6 +99,41 @@ export function changeSheetHp(
   return result;
 }
 
+/**
+ * A change to the table's HP read as damage (ADR 0083): at a table the sheet only sees
+ * its HP go from one view to the next, so a fall in HP and temporary HP together is the damage
+ * taken. Null when nothing fell or the character was healed; `down` when it dropped to 0.
+ */
+export function tableHit(
+  before: HitPoints | null | undefined,
+  after: HitPoints | null | undefined,
+): { damage: number; down: boolean } | null {
+  if (!before || !after || after.current > before.current) return null;
+  const damage = before.current + before.temp - (after.current + after.temp);
+  if (damage <= 0) return null;
+  return { damage, down: after.current === 0 && before.current > 0 };
+}
+
+/**
+ * What damage at the table does to the sheet's concentration (ADR 0083), as on the
+ * Library sheet (ADR 0090): at 0 HP it ends (`ended`, the sheet without it); otherwise the
+ * Constitution save's DC, 10 or half the damage, at most 30 under the 2024 rules. Null when the
+ * character is not concentrating.
+ */
+export function concentrationAfterHit(
+  sheet: Sheet,
+  hit: { damage: number; down: boolean },
+  edition: CharacterEdition,
+): { ended: string; sheet: Sheet } | { dc: number } | null {
+  if (!sheet.concentrating) return null;
+  if (hit.down) {
+    const { concentrating, ...rest } = sheet;
+    return { ended: concentrating.name, sheet: rest };
+  }
+  const dc = concentrationDc(hit.damage);
+  return { dc: edition === '2024' ? Math.min(30, dc) : dc };
+}
+
 /** The character's conditions as the sheet keeps them. */
 export function sheetConditions(sheet: Pick<Sheet, 'status'>): SheetCondition[] {
   return sheet.status?.conditions ?? [];
