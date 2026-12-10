@@ -530,7 +530,7 @@ Done on 2026-12-10 (item 62, ADR 0096): every ADR says what is in force or point
 
 **3. Features left incomplete**
 
-- **63. Multiclassing, the rest** (ADR 0085): a new class's multiclass proficiencies, with each class's list (the 2024 snapshot lacks them); a spellcasting ability per casting class, with its own save DC and spell attack, and each spell knowing its class; Pact Magic shown as its own pool on the Spells tab. M
+- **63. Multiclassing, the rest** (ADR 0085; a new class's proficiencies are built): a spellcasting ability per casting class, with its own save DC and spell attack, and each spell knowing its class; Pact Magic shown as its own pool on the Spells tab. M
 - **10. Archiving campaigns**: an **Archive** action on a campaign card (running or playing) that takes a finished campaign out of the Campaigns page and the top bar's switcher until **Show archived** brings it back, as characters already do (ADR 0091). Nothing is deleted. S
 - **12. Concentration at the table**: prompt the Constitution save when the table records damage, and end concentration at 0 HP. Built for Library play (ADR 0090); at a table both need the table's HP events in the sheet (ADR 0083). M
 - **21. The table's death saves** in the turn bar at 0 HP, as Library play already shows them (`CHARACTER-SHEET.md` 24). S
