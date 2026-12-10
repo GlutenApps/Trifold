@@ -418,7 +418,7 @@ Each condition's rules text is a compendium record (`kind: condition`, one per e
 
 ### 7.4 Encounter budget (2024): XP per character by level
 
-These numbers live in `packages/rules/src/tables.ts`. Numbers in a table are not copyrightable; they still want a check against the published 2024 rules (§11).
+These numbers live in `packages/rules/src/tables.ts`. Numbers in a table are not copyrightable. They were checked against the published 2024 rules on 2026-12-10, which corrected Low at levels 19 and 20.
 
 | Level | Low   | Moderate | High   |
 | ----- | ----- | -------- | ------ |
@@ -440,8 +440,8 @@ These numbers live in `packages/rules/src/tables.ts`. Numbers in a table are not
 | 16    | 3,800 | 6,100    | 9,800  |
 | 17    | 4,500 | 7,200    | 11,700 |
 | 18    | 5,000 | 8,700    | 14,200 |
-| 19    | 6,400 | 10,700   | 17,200 |
-| 20    | 8,500 | 13,200   | 22,000 |
+| 19    | 5,500 | 10,700   | 17,200 |
+| 20    | 6,400 | 13,200   | 22,000 |
 
 The 2024 rules have no encounter multiplier: total creature XP is compared directly with the party budget, the sum of the per-character budgets.
 
