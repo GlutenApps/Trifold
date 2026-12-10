@@ -71,7 +71,7 @@ export function CombatantRow({
           <span
             className="badge"
             data-testid="horde-standing"
-            title="Members still standing: one attack a turn, rolling damage once for each (ADR 0047)"
+            title="Members still standing: one attack roll for every three of them, each with those members' damage"
           >
             {hordeStanding(c.hp.current, c.horde.memberHp, c.horde.size)}/{c.horde.size} standing
           </span>

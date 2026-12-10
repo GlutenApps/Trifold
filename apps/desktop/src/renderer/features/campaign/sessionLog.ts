@@ -10,7 +10,7 @@ import { plural } from '../../format';
 
 /**
  * The session log (DESIGN.md §6.3, ADR 0040). The first thing that happens at the table
- * (a fight ends, a scene goes on the TV, an NPC dies) opens a session, and everything after joins
+ * (a fight ends, a scene is shown while live, an NPC dies) opens a session, and everything after joins
  * it while play goes on: a session takes new events until it has been quiet for SESSION_GAP_MS,
  * so a game that runs past midnight stays one session. The pure helpers come first; the recorder
  * at the end writes through the campaign store, one event at a time.
@@ -188,14 +188,17 @@ export function recordFight(
 }
 
 /**
- * Watches the console for the rest: a scene going on the TV, and a named NPC going from alive to
- * dead (in a fight, once its result is read back, or by hand in its form). Returns the unsubscribe.
+ * Watches the console for the rest: a scene shown at the table, and a named NPC going from alive
+ * to dead (in a fight, once its result is read back, or by hand in its form). A scene counts only
+ * while the table is live (ADR 0046): one set active while preparing is logged when Go live starts,
+ * not before. Returns the unsubscribe.
  */
 export function installSessionLog(): () => void {
   const offScene = usePresenterStore.subscribe((s, prev) => {
-    const live = s.state.scene;
-    if (!live || live.id === prev.state.scene?.id) return;
-    const scene = useCampaignStore.getState().current?.scenes.find((x) => x.id === live.id);
+    const shown = s.state.scene;
+    if (!s.state.live || !shown) return;
+    if (prev.state.live && shown.id === prev.state.scene?.id) return;
+    const scene = useCampaignStore.getState().current?.scenes.find((x) => x.id === shown.id);
     if (!scene) return;
     void recordEvent({
       kind: 'scene',

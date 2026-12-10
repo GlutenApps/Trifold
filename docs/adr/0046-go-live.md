@@ -11,6 +11,9 @@ Checked against the code on 2026-12-10 (ADR 0096):
 
 - Phones show "Waiting for the DM to go live" → "Waiting for the GM to go live.", as all
   player-facing text now says GM (`apps/desktop/src/playerUi/TableStage.tsx`).
+- Closing a campaign still asked first while a scene was set or a fight ran, live or not → it asks
+  only while the table is live ("The table is live"), and **End live and close** ends live and
+  leaves the fight saved with its encounter (`apps/desktop/src/renderer/features/shell/campaignFlow.ts`).
 
 ## Context
 

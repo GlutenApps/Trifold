@@ -115,7 +115,7 @@ describe('session log recorder', () => {
       4,
     );
     usePresenterStore.setState((s) => ({
-      state: { ...s.state, scene: { kind: 'map', id: 'sc1' } as never },
+      state: { ...s.state, live: true, scene: { kind: 'map', id: 'sc1' } as never },
     }));
     const current = useCampaignStore.getState().current!;
     useCampaignStore.setState({
@@ -130,6 +130,42 @@ describe('session log recorder', () => {
     expect(sessions[0]!.events[0]).toMatchObject({ name: 'Mill fight', xp: 400, pcs: 4 });
     expect(sessions[0]!.events[1]).toMatchObject({ title: 'The old mill' });
     expect(sessions[0]!.events[2]).toMatchObject({ name: 'Captain Vex' });
+  });
+
+  it('logs a scene only while live: one set while preparing is logged when Go live starts', async () => {
+    usePresenterStore.setState((s) => ({ state: { ...s.state, live: false, scene: null } }));
+    useCampaignStore.setState({
+      current: {
+        ...useCampaignStore.getState().current!,
+        scenes: [
+          { id: 'sc1', title: 'The old mill' },
+          { id: 'sc2', title: 'The ford' },
+        ] as never,
+      },
+    });
+    const off = installSessionLog();
+    const set = (patch: object) =>
+      usePresenterStore.setState((s) => ({ state: { ...s.state, ...patch } }));
+    set({ scene: { kind: 'map', id: 'sc1' } });
+    await recordEvent({ kind: 'death', at: new Date().toISOString(), npcId: 'flush', name: 'F' });
+    expect(saved.flatMap((s) => s.events).filter((e) => e.kind === 'scene')).toEqual([]);
+
+    set({ live: true });
+    set({ live: true, blackout: true });
+    set({ scene: { kind: 'map', id: 'sc2' } });
+    set({ live: false });
+    set({ scene: { kind: 'map', id: 'sc1' } });
+    await recordEvent({ kind: 'death', at: new Date().toISOString(), npcId: 'flush', name: 'F' });
+    off();
+
+    const scenes = useCampaignStore
+      .getState()
+      .current!.sessions.flatMap((s) => s.events)
+      .filter((e) => e.kind === 'scene');
+    expect(scenes.map((e) => (e.kind === 'scene' ? e.title : ''))).toEqual([
+      'The old mill',
+      'The ford',
+    ]);
   });
 
   it('writes the recap onto the session as it is, never over an event that came first', async () => {
