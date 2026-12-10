@@ -141,7 +141,7 @@ export interface Budget {
   high: number;
 }
 
-/** XP budget per character by level, 2024 rules. Verify against the 2024 DMG before release. */
+/** XP budget per character by level, 2024 rules; checked against the published table on 2026-12-10. */
 export const ENCOUNTER_BUDGET_2024: Record<number, Budget> = {
   1: { low: 50, moderate: 75, high: 100 },
   2: { low: 100, moderate: 150, high: 200 },
@@ -161,8 +161,8 @@ export const ENCOUNTER_BUDGET_2024: Record<number, Budget> = {
   16: { low: 3800, moderate: 6100, high: 9800 },
   17: { low: 4500, moderate: 7200, high: 11700 },
   18: { low: 5000, moderate: 8700, high: 14200 },
-  19: { low: 6400, moderate: 10700, high: 17200 },
-  20: { low: 8500, moderate: 13200, high: 22000 },
+  19: { low: 5500, moderate: 10700, high: 17200 },
+  20: { low: 6400, moderate: 13200, high: 22000 },
 };
 
 /** Sum of per-character budgets. Levels are clamped to 1–20. No encounter multiplier in 2024. */

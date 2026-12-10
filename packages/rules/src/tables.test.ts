@@ -60,6 +60,13 @@ describe('2024 encounter budget', () => {
     expect(partyBudget([5, 4])).toEqual({ low: 750, moderate: 1125, high: 1600 });
   });
 
+  it('has the published budgets at the top levels', () => {
+    expect(partyBudget([17])).toEqual({ low: 4500, moderate: 7200, high: 11700 });
+    expect(partyBudget([18])).toEqual({ low: 5000, moderate: 8700, high: 14200 });
+    expect(partyBudget([19])).toEqual({ low: 5500, moderate: 10700, high: 17200 });
+    expect(partyBudget([20])).toEqual({ low: 6400, moderate: 13200, high: 22000 });
+  });
+
   it('clamps levels to 1–20', () => {
     expect(partyBudget([0])).toEqual(partyBudget([1]));
     expect(partyBudget([25])).toEqual(partyBudget([20]));
