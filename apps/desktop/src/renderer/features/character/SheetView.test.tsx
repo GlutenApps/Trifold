@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import {
   type Sheet,
   type SheetItem,
 } from '@trifold/schema';
+import { useConcentrationCalls } from '../../stores/concentrationCallStore';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { clearItemFacts } from './itemFacts';
 import { clearSpellFacts } from './spellFacts';
@@ -470,6 +471,31 @@ describe('playing from the Library (ADR 0090)', () => {
     expect(held).toHaveTextContent('DC 15');
     await user.click(within(held).getByRole('button', { name: 'Roll Concentration save' }));
     expect(held).not.toHaveTextContent('DC 15');
+  });
+
+  it('shows the DC the table’s damage left, until the save is rolled (ADR 0083)', async () => {
+    const user = userEvent.setup();
+    useConcentrationCalls.setState({ calls: {} });
+    render(
+      <AtTheTable
+        start={{ ...cleric, sheet: { ...cleric.sheet!, concentrating: { name: 'Bless' } } }}
+      />,
+    );
+    const held = screen.getByTestId('concentration');
+    expect(held).not.toHaveTextContent('DC');
+    act(() => useConcentrationCalls.getState().call('K9', { dc: 12 }));
+    expect(held).toHaveTextContent('DC 12');
+    await user.click(within(held).getByRole('button', { name: 'Roll Concentration save' }));
+    expect(held).not.toHaveTextContent('DC 12');
+    expect(useConcentrationCalls.getState().calls['K9']).toBeUndefined();
+  });
+
+  it('says once that the table’s damage ended concentration at 0 HP', () => {
+    useConcentrationCalls.setState({ calls: {} });
+    render(<AtTheTable />);
+    act(() => useConcentrationCalls.getState().call('K9', { ended: 'Bless' }));
+    expect(screen.getByTestId('sheet-last-roll')).toHaveTextContent('Bless ended at 0 HP');
+    expect(useConcentrationCalls.getState().calls['K9']).toBeUndefined();
   });
 
   it('rolls privately and lists the character’s recent rolls', async () => {

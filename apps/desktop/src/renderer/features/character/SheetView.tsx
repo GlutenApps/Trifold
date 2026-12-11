@@ -151,7 +151,13 @@ export function SheetView({
 
   const { rootRef, barRef, pinned, barHeight, style: layoutStyle } = useSheetLayout(hasBar);
 
-  const actions = useSheetActions({ sheet, maxHp: t.maxHp, resources, rolls });
+  const actions = useSheetActions({
+    sheet,
+    characterId: character.id,
+    maxHp: t.maxHp,
+    resources,
+    rolls,
+  });
   const {
     mode,
     setMode,
