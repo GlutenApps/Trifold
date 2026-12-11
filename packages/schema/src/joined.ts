@@ -82,5 +82,11 @@ export const JoinedCampaign = z.object({
   preferredEdition: CharacterEdition.optional(),
   allowLegacy: z.boolean().optional(),
   characterContent: CharacterContent.optional(),
+  /**
+   * Archived by the player (DESIGN.md §6.3), as a running campaign is: out of the Campaigns
+   * page and the switcher until Show archived. An older build drops it when it saves, which only
+   * shows the campaign again; refusing the whole file for it would cost more.
+   */
+  archived: z.boolean().optional(),
 });
 export type JoinedCampaign = z.infer<typeof JoinedCampaign>;

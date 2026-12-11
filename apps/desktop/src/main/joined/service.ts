@@ -137,6 +137,7 @@ export function summarize(joined: JoinedCampaign): JoinedSummary {
     ...(joined.preferredEdition ? { preferredEdition: joined.preferredEdition } : {}),
     ...(joined.allowLegacy !== undefined ? { allowLegacy: joined.allowLegacy } : {}),
     ...(joined.characterContent ? { characterContent: joined.characterContent } : {}),
+    ...(joined.archived ? { archived: true as const } : {}),
   };
 }
 
@@ -608,6 +609,15 @@ export class JoinedService {
       current.sheets = next.sheets;
       this.serveHeld(current, before);
     }
+    return summarize(next);
+  }
+
+  /** Archives a joined campaign or brings it back, in this Library only (DESIGN.md §6.3). */
+  async setArchived(campaignId: string, archived: boolean): Promise<JoinedSummary> {
+    const next = await this.queued((store) =>
+      store.update(campaignId, { archived: archived || undefined }),
+    );
+    if (!next) throw new Error('This campaign is not joined.');
     return summarize(next);
   }
 

@@ -1221,10 +1221,15 @@ body.resizing {
 
 /* Two campaigns per row: wide enough that the open one's three buttons sit on one line. */
 /* The Campaigns page's filter, shown once the Library has more campaigns than fit at a glance. */
+.campaign-filters {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 .campaign-filter {
   width: 100%;
   max-width: 360px;
-  margin-top: 4px;
 }
 
 .campaign-grid {

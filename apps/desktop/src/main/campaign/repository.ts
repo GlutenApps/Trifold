@@ -179,6 +179,7 @@ export class CampaignRepository {
         encounterCount: encounters,
         preferredEdition: campaign.preferredEdition === '2014' ? '2014' : '2024',
         ...(campaign.cover ? { cover: campaign.cover } : {}),
+        ...(campaign.archived ? { archived: true as const } : {}),
       });
     }
     return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

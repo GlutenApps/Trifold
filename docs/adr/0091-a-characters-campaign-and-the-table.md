@@ -92,7 +92,7 @@ Two marks, kept apart because they mean different things: a dead character can s
 - **Archive** and **Unarchive** are on the character's card and in the bar of its page, beside Export and Delete.
 - **An archived character is hidden** from Library › Characters and from every pick list until **Show archived** is ticked. The box sits beside the filters and shows while any character is archived.
 - **Archiving a character paired at a table** asks inline first ("Ash is your sheet at Greyford. Archiving takes Ash off the table.") and drops the pairing.
-- **It is the same word and behaviour** as the planned campaign Archive (`DESIGN.md` §10, item 10).
+- **It is the same word and behaviour** as the campaign Archive (`DESIGN.md` §6.3; then planned as §10 item 10, built 2026-12-10).
 
 **Duplicate** makes a living, unarchived copy. Export and import keep both marks.
 

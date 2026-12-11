@@ -104,6 +104,8 @@ interface CampaignState {
   clearError(): void;
   /** A campaign's picture on its Library card: asks for an image (null to take it off). */
   setCover(campaignId: string, remove?: boolean): Promise<void>;
+  /** Archives a campaign or brings it back (DESIGN.md §6.3); the list follows. */
+  setArchived(campaignId: string, archived: boolean): Promise<void>;
 }
 
 /** The error the last failed `load` put up, so the next good one can take it down. */
@@ -553,6 +555,13 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
 
     clearError() {
       set({ error: null });
+    },
+
+    async setArchived(campaignId, archived) {
+      await guard(async () => {
+        await window.trifold.campaigns.setArchived(campaignId, archived);
+        await refreshList();
+      });
     },
 
     async setCover(campaignId, remove = false) {

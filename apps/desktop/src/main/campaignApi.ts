@@ -197,6 +197,12 @@ export function createCampaignApi(
         await resync();
         return imported;
       },
+      async setArchived(campaignId, archived) {
+        const campaigns = repo();
+        await campaigns.updateCampaignOf(await campaigns.slugFor(campaignId), () => ({
+          archived: archived || undefined,
+        }));
+      },
       async duplicate(campaignId) {
         const copy = await packager().duplicate(campaignId);
         const { store, sources, index } = session.require();
