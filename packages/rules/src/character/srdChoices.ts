@@ -2,6 +2,7 @@ import type { Sheet, SheetRef } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import type { ChoiceFeature, ChoiceOptionItem } from './definitions';
 import { skillKey } from './derive';
+import { formatProficiencies, parseProficiencies } from './proficiencies';
 
 /**
  * The SRD classes' choice features (ADR 0085 §3, "Choice features become picks"): which features
@@ -9,8 +10,17 @@ import { skillKey } from './derive';
  * - **The feature's own text**, where it lists its options: Divine Order, Primal Order, the 2014
  *   Fighting Style, Metamagic and Pact Boon.
  * - **The Fighting Style feats** (2024), with the option a Paladin's or Ranger's text adds.
- * - **The character's skills**, for Expertise: a pick marks the skill.
+ * - **The character's skills**, for Expertise: a pick marks the skill. The 2014 Rogue's may take
+ *   thieves' tools instead, when the character is proficient with them.
+ * - **The skills the character lacks**, for a subclass's bonus proficiencies.
  * - **The weapons**, for Weapon Mastery: a pick names a weapon on the feature.
+ * - **A fixed list**, where the text names its options in a sentence or a table (a damage type,
+ *   a dragon, a land).
+ *
+ * The SRD's subclasses have their own (`srdSubclassChoices`): the Champion's Additional Fighting
+ * Style, the College of Lore's Bonus Proficiencies, the Hunter's options, and a sorcerer's
+ * dragon. Choices made again at every rest (Fiendish Resilience, the 2024 Circle of the Land's
+ * land) and spells picked from a list are not asked for.
  *
  * A feature whose options the snapshot does not hold (the 2024 Metamagic and Eldritch
  * Invocations) is not asked for, and stays as text on the sheet.
@@ -26,6 +36,12 @@ export interface ChoiceContext {
   weapons?: ReadonlyArray<ChoiceWeapon>;
   /** The skills the character is proficient in and has no Expertise in yet, by name. */
   skills?: readonly string[];
+  /** The skills the character is not proficient in yet, by name. */
+  newSkills?: readonly string[];
+  /** The tools the character is proficient with and has no Expertise in yet, as the sheet names them. */
+  tools?: readonly string[];
+  /** A feature of the character's class by name, for a subclass choice that picks from it. */
+  classFeature?(name: string): string;
   /** The picks already made (`build.picks`): an option taken once is not offered again. */
   taken?: ReadonlyArray<{ feature: string; option: string }>;
 }
@@ -61,10 +77,21 @@ interface ChoiceRule {
   feature: string;
   /** Picks gained at a level (0: none). `column` reads the class table. */
   count(level: number, column: (name: string, level: number) => string): number;
-  from: 'text' | 'fightingStyle' | 'skills' | 'weapons';
+  from: 'text' | 'fightingStyle' | 'skills' | 'newSkills' | 'weapons' | 'list' | 'classText';
   /** For weapons: which ones the class may master. */
   weapons?(w: ChoiceWeapon): boolean;
+  /** For a list: its options, with what each means. */
+  list?: ReadonlyArray<{ name: string; text: string }>;
+  /** For classText: the class feature whose text lists the options. */
+  classFeature?: string;
+  /** Other features whose picks are not offered again (an additional Fighting Style). */
+  alsoTaken?: readonly string[];
+  /** For skills: tools that may take Expertise too (the 2014 Rogue's thieves' tools). */
+  tools?: RegExp;
 }
+
+/** Thieves' tools, however the sheet spells the apostrophe. */
+const THIEVES_TOOLS = /^thieves\W?\s*tools$/i;
 
 /** Picks at given levels: [[level, picks], …]. */
 const at =
@@ -155,6 +182,7 @@ const RULES_2014: Readonly<Record<string, readonly ChoiceRule[]>> = {
         [6, 2],
       ]),
       from: 'skills',
+      tools: THIEVES_TOOLS,
     },
   ],
   sorcerer: [
@@ -171,9 +199,86 @@ const RULES_2014: Readonly<Record<string, readonly ChoiceRule[]>> = {
   warlock: [{ feature: 'Pact Boon', count: at([[3, 1]]), from: 'text' }],
 };
 
+/** The dragons a 2014 Draconic Bloodline sorcerer descends from, with their damage types. */
+const DRAGONS_2014: ReadonlyArray<readonly [string, string]> = [
+  ['Black', 'Acid'],
+  ['Blue', 'Lightning'],
+  ['Brass', 'Fire'],
+  ['Bronze', 'Lightning'],
+  ['Copper', 'Acid'],
+  ['Gold', 'Fire'],
+  ['Green', 'Poison'],
+  ['Red', 'Fire'],
+  ['Silver', 'Cold'],
+  ['White', 'Cold'],
+];
+
+const named = (names: readonly string[]) => names.map((name) => ({ name, text: '' }));
+
+/** The SRD subclasses' choices, by subclass key, at class levels. */
+const SUBCLASS_RULES_2024: Readonly<Record<string, readonly ChoiceRule[]>> = {
+  champion: [
+    {
+      feature: 'Additional Fighting Style',
+      count: at([[7, 1]]),
+      from: 'fightingStyle',
+      alsoTaken: ['Fighting Style'],
+    },
+  ],
+  'college of lore': [{ feature: 'Bonus Proficiencies', count: at([[3, 3]]), from: 'newSkills' }],
+  'draconic sorcery': [
+    {
+      feature: 'Elemental Affinity',
+      count: at([[6, 1]]),
+      from: 'list',
+      list: named(['Acid', 'Cold', 'Fire', 'Lightning', 'Poison']),
+    },
+  ],
+  hunter: [
+    { feature: "Hunter's Prey", count: at([[3, 1]]), from: 'text' },
+    { feature: 'Defensive Tactics', count: at([[7, 1]]), from: 'text' },
+  ],
+};
+
+const SUBCLASS_RULES_2014: Readonly<Record<string, readonly ChoiceRule[]>> = {
+  champion: [
+    {
+      feature: 'Additional Fighting Style',
+      count: at([[10, 1]]),
+      from: 'classText',
+      classFeature: 'Fighting Style',
+      alsoTaken: ['Fighting Style'],
+    },
+  ],
+  'circle of the land': [
+    {
+      feature: 'Circle Spells',
+      count: at([[3, 1]]),
+      from: 'list',
+      list: named(['Arctic', 'Coast', 'Desert', 'Forest', 'Grassland', 'Mountain', 'Swamp']),
+    },
+  ],
+  'college of lore': [{ feature: 'Bonus Proficiencies', count: at([[3, 3]]), from: 'newSkills' }],
+  'draconic bloodline': [
+    {
+      feature: 'Dragon Ancestor',
+      count: at([[1, 1]]),
+      from: 'list',
+      list: DRAGONS_2014.map(([name, type]) => ({ name, text: `Damage type: ${type}.` })),
+    },
+  ],
+  hunter: [
+    { feature: "Hunter's Prey", count: at([[3, 1]]), from: 'text' },
+    { feature: 'Defensive Tactics', count: at([[7, 1]]), from: 'text' },
+    { feature: 'Multiattack', count: at([[11, 1]]), from: 'text' },
+    { feature: "Superior Hunter's Defense", count: at([[15, 1]]), from: 'text' },
+  ],
+};
+
 /**
  * The options a feature's text lists: `### Name` headings, or paragraphs that open with a bold
- * name (`**Protector.** …`), each with the text up to the next.
+ * name (`**Protector.** …`, or bold italic as SRD 5.1 writes some), each with the text up to the
+ * next.
  */
 export function textOptions(text: string): Array<{ name: string; text: string }> {
   const lines = text.split(/\r?\n/);
@@ -181,7 +286,7 @@ export function textOptions(text: string): Array<{ name: string; text: string }>
   let current: { name: string; text: string[] } | null = null;
   for (const line of lines) {
     const heading = /^#{2,4}\s*(.+?)\s*$/.exec(line);
-    const bold = /^\*\*([^*]+?)\.\*\*\s*(.*)$/.exec(line);
+    const bold = /^\*\*\*?([^*]+?)\.\*\*\*?\s*(.*)$/.exec(line);
     if (heading || bold) {
       current = { name: (heading?.[1] ?? bold![1]!).trim(), text: bold?.[2] ? [bold[2]] : [] };
       out.push(current);
@@ -203,23 +308,55 @@ export function srdChoices(
   featureText: (name: string) => string,
 ): ((level: number, context?: ChoiceContext) => ChoiceFeature[]) | undefined {
   const rules = (edition === '2014' ? RULES_2014 : RULES_2024)[key];
-  if (!rules) return undefined;
+  return rules ? choicesFrom(rules, column, featureText) : undefined;
+}
+
+/**
+ * An SRD subclass's choice features at a class level, by its key and edition; undefined for a
+ * subclass this table does not know. `featureText` gives one of its features' text by name.
+ */
+export function srdSubclassChoices(
+  key: string,
+  edition: Edition,
+  featureText: (name: string) => string,
+): ((level: number, context?: ChoiceContext) => ChoiceFeature[]) | undefined {
+  const rules = (edition === '2014' ? SUBCLASS_RULES_2014 : SUBCLASS_RULES_2024)[key];
+  return rules ? choicesFrom(rules, () => '', featureText) : undefined;
+}
+
+function choicesFrom(
+  rules: readonly ChoiceRule[],
+  column: (name: string, level: number) => string,
+  featureText: (name: string) => string,
+): (level: number, context?: ChoiceContext) => ChoiceFeature[] {
   return (level, ctx = {}) =>
     rules.flatMap((r): ChoiceFeature[] => {
       const count = r.count(level, column);
       if (count < 1) return [];
+      const from = new Set([r.feature, ...(r.alsoTaken ?? [])].map(normalizeKey));
       const taken = new Set(
         (ctx.taken ?? [])
-          .filter((t) => normalizeKey(t.feature) === normalizeKey(r.feature))
+          .filter((t) => from.has(normalizeKey(t.feature)))
           .map((t) => normalizeKey(t.option)),
       );
       let options: ChoiceOptionItem[];
       if (r.from === 'skills') {
-        options = (ctx.skills ?? []).map((name) => ({ name, text: '' }));
+        options = [
+          ...(ctx.skills ?? []).map((name) => ({ name, text: '' })),
+          ...(r.tools ? (ctx.tools ?? []).filter((t) => r.tools!.test(t.trim())) : []).map(
+            (name) => ({ name, text: '' }),
+          ),
+        ];
+      } else if (r.from === 'newSkills') {
+        options = (ctx.newSkills ?? []).map((name) => ({ name, text: '' }));
       } else if (r.from === 'weapons') {
         options = (ctx.weapons ?? [])
           .filter((w) => !r.weapons || r.weapons(w))
           .map((w) => ({ name: w.name, text: '' }));
+      } else if (r.from === 'list') {
+        options = (r.list ?? []).map((o) => ({ ...o }));
+      } else if (r.from === 'classText') {
+        options = textOptions(ctx.classFeature?.(r.classFeature ?? '') ?? '');
       } else {
         options = [
           ...(r.from === 'fightingStyle'
@@ -249,12 +386,32 @@ export function srdChoices(
             : {}),
           ...(r.from === 'skills'
             ? { of: 'expertise' as const }
-            : r.from === 'weapons'
-              ? { of: 'weapon' as const }
-              : {}),
+            : r.from === 'newSkills'
+              ? { of: 'skill' as const }
+              : r.from === 'weapons'
+                ? { of: 'weapon' as const }
+                : {}),
         },
       ];
     });
+}
+
+const EXPERTISE_MARK = /\s*\(expertise\)\s*$/i;
+
+/** The tools a sheet's other proficiencies name, without Expertise in them yet. */
+export function toolsWithoutExpertise(otherProficiencies: string): string[] {
+  return parseProficiencies(otherProficiencies).Tools.filter((t) => !EXPERTISE_MARK.test(t));
+}
+
+/** The other proficiencies with Expertise marked on a tool, added to the Tools line if missing. */
+function withToolExpertise(otherProficiencies: string, tool: string): string {
+  const groups = parseProficiencies(otherProficiencies);
+  const key = normalizeKey(tool);
+  const i = groups.Tools.findIndex((t) => normalizeKey(t.replace(EXPERTISE_MARK, '')) === key);
+  if (i >= 0 && EXPERTISE_MARK.test(groups.Tools[i]!)) return otherProficiencies;
+  if (i >= 0) groups.Tools[i] = `${groups.Tools[i]} (expertise)`;
+  else groups.Tools.push(`${tool} (expertise)`);
+  return formatProficiencies(groups);
 }
 
 /** A pick for a choice feature: the option, and what picking it does (`ChoiceFeature.of`). */
@@ -268,14 +425,16 @@ const WEAPONS_LINE = /^Weapons mastered: (.*)\n\n/;
 
 /**
  * Writes picks onto a sheet's features and skills (ADR 0085), in place:
- * - **Expertise** marks the skill.
+ * - **Expertise** marks the skill, or for a tool adds "(expertise)" after it in the Tools line of
+ *   the sheet's other proficiencies.
+ * - **A skill** (bonus proficiencies) makes the character proficient in it, unless already.
  * - **Weapon Mastery** names the weapons at the top of the Weapon Mastery feature's text, adding
  *   the feature to a sheet that lacks it.
  * - **Anything else** adds a feature "<Feature>: <Option>" with the option's text (and its feat's
  *   ref), unless the sheet already has one of that name.
  */
 export function applyPicks(
-  sheet: { features: Sheet['features']; skills: Sheet['skills'] },
+  sheet: { features: Sheet['features']; skills: Sheet['skills']; otherProficiencies?: string },
   picks: readonly ChoicePick[],
   from: string,
   newId: () => string,
@@ -286,6 +445,13 @@ export function applyPicks(
     if (p.of === 'expertise') {
       const skill = skillKey(p.option.name);
       if (skill) sheet.skills[skill] = 'expertise';
+      else if (sheet.otherProficiencies !== undefined)
+        sheet.otherProficiencies = withToolExpertise(sheet.otherProficiencies, p.option.name);
+      continue;
+    }
+    if (p.of === 'skill') {
+      const skill = skillKey(p.option.name);
+      if (skill && !sheet.skills[skill]) sheet.skills[skill] = 'proficient';
       continue;
     }
     if (p.of === 'weapon') {

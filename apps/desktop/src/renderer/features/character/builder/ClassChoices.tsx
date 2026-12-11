@@ -1,10 +1,14 @@
 import {
   choiceWeapon,
   featCategory,
+  normalizeKey,
   SKILL_NAMES,
+  toolsWithoutExpertise,
   type ChoiceContext,
   type ChoiceFeature,
   type ChoicePick,
+  type ClassOption,
+  type SubclassOption,
 } from '@trifold/rules';
 import type { CharacterBuild, FeatRecord, ItemRecord, Sheet } from '@trifold/schema';
 import { refOf } from './options';
@@ -18,12 +22,18 @@ import { refOf } from './options';
 /** The options picked, by feature: one name per select, '' while unpicked. */
 export type PicksByFeature = Record<string, string[]>;
 
-/** What the SRD's choices pick from: the content set's feats and weapons, and the character's skills. */
+/**
+ * What the SRD's choices pick from: the content set's feats and weapons, the character's skills,
+ * and the class's own features (an additional Fighting Style picks from the class's).
+ */
 export function choiceContext(
   feats: readonly FeatRecord[],
   items: ReadonlyMap<string, ItemRecord>,
   skills: Sheet['skills'],
   build?: Pick<CharacterBuild, 'picks'> | null,
+  cls?: Pick<ClassOption, 'features'>,
+  /** The sheet's other proficiencies so far, for the tools Expertise may take. */
+  otherProficiencies = '',
 ): ChoiceContext {
   return {
     feats: feats.map((f) => ({
@@ -39,8 +49,33 @@ export function choiceContext(
     skills: (Object.keys(skills) as Array<keyof typeof SKILL_NAMES>)
       .filter((k) => skills[k] === 'proficient' && SKILL_NAMES[k])
       .map((k) => SKILL_NAMES[k]),
+    newSkills: (Object.keys(SKILL_NAMES) as Array<keyof typeof SKILL_NAMES>)
+      .filter((k) => !skills[k])
+      .map((k) => SKILL_NAMES[k]),
+    tools: toolsWithoutExpertise(otherProficiencies),
     taken: build?.picks ?? [],
+    ...(cls ? { classFeature: (name: string) => classFeatureText(cls, name) } : {}),
   };
+}
+
+/** A class feature's text by name, from the first level that lists it; '' when none does. */
+function classFeatureText(cls: Pick<ClassOption, 'features'>, name: string): string {
+  const key = normalizeKey(name);
+  for (let level = 1; level <= 20; level += 1) {
+    const f = cls.features(level).find((x) => normalizeKey(x.name) === key);
+    if (f) return f.text;
+  }
+  return '';
+}
+
+/** A level's choice features: the class's, then its subclass's (ADR 0085). */
+export function levelChoices(
+  cls: Pick<ClassOption, 'choices'>,
+  subclass: Pick<SubclassOption, 'choices'> | undefined,
+  level: number,
+  context: ChoiceContext,
+): ChoiceFeature[] {
+  return [...(cls.choices?.(level, context) ?? []), ...(subclass?.choices?.(level, context) ?? [])];
 }
 
 /** The picks as Level up and the builder take them; null until every select has an option. */
@@ -93,7 +128,7 @@ export function ClassChoices({
                   }}
                 >
                   <option value="">
-                    {c.of === 'expertise'
+                    {c.of === 'expertise' || c.of === 'skill'
                       ? 'Choose a skill…'
                       : c.of === 'weapon'
                         ? 'Choose a weapon…'

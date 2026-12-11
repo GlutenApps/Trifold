@@ -17,6 +17,7 @@ import {
   levelUpRecords as records,
   mockCompendium,
   plainClass,
+  record,
   weaponRecord as weapon,
   withExtra,
 } from '../../../test/builderFixtures';
@@ -230,6 +231,88 @@ describe('Level up (docs/BUILDER.md)', () => {
       { level: 1, feature: 'Weapon Mastery', option: 'Longsword' },
       { level: 4, feature: 'Weapon Mastery', option: 'Rapier' },
     ]);
+  });
+});
+
+describe('a subclass’s own choices (ADR 0085)', () => {
+  it('asks a Champion for another Fighting Style, not the one taken', async () => {
+    const style = (id: string, name: string) =>
+      record({
+        sourceId: 'srd-2024',
+        edition: '2024',
+        id,
+        kind: 'feat',
+        key: name.toLowerCase(),
+        name,
+        displayName: name,
+        data: {
+          prerequisite: 'Fighting Style Feature',
+          text: `${name}.`,
+          rolls: [],
+          modifiers: [],
+          extra: {},
+        },
+      });
+    shown = [
+      ...records.map((r) =>
+        r.kind === 'class' && r.key === 'champion'
+          ? record({
+              ...r,
+              data: {
+                ...r.data,
+                levels: [
+                  ...r.data.levels,
+                  {
+                    level: 7,
+                    scoreImprovement: false,
+                    features: [
+                      {
+                        name: 'Additional Fighting Style',
+                        text: 'You gain another Fighting Style feat of your choice.',
+                        optional: false,
+                      },
+                    ],
+                    counters: [],
+                  },
+                ],
+              },
+            })
+          : r,
+      ),
+      style('fs1', 'Defense'),
+      style('fs2', 'Archery'),
+    ];
+    const c = character(6);
+    c.sheet = { ...c.sheet!, classes: [{ name: 'Fighter', subclass: 'Champion', level: 6 }] };
+    c.build = {
+      ...build,
+      subclass: { kind: 'class', key: 'champion', name: 'Champion' },
+      picks: [{ level: 1, feature: 'Fighting Style', option: 'Defense' }],
+    };
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<LevelUpPanel character={c} onApply={onApply} onClose={() => undefined} />);
+    await screen.findByText('Level up to Fighter 7');
+    const extra = screen.getByRole('combobox', { name: 'Additional Fighting Style' });
+    expect([...extra.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Choose one…',
+      'Archery',
+    ]);
+    const apply = screen.getByRole('button', { name: 'Level up' });
+    expect(apply).toBeDisabled();
+    await user.selectOptions(extra, 'Archery');
+    await user.click(apply);
+    const [sheet, next] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+    expect(
+      sheet.features.find((f) => f.name === 'Additional Fighting Style: Archery'),
+    ).toMatchObject({
+      ref: { kind: 'feat', key: 'archery' },
+    });
+    expect(next.picks).toContainEqual({
+      level: 7,
+      feature: 'Additional Fighting Style',
+      option: 'Archery',
+    });
   });
 });
 

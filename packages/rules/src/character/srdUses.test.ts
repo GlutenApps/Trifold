@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Sheet } from '@trifold/schema';
-import { applyUses, srdUses } from './srdUses';
+import { applyUses, srdSubclassUses, srdUses } from './srdUses';
 
 const abilities = (cha: number): Sheet['abilities'] => ({
   str: 10,
@@ -76,5 +76,38 @@ describe('the SRD classes’ limited uses (ADR 0085)', () => {
     applyUses(features, [{ name: 'Rage', max: 3, reset: 'long' }]);
     expect(features[0]!.uses).toEqual({ max: 3, used: 2, reset: 'long' });
     expect(features[1]!.uses).toBeUndefined();
+  });
+});
+
+describe('the SRD subclasses’ limited uses (ADR 0085)', () => {
+  const wis = (score: number): Sheet['abilities'] => ({ ...abilities(10), wis: score });
+
+  it('counts uses by an ability, or once, each with its rest', () => {
+    expect(srdSubclassUses('warrior of the open hand', '2024')!(6, wis(16))).toEqual([
+      { name: 'Wholeness of Body', max: 3, reset: 'long' },
+    ]);
+    // At least once, whatever the modifier.
+    expect(srdSubclassUses('warrior of the open hand', '2024')!(6, wis(8))[0]!.max).toBe(1);
+    expect(srdSubclassUses('the fiend', '2014')!(6)).toEqual([
+      { name: "Dark One's Own Luck", max: 1, reset: 'short' },
+      { name: 'Hurl Through Hell', max: 1, reset: 'long' },
+    ]);
+    expect(srdSubclassUses('life domain', '2024')).toBeUndefined();
+  });
+
+  it('gives pips only to the features the sheet has', () => {
+    const features: Sheet['features'] = [
+      { id: 'a', name: "Dark One's Own Luck", from: 'Fiend Patron 6', text: '' },
+    ];
+    applyUses(features, srdSubclassUses('fiend patron', '2024')!(6, abilities(18)));
+    expect(features).toEqual([
+      {
+        id: 'a',
+        name: "Dark One's Own Luck",
+        from: 'Fiend Patron 6',
+        text: '',
+        uses: { max: 4, used: 0, reset: 'long' },
+      },
+    ]);
   });
 });
