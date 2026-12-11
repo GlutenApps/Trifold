@@ -378,7 +378,9 @@ Ctrl means the Command key on macOS, and Alt means Option. Keys without Ctrl or 
 | Area        | Action                                                            | Combo                                          |
 | ----------- | ----------------------------------------------------------------- | ---------------------------------------------- |
 | Console     | Search the campaign and compendium; in the Library, every campaign | `Ctrl+F`                                       |
+| Console     | Campaign: party, NPCs, notes and sessions                         | `Ctrl+J`                                       |
 | Console     | Jump to the compendium search                                     | `Ctrl+K`                                       |
+| Console     | Encounters: build a fight, or run the one in progress             | `Ctrl+G`                                       |
 | Console     | Quick note: jot something down without leaving your place         | `Ctrl+N`                                       |
 | Console     | Counters: open the tool and focus the first counter               | `Ctrl+Alt+C`                                   |
 | Console     | Timers: open the tool and focus the first timer                   | `Ctrl+Alt+T`                                   |

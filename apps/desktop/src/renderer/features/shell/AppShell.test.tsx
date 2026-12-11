@@ -348,6 +348,31 @@ describe('AppShell', () => {
     );
   });
 
+  it('Ctrl+J and Ctrl+G bring Campaign and Encounters forward, or open them beside the fight and the map', async () => {
+    render(<AppShell />);
+    openCampaign();
+    await waitFor(() => expect(useShellStore.getState().hydratedFor).not.toBeNull());
+    // Table: VTT in group 1; Campaign, Encounters and Compendium in group 2.
+    act(() => useShellStore.getState().applyLayout(1));
+    const selected = (g: number, name: string) =>
+      expect(group(g).getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Control>}g{/Control}');
+    selected(2, 'Encounters');
+    await userEvent.keyboard('{Control>}j{/Control}');
+    selected(2, 'Campaign');
+    // Closed, Encounters opens away from the VTT tab, and Campaign away from Encounters.
+    act(() => {
+      useShellStore.getState().closeTab('encounters');
+      useShellStore.getState().closeTab('campaign');
+    });
+    await userEvent.keyboard('{Control>}g{/Control}');
+    selected(2, 'Encounters');
+    selected(1, 'VTT');
+    await userEvent.keyboard('{Control>}j{/Control}');
+    selected(1, 'Campaign');
+    selected(2, 'Encounters');
+  });
+
   it('returns to the Library and back without losing the console', async () => {
     render(<AppShell />);
     openCampaign();
@@ -381,6 +406,8 @@ describe('AppShell', () => {
     expect(before.dock.sections.find((x) => x.tool === 'music')?.open).toBe(false);
 
     await userEvent.keyboard('{Control>}t{/Control}');
+    await userEvent.keyboard('{Control>}j{/Control}');
+    await userEvent.keyboard('{Control>}g{/Control}');
     await userEvent.keyboard('{Control>}m{/Control}');
     await userEvent.keyboard('{Control>}{Alt>}{ArrowDown}{/Alt}{/Control}');
     expect(useShellStore.getState().layout).toBe(before);
