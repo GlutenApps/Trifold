@@ -531,7 +531,6 @@ Done on 2026-12-10 (item 62, ADR 0096): every ADR says what is in force or point
 
 **3. Features left incomplete**
 
-- **64. Hotkeys for the Campaign and Encounters tools**, as Compendium and VTT have (ADR 0004). S
 - **25. Class rules Level up does not cover yet** (ADR 0085): a subclass's own choices and limited uses (the Champion's Additional Fighting Style); swapping a choice later (a Fighting Style on a new Fighter level, a weapon mastery after a Long Rest); and the 2014 Rogue's thieves' tools Expertise. The 2024 Metamagic and Eldritch Invocation options wait for data the snapshot does not hold. M
 
 **4. New features**
@@ -590,7 +589,7 @@ Built in this order: small, independent items first, then pictures in notes, tab
 
 **8. The console and the table, smaller ideas** (not ordered; each was a "Not done" line in the ADR named)
 
-- **27. The shell**: a third stage group and more minor tools (ADR 0004). Hotkeys for the major tools are item 64. S–M
+- **27. The shell**: a third stage group and more minor tools (ADR 0004). S–M
 - **28. The tray**: dragging sections to reorder, a hotkey per slot, more than four sections, and pinning from a timer or counter row (ADR 0023). S–M
 - **29. Pop-up tools** that remember their size, can be dragged, and open more than one at once (ADR 0009). M
 - **30. Search**: tracks and playlists in global search, and a hotkey to open a result in the other group (ADR 0017); compendium results in the Library's search, and a campaign filter there (ADR 0024); the text of session recaps (ADR 0040). S–M

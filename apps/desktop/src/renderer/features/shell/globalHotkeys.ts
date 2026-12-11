@@ -91,6 +91,20 @@ export function registerGlobalHotkeys(): () => void {
       run: gm(inConsole(() => stepScene(1))),
     }),
     registerHotkey({
+      id: 'nav.campaign',
+      combo: comboOf('nav.campaign'),
+      description: 'Campaign: party, NPCs, notes and sessions',
+      // Beside a fight, as Compendium opens: in the group not holding Encounters.
+      run: gm(inConsole(() => shell().openMajor('campaign', { avoid: 'encounters' }))),
+    }),
+    registerHotkey({
+      id: 'nav.encounters',
+      combo: comboOf('nav.encounters'),
+      description: 'Encounters: build a fight, or run the one in progress',
+      // Beside the map: in the group not holding the VTT tab.
+      run: gm(inConsole(() => shell().openMajor('encounters', { avoid: 'map' }))),
+    }),
+    registerHotkey({
       id: 'nav.compendium',
       combo: comboOf('nav.compendium'),
       description: 'Jump to the compendium search',
