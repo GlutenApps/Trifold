@@ -2,6 +2,7 @@ import type { Sheet, SheetRef } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import type { ChoiceFeature, ChoiceOptionItem } from './definitions';
 import { skillKey } from './derive';
+import { formatProficiencies, parseProficiencies } from './proficiencies';
 
 /**
  * The SRD classes' choice features (ADR 0085 §3, "Choice features become picks"): which features
@@ -9,7 +10,8 @@ import { skillKey } from './derive';
  * - **The feature's own text**, where it lists its options: Divine Order, Primal Order, the 2014
  *   Fighting Style, Metamagic and Pact Boon.
  * - **The Fighting Style feats** (2024), with the option a Paladin's or Ranger's text adds.
- * - **The character's skills**, for Expertise: a pick marks the skill.
+ * - **The character's skills**, for Expertise: a pick marks the skill. The 2014 Rogue's may take
+ *   thieves' tools instead, when the character is proficient with them.
  * - **The skills the character lacks**, for a subclass's bonus proficiencies.
  * - **The weapons**, for Weapon Mastery: a pick names a weapon on the feature.
  * - **A fixed list**, where the text names its options in a sentence or a table (a damage type,
@@ -36,6 +38,8 @@ export interface ChoiceContext {
   skills?: readonly string[];
   /** The skills the character is not proficient in yet, by name. */
   newSkills?: readonly string[];
+  /** The tools the character is proficient with and has no Expertise in yet, as the sheet names them. */
+  tools?: readonly string[];
   /** A feature of the character's class by name, for a subclass choice that picks from it. */
   classFeature?(name: string): string;
   /** The picks already made (`build.picks`): an option taken once is not offered again. */
@@ -82,7 +86,12 @@ interface ChoiceRule {
   classFeature?: string;
   /** Other features whose picks are not offered again (an additional Fighting Style). */
   alsoTaken?: readonly string[];
+  /** For skills: tools that may take Expertise too (the 2014 Rogue's thieves' tools). */
+  tools?: RegExp;
 }
+
+/** Thieves' tools, however the sheet spells the apostrophe. */
+const THIEVES_TOOLS = /^thieves\W?\s*tools$/i;
 
 /** Picks at given levels: [[level, picks], …]. */
 const at =
@@ -173,6 +182,7 @@ const RULES_2014: Readonly<Record<string, readonly ChoiceRule[]>> = {
         [6, 2],
       ]),
       from: 'skills',
+      tools: THIEVES_TOOLS,
     },
   ],
   sorcerer: [
@@ -331,7 +341,12 @@ function choicesFrom(
       );
       let options: ChoiceOptionItem[];
       if (r.from === 'skills') {
-        options = (ctx.skills ?? []).map((name) => ({ name, text: '' }));
+        options = [
+          ...(ctx.skills ?? []).map((name) => ({ name, text: '' })),
+          ...(r.tools ? (ctx.tools ?? []).filter((t) => r.tools!.test(t.trim())) : []).map(
+            (name) => ({ name, text: '' }),
+          ),
+        ];
       } else if (r.from === 'newSkills') {
         options = (ctx.newSkills ?? []).map((name) => ({ name, text: '' }));
       } else if (r.from === 'weapons') {
@@ -381,6 +396,24 @@ function choicesFrom(
     });
 }
 
+const EXPERTISE_MARK = /\s*\(expertise\)\s*$/i;
+
+/** The tools a sheet's other proficiencies name, without Expertise in them yet. */
+export function toolsWithoutExpertise(otherProficiencies: string): string[] {
+  return parseProficiencies(otherProficiencies).Tools.filter((t) => !EXPERTISE_MARK.test(t));
+}
+
+/** The other proficiencies with Expertise marked on a tool, added to the Tools line if missing. */
+function withToolExpertise(otherProficiencies: string, tool: string): string {
+  const groups = parseProficiencies(otherProficiencies);
+  const key = normalizeKey(tool);
+  const i = groups.Tools.findIndex((t) => normalizeKey(t.replace(EXPERTISE_MARK, '')) === key);
+  if (i >= 0 && EXPERTISE_MARK.test(groups.Tools[i]!)) return otherProficiencies;
+  if (i >= 0) groups.Tools[i] = `${groups.Tools[i]} (expertise)`;
+  else groups.Tools.push(`${tool} (expertise)`);
+  return formatProficiencies(groups);
+}
+
 /** A pick for a choice feature: the option, and what picking it does (`ChoiceFeature.of`). */
 export interface ChoicePick {
   feature: string;
@@ -392,7 +425,8 @@ const WEAPONS_LINE = /^Weapons mastered: (.*)\n\n/;
 
 /**
  * Writes picks onto a sheet's features and skills (ADR 0085), in place:
- * - **Expertise** marks the skill.
+ * - **Expertise** marks the skill, or for a tool adds "(expertise)" after it in the Tools line of
+ *   the sheet's other proficiencies.
  * - **A skill** (bonus proficiencies) makes the character proficient in it, unless already.
  * - **Weapon Mastery** names the weapons at the top of the Weapon Mastery feature's text, adding
  *   the feature to a sheet that lacks it.
@@ -400,7 +434,7 @@ const WEAPONS_LINE = /^Weapons mastered: (.*)\n\n/;
  *   ref), unless the sheet already has one of that name.
  */
 export function applyPicks(
-  sheet: { features: Sheet['features']; skills: Sheet['skills'] },
+  sheet: { features: Sheet['features']; skills: Sheet['skills']; otherProficiencies?: string },
   picks: readonly ChoicePick[],
   from: string,
   newId: () => string,
@@ -411,6 +445,8 @@ export function applyPicks(
     if (p.of === 'expertise') {
       const skill = skillKey(p.option.name);
       if (skill) sheet.skills[skill] = 'expertise';
+      else if (sheet.otherProficiencies !== undefined)
+        sheet.otherProficiencies = withToolExpertise(sheet.otherProficiencies, p.option.name);
       continue;
     }
     if (p.of === 'skill') {

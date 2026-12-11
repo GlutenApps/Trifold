@@ -3,6 +3,7 @@ import {
   featCategory,
   normalizeKey,
   SKILL_NAMES,
+  toolsWithoutExpertise,
   type ChoiceContext,
   type ChoiceFeature,
   type ChoicePick,
@@ -31,6 +32,8 @@ export function choiceContext(
   skills: Sheet['skills'],
   build?: Pick<CharacterBuild, 'picks'> | null,
   cls?: Pick<ClassOption, 'features'>,
+  /** The sheet's other proficiencies so far, for the tools Expertise may take. */
+  otherProficiencies = '',
 ): ChoiceContext {
   return {
     feats: feats.map((f) => ({
@@ -49,6 +52,7 @@ export function choiceContext(
     newSkills: (Object.keys(SKILL_NAMES) as Array<keyof typeof SKILL_NAMES>)
       .filter((k) => !skills[k])
       .map((k) => SKILL_NAMES[k]),
+    tools: toolsWithoutExpertise(otherProficiencies),
     taken: build?.picks ?? [],
     ...(cls ? { classFeature: (name: string) => classFeatureText(cls, name) } : {}),
   };

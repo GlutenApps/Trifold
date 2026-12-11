@@ -519,10 +519,13 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   const gained = c.multiclass
     ? withMulticlassGain(c.sheet, c.multiclass.gain, c.multiclass)
     : { otherProficiencies: c.sheet.otherProficiencies, skills: c.sheet.skills };
-  const skills = { ...gained.skills };
-  applyPicks({ features, skills }, c.picks ?? [], `${c.cls.name} ${level}`, () =>
-    newRowId('feature', c.newId),
-  );
+  const picked = {
+    features,
+    skills: { ...gained.skills },
+    otherProficiencies: gained.otherProficiencies,
+  };
+  applyPicks(picked, c.picks ?? [], `${c.cls.name} ${level}`, () => newRowId('feature', c.newId));
+  const { skills } = picked;
   // Limited uses at the new level, from a book that writes them (ADR 0085).
   applyUses(features, c.cls.uses?.(level, abilities) ?? []);
   if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
@@ -542,7 +545,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     classes: casting,
     abilities,
     skills,
-    otherProficiencies: gained.otherProficiencies,
+    otherProficiencies: picked.otherProficiencies,
     // Max HP worked out (ADR 0085 §3), by `withWorkedOutMaxHp` below, from the log: a sheet
     // without one starts it at its max HP so far.
     hpLog: (() => {

@@ -203,7 +203,7 @@ function LevelUpBody({
     option,
     subclass?.option,
     level,
-    choiceContext(lists.feats, lists.items, sheet.skills, build, option),
+    choiceContext(lists.feats, lists.items, sheet.skills, build, option, sheet.otherProficiencies),
   );
   const picked = picksOf(choices, picks);
   const atAsi = option.asiLevels.includes(level);

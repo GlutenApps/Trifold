@@ -6,6 +6,7 @@ import {
   srdChoices,
   srdSubclassChoices,
   textOptions,
+  toolsWithoutExpertise,
   type ChoiceContext,
 } from './srdChoices';
 
@@ -261,5 +262,45 @@ describe('the SRD subclasses’ choice features (ADR 0085)', () => {
     expect(land(5, ctx)).toEqual([]);
     // The 2024 land is chosen at every Long Rest, not at a level.
     expect(srdSubclassChoices('circle of the land', '2024', subText)).toBeUndefined();
+  });
+});
+
+describe('the 2014 Rogue’s Expertise in thieves’ tools (ADR 0085)', () => {
+  const rogue = srdChoices('rogue', '2014', column, featureText)!;
+
+  it('offers thieves’ tools beside the skills, while the character has them without Expertise', () => {
+    const tools = toolsWithoutExpertise('Armor: Light armor. Tools: Thieves’ tools, Lute.');
+    expect(tools).toEqual(['Thieves’ tools', 'Lute']);
+    expect(rogue(1, { ...ctx, tools })[0]!.options.map((o) => o.name)).toEqual([
+      'Perception',
+      'Stealth',
+      'Thieves’ tools',
+    ]);
+    expect(toolsWithoutExpertise('Tools: Thieves’ tools (expertise).')).toEqual([]);
+    // Only the Rogue's Expertise takes a tool; the Bard's does not.
+    const bard = srdChoices('bard', '2014', column, featureText)!;
+    expect(bard(3, { ...ctx, tools })[0]!.options.map((o) => o.name)).toEqual([
+      'Perception',
+      'Stealth',
+    ]);
+  });
+
+  it('marks the tool’s Expertise in the Tools line, adding the line when it is missing', () => {
+    const pick = (name: string) => ({
+      feature: 'Expertise',
+      option: { name, text: '' },
+      of: 'expertise' as const,
+    });
+    const sheet = {
+      features: [] as Sheet['features'],
+      skills: { stealth: 'proficient' } as Sheet['skills'],
+      otherProficiencies: 'Armor: Light armor. Tools: Thieves’ tools.',
+    };
+    applyPicks(sheet, [pick('Stealth'), pick('Thieves’ tools')], 'Rogue 1', () => 'id');
+    expect(sheet.skills).toEqual({ stealth: 'expertise' });
+    expect(sheet.otherProficiencies).toBe('Armor: Light armor. Tools: Thieves’ tools (expertise).');
+    const bare = { features: [] as Sheet['features'], skills: {}, otherProficiencies: '' };
+    applyPicks(bare, [pick('Thieves’ tools')], 'Rogue 1', () => 'id');
+    expect(bare.otherProficiencies).toBe('Tools: Thieves’ tools (expertise).');
   });
 });

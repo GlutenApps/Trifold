@@ -167,6 +167,8 @@ function Steps({
           skillsSoFar(background?.option.skills ?? [], classSkills),
           null,
           cls.option,
+          // The class's tools, for the Rogue's Expertise in thieves' tools.
+          cls.option.tools ? `Tools: ${cls.option.tools}` : '',
         ),
       )
     : [];
