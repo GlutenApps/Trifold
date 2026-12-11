@@ -234,10 +234,20 @@ describe('migrate', () => {
       kind: 'trifold',
       sheet: { coins: { gp: 12 }, hpLog: { rolls: [8] }, pactSlots: { level: 2, count: 2 } },
     };
-    expect(migrate('character', old)).toEqual({ ...old, schemaVersion: 3 });
+    expect(migrate('character', old)).toEqual({ ...old, schemaVersion: 4 });
   });
 
-  it('brings a PC card’s version 2 shared sheet to 3, and the card drops its builtFor', () => {
+  it('brings a version 3 character forward unchanged but for its version (character 3 → 4)', () => {
+    const old = {
+      schemaVersion: 3,
+      id: 'C1',
+      kind: 'trifold',
+      sheet: { classes: [{ name: 'Wizard', level: 3 }], spells: [] },
+    };
+    expect(migrate('character', old)).toEqual({ ...old, schemaVersion: 4 });
+  });
+
+  it('brings a PC card’s version 2 shared sheet to 4, and the card drops its builtFor', () => {
     const pc = {
       schemaVersion: 2,
       id: 'p1',
@@ -249,7 +259,7 @@ describe('migrate', () => {
     };
     const sheet = (migrate('pc', pc)['playerSheet'] as { character: Record<string, unknown> })
       .character;
-    expect(sheet).toMatchObject({ schemaVersion: 3, id: 'K1' });
+    expect(sheet).toMatchObject({ schemaVersion: 4, id: 'K1' });
     // The campaign is the player's own: the card's sheet keeps none (PlayerSheet omits it).
     expect(sheet).not.toHaveProperty('builtFor');
   });
@@ -257,13 +267,13 @@ describe('migrate', () => {
   it('renames builtFor to campaign (character 2 → 3, ADR 0091)', () => {
     const built = { campaignId: 'K1', name: 'Greyford' };
     expect(migrate('character', { schemaVersion: 2, id: 'C1', builtFor: built })).toEqual({
-      schemaVersion: 3,
+      schemaVersion: 4,
       id: 'C1',
       campaign: built,
     });
     // Built for no campaign: nothing is added.
     expect(migrate('character', { schemaVersion: 2, id: 'C2' })).toEqual({
-      schemaVersion: 3,
+      schemaVersion: 4,
       id: 'C2',
     });
   });
@@ -304,12 +314,12 @@ describe('migrate', () => {
   });
 
   it('refuses a character from a newer app as newer, not as damaged', () => {
-    const refused = () => migrate('character', { schemaVersion: 4, id: 'C1' });
+    const refused = () => migrate('character', { schemaVersion: 5, id: 'C1' });
     expect(refused).toThrow(NewerFileError);
     try {
       refused();
     } catch (e) {
-      expect(e).toMatchObject({ kind: 'character', version: 4, supported: 3 });
+      expect(e).toMatchObject({ kind: 'character', version: 5, supported: 4 });
     }
   });
 

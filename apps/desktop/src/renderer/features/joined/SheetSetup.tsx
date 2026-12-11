@@ -15,8 +15,8 @@ import {
  * same choices make the character they bring: a table that adds characters itself (ADR 0093) adds
  * it at once, and an older one waits for the player to ask the GM to add it.
  *
- * Linking sends the sheet's numbers to the GM to accept (ADR 0071) and the sheet itself to read
- * on the PC card (ADR 0078); nothing else is needed from the player.
+ * Linking sends the sheet's numbers to the GM's card, where they apply (ADR 0071, ADR 0093),
+ * and the sheet itself to read on the PC card (ADR 0078); nothing else is needed from the player.
  */
 export function SheetSetup({
   pcId = null,

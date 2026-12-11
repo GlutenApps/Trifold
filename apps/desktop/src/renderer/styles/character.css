@@ -1205,6 +1205,12 @@ button.sh-vital.rolls:hover .sh-v-label {
   color: var(--text);
 }
 
+/* The Pact Magic pool under its level's heading (ADR 0085 item 6): no heading of its own, so its
+   count and pips line up with the level's at the right. */
+.sh-lvl-head.sh-pact {
+  justify-content: flex-end;
+}
+
 .sh-lvl-count,
 .sh-lvl-hidden {
   font-size: 12px;

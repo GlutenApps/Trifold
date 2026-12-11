@@ -231,6 +231,13 @@ export const MIGRATIONS: MigrationRegistry = {
           : { ...rest, campaign: builtFor };
       },
     },
+    {
+      from: 3,
+      to: 4,
+      // Changes nothing. A class's own spellcasting ability and a spell's class (ADR 0085 item
+      // 6) are new; older builds would drop them when they save, so they refuse the file instead.
+      migrate: (doc) => doc,
+    },
   ],
 };
 

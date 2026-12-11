@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   prerequisitesFromRule,
+  multiclassGainsFromRule,
+  type MulticlassGain,
   readBackground,
   readLegacyBackground,
   readLegacySpecies,
@@ -75,6 +77,8 @@ export interface Srd2014Options {
   items: Map<string, ItemRecord>;
   /** The SRD 5.1's multiclassing prerequisites, by class key (ADR 0085 item 6). */
   prerequisites: Map<string, string>;
+  /** The SRD 5.1's multiclassing proficiencies, by class key (ADR 0085 item 6). */
+  multiclassGains: Map<string, MulticlassGain>;
 }
 
 /**
@@ -238,6 +242,10 @@ async function loadSet(contentFor: string | null): Promise<BuilderOptions> {
         if (found.size || r.kind !== 'rule') return found;
         return prerequisitesFromRule(r.data.text);
       }, new Map<string, string>()),
+      multiclassGains: oldRules.reduce((found, r) => {
+        if (found.size || r.kind !== 'rule') return found;
+        return multiclassGainsFromRule(r.data.text);
+      }, new Map<string, MulticlassGain>()),
       items: new Map(
         oldItems
           .filter((r): r is ItemRecord => r.kind === 'item')

@@ -305,13 +305,25 @@ describe('Multiclassing (ADR 0085 item 6)', () => {
     expect(wizard.textContent).toBe('Wizard 1 (needs Wizard: Intelligence 13)');
     await user.selectOptions(into, 'new:rogue');
     expect(screen.getByText('Level up to Rogue 1')).toBeInTheDocument();
+    // The multiclass rules' proficiencies (ADR 0085 item 6), with the skill to pick from the
+    // class's list.
     expect(screen.getByTestId('levelup-new-class')).toHaveTextContent(
-      'A new class gives only some of its starting proficiencies',
+      "Light armor, Thieves' Tools, one skill from the Rogue's list. A new class gives only these",
     );
     // d8 fixed is 5, plus Con +2.
     expect(screen.getByTestId('levelup-hp')).toHaveTextContent('+7 HP');
+    expect(screen.getByRole('button', { name: 'Level up' })).toBeDisabled();
+    const skill = screen.getByRole('combobox', { name: 'Skill from Rogue' });
+    expect([...skill.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Choose…',
+      'Acrobatics',
+      'Stealth',
+    ]);
+    await user.selectOptions(skill, 'stealth');
     await user.click(screen.getByRole('button', { name: 'Level up' }));
     const [sheet, next] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+    expect(sheet.skills.stealth).toBe('proficient');
+    expect(sheet.otherProficiencies).toBe("Armor: Light armor. Tools: Thieves' Tools.");
     expect(sheet.classes.map((c) => [c.name, c.level])).toEqual([
       ['Fighter', 3],
       ['Rogue', 1],
@@ -321,6 +333,32 @@ describe('Multiclassing (ADR 0085 item 6)', () => {
       classes: [{ class: { key: 'rogue', name: 'Rogue' } }],
       levelClasses: ['fighter', 'rogue'],
     });
+  });
+
+  it('asks a new class’s instrument, and says a book’s own class is added by hand', async () => {
+    shown = [
+      ...records,
+      plainClass('c3', 'bard', 'Bard', 8, 'Dexterity'),
+      plainClass('c5', 'lamplighter', 'Lamplighter', 8, 'Dexterity'),
+    ];
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<LevelUpPanel character={character(3)} onApply={onApply} onClose={() => undefined} />);
+    await screen.findByText('Level up to Fighter 4');
+    const into = screen.getByRole('combobox', { name: 'Level up in' });
+    await user.selectOptions(into, 'new:lamplighter');
+    expect(screen.getByTestId('levelup-new-class')).toHaveTextContent(
+      'as its book says: add them on the sheet',
+    );
+    await user.selectOptions(into, 'new:bard');
+    // A Bard's skill is any skill.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Skill from Bard' }), 'history');
+    expect(screen.getByRole('button', { name: 'Level up' })).toBeDisabled();
+    await user.type(screen.getByRole('textbox', { name: 'Musical instrument from Bard' }), 'Lute');
+    await user.click(screen.getByRole('button', { name: 'Level up' }));
+    const [sheet] = onApply.mock.calls[0]! as [Sheet];
+    expect(sheet.skills.history).toBe('proficient');
+    expect(sheet.otherProficiencies).toBe('Armor: Light armor. Tools: Lute.');
   });
 
   it('asks for a new roll when the class changes: one class’s die is not another’s', async () => {

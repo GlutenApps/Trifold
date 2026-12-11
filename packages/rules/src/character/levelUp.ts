@@ -5,6 +5,7 @@ import {
   type CharacterEdition,
   type Sheet,
   type SheetRef,
+  type Skill,
 } from '@trifold/schema';
 import { abilitiesInText } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
@@ -26,6 +27,8 @@ import {
   type ClassAtLevel,
   type OutsideCaster,
 } from './multiclass';
+import { withClassAbilities } from './classCasting';
+import { withMulticlassGain, type MulticlassGain } from './multiclassProficiencies';
 import { newRowId, type NewRowId } from './rowId';
 import { applyPicks, type ChoicePick } from './srdChoices';
 import { applyUses } from './srdUses';
@@ -117,6 +120,11 @@ export interface LevelUpChoices {
    * feature that asks for two has two.
    */
   picks?: readonly ChoicePick[];
+  /**
+   * A new class's proficiencies (ADR 0085 item 6), with the skill and tool the player picked;
+   * given only on the first level in a class that is not the starting one.
+   */
+  multiclass?: { gain: MulticlassGain; skill?: Skill; tool?: string };
   /** Makes the ids of the sheet's new rows; Trifold passes `ulid` (see `NewRowId`). */
   newId?: NewRowId;
 }
@@ -508,7 +516,10 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       ref: imp.feat,
     });
   }
-  const skills = { ...c.sheet.skills };
+  const gained = c.multiclass
+    ? withMulticlassGain(c.sheet, c.multiclass.gain, c.multiclass)
+    : { otherProficiencies: c.sheet.otherProficiencies, skills: c.sheet.skills };
+  const skills = { ...gained.skills };
   applyPicks({ features, skills }, c.picks ?? [], `${c.cls.name} ${level}`, () =>
     newRowId('feature', c.newId),
   );
@@ -517,11 +528,21 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
 
   const { slotsOnShortRest: _rest, pactSlots: _pact, ...before } = c.sheet;
+  // Several casting classes: each keeps the ability it casts with, and the level's new spells
+  // name their class (ADR 0085 item 6).
+  const edition = c.build.edition === '2014' ? '2014' : '2024';
+  const casting = withClassAbilities(classes, (r, i) => {
+    const cls = i === levelled ? c.cls : findClass(r, { classes: c.definitions?.classes ?? [] });
+    return cls ? (castingAbilityOf(cls, edition) ?? null) : null;
+  });
+  const spellClass =
+    casting.filter((r) => r.spellcastingAbility).length > 1 ? { class: c.cls.name } : {};
   const sheet: Sheet = {
     ...before,
-    classes,
+    classes: casting,
     abilities,
     skills,
+    otherProficiencies: gained.otherProficiencies,
     // Max HP worked out (ADR 0085 §3), by `withWorkedOutMaxHp` below, from the log: a sheet
     // without one starts it at its max HP so far.
     hpLog: (() => {
@@ -533,7 +554,10 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     // A first class that casts brings the ability it casts with; one already set stays.
     ...(c.sheet.spellcastingAbility ? {} : castingAbilityFor(c.cls, c.build.edition)),
     ...slotsAfter(c, classes, levelled, level),
-    spells: [...c.sheet.spells, ...(c.spells ?? []).map((s) => spellRow(s, s.level > 0, c.newId))],
+    spells: [
+      ...c.sheet.spells,
+      ...(c.spells ?? []).map((s) => ({ ...spellRow(s, s.level > 0, c.newId), ...spellClass })),
+    ],
   };
   // The classes after the starting one, with this one added the first time (ADR 0085 item 6).
   const others = c.build.classes ?? [];

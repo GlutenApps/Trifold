@@ -339,6 +339,40 @@ describe('tabs', () => {
     expect(screen.getByTestId('edit-level-2')).toBeInTheDocument();
   });
 
+  it('sets each class’s spellcasting ability and a spell’s class on a sheet with several', async () => {
+    const user = setup(
+      make({
+        classes: [
+          { name: 'Wizard', subclass: '', level: 3 },
+          { name: 'Cleric', subclass: '', level: 1 },
+        ],
+        spellcastingAbility: 'int',
+        spells: [{ id: 's1', name: 'Bless', level: 1, prepared: true }],
+      }),
+    );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Cleric spellcasting ability' }),
+      'wis',
+    );
+    expect(sheet().classes.map((c) => c.spellcastingAbility)).toEqual([undefined, 'wis']);
+    await user.click(screen.getByRole('button', { name: 'Change Bless' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Bless class' }), 'Cleric');
+    expect(sheet().spells[0]!.class).toBe('Cleric');
+    // Same as above takes the class's own away again.
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Cleric spellcasting ability' }),
+      '',
+    );
+    expect(sheet().classes[1]).not.toHaveProperty('spellcastingAbility');
+  });
+
+  it('asks no class’s ability, nor a spell’s class, on a sheet with one class', async () => {
+    const user = setup(make({ spells: [{ id: 's1', name: 'Bless', level: 1, prepared: true }] }));
+    expect(screen.queryByTestId('class-abilities')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Change Bless' }));
+    expect(screen.queryByRole('combobox', { name: 'Bless class' })).toBeNull();
+  });
+
   it('lists spells as the sheet does: prepared first and tinted, the rest dimmed', () => {
     setup(
       make({
