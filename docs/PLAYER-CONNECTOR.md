@@ -385,6 +385,14 @@ device's own creatures, summons included. It does not depend on the TV's initiat
 that overlay off a player still learns of their own turn, and nothing about anyone else's (ADR
 0057).
 
+### Death saves
+
+A PC at 0 HP in the loaded fight carries the tracker's death saves, `deathSaves {successes,
+failures}`, and `dead: true` once the tracker has it dead (three failures, or Dead pressed on its
+row). As with `turn`, `viewFor` sends them only with a device's own creatures. The player
+console's Sheets tab shows them in the turn bar, read only, where Library play shows its own
+(ADR 0090): the GM rolls them on the tracker. Built on 2026-12-11 (`CHARACTER-SHEET.md` 24).
+
 ## Movement
 
 Main owns the drag locks, in memory only; the console applies every move.

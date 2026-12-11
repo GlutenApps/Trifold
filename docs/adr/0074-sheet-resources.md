@@ -9,7 +9,7 @@
 - **ADR 0085:** a class's hit die comes from its definition; `sheet.pactSlots` says which slots are Pact Magic's beside another caster; the builder and Level up set the SRD classes' limited uses.
 - **ADR 0090:** away from a table the Library sheet keeps HP and death saves itself, and a hit die or a long rest heals it.
 
-Not built: the table's death saves on the player's sheet (DESIGN §10 item 21).
+Since built: the table's death saves on the player's sheet, read only (`PLAYER-CONNECTOR.md`, "Death saves", 2026-12-11).
 
 ## Context
 

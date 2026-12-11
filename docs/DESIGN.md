@@ -531,7 +531,6 @@ Done on 2026-12-10 (item 62, ADR 0096): every ADR says what is in force or point
 
 **3. Features left incomplete**
 
-- **21. The table's death saves** in the turn bar at 0 HP, as Library play already shows them (`CHARACTER-SHEET.md` 24). S
 - **64. Hotkeys for the Campaign and Encounters tools**, as Compendium and VTT have (ADR 0004). S
 - **25. Class rules Level up does not cover yet** (ADR 0085): a subclass's own choices and limited uses (the Champion's Additional Fighting Style); swapping a choice later (a Fighting Style on a new Fighter level, a weapon mastery after a Long Rest); and the 2014 Rogue's thieves' tools Expertise. The 2024 Metamagic and Eldritch Invocation options wait for data the snapshot does not hold. M
 

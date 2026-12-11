@@ -6,6 +6,7 @@ import { RecordBody } from '../compendium/RecordDetail';
 import { useCharacterStore } from '../../stores/characterStore';
 import { Icon } from '../shell/icons';
 import { SheetView } from '../character/SheetView';
+import { DeathPips } from '../character/AwayStatus';
 import { SheetEditor } from '../character/SheetEditor';
 import { CharacterPicture } from '../character/CharacterPicture';
 import { BuildingCharacter } from '../character/BuildingCharacter';
@@ -31,7 +32,10 @@ import { SyncNotices } from './SyncNotices';
  * table sends of it.
  */
 
-/** The table's HP and conditions for one creature: the same controls and requests as its row. */
+/**
+ * The table's HP and conditions for one creature: the same controls and requests as its row. At
+ * 0 HP in a fight, the death saves the GM's tracker keeps, read only (PLAYER-CONNECTOR.md, "Death saves").
+ */
 function LiveStatus({ creature }: { creature: CreatureView }) {
   const { conn } = usePlayerTable();
   const [open, setOpen] = useState(false);
@@ -49,6 +53,26 @@ function LiveStatus({ creature }: { creature: CreatureView }) {
       >
         {creature.turn && <TurnBadge turn={creature.turn} />}
       </CreatureStatus>
+      {(creature.deathSaves || creature.dead) && (
+        <div className="tb-conc tb-death" role="group" aria-label="Death saves">
+          <span className="tb-conc-name">Death saves</span>
+          {creature.deathSaves && (
+            <>
+              <DeathPips label="Success" count={creature.deathSaves.successes} onSet={null} />
+              <DeathPips label="Failure" count={creature.deathSaves.failures} onSet={null} />
+            </>
+          )}
+          {creature.dead && (
+            <span
+              className="badge warn"
+              role="status"
+              title={`The GM’s tracker has ${creature.name} dead`}
+            >
+              Dead
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
