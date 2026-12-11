@@ -64,14 +64,19 @@ export function TopBar() {
   const inConsole = space === 'console' && (!!current || playing);
   const joinedName = joined ? campaignLabel(joined.campaignName) : '';
   const campaignName = joined ? joinedName : (current?.campaign.name ?? '');
+  // An archived campaign (DESIGN.md §6.3) is not offered, unless it is the open one.
+  const isRunning = (c: (typeof campaigns)[number]) => !playing && c.id === current?.campaign.id;
+  const isPlaying = (j: (typeof joinedList)[number]) =>
+    playing && j.campaignId === joined?.campaignId;
+  const offeredRunning = campaigns.filter((c) => !c.archived || isRunning(c));
+  const offeredPlaying = joinedList.filter((j) => !j.archived || isPlaying(j));
+  const archivedHidden =
+    offeredRunning.length < campaigns.length || offeredPlaying.length < joinedList.length;
   // Headings only when the Library has both kinds; otherwise the list speaks for itself.
-  const grouped = campaigns.length > 0 && joinedList.length > 0;
+  const grouped = offeredRunning.length > 0 && offeredPlaying.length > 0;
   // Both lists come from main most recently opened first; the open campaign always stays in.
-  const running = recentSlice(campaigns, (c) => !playing && c.id === current?.campaign.id);
-  const playingList = recentSlice(
-    joinedList,
-    (j) => playing && j.campaignId === joined?.campaignId,
-  );
+  const running = recentSlice(offeredRunning, isRunning);
+  const playingList = recentSlice(offeredPlaying, isPlaying);
 
   /** Runs a menu choice and closes the menu. */
   const pick = (action: () => void) => () => {
@@ -120,7 +125,7 @@ export function TopBar() {
             </button>
             {menuOpen && (
               <div className="menu switcher" role="menu" aria-label="Campaigns">
-                {campaigns.length > 0 && (
+                {offeredRunning.length > 0 && (
                   <div role="group" aria-label="Running" className="switcher-group">
                     {grouped && (
                       <div className="switcher-heading" aria-hidden="true">
@@ -147,7 +152,7 @@ export function TopBar() {
                     })}
                   </div>
                 )}
-                {joinedList.length > 0 && (
+                {offeredPlaying.length > 0 && (
                   <div role="group" aria-label="Playing" className="switcher-group">
                     {grouped && (
                       <div className="switcher-heading" aria-hidden="true">
@@ -175,7 +180,7 @@ export function TopBar() {
                     })}
                   </div>
                 )}
-                {(running.more || playingList.more) && (
+                {(running.more || playingList.more || archivedHidden) && (
                   <button
                     type="button"
                     role="menuitem"

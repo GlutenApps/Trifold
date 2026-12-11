@@ -1,9 +1,11 @@
 import {
   slotChoices,
-  slotsAt,
   spellRollDice,
   spellRollsFor,
   type SheetNumbers,
+  castingByClass,
+  slotPools,
+  spellAbility,
 } from '@trifold/rules';
 import type { Roll as RecordRoll, Sheet } from '@trifold/schema';
 import { Icon } from '../shell/icons';
@@ -149,6 +151,8 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
     ]),
   ].sort((a, b) => a - b);
   const unprepared = sheet.spells.some((s) => s.level > 0 && !s.prepared);
+  // Several casting classes (ADR 0085 item 6): a spell attack and save DC for each.
+  const byClass = castingByClass(sheet, n);
   return (
     <Section
       title="Spells"
@@ -156,7 +160,23 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
       className="sh-spells"
       meta={
         <>
-          {n.spellAttack && (
+          {byClass.map((c) => (
+            <span key={c.name} className="sh-kv" data-testid="class-casting">
+              <span className="k">{c.name}</span>
+              <RollNum
+                label={`${c.name} spell attack`}
+                expression={d20(c.spellAttack.value)}
+                onRoll={roll}
+                set={c.spellAttack.overridden}
+              >
+                {signed(c.spellAttack.value)}
+              </RollNum>
+              <span className="num" title={`${c.name} spell save DC`}>
+                DC <SetNum set={c.spellSaveDc.overridden}>{c.spellSaveDc.value}</SetNum>
+              </span>
+            </span>
+          ))}
+          {!byClass.length && n.spellAttack && (
             <span className="sh-kv">
               <span className="k">Spell attack</span>
               <RollNum
@@ -169,7 +189,7 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
               </RollNum>
             </span>
           )}
-          {n.spellSaveDc && (
+          {!byClass.length && n.spellSaveDc && (
             <span className="sh-kv">
               <span className="k">Save DC</span>
               <span className="num">
@@ -221,8 +241,9 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
             );
           const list = prepOnly && level > 0 ? all.filter((s) => s.prepared) : all;
           const hidden = all.length - list.length;
-          const { max, left } = slotsAt(sheet, level);
-          const rows = list.length + (hidden > 0 ? 1 : 0);
+          // A Pact Magic pool beside another class's slots shows as its own (ADR 0085 item 6).
+          const { other, pact } = slotPools(sheet, level);
+          const rows = list.length + (hidden > 0 ? 1 : 0) + (other && pact ? 1 : 0);
           const block = (
             <div key={level} className="sh-lvl" data-testid={`spell-level-${level}`}>
               <div className="sh-lvl-head">
@@ -230,23 +251,41 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
                 {level === 0 ? (
                   <span className="sh-lvl-count">At will</span>
                 ) : (
-                  max > 0 && (
+                  (other ?? pact) && (
                     <>
                       <span className="sh-lvl-count">
                         <OffNum off={offAt({ type: 'slots' })}>
-                          {left} of {max} slots
+                          {(other ?? pact)!.left} of {(other ?? pact)!.max} slots
+                          {!other && ' (Pact Magic)'}
                         </OffNum>
                       </span>
                       <Pips
-                        label={`Level ${level} slot`}
-                        max={max}
-                        used={max - left}
-                        onChange={save && ((u) => setSlots(level, u))}
+                        label={other ? `Level ${level} slot` : `Level ${level} Pact Magic slot`}
+                        max={(other ?? pact)!.max}
+                        used={(other ?? pact)!.max - (other ?? pact)!.left}
+                        onChange={save && ((u) => setSlots(level, u, other ? 'other' : 'pact'))}
                       />
                     </>
                   )
                 )}
               </div>
+              {other && pact && (
+                <div
+                  className="sh-lvl-head sh-pact"
+                  data-testid="pact-pool"
+                  title="Pact Magic: these come back on a short rest"
+                >
+                  <span className="sh-lvl-count">
+                    Pact Magic: {pact.left} of {pact.max} slots
+                  </span>
+                  <Pips
+                    label={`Level ${level} Pact Magic slot`}
+                    max={pact.max}
+                    used={pact.max - pact.left}
+                    onChange={save && ((u) => setSlots(level, u, 'pact'))}
+                  />
+                </div>
+              )}
               {list.map((s) => {
                 const name = s.name || 'Spell';
                 const unready = level > 0 && !s.prepared;
@@ -263,6 +302,7 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
                         ? `No slot of level ${level} or higher left`
                         : '';
                 const known = facts.get(s.id);
+                const ability = spellAbility(sheet, s);
                 const ends =
                   known?.concentration && sheet.concentrating
                     ? `; ends concentration on ${sheet.concentrating.name}`
@@ -286,11 +326,7 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
                           level={level}
                           choices={choices}
                           rolls={known ? spellRollsFor(known.rolls, level, sheet) : []}
-                          modifier={
-                            sheet.spellcastingAbility
-                              ? n.modifiers[sheet.spellcastingAbility]
-                              : null
-                          }
+                          modifier={ability ? n.modifiers[ability] : null}
                           upcasts={known?.upcasts ?? true}
                           why={unready ? 'Not prepared' : ''}
                           ends={ends}
@@ -301,6 +337,11 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
                     }
                     after={
                       <>
+                        {byClass.length > 0 && s.class && (
+                          <span className="sh-src" title={`Cast as a ${s.class} spell`}>
+                            {s.class}
+                          </span>
+                        )}
                         {known && (known.time || known.range) && (
                           <span
                             className="sh-src sh-spell-meta"

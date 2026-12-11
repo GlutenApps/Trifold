@@ -24,7 +24,7 @@ import { deleteCampaign, switchCampaign } from '../shell/campaignFlow';
 import { Icon } from '../shell/icons';
 import { TypedDeleteConfirm } from '../shell/TypedDeleteConfirm';
 import { CampaignExportPanel, useCampaignPackageImport } from './CampaignPackages';
-import { CardPicture, LibraryCard } from './LibraryCard';
+import { ArchiveButton, ArchivedBadge, CardPicture, LibraryCard } from './LibraryCard';
 import { UpdatePrompt } from '../settings/Updates';
 import { formatDate } from '../../format';
 
@@ -308,12 +308,21 @@ export function CampaignsPage() {
     setCreating(true);
   }, [wantsCreate]);
   const joinedCount = useJoinedStore((s) => s.joined.length);
+  const anyJoinedArchived = useJoinedStore((s) => s.joined.some((j) => j.archived));
+  const setArchived = useCampaignStore((s) => s.setArchived);
   const playing = joinedCount > 0;
   const [filter, setFilter] = useState('');
+  // Archived campaigns (DESIGN.md §6.3) wait under Show archived; the open one stays.
+  const [showArchived, setShowArchived] = useState(false);
+  const anyArchived = anyJoinedArchived || campaigns.some((c) => c.archived);
+  const showingArchived = anyArchived && showArchived;
+  const listed = campaigns.filter(
+    (c) => showingArchived || !c.archived || current?.campaign.id === c.id,
+  );
   // A short list needs no filter; one that grows past a screenful gets it.
   const filterable = campaigns.length + joinedCount > FILTER_FROM;
   const query = filterable ? filter : '';
-  const running = campaigns.filter((c) => matchesCampaignFilter(c.name, query));
+  const running = listed.filter((c) => matchesCampaignFilter(c.name, query));
   const joinError = useJoinedStore((s) => s.error);
   const clearJoinError = useJoinedStore((s) => s.clearError);
   const loadJoined = useJoinedStore((s) => s.load);
@@ -393,19 +402,35 @@ export function CampaignsPage() {
             : ''}
         </p>
       )}
-      {filterable && (
-        <input
-          type="search"
-          className="campaign-filter"
-          aria-label="Filter campaigns"
-          placeholder="Filter campaigns by name"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
+      {(filterable || anyArchived) && (
+        <div className="row campaign-filters" role="group" aria-label="Filter campaigns">
+          {filterable && (
+            <input
+              type="search"
+              className="campaign-filter"
+              aria-label="Filter campaigns"
+              placeholder="Filter campaigns by name"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          )}
+          {anyArchived && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={showArchived}
+                onChange={(e) => setShowArchived(e.target.checked)}
+              />
+              Show archived
+            </label>
+          )}
+        </div>
       )}
       {playing && <h2>Running</h2>}
       {campaigns.length === 0 ? (
         <p className="muted">No campaigns yet. Start one, or bring one in, with Create campaign.</p>
+      ) : listed.length === 0 ? (
+        <p className="muted">Every campaign you run is archived. Show archived lists them.</p>
       ) : running.length === 0 ? (
         <p className="muted">No running campaigns match “{query.trim()}”.</p>
       ) : (
@@ -419,9 +444,12 @@ export function CampaignsPage() {
                 live={isCurrent}
                 // A campaign not opened since this was recorded shows when it changed.
                 when={
-                  c.openedAt
-                    ? `opened ${openedAgo(c.openedAt)}`
-                    : `updated ${formatDate(c.updatedAt)}`
+                  <>
+                    {c.archived && <ArchivedBadge />}{' '}
+                    {c.openedAt
+                      ? `opened ${openedAgo(c.openedAt)}`
+                      : `updated ${formatDate(c.updatedAt)}`}
+                  </>
                 }
                 detail={`${c.pcCount} PCs · ${c.encounterCount} encounters`}
                 picture={
@@ -476,6 +504,11 @@ export function CampaignsPage() {
                     >
                       <Icon name="duplicate" />
                     </button>
+                    <ArchiveButton
+                      name={c.name}
+                      archived={!!c.archived}
+                      onToggle={() => void setArchived(c.id, !c.archived)}
+                    />
                     {deleting !== c.id && (
                       <button
                         type="button"
@@ -501,7 +534,7 @@ export function CampaignsPage() {
           })}
         </div>
       )}
-      <PlayingSection filter={query} />
+      <PlayingSection filter={query} showArchived={showingArchived} />
       <p className="muted small">
         A campaign holds its party, NPCs, notes, encounters, scenes and playlists. Opening one
         enters the console with its tabs, dock and layouts as you left them; the Library stays a

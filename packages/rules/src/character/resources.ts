@@ -119,10 +119,86 @@ export function setSlotsUsed(sheet: Sheet, level: number, used: number): Sheet {
   return { ...sheet, slotsUsed };
 }
 
-/** Casting with a slot of `level`: one more spent, or null when none of that level is left. */
+/** One pool of slots at a level: how many, and how many are left. */
+export interface SlotPool {
+  max: number;
+  left: number;
+}
+
+/**
+ * The Pact Magic pool (ADR 0085 item 6) on a sheet whose slots also hold another class's
+ * (`pactSlots`): its slot level, its slots and those left. Its spent slots are `pactSlots.used`,
+ * or, on a sheet from before that was kept, the first spent at its level, as a short rest has
+ * always counted them; never more than are spent there. Null on a sheet with no such pool.
+ */
+export function pactPool(
+  sheet: Pick<Sheet, 'slots' | 'slotsUsed' | 'pactSlots'>,
+): (SlotPool & { level: number; used: number }) | null {
+  const p = sheet.pactSlots;
+  if (!p) return null;
+  const max = Math.min(p.count, sheet.slots[p.level - 1] ?? 0);
+  if (max <= 0) return null;
+  const spent = sheet.slotsUsed?.[p.level - 1] ?? 0;
+  const used = Math.max(0, Math.min(p.used ?? spent, max, spent));
+  return { level: p.level, max, left: max - used, used };
+}
+
+/**
+ * A level's slots as the Spells tab shows them: the Pact Magic pool at its level (`pact`), and
+ * the rest (`other`, null when every slot there is Pact Magic's). Without a Pact Magic pool, all
+ * of them are `other`.
+ */
+export function slotPools(
+  sheet: Pick<Sheet, 'slots' | 'slotsUsed' | 'pactSlots'>,
+  level: number,
+): { other: SlotPool | null; pact: SlotPool | null } {
+  const all = slotsAt(sheet, level);
+  const pool = pactPool(sheet);
+  if (!pool || pool.level !== level) return { other: all.max > 0 ? all : null, pact: null };
+  const max = all.max - pool.max;
+  const spent = all.max - all.left;
+  return {
+    other: max > 0 ? { max, left: Math.max(0, max - (spent - pool.used)) } : null,
+    pact: { max: pool.max, left: pool.left },
+  };
+}
+
+/**
+ * Marks `used` slots of one pool spent, from its pips: the Pact Magic pool, or the other slots of
+ * its level. The level's spent count follows, and the other pool stays as it was.
+ */
+export function setPoolUsed(
+  sheet: Sheet,
+  level: number,
+  pool: 'pact' | 'other',
+  used: number,
+): Sheet {
+  const pact = pactPool(sheet);
+  if (!pact || pact.level !== level) return setSlotsUsed(sheet, level, used);
+  const { other } = slotPools(sheet, level);
+  const otherMax = other?.max ?? 0;
+  const otherUsed = otherMax - (other?.left ?? 0);
+  const pactUsed = pool === 'pact' ? Math.min(pact.max, Math.max(0, used)) : pact.used;
+  const restUsed = pool === 'other' ? Math.min(otherMax, Math.max(0, used)) : otherUsed;
+  return {
+    ...setSlotsUsed(sheet, level, pactUsed + restUsed),
+    pactSlots: { ...sheet.pactSlots!, used: pactUsed },
+  };
+}
+
+/**
+ * Casting with a slot of `level`: one more spent, or null when none of that level is left. At the
+ * Pact Magic pool's level a Pact Magic slot goes first, as it comes back on a short rest.
+ */
 export function spendSlot(sheet: Sheet, level: number): Sheet | null {
   const { max, left } = slotsAt(sheet, level);
   if (left <= 0) return null;
+  const pact = pactPool(sheet);
+  if (pact && pact.level === level) {
+    const { other } = slotPools(sheet, level);
+    if (pact.left > 0) return setPoolUsed(sheet, level, 'pact', pact.used + 1);
+    return setPoolUsed(sheet, level, 'other', other!.max - other!.left + 1);
+  }
   return setSlotsUsed(sheet, level, max - left + 1);
 }
 
@@ -266,16 +342,27 @@ export function shortRest(sheet: Sheet): RestResult {
   });
   const equipment = refillItems(sheet, false, restored);
   let slotsUsed: number[] | null = null;
+  let pactSlots = sheet.pactSlots;
   if (sheet.pactSlots) {
     const at = sheet.pactSlots.level - 1;
-    const back = Math.min(sheet.slotsUsed?.[at] ?? 0, sheet.pactSlots.count);
+    // The pool's spent slots; on a sheet from before they were kept, up to its count of those
+    // spent at its level, as before.
+    const spent = sheet.slotsUsed?.[at] ?? 0;
+    const back = Math.min(spent, sheet.pactSlots.used ?? sheet.pactSlots.count);
     if (back > 0) slotsUsed = (sheet.slotsUsed ?? []).map((n, i) => (i === at ? n - back : n));
+    if (sheet.pactSlots.used) pactSlots = { ...sheet.pactSlots, used: 0 };
   } else if (sheet.slotsOnShortRest && spentSlots(sheet)) {
     slotsUsed = [];
   }
   if (slotsUsed) restored.push('spell slots');
   return {
-    sheet: { ...sheet, features, equipment, ...(slotsUsed ? { slotsUsed } : {}) },
+    sheet: {
+      ...sheet,
+      features,
+      equipment,
+      ...(slotsUsed ? { slotsUsed } : {}),
+      ...(pactSlots ? { pactSlots } : {}),
+    },
     restored,
   };
 }
@@ -316,7 +403,14 @@ export function longRest(
   if (spent > 0) restored.push('hit dice');
   return {
     // Eight hours outlast any concentration a character keeps up.
-    sheet: endConcentration({ ...sheet, features, equipment, slotsUsed: [], hitDiceUsed }),
+    sheet: endConcentration({
+      ...sheet,
+      features,
+      equipment,
+      slotsUsed: [],
+      hitDiceUsed,
+      ...(sheet.pactSlots?.used ? { pactSlots: { ...sheet.pactSlots, used: 0 } } : {}),
+    }),
     restored,
   };
 }

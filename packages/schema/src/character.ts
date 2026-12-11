@@ -15,7 +15,7 @@ import { isWebUrl } from './library';
  *
  * An External character can become a Trifold one, starting from its numbers; not the reverse.
  */
-export const CHARACTER_SCHEMA_VERSION = 3;
+export const CHARACTER_SCHEMA_VERSION = 4;
 
 const int = z.number().int();
 
@@ -147,6 +147,11 @@ export const SheetClass = z.object({
   /** The subclass's record, set where Level up picks it (ADR 0086), so a shared sheet names it. */
   subclassRef: SheetRef.optional(),
   level: int.min(1).max(20).default(1),
+  /**
+   * The ability this class casts its spells with (ADR 0085 item 6), on a character with several
+   * casting classes; absent, the class casts with the sheet's `spellcastingAbility` if at all.
+   */
+  spellcastingAbility: Ability.optional(),
 });
 export type SheetClass = z.infer<typeof SheetClass>;
 
@@ -188,6 +193,11 @@ export const SheetSpell = z.object({
   level: int.min(0).max(9).default(0),
   prepared: z.boolean().default(false),
   ref: SheetRef.optional(),
+  /**
+   * The class it is prepared as, by the class row's name, on a character with several casting
+   * classes (ADR 0085 item 6): it is cast with that class's ability. Absent, the sheet's.
+   */
+  class: z.string().max(80).optional(),
 });
 export type SheetSpell = z.infer<typeof SheetSpell>;
 
@@ -326,9 +336,17 @@ export const Sheet = z.object({
   /**
    * The Pact Magic slots inside `slots`, on a sheet whose slots also hold another class's: a
    * short rest gives back only these. Absent when every slot is Pact Magic's (`slotsOnShortRest`
-   * says so) and on a sheet with no Pact Magic. Set by Level up.
+   * says so) and on a sheet with no Pact Magic. Set by Level up. `used` (version 4): how many of
+   * the slots spent at that level are Pact Magic's, so the Spells tab shows them as their own
+   * pool; absent, the first spent are taken to be (`pactPool`).
    */
-  pactSlots: z.object({ level: int.min(1).max(9), count: int.min(0).max(9) }).optional(),
+  pactSlots: z
+    .object({
+      level: int.min(1).max(9),
+      count: int.min(0).max(9),
+      used: int.min(0).max(9).optional(),
+    })
+    .optional(),
   /** Hit dice spent, by die size ("8" for d8). */
   hitDiceUsed: z.partialRecord(z.enum(['6', '8', '10', '12']), int.min(0).max(20)).optional(),
   /** Heroic Inspiration. */

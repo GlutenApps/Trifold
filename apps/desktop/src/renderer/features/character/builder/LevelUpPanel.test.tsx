@@ -305,7 +305,7 @@ describe('Multiclassing (ADR 0085 item 6)', () => {
     expect(wizard.textContent).toBe('Wizard 1 (needs Wizard: Intelligence 13)');
     await user.selectOptions(into, 'new:rogue');
     expect(screen.getByText('Level up to Rogue 1')).toBeInTheDocument();
-    // The multiclass rules' proficiencies (DESIGN §10 item 63), with the skill to pick from the
+    // The multiclass rules' proficiencies (ADR 0085 item 6), with the skill to pick from the
     // class's list.
     expect(screen.getByTestId('levelup-new-class')).toHaveTextContent(
       "Light armor, Thieves' Tools, one skill from the Rogue's list. A new class gives only these",

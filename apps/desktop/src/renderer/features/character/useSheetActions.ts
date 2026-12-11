@@ -8,7 +8,7 @@ import {
   itemPlace,
   renameDropsLink,
   rollSheetDeathSave,
-  setSlotsUsed,
+  setPoolUsed,
   slotsAt,
   spellFromAdded,
   type HpResult,
@@ -269,11 +269,11 @@ export function useSheetActions({
       spells: now.spells.map((x) => (x.id === id ? { ...x, prepared: !x.prepared } : x)),
     });
   };
-  /** Marks a level's slots used, from its pips. */
-  const setSlots = (level: number, used: number) => {
+  /** Marks a level's slots used, from its pips: the Pact Magic pool's or the rest. */
+  const setSlots = (level: number, used: number, pool: 'pact' | 'other' = 'other') => {
     const now = latest.current;
     if (!now || !save) return;
-    save(setSlotsUsed(now, level, used));
+    save(setPoolUsed(now, level, pool, used));
   };
   /** Marks a feature's uses, from its pips. */
   const setFeatureUsed = (id: string, used: number) => {

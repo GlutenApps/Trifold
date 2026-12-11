@@ -221,6 +221,62 @@ describe('spells', () => {
     expect(cantrips.queryByText('not prepared')).toBeNull();
   });
 
+  it('gives each casting class its spell attack and save DC, and names a spell’s class', () => {
+    const twoCasters: Character = {
+      ...cleric,
+      sheet: {
+        ...cleric.sheet!,
+        classes: [
+          { name: 'Cleric', subclass: '', level: 3, spellcastingAbility: 'wis' },
+          { name: 'Wizard', subclass: '', level: 2, spellcastingAbility: 'int' },
+        ],
+        spells: [
+          ...cleric.sheet!.spells,
+          { id: 's5', name: 'Magic Missile', level: 1, prepared: true, class: 'Wizard' },
+        ],
+      },
+    };
+    render(<AtTheTable start={twoCasters} />);
+    // Level 5: proficiency +3; Wis +4, Int -1.
+    expect(screen.getAllByTestId('class-casting').map((e) => e.textContent)).toEqual([
+      'Cleric+7DC 15',
+      'Wizard+2DC 10',
+    ]);
+    expect(screen.getByRole('button', { name: 'Roll Wizard spell attack' })).toBeInTheDocument();
+    const row = screen.getByText('Magic Missile').closest('.sh-row')!;
+    expect(within(row as HTMLElement).getByTitle('Cast as a Wizard spell')).toHaveTextContent(
+      'Wizard',
+    );
+  });
+
+  it('shows Pact Magic’s slots as their own pool, spent from their own pips', async () => {
+    const pactSheet: Character = {
+      ...cleric,
+      sheet: {
+        ...cleric.sheet!,
+        classes: [
+          { name: 'Cleric', subclass: '', level: 3 },
+          { name: 'Warlock', subclass: '', level: 2 },
+        ],
+        // Cleric 3's [4, 2] and two 1st-level pact slots.
+        slots: [6, 2],
+        slotsUsed: [],
+        pactSlots: { level: 1, count: 2 },
+      },
+    };
+    let last: Sheet | undefined;
+    const user = userEvent.setup();
+    render(<AtTheTable start={pactSheet} seen={(s) => (last = s)} />);
+    const one = within(screen.getByTestId('spell-level-1'));
+    expect(one.getByText('4 of 4 slots')).toBeInTheDocument();
+    expect(screen.getByTestId('pact-pool')).toHaveTextContent('Pact Magic: 2 of 2 slots');
+    await user.click(one.getByRole('button', { name: 'Level 1 Pact Magic slot 2, available' }));
+    expect(last!.slotsUsed).toEqual([1]);
+    expect(last!.pactSlots).toEqual({ level: 1, count: 2, used: 1 });
+    expect(screen.getByTestId('pact-pool')).toHaveTextContent('Pact Magic: 1 of 2 slots');
+    expect(one.getByText('4 of 4 slots')).toBeInTheDocument();
+  });
+
   it('casts with a slot of the spell’s level, says so, and undoes it', async () => {
     const seen = vi.fn();
     const user = userEvent.setup();

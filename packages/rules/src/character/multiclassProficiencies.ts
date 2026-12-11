@@ -3,8 +3,7 @@ import { normalizeKey } from '../normalizeKey';
 import { formatProficiencies, parseProficiencies, type Proficiencies } from './proficiencies';
 
 /**
- * What a class gives when it is not the one a character started in (ADR 0085 item 6, DESIGN §10
- * item 63): only some of its starting proficiencies, as the multiclassing rules list them. Its
+ * What a class gives when it is not the one a character started in (ADR 0085 item 6): only some of its starting proficiencies, as the multiclassing rules list them. Its
  * saving throws and starting equipment are never given.
  * - **2024:** each class's "As a Multiclass Character" lines in the SRD 5.2.1, which the snapshot
  *   does not hold; kept here by class key (`SRD_2024_MULTICLASS`).

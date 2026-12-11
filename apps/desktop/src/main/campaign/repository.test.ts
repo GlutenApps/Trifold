@@ -113,6 +113,17 @@ describe('CampaignRepository', () => {
     expect(bundle.pcs.map((p) => p.name).sort()).toEqual(['Bren', 'Odo', 'Thora']);
   });
 
+  it('lists an archived campaign as archived, and back again (DESIGN.md §6.3)', async () => {
+    const made = await repo.create('The Sunken Keep');
+    const slug = await repo.slugFor(made.campaign.id);
+    await repo.updateCampaignOf(slug, () => ({ archived: true }));
+    expect((await repo.list())[0]).toMatchObject({ name: 'The Sunken Keep', archived: true });
+    await repo.updateCampaignOf(slug, () => ({ archived: undefined }));
+    expect((await repo.list())[0]).not.toHaveProperty('archived');
+    // Nothing else in it changes.
+    expect((await repo.open(slug)).campaign.name).toBe('The Sunken Keep');
+  });
+
   it('fails only the campaign change that could not be made', async () => {
     await repo.create('The Sunken Keep');
     const bad = repo.updateCampaign({ name: '' });
