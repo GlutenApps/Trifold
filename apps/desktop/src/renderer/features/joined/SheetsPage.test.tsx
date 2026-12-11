@@ -155,6 +155,25 @@ describe('Sheets (ADR 0069)', () => {
     expect(within(screen.getByLabelText('Numbers')).getByText('table 24')).toBeInTheDocument();
   });
 
+  it('shows the table’s death saves at 0 HP in the turn bar, read only', async () => {
+    useJoinedStore.setState({ current: campaign('K1') });
+    const down = { hp: { current: 0, max: 24, temp: 0 }, inFight: true };
+    mount(<SheetsPage />, view([creature({ ...down, deathSaves: { successes: 1, failures: 2 } })]));
+    const saves = await screen.findByRole('group', { name: 'Death saves' });
+    expect(within(saves).getByRole('group', { name: 'Successes: 1 of 3' })).toBeInTheDocument();
+    expect(within(saves).getByRole('group', { name: 'Failures: 2 of 3' })).toBeInTheDocument();
+    // The GM's tracker keeps them: nothing to press, and no roll of the player's own.
+    expect(within(saves).queryByRole('button')).toBeNull();
+    // Three failures at the table: the tracker has the character dead.
+    table.state(view([creature({ ...down, dead: true })]));
+    expect(
+      within(screen.getByRole('group', { name: 'Death saves' })).getByRole('status'),
+    ).toHaveTextContent('Dead');
+    // Healed: the saves go.
+    table.state(view([creature({ inFight: true })]));
+    expect(screen.queryByRole('group', { name: 'Death saves' })).toBeNull();
+  });
+
   it('rolls from the sheet at the table, saying what the roll is for (ADR 0075)', async () => {
     useJoinedStore.setState({ current: campaign('K1') });
     const user = userEvent.setup();

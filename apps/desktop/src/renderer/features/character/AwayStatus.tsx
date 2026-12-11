@@ -158,8 +158,11 @@ export function AwayStatus({
   );
 }
 
-/** Three successes or three failures: pressing one sets the count to it, or back below it. */
-function DeathPips({
+/**
+ * Three successes or three failures: pressing one sets the count to it, or back below it. Read
+ * only without `onSet`, as at a table (the GM's tracker keeps them there).
+ */
+export function DeathPips({
   label,
   count,
   onSet,

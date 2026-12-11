@@ -277,6 +277,8 @@ export function viewFor(
         inFight: c.inFight,
         needsInitiative: c.needsInitiative,
         ...(c.turn ? { turn: c.turn } : {}),
+        ...(c.deathSaves ? { deathSaves: c.deathSaves } : {}),
+        ...(c.dead ? { dead: true as const } : {}),
         editable: c.editable,
         movementLocked: movementLocked(movement, controller(c).kind, controller(c).id),
         ...(c.companionOf ? { companionOf: c.companionOf } : {}),

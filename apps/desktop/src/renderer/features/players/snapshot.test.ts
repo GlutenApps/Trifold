@@ -225,6 +225,37 @@ describe('tableSnapshotFrom', () => {
     });
   });
 
+  it('sends a PC’s death saves at 0 HP, and dead once the tracker says so', () => {
+    const down = (extra: object) =>
+      Combatant.parse({
+        id: 'k1',
+        name: 'Brannoc Hale',
+        maskedName: 'Brannoc Hale',
+        ref: { kind: 'pc', pcId: 'brannoc', name: 'Brannoc Hale' },
+        role: 'ally',
+        hp: { current: 0, max: 24, temp: 0 },
+        ...extra,
+      });
+    const fight = (c: Combatant) =>
+      ({ round: 1, turnIndex: 0, combatants: [c], log: [], startedAt: T }) as CombatState;
+    const dying = tableSnapshotFrom(
+      input({
+        pcs: [pc('brannoc')],
+        combat: fight(down({ deathSaves: { successes: 2, failures: 1 } })),
+      }),
+    );
+    expect(dying.creatures[0]).toMatchObject({ deathSaves: { successes: 2, failures: 1 } });
+    expect(dying.creatures[0]!.dead).toBeUndefined();
+    const dead = tableSnapshotFrom(
+      input({ pcs: [pc('brannoc')], combat: fight(down({ dead: true })) }),
+    );
+    expect(dead.creatures[0]).toMatchObject({ dead: true });
+    expect(dead.creatures[0]!.deathSaves).toBeUndefined();
+    // Up and fighting: neither.
+    const up = tableSnapshotFrom(input({ pcs: [pc('brannoc')] }));
+    expect(up.creatures[0]!.deathSaves).toBeUndefined();
+  });
+
   it('never offers an NPC marked enemy on the live scene; ally or no token is fine', () => {
     const tokens = [
       token('t-gorm', { ref: { kind: 'npc', npcId: 'gorm', name: 'Gorm Tallow' }, role: 'enemy' }),

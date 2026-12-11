@@ -9,6 +9,7 @@
 - **ADR 0089:** an opened spell has **Cast at**, one line per slot level with its dice.
 - **ADR 0090:** the Library sheet has the same turn bar, with death saves at 0 HP and **Recent rolls**.
 - **ADR 0091:** at 0 HP the turn bar also offers **Dead**, kept until **Mark alive**.
+- **`PLAYER-CONNECTOR.md`, "Death saves"** (2026-12-11): at a table the turn bar shows the table's death saves at 0 HP, read only, and **Dead** once the GM's tracker has the character dead.
 
 ## Since then
 

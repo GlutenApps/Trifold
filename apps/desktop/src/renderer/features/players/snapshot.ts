@@ -225,6 +225,11 @@ export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
       inFight: !!f,
       needsInitiative: !!f && f.initiative === null,
       ...turnOf(f),
+      // The tracker's death saves at 0 HP, for the turn bar of the sheet that holds it.
+      ...(f?.deathSaves
+        ? { deathSaves: { successes: f.deathSaves.successes, failures: f.deathSaves.failures } }
+        : {}),
+      ...(f?.dead ? { dead: true as const } : {}),
       editable: { hp: true, maxHp: true, ac: true, conditions: true },
       card: pcSyncValues(pc, f),
       // The player's character the card is for (ADR 0093): main sends it to its device only.

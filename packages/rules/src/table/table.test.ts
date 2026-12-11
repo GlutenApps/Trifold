@@ -126,6 +126,17 @@ describe('viewFor', () => {
     expect(JSON.stringify(viewFor(snap, claims, 'd2', true))).not.toContain('"turn"');
   });
 
+  it('tells a device its own PC’s death saves, and nobody else’s', () => {
+    const snap = snapshot([brannocToken(1)]);
+    snap.creatures[0]!.deathSaves = { successes: 1, failures: 2 };
+    snap.creatures[1]!.dead = true;
+    const mine = viewFor(snap, claims, 'd1', true);
+    expect(mine.mine.map((c) => [c.id, c.deathSaves, c.dead])).toEqual([
+      ['brannoc', { successes: 1, failures: 2 }, undefined],
+    ]);
+    expect(JSON.stringify(viewFor(snap, claims, 'd2', true))).not.toContain('deathSaves');
+  });
+
   it('passes a held creature’s stat block on to its device only', () => {
     const snap = snapshot([brannocToken(1)]);
     snap.creatures[0]!.statBlock = { recordId: 'hb-1', key: 'brannoc' };

@@ -130,6 +130,13 @@ export interface CreatureStats {
    * (PLAYER-CONNECTOR.md, "Your turn"), whether or not the TV shows the initiative strip.
    */
   turn?: 'now' | 'next';
+  /**
+   * A PC's death saves while it is at 0 HP in the loaded fight, as the GM's tracker keeps them
+   * (PLAYER-CONNECTOR.md, "Death saves"); only ever sent to the device that holds it.
+   */
+  deathSaves?: { successes: number; failures: number };
+  /** A PC the GM's tracker has dead in the loaded fight. */
+  dead?: true;
   editable: { hp: boolean; maxHp: boolean; ac: boolean; conditions: boolean };
 }
 
