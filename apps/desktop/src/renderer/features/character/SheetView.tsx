@@ -4,6 +4,7 @@ import {
   sheetHp,
   deriveSheet,
   findClass,
+  preparedCounts,
   tableNumbers,
   reviewFindings,
   type Finding,
@@ -223,7 +224,10 @@ export function SheetView({
     dieOf,
     swaps,
   };
-  const spells = sheet && n && <ViewSpells api={api} sheet={sheet} n={n} />;
+  // The preparation count, once the books' classes are read (CHARACTER-SHEET.md 16).
+  const prepared =
+    sheet && n ? preparedCounts(sheet, n.modifiers, character.edition, definitions) : [];
+  const spells = sheet && n && <ViewSpells api={api} sheet={sheet} n={n} prepared={prepared} />;
   const features = sheet && sheet.features.length > 0 && <ViewFeatures api={api} sheet={sheet} />;
   const equipment = sheet && (editable || sheet.equipment.length > 0 || coinsText(sheet)) && (
     <ViewEquipment api={api} sheet={sheet} />

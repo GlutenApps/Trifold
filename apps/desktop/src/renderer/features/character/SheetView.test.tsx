@@ -12,6 +12,7 @@ import {
 } from '@trifold/schema';
 import { useConcentrationCalls } from '../../stores/concentrationCallStore';
 import { useRollLogStore } from '../../stores/rollLogStore';
+import { useSourcesStore } from '../../stores/sourcesStore';
 import { clearItemFacts } from './itemFacts';
 import { clearSpellFacts } from './spellFacts';
 import { SheetView } from './SheetView';
@@ -1133,5 +1134,76 @@ describe('a weapon’s properties and mastery on its attack (docs/CHARACTER-SHEE
       .getByText('Dagger', { selector: '.sh-atk .sh-name' })
       .closest('.sh-atk') as HTMLElement;
     await waitFor(() => expect(row).toHaveTextContent('Thrown (20/60)'));
+  });
+});
+
+describe('the preparation count (docs/CHARACTER-SHEET.md, item 16)', () => {
+  // A made-up class table: four prepared spells at level 1, one more each level after.
+  const clericClass = {
+    schemaVersion: 1,
+    sourceId: 'srd-2024',
+    edition: '2024',
+    tags: [],
+    id: 'c1',
+    kind: 'class',
+    key: 'cleric',
+    name: 'Cleric',
+    displayName: 'Cleric',
+    data: {
+      hd: 8,
+      proficiency: 'Wisdom, Charisma',
+      numSkills: 2,
+      levels: [],
+      extra: {
+        casterType: ['FULL'],
+        primaryAbility: ['Wisdom'],
+        equipment: [],
+        'table:Prepared Spells': ['4', '5', '6', '7', '8'],
+      },
+    },
+  } as unknown as CompendiumRecord;
+
+  beforeEach(() => {
+    vi.mocked(window.trifold.compendium.search).mockImplementation(async (q) => ({
+      rows: q.kind === 'class' ? [{ id: 'c1' } as never] : [],
+      total: 0,
+      tookMs: 0,
+    }));
+    vi.mocked(window.trifold.compendium.get).mockImplementation(async (id) =>
+      id === 'c1' ? clericClass : null,
+    );
+    // Read the class definitions again, with this class in them.
+    useSourcesStore.setState({ sources: [] });
+  });
+
+  it('shows the spells prepared against the class’s limit, and marks too many', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<SheetView character={cleric} />);
+    await user.click(screen.getByRole('tab', { name: 'Spells' }));
+    // Cleric 5: Bless and Aid prepared, the cantrip and Shield of Faith not counted.
+    const count = await screen.findByTestId('prepared-count');
+    expect(count).toHaveTextContent('Prepared2 of 8');
+    expect(count).not.toHaveClass('over');
+    unmount();
+
+    const busy: Character = {
+      ...cleric,
+      sheet: {
+        ...cleric.sheet!,
+        classes: [{ name: 'Cleric', subclass: '', level: 1 }],
+        spells: [1, 2, 3, 4, 5].map((i) => ({
+          id: `p${i}`,
+          name: `Prayer ${i}`,
+          level: 1,
+          prepared: true,
+        })),
+      },
+    };
+    render(<SheetView character={busy} />);
+    await user.click(screen.getByRole('tab', { name: 'Spells' }));
+    const over = await screen.findByTestId('prepared-count');
+    expect(over).toHaveTextContent('Prepared5 of 4');
+    expect(over).toHaveClass('over');
+    useSourcesStore.setState({ sources: [] });
   });
 });

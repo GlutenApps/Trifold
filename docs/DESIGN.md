@@ -537,7 +537,6 @@ None open on 2026-12-12: items 63, 10, 12, 21, 64 and 25 were built (the last as
 
 Built in this order: small, independent items first, then pictures in notes, table rolls and a player's token art, which build the pieces that messages use.
 
-- **18. The preparation count**: "Prepared 7 of 9" on Spells (`CHARACTER-SHEET.md` 16). S
 - **22. Who the character is**: personality traits, ideals, bonds, flaws, appearance, backstory and allies as named fields (`CHARACTER-SHEET.md` 25). S
 - **6. XML export of homebrew or any source** (§6.2, `DATA-FORMATS.md` §2.15). M
 - **65. Pictures in notes**: insert a picture (a world map, a character's portrait) into a note, copied into the campaign as other images are. The notes editor already shows pictures; nothing yet adds one. NPCs already have their picture through creature art (ADR 0033). It builds inserting and shrinking pictures, which messages use (item 8). M
