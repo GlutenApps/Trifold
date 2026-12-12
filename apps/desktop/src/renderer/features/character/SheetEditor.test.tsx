@@ -504,3 +504,19 @@ describe('Undo history: merging and its cap', () => {
     expect(undoButton()).toHaveAttribute('title', 'Nothing to undo');
   });
 });
+
+describe('the Character tab (docs/CHARACTER-SHEET.md, item 25)', () => {
+  it('writes each part of the story on the sheet, and the notes on the character', async () => {
+    const user = setup();
+    await user.type(screen.getByRole('textbox', { name: 'Bonds' }), 'The lighthouse keeper.');
+    expect(sheet().story).toEqual({ bonds: 'The lighthouse keeper.' });
+    await user.type(screen.getByRole('textbox', { name: 'Backstory' }), 'Washed ashore.');
+    expect(sheet().story).toEqual({ bonds: 'The lighthouse keeper.', backstory: 'Washed ashore.' });
+    // A part cleared is gone, not kept empty.
+    await user.clear(screen.getByRole('textbox', { name: 'Bonds' }));
+    expect(sheet().story).toEqual({ backstory: 'Washed ashore.' });
+    await user.type(screen.getByRole('textbox', { name: 'Notes' }), 'Mine alone.');
+    expect(useCharacterStore.getState().characters[0]!.notes).toBe('Mine alone.');
+    expect(sheet().story).not.toHaveProperty('notes');
+  });
+});

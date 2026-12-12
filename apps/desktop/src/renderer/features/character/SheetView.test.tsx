@@ -119,7 +119,7 @@ describe('the sheet’s tabs', () => {
       'Abilities',
       'Features',
       'Equipment',
-      'Notes',
+      'Character',
     ]);
     expect(tabs.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
     expect(tabs.getByRole('tab', { name: 'Actions' })).toHaveClass('subtab', 'active');
@@ -1205,5 +1205,41 @@ describe('the preparation count (docs/CHARACTER-SHEET.md, item 16)', () => {
     expect(over).toHaveTextContent('Prepared5 of 4');
     expect(over).toHaveClass('over');
     useSourcesStore.setState({ sources: [] });
+  });
+});
+
+describe('the Character tab (docs/CHARACTER-SHEET.md, item 25)', () => {
+  const storied: Character = {
+    ...cleric,
+    sheet: {
+      ...cleric.sheet!,
+      story: { personality: 'Hums while she works.', backstory: 'Raised in a\nlighthouse.' },
+    },
+  };
+
+  it('shows who the character is, each part under its name, then the private notes', async () => {
+    const user = userEvent.setup();
+    render(<SheetView character={storied} />);
+    await user.click(screen.getByRole('tab', { name: 'Character' }));
+    const story = screen.getByRole('region', { name: 'Character' });
+    expect(
+      within(story)
+        .getAllByRole('term')
+        .map((t) => t.textContent),
+    ).toEqual(['Personality traits', 'Backstory']);
+    expect(within(story).getByText(/Raised in a/)).toHaveTextContent('Raised in a lighthouse.');
+    const notes = screen.getByRole('region', { name: 'Notes' });
+    expect(notes).toHaveTextContent('Owes the ferryman a favour.');
+    expect(notes).toHaveTextContent('Only you see these');
+  });
+
+  it('has the tab for a story alone, as the GM sees a shared sheet, with no notes in it', async () => {
+    const user = userEvent.setup();
+    render(<SheetView character={{ ...storied, notes: '' }} />);
+    await user.click(screen.getByRole('tab', { name: 'Character' }));
+    expect(screen.getByRole('region', { name: 'Character' })).toHaveTextContent(
+      'Hums while she works.',
+    );
+    expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull();
   });
 });

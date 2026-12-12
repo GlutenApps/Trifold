@@ -2336,3 +2336,36 @@ button.sh-vital.rolls[aria-expanded='true'] {
 .ed-notes {
   width: 100%;
 }
+
+/* The Character tab: who the character is, each part under its name (CHARACTER-SHEET.md 25). */
+.sh-story {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 65ch;
+  margin: 0;
+}
+
+.sh-story dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sh-story dd {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+}
+
+.sh-story-sec + .sh-notes-sec {
+  margin-top: 16px;
+}
+
+.ed-story {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ed-story .ed-field {
+  align-items: stretch;
+}

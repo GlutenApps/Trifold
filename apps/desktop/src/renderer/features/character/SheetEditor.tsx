@@ -28,7 +28,7 @@ import {
   EdEquipment,
   EdFeatures,
   EdForms,
-  EdNotes,
+  EdCharacter,
   EdProficiencies,
   EdSkills,
   EdSpells,
@@ -323,7 +323,7 @@ export function SheetEditor({
     ...(pinned ? [] : [{ id: 'abilities' as const, label: 'Abilities' }]),
     { id: 'features', label: 'Features' },
     { id: 'equipment', label: 'Equipment' },
-    { id: 'notes', label: 'Notes' },
+    { id: 'notes', label: 'Character' },
     { id: 'forms', label: 'Forms' },
   ];
   const { shown, select, anchorRef } = useSheetTabs(groups, 'actions', barHeight);
@@ -448,9 +448,15 @@ export function SheetEditor({
             // The log keeps what the new sheet agrees with (ADR 0085 §4), and findings kept as
             // they are stay kept.
             const kept = [...new Set([...(sheet.kept ?? []), ...(preview.sheet.kept ?? [])])];
+            // The story keeps what the PDF leaves empty; what it has replaces the old.
+            const story = { ...sheet.story, ...preview.sheet.story };
             history.apply(
               {
-                sheet: { ...preview.sheet, ...(kept.length ? { kept: kept.slice(0, 200) } : {}) },
+                sheet: {
+                  ...preview.sheet,
+                  ...(kept.length ? { kept: kept.slice(0, 200) } : {}),
+                  ...(Object.keys(story).length ? { story } : {}),
+                },
                 edition,
                 build: rebuildLog(currentLog(sheet, character.build), preview.sheet, edition),
                 ...(character.notes.trim() ? {} : { notes: preview.notes }),
@@ -933,7 +939,7 @@ export function SheetEditor({
                   setAdding={(on) => setAdding(on ? 'item' : null)}
                 />,
               )}
-              {panel('notes', <EdNotes ed={ed} />)}
+              {panel('notes', <EdCharacter ed={ed} />)}
               {panel('forms', <EdForms ed={ed} />)}
             </div>
           </div>

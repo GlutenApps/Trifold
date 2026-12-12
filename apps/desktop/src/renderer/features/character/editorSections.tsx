@@ -33,7 +33,9 @@ import {
   type SheetAttack,
   type SheetFeature,
   type SheetItem,
+  type SheetStory,
   type Skill,
+  SHEET_STORY_KEYS,
 } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { NumField, signed } from './fields';
@@ -42,6 +44,7 @@ import { toggleItem, useAttunementNeeded } from './itemFacts';
 import { AttuneButton, AttunedCount, EquipButton, PrepareButton } from './rowActions';
 import { SheetRow } from './LinkedRow';
 import { spellColumnSplit } from './spellColumns';
+import { STORY_LABELS } from './story';
 import { AddPanel, ItemEditor, Unlinked, type Added } from './SheetEdit';
 import {
   AddBar,
@@ -1174,17 +1177,44 @@ export function EdEquipment({
   );
 }
 
-export function EdNotes({ ed }: { ed: EditApi }) {
+/**
+ * The Character tab while editing: who the character is (docs/CHARACTER-SHEET.md, item 25), each
+ * part optional, then the notes, which only the player sees.
+ */
+export function EdCharacter({ ed }: { ed: EditApi }) {
+  const story = ed.sheet.story ?? {};
+  const setPart = (key: keyof SheetStory, text: string) => {
+    const next: SheetStory = { ...story, [key]: text };
+    if (!text) delete next[key];
+    ed.set({ story: next }, `changed the ${STORY_LABELS[key].toLowerCase()}`);
+  };
   return (
-    <EdSection title="Notes">
-      <textarea
-        className="ed-notes"
-        aria-label="Notes"
-        rows={8}
-        value={ed.character.notes}
-        onChange={(e) => ed.setCharacter({ notes: e.target.value }, 'changed the notes')}
-      />
-    </EdSection>
+    <>
+      <EdSection title="Character">
+        <div className="ed-story">
+          {SHEET_STORY_KEYS.map((key) => (
+            <label key={key} className="ed-field">
+              <span className="lbl">{STORY_LABELS[key]}</span>
+              <textarea
+                rows={key === 'backstory' ? 6 : 2}
+                maxLength={key === 'backstory' ? 50_000 : 10_000}
+                value={story[key] ?? ''}
+                onChange={(e) => setPart(key, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      </EdSection>
+      <EdSection title="Notes" meta={<span className="sh-subtext">Only you see these</span>}>
+        <textarea
+          className="ed-notes"
+          aria-label="Notes"
+          rows={8}
+          value={ed.character.notes}
+          onChange={(e) => ed.setCharacter({ notes: e.target.value }, 'changed the notes')}
+        />
+      </EdSection>
+    </>
   );
 }
 

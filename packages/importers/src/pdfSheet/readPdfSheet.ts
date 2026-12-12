@@ -18,6 +18,7 @@ import type {
   SheetFeature,
   SheetItem,
   SheetSpell,
+  SheetStory,
   Skill,
 } from '@trifold/schema';
 
@@ -55,7 +56,7 @@ export interface ImportedSheet {
   name: string;
   edition: CharacterEdition;
   sheet: Sheet;
-  /** Personality, ideals, bonds, flaws, backstory and appearance, for the character's notes. */
+  /** Alignment, faith, age and the other details the sheet has no field for, for the notes. */
   notes: string;
   layout: PdfSheetLayout;
 }
@@ -205,14 +206,19 @@ function markOf(field: PdfField | undefined): 'proficient' | 'expertise' | 'half
   return 'proficient';
 }
 
-/** Personality and appearance fields, in the order the notes list them. */
+/** Who the character is: the sheet's story (docs/CHARACTER-SHEET.md, item 25), by field. */
+const STORY_FIELDS: Array<[keyof SheetStory, string[]]> = [
+  ['personality', ['personalitytraits', 'personality traits', 'personality']],
+  ['ideals', ['ideals']],
+  ['bonds', ['bonds']],
+  ['flaws', ['flaws']],
+  ['appearance', ['appearance', 'character appearance']],
+  ['backstory', ['backstory', 'character backstory']],
+  ['allies', ['allies', 'allies & organizations']],
+];
+
+/** The other details the sheet has no field for yet, in the order the notes list them. */
 const NOTE_FIELDS: Array<[string, string[]]> = [
-  ['Personality traits', ['personalitytraits', 'personality traits', 'personality']],
-  ['Ideals', ['ideals']],
-  ['Bonds', ['bonds']],
-  ['Flaws', ['flaws']],
-  ['Backstory', ['backstory', 'character backstory']],
-  ['Allies and organizations', ['allies', 'allies & organizations']],
   ['Alignment', ['alignment']],
   ['Faith', ['faith']],
   ['Gender', ['gender']],
@@ -223,7 +229,6 @@ const NOTE_FIELDS: Array<[string, string[]]> = [
   ['Eyes', ['eyes']],
   ['Skin', ['skin']],
   ['Hair', ['hair']],
-  ['Appearance', ['appearance', 'character appearance']],
 ];
 
 /** Every name a character sheet's core fields go by; a PDF with none of them is not one. */
@@ -265,6 +270,7 @@ export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   readAttacks(page, sheet);
   readGear(page, sheet, classes);
   setOverrides(sheet, read);
+  readStory(page, sheet);
 
   // Scores alone are not enough: a blank template's dropdowns default to 10.
   const filled = !!name || classes.length > 0 || maxHp !== null;
@@ -881,6 +887,15 @@ function readEquipment(byKey: Map<string, PdfField>, freeText: string): SheetIte
     });
   }
   return out.slice(0, 500);
+}
+
+function readStory(page: Pick<PdfPage, 'text'>, sheet: Sheet): void {
+  const story: SheetStory = {};
+  for (const [key, names] of STORY_FIELDS) {
+    const v = page.text(...names).slice(0, key === 'backstory' ? 50_000 : 10_000);
+    if (v) story[key] = v;
+  }
+  if (Object.keys(story).length) sheet.story = story;
 }
 
 function readNotes(text: (...keys: string[]) => string): string {

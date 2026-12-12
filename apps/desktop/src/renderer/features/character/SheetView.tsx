@@ -36,11 +36,12 @@ import {
   ViewActions,
   ViewEquipment,
   ViewFeatures,
-  ViewNotes,
+  ViewCharacter,
   ViewSkills,
   type ViewApi,
 } from './viewSections';
 import { ViewSpells } from './viewSpells';
+import { storyShown } from './story';
 
 export type { SheetRolls };
 
@@ -198,7 +199,9 @@ export function SheetView({
   if (sheet && (editable || sheet.equipment.length > 0 || coinsText(sheet))) {
     groups.push({ id: 'equipment', label: 'Equipment' });
   }
-  if (character.notes.trim()) groups.push({ id: 'notes', label: 'Notes' });
+  if (character.notes.trim() || storyShown(sheet).length) {
+    groups.push({ id: 'notes', label: 'Character' });
+  }
   const { shown, select, anchorRef } = useSheetTabs(groups, 'actions', barHeight);
 
   const sub = [
@@ -232,7 +235,7 @@ export function SheetView({
   const equipment = sheet && (editable || sheet.equipment.length > 0 || coinsText(sheet)) && (
     <ViewEquipment api={api} sheet={sheet} />
   );
-  const notes = character.notes.trim() && <ViewNotes character={character} />;
+  const notes = groups.some((g) => g.id === 'notes') && <ViewCharacter character={character} />;
 
   const panel = (id: Group, body: ReactNode) => (
     <SheetTabPanel id={id} shown={shown} groups={groups}>

@@ -34,6 +34,7 @@ import { AddPanel, ItemEditor, Unlinked } from './SheetEdit';
 import { AttuneButton, AttunedCount, EquipButton } from './rowActions';
 import { useAttackWeapons } from './itemFacts';
 import { OffNum, ProfMark, RollNum, Section, SetNum } from './sheetParts';
+import { storyShown } from './story';
 import { SwapButton, SwapEditor, type RowSwap } from './SwapChoice';
 import type { SheetActions, SheetResources, SheetRolls } from './useSheetActions';
 
@@ -519,10 +520,36 @@ export function ViewEquipment({ api, sheet }: { api: ViewApi; sheet: Sheet }) {
   );
 }
 
-export function ViewNotes({ character }: { character: Character }) {
+/**
+ * The Character tab: who the character is, each part written by the player, then the notes. The
+ * story is on the sheet and a shared sheet shows it to the GM; the notes never leave the player.
+ */
+export function ViewCharacter({ character }: { character: Character }) {
+  const story = storyShown(character.sheet);
+  const notes = character.notes.trim();
   return (
-    <Section title="Notes" solo className="sh-notes-sec">
-      <p className="sh-notes">{character.notes}</p>
-    </Section>
+    <>
+      {story.length > 0 && (
+        <Section title="Character" solo className="sh-story-sec">
+          <dl className="sh-story">
+            {story.map((p) => (
+              <div key={p.key}>
+                <dt>{p.label}</dt>
+                <dd>{p.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+      )}
+      {notes && (
+        <Section
+          title="Notes"
+          className="sh-notes-sec"
+          meta={<span className="sh-subtext">Only you see these</span>}
+        >
+          <p className="sh-notes">{character.notes}</p>
+        </Section>
+      )}
+    </>
   );
 }

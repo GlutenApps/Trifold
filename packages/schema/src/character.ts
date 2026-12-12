@@ -15,7 +15,7 @@ import { isWebUrl } from './library';
  *
  * An External character can become a Trifold one, starting from its numbers; not the reverse.
  */
-export const CHARACTER_SCHEMA_VERSION = 4;
+export const CHARACTER_SCHEMA_VERSION = 5;
 
 const int = z.number().int();
 
@@ -274,6 +274,32 @@ export const SheetItem = z.object({
 export type SheetItem = z.infer<typeof SheetItem>;
 
 /** What a Trifold character's sheet holds (PLAYER-MODE.md, Way 3). */
+/**
+ * Who the character is (docs/CHARACTER-SHEET.md, item 25), each written by the player and each
+ * optional. It is on the sheet, so a shared sheet shows it to the GM (the private notes are the
+ * character's `notes`).
+ */
+export const SheetStory = z.object({
+  personality: z.string().max(10_000).optional(),
+  ideals: z.string().max(10_000).optional(),
+  bonds: z.string().max(10_000).optional(),
+  flaws: z.string().max(10_000).optional(),
+  appearance: z.string().max(10_000).optional(),
+  backstory: z.string().max(50_000).optional(),
+  allies: z.string().max(10_000).optional(),
+});
+export type SheetStory = z.infer<typeof SheetStory>;
+/** The story's fields in the order the sheet shows them. */
+export const SHEET_STORY_KEYS = [
+  'personality',
+  'ideals',
+  'bonds',
+  'flaws',
+  'appearance',
+  'backstory',
+  'allies',
+] as const satisfies readonly (keyof SheetStory)[];
+
 export const Sheet = z.object({
   species: z.string().max(80).default(''),
   speciesRef: SheetRef.optional(),
@@ -409,6 +435,8 @@ export const Sheet = z.object({
       burrow: int.min(0).max(1000).optional(),
     })
     .optional(),
+  /** Personality, ideals, bonds, flaws, appearance, backstory and allies (character version 5). */
+  story: SheetStory.optional(),
   /** Numbers the player set by hand over what the sheet works out. */
   overrides: z.partialRecord(DerivedKey, int.min(OVERRIDE_MIN).max(OVERRIDE_MAX)).default({}),
   /**
