@@ -115,7 +115,8 @@ export interface O5eItem extends O5eBase {
     damage_type?: O5eNamed | null;
     damage_dice?: string | null;
     properties?: Array<{
-      property?: { name?: string | null } | null;
+      /** `type` is "Mastery" for a 2024 weapon's mastery property (Sap, Vex…). */
+      property?: { name?: string | null; type?: string | null; desc?: string | null } | null;
       detail?: string | null;
     }> | null;
     is_martial?: boolean | null;

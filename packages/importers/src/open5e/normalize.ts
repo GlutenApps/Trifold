@@ -429,8 +429,14 @@ export function normalizeItem(raw: O5eItem, ctx: Open5eContext): CompendiumRecor
   const properties: string[] = [];
   let dmg2: string | undefined;
   let range: string | undefined;
+  // A 2024 weapon's mastery property, with what it does (CHARACTER-SHEET.md item 12).
+  let mastery: { name: string; text: string } | undefined;
   if (raw.weapon) {
     for (const p of raw.weapon.properties ?? []) {
+      if ((p.property?.type ?? '').toLowerCase() === 'mastery' && p.property?.name) {
+        mastery = { name: text(p.property.name), text: text(p.property.desc) };
+        continue;
+      }
       const name = (p.property?.name ?? '').toLowerCase();
       const code = PROPERTY_CODE[name];
       if (code) properties.push(code);
@@ -478,7 +484,12 @@ export function normalizeItem(raw: O5eItem, ctx: Open5eContext): CompendiumRecor
       rolls: [],
       modifiers: [],
       contents: [],
-      extra: category ? { category: [category] } : {},
+      extra: {
+        ...(category ? { category: [category] } : {}),
+        ...(mastery
+          ? { mastery: [mastery.name], ...(mastery.text ? { masteryText: [mastery.text] } : {}) }
+          : {}),
+      },
     },
   };
 }

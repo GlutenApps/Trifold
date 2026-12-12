@@ -151,6 +151,9 @@ describe('normalizeOpen5e', () => {
       value: 15,
     });
     expect(sword.data.properties).toEqual(['V', 'M']);
+    // The 2024 mastery property, kept apart from the property codes, with what it does.
+    expect(sword.data.extra['mastery']).toEqual(['Sap']);
+    expect(sword.data.extra['masteryText']?.[0]).toMatch(/^If you hit a creature with this weapon/);
 
     const mail = get('items', 'srd-2024_chain-mail');
     if (mail.kind !== 'item') throw new Error('kind');
