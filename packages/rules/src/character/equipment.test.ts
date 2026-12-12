@@ -5,6 +5,7 @@ import {
   equipmentToSheet,
   findItem,
   itemArmor,
+  weaponProperties,
   readEquipmentText,
 } from './equipment';
 
@@ -158,5 +159,23 @@ describe('starting equipment (docs/BUILDER.md)', () => {
       equipmentToSheet([{ name: 'Leather Armor', quantity: 1 }], items, { ...abilities, dex: 18 })
         .armor,
     ).toEqual({ kind: 'light', base: 11, shield: false, bonus: 0 });
+  });
+});
+
+describe('a weapon’s properties on its attack (CHARACTER-SHEET.md item 12)', () => {
+  it('names each property, with the versatile damage and the range where they go', () => {
+    expect(weaponProperties({ properties: ['V', 'M'], dmg2: '1d10' })).toEqual([
+      'Versatile (1d10)',
+    ]);
+    expect(weaponProperties({ properties: ['F', 'L', 'T'], range: 'Range 20/60' })).toEqual([
+      'Finesse',
+      'Light',
+      'Thrown (20/60)',
+    ]);
+    expect(
+      weaponProperties({ properties: ['A', 'H', '2H', 'M'], range: 'Range 150/600; Arrow' }),
+    ).toEqual(['Ammunition (150/600)', 'Heavy', 'Two-Handed']);
+    // No range written, and a code nobody knows.
+    expect(weaponProperties({ properties: ['T', 'LD', 'X'] })).toEqual(['Thrown', 'Loading']);
   });
 });

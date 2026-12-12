@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { itemArmor } from '@trifold/rules';
-import type { ItemArmor, Sheet, SheetItem, SheetRef } from '@trifold/schema';
+import { itemArmor, normalizeKey, weaponProperties } from '@trifold/rules';
+import type { ItemArmor, Sheet, SheetAttack, SheetItem, SheetRef } from '@trifold/schema';
 import { recordFacts, useFactsById } from './recordFacts';
 
 /**
@@ -12,6 +12,11 @@ import { recordFacts, useFactsById } from './recordFacts';
 export interface ItemFacts {
   armor?: ItemArmor;
   attunement: boolean;
+  /**
+   * A weapon's properties and its 2024 mastery (item 12), for its attack. `name` is the
+   * record's, which Weapon Mastery names when the character has mastered it.
+   */
+  weapon?: { name: string; properties: string[]; mastery?: { name: string; text: string } };
 }
 
 const cached = recordFacts(
@@ -19,9 +24,23 @@ const cached = recordFacts(
   (ref) => `${ref.kind}:${ref.key}`,
   (record): ItemFacts => {
     const armor = itemArmor(record.displayName, record.data);
+    const d = record.data;
+    const weapon = d.typeCode === 'M' || d.typeCode === 'R' || !!d.dmg1;
+    const mastery = weapon ? d.extra['mastery']?.[0] : undefined;
     return {
       ...(armor ? { armor } : {}),
-      attunement: !!record.data.requiresAttunement,
+      attunement: !!d.requiresAttunement,
+      ...(weapon
+        ? {
+            weapon: {
+              name: record.displayName,
+              properties: weaponProperties(d),
+              ...(mastery
+                ? { mastery: { name: mastery, text: d.extra['masteryText']?.[0] ?? '' } }
+                : {}),
+            },
+          }
+        : {}),
     };
   },
 );
@@ -47,6 +66,25 @@ export function useAttunementNeeded(items: readonly SheetItem[]): ReadonlySet<st
   );
   return useMemo(
     () => new Set([...facts].filter(([, f]) => f.attunement).map(([id]) => id)),
+    [facts],
+  );
+}
+
+/**
+ * The weapon of each attack, by attack id, read from its item record (item 12): the item it
+ * links to, or for an attack with no link (one from a PDF) the weapon of its name.
+ */
+export function useAttackWeapons(
+  attacks: readonly SheetAttack[],
+): ReadonlyMap<string, NonNullable<ItemFacts['weapon']>> {
+  const rows = attacks.flatMap((a): Array<{ id: string; ref: SheetRef }> => {
+    if (a.ref) return a.ref.kind === 'item' ? [{ id: a.id, ref: a.ref }] : [];
+    const key = normalizeKey(a.name);
+    return key ? [{ id: a.id, ref: { kind: 'item' as const, key, name: a.name } }] : [];
+  });
+  const facts = useFactsById(rows, itemFacts, true);
+  return useMemo(
+    () => new Map([...facts].flatMap(([id, f]) => (f.weapon ? [[id, f.weapon] as const] : []))),
     [facts],
   );
 }

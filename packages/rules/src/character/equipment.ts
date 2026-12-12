@@ -160,6 +160,39 @@ export function itemArmor(
   return undefined;
 }
 
+/** A weapon property's name by its code, as the SRD writes it. */
+const WEAPON_PROPERTY: Readonly<Record<string, string>> = {
+  A: 'Ammunition',
+  F: 'Finesse',
+  H: 'Heavy',
+  L: 'Light',
+  LD: 'Loading',
+  R: 'Reach',
+  S: 'Special',
+  T: 'Thrown',
+  '2H': 'Two-Handed',
+  V: 'Versatile',
+};
+
+/**
+ * A weapon's properties from its compendium record, as the attack shows them
+ * (docs/CHARACTER-SHEET.md, item 12): "Versatile (1d10)", "Thrown (20/60)", "Ammunition
+ * (150/600)", in the record's order. Martial (`M`) is a category, not a property, and is left
+ * out, as is a code nobody knows.
+ */
+export function weaponProperties(
+  data: Pick<ItemRecord['data'], 'properties' | 'dmg2' | 'range'>,
+): string[] {
+  const range = /(\d+\s*\/\s*\d+)/.exec(data.range ?? '')?.[1]?.replace(/\s+/g, '');
+  return data.properties.flatMap((code) => {
+    const name = WEAPON_PROPERTY[code.toUpperCase()];
+    if (!name) return [];
+    if (code === 'V' && data.dmg2) return [`${name} (${data.dmg2})`];
+    if ((code === 'T' || code === 'A') && range) return [`${name} (${range})`];
+    return [name];
+  });
+}
+
 /**
  * Equipment lines on a sheet: each linked to its SRD item where one matches, the first body
  * armour and a shield setting the sheet's armour and equipped, and each weapon an attack with

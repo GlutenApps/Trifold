@@ -1022,3 +1022,116 @@ describe('other proficiencies on the sheet', () => {
     ]);
   });
 });
+
+describe('a weapon’s properties and mastery on its attack (docs/CHARACTER-SHEET.md, item 12)', () => {
+  const weapon = (name: string, data: Record<string, unknown>, extra = {}) =>
+    ({
+      kind: 'item',
+      key: name.toLowerCase(),
+      name,
+      displayName: name,
+      data: {
+        typeCode: 'M',
+        magic: false,
+        stealthDisadvantage: false,
+        text: '',
+        extra,
+        ...data,
+      },
+    }) as unknown as CompendiumRecord;
+  const records: Record<string, CompendiumRecord> = {
+    longsword: weapon(
+      'Longsword',
+      { dmg1: '1d8', dmg2: '1d10', properties: ['V', 'M'] },
+      { mastery: ['Sap'], masteryText: ['The target has Disadvantage on its next attack roll.'] },
+    ),
+    dagger: weapon(
+      'Dagger',
+      { dmg1: '1d4', properties: ['F', 'L', 'T'], range: 'Range 20/60' },
+      { mastery: ['Nick'] },
+    ),
+  };
+  const ref = (name: string) => ({ kind: 'item' as const, key: name.toLowerCase(), name });
+  const fighter: Character = {
+    ...cleric,
+    sheet: {
+      ...cleric.sheet!,
+      attacks: [
+        {
+          id: 'a1',
+          name: 'Longsword',
+          ability: 'str',
+          proficient: true,
+          bonus: 0,
+          damage: '1d8 slashing',
+          ref: ref('Longsword'),
+        },
+        {
+          id: 'a2',
+          name: 'Dagger',
+          ability: 'dex',
+          proficient: true,
+          bonus: 0,
+          damage: '1d4 piercing',
+          ref: ref('Dagger'),
+        },
+        {
+          id: 'a3',
+          name: 'Mace',
+          ability: 'str',
+          proficient: true,
+          bonus: 0,
+          damage: '1d6 bludgeoning',
+        },
+      ],
+      features: [
+        {
+          id: 'wm',
+          name: 'Weapon Mastery',
+          from: 'Fighter 1',
+          text: 'Weapons mastered: Longsword\n\nYour training lets you use the mastery properties.',
+        },
+      ],
+    },
+  };
+
+  beforeEach(() => {
+    clearItemFacts();
+    vi.mocked(window.trifold.compendium.findByKey).mockImplementation(async (_kind, key) => {
+      const r = records[key];
+      return r ? [r] : [];
+    });
+  });
+
+  it('shows the properties, and the mastery only of a weapon the character has mastered', async () => {
+    render(<SheetView character={fighter} />);
+    const row = (name: string) =>
+      screen.getByText(name, { selector: '.sh-atk .sh-name' }).closest('.sh-atk') as HTMLElement;
+    await waitFor(() =>
+      expect(row('Longsword')).toHaveTextContent('slashing · Versatile (1d10) · Mastery: Sap'),
+    );
+    expect(within(row('Longsword')).getByText('Mastery: Sap')).toHaveAttribute(
+      'title',
+      'The target has Disadvantage on its next attack roll.',
+    );
+    expect(row('Dagger')).toHaveTextContent('piercing · Finesse · Light · Thrown (20/60)');
+    expect(row('Dagger')).not.toHaveTextContent('Mastery');
+    // An attack with no link and no weapon of its name keeps its damage type alone.
+    expect(row('Mace').querySelector('.sh-subtext')).toHaveTextContent(/^bludgeoning$/);
+  });
+
+  it('reads the weapon of an unlinked attack by its name, as a PDF import leaves it', async () => {
+    const imported: Character = {
+      ...fighter,
+      sheet: {
+        ...fighter.sheet!,
+        attacks: fighter.sheet!.attacks.map(({ ref: _ref, ...a }) => a),
+      },
+    };
+    render(<SheetView character={imported} />);
+    const row = screen
+      .getByText('Dagger', { selector: '.sh-atk .sh-name' })
+      .closest('.sh-atk') as HTMLElement;
+    await waitFor(() => expect(row).toHaveTextContent('Thrown (20/60)'));
+  });
+});

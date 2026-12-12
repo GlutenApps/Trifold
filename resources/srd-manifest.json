@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fetchedAt": "2026-12-12T21:04:33.792Z",
+  "fetchedAt": "2026-12-12T22:29:13.578Z",
   "apiBase": "https://api.open5e.com/v2",
   "importerVersion": 7,
   "documents": [
@@ -19,7 +19,7 @@
       ],
       "attribution": "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
       "file": "srd-2024.jsonl",
-      "sha256": "ba7f56c8f9b4939a04f92d0a7acae9f276919a3a80efca6a87978b418ebf60f4",
+      "sha256": "dad996d3249b0051811cabadfd386bd3f81b2ccebb949f8a6eb0f1ec0ddc449e",
       "counts": {
         "monster": 331,
         "spell": 339,

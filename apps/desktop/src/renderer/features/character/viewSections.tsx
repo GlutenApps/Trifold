@@ -6,7 +6,9 @@ import {
   coinsText,
   damageDice,
   damageKind,
+  heldOptions,
   itemPlaces,
+  normalizeKey,
   proficiencyLines,
   SKILL_ABILITY,
   SKILL_NAMES,
@@ -30,6 +32,7 @@ import { signed } from './fields';
 import { d20 } from './sheetRolls';
 import { AddPanel, ItemEditor, Unlinked } from './SheetEdit';
 import { AttuneButton, AttunedCount, EquipButton } from './rowActions';
+import { useAttackWeapons } from './itemFacts';
 import { OffNum, ProfMark, RollNum, Section, SetNum } from './sheetParts';
 import { SwapButton, SwapEditor, type RowSwap } from './SwapChoice';
 import type { SheetActions, SheetResources, SheetRolls } from './useSheetActions';
@@ -212,6 +215,14 @@ export function ViewSkills({ api }: { api: ViewApi }) {
 export function ViewActions({ api }: { api: ViewApi }) {
   const { character, sheet, n, t, roll, save, say, latest, resources, rolls, away, dieOf, onEdit } =
     api;
+  // A linked weapon's properties, and its mastery when Weapon Mastery names the weapon
+  // (docs/CHARACTER-SHEET.md, item 12).
+  const weapons = useAttackWeapons(sheet?.attacks ?? []);
+  const mastered = new Set(
+    heldOptions(sheet?.features ?? [], { feature: 'Weapon Mastery', of: 'weapon' }).map((w) =>
+      normalizeKey(w),
+    ),
+  );
   const nothingElse =
     sheet &&
     !sheet.attacks.length &&
@@ -231,11 +242,30 @@ export function ViewActions({ api }: { api: ViewApi }) {
             const name = a.name || 'Attack';
             const dice = damageDice(a.damage);
             const kind = damageKind(a.damage);
+            const weapon = weapons.get(a.id);
+            const mastery =
+              weapon?.mastery && mastered.has(normalizeKey(weapon.name)) ? weapon.mastery : null;
+            const about = [kind, ...(weapon?.properties ?? [])].filter(Boolean).join(' · ');
             return (
               <div key={a.id} className="sh-atk">
                 <span className="sh-atk-name">
                   <span className="sh-name">{name}</span>
-                  {kind && <span className="sh-subtext">{kind}</span>}
+                  {(about || mastery) && (
+                    <span className="sh-subtext">
+                      {about}
+                      {mastery && (
+                        <>
+                          {about && ' · '}
+                          <span
+                            className="sh-mastery"
+                            {...(mastery.text ? { title: mastery.text } : {})}
+                          >
+                            Mastery: {mastery.name}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  )}
                 </span>
                 <RollNum label={`${name} attack`} expression={d20(attackBonus(a, n))} onRoll={roll}>
                   {signed(attackBonus(a, n))}
