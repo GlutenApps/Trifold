@@ -316,6 +316,63 @@ describe('a subclass’s own choices (ADR 0085)', () => {
   });
 });
 
+describe('changing a choice at Level up (ADR 0085)', () => {
+  it('offers a Fighter’s Fighting Style for another, keeping it unless one is picked', async () => {
+    const style = (id: string, name: string) =>
+      record({
+        sourceId: 'srd-2024',
+        edition: '2024',
+        id,
+        kind: 'feat',
+        key: name.toLowerCase(),
+        name,
+        displayName: name,
+        data: {
+          prerequisite: 'Fighting Style Feature',
+          text: `${name}.`,
+          rolls: [],
+          modifiers: [],
+          extra: {},
+        },
+      });
+    shown = [...records, style('fs1', 'Defense'), style('fs2', 'Archery')];
+    const c = character(4);
+    c.sheet = {
+      ...c.sheet!,
+      features: [
+        {
+          id: 'fs',
+          name: 'Fighting Style: Defense',
+          from: 'Fighter 1',
+          text: 'Defense.',
+          ref: { kind: 'feat', key: 'defense', name: 'Defense' },
+        },
+      ],
+    };
+    c.build = { ...build, picks: [{ level: 1, feature: 'Fighting Style', option: 'Defense' }] };
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<LevelUpPanel character={c} onApply={onApply} onClose={() => undefined} />);
+    await screen.findByText('Level up to Fighter 5');
+    const replace = screen.getByRole('combobox', { name: 'Replace Fighting Style' });
+    expect([...replace.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Keep Defense',
+      'Archery',
+    ]);
+    // Kept, it needs nothing: Level up is ready.
+    expect(screen.getByRole('button', { name: 'Level up' })).toBeEnabled();
+    await user.selectOptions(replace, 'Archery');
+    await user.click(screen.getByRole('button', { name: 'Level up' }));
+    const [sheet, next] = onApply.mock.calls[0]! as [Sheet, CharacterBuild];
+    expect(sheet.features.find((f) => f.id === 'fs')).toMatchObject({
+      name: 'Fighting Style: Archery',
+      text: 'Archery.',
+      ref: { kind: 'feat', key: 'archery' },
+    });
+    expect(next.picks).toEqual([{ level: 1, feature: 'Fighting Style', option: 'Archery' }]);
+  });
+});
+
 describe('Level up for every character (ADR 0085 §4)', () => {
   const imported = (): Character => {
     const c = character(1);

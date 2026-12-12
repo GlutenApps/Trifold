@@ -4,9 +4,12 @@ import {
   normalizeKey,
   SKILL_NAMES,
   toolsWithoutExpertise,
+  heldOptions,
   type ChoiceContext,
   type ChoiceFeature,
   type ChoicePick,
+  type ChoiceSwap,
+  type SwapPick,
   type ClassOption,
   type SubclassOption,
 } from '@trifold/rules';
@@ -150,4 +153,81 @@ export function ClassChoices({
       })}
     </>
   );
+}
+
+/**
+ * The picks a new level in the class may change (ADR 0085): a 2024 Fighter's Fighting Style.
+ * Each held pick is one row; an option held under this or another feature of the same name
+ * (an Additional Fighting Style) is not offered.
+ */
+export function levelSwaps(
+  cls: Pick<ClassOption, 'swaps'>,
+  context: ChoiceContext,
+  features: Sheet['features'],
+): Array<{ swap: ChoiceSwap; from: string; options: ChoiceSwap['options'] }> {
+  return (cls.swaps?.(context) ?? [])
+    .filter((s) => s.when === 'level')
+    .flatMap((swap) => {
+      const held = new Set(
+        features
+          .filter((f) => normalizeKey(f.name).includes(normalizeKey(swap.feature)))
+          .map((f) => normalizeKey(f.name.slice(f.name.indexOf(':') + 1))),
+      );
+      const options = swap.options.filter((o) => !held.has(normalizeKey(o.name)));
+      return heldOptions(features, swap).map((from) => ({ swap, from, options }));
+    });
+}
+
+/** A held pick to replace at Level up: "Keep <it>" or another option. */
+export function LevelSwaps({
+  swaps,
+  chosen,
+  onChange,
+}: {
+  swaps: ReturnType<typeof levelSwaps>;
+  /** The new option by `<feature>: <held>`, '' to keep it. */
+  chosen: Record<string, string>;
+  onChange(chosen: Record<string, string>): void;
+}) {
+  return (
+    <>
+      {swaps.map(({ swap, from, options }) => {
+        const key = `${swap.feature}: ${from}`;
+        const label = `Replace ${swap.feature}`;
+        const value = chosen[key] ?? '';
+        const text = options.find((o) => o.name === value)?.text;
+        return (
+          <div key={key} className="class-choice">
+            <label className="field">
+              {label}
+              <select
+                aria-label={label}
+                value={value}
+                onChange={(e) => onChange({ ...chosen, [key]: e.target.value })}
+              >
+                <option value="">Keep {from}</option>
+                {options.map((o) => (
+                  <option key={o.name} value={o.name}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {text && <p className="small muted class-choice-text">{text}</p>}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** The replacements chosen in `LevelSwaps`, as Level up takes them. */
+export function swapPicksOf(
+  swaps: ReturnType<typeof levelSwaps>,
+  chosen: Record<string, string>,
+): SwapPick[] {
+  return swaps.flatMap(({ swap, from, options }) => {
+    const to = options.find((o) => o.name === chosen[`${swap.feature}: ${from}`]);
+    return to ? [{ feature: swap.feature, ...(swap.of ? { of: swap.of } : {}), from, to }] : [];
+  });
 }

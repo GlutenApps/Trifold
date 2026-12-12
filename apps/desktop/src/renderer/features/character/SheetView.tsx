@@ -24,6 +24,7 @@ import { signed } from './fields';
 import { d20 } from './sheetRolls';
 import { useClassCheck } from './classCheck';
 import { useClassDefinitions, useContentFor } from './classDefinitions';
+import { sheetSwaps, type RowSwap } from './SwapChoice';
 import { SheetTabPanel, useSheetLayout, useSheetTabs } from './useSheetLayout';
 import { ClassCheckList } from './ClassCheckList';
 import { Readout } from './Readout';
@@ -125,6 +126,11 @@ export function SheetView({
     () => (definitions ? (row) => findClass(row, definitions)?.hitDie : undefined),
     [definitions],
   );
+  // Feature rows whose class choice can be changed on the sheet (ADR 0085).
+  const swaps = useMemo(
+    () => (sheet ? sheetSwaps(sheet, definitions) : new Map<string, RowSwap>()),
+    [sheet, definitions],
+  );
   const review = reviewFindings(findings, { kept: sheet?.kept, approvals, inCampaign });
   const outside = [...review.pending, ...review.declined];
   const keptFindings = review.kept;
@@ -215,6 +221,7 @@ export function SheetView({
     rolls,
     away,
     dieOf,
+    swaps,
   };
   const spells = sheet && n && <ViewSpells api={api} sheet={sheet} n={n} />;
   const features = sheet && sheet.features.length > 0 && <ViewFeatures api={api} sheet={sheet} />;

@@ -30,7 +30,7 @@ import {
 import { withClassAbilities } from './classCasting';
 import { withMulticlassGain, type MulticlassGain } from './multiclassProficiencies';
 import { newRowId, type NewRowId } from './rowId';
-import { applyPicks, type ChoicePick } from './srdChoices';
+import { applyPicks, applySwap, type ChoicePick, type SwapPick } from './srdChoices';
 import { applyUses } from './srdUses';
 
 /**
@@ -120,6 +120,8 @@ export interface LevelUpChoices {
    * feature that asks for two has two.
    */
   picks?: readonly ChoicePick[];
+  /** Picks replaced at this level (ADR 0085): a 2024 Fighter's Fighting Style. */
+  swaps?: readonly SwapPick[];
   /**
    * A new class's proficiencies (ADR 0085 item 6), with the skill and tool the player picked;
    * given only on the first level in a class that is not the starting one.
@@ -526,6 +528,13 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   };
   applyPicks(picked, c.picks ?? [], `${c.cls.name} ${level}`, () => newRowId('feature', c.newId));
   const { skills } = picked;
+  // Picks replaced at this level, in the features now and in the log below.
+  let swappedPicks = c.build.picks;
+  for (const s of c.swaps ?? []) {
+    const out = applySwap(features, swappedPicks, s);
+    features.splice(0, features.length, ...out.features);
+    swappedPicks = out.picks;
+  }
   // Limited uses at the new level, from a book that writes them (ADR 0085).
   applyUses(features, c.cls.uses?.(level, abilities) ?? []);
   if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
@@ -584,10 +593,10 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
       : {}),
     hitPoints: [...c.build.hitPoints, Math.max(1, c.hitPoints)],
     // Picks and improvements are kept at the character level they were taken at.
-    ...(c.picks?.length || c.build.picks
+    ...(c.picks?.length || swappedPicks
       ? {
           picks: [
-            ...(c.build.picks ?? []),
+            ...(swappedPicks ?? []),
             ...(c.picks ?? []).map((p) => ({
               level: total,
               feature: p.feature,

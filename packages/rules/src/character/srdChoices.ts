@@ -1,4 +1,4 @@
-import type { Sheet, SheetRef } from '@trifold/schema';
+import type { CharacterBuild, Sheet, SheetRef } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import type { ChoiceFeature, ChoiceOptionItem } from './definitions';
 import { skillKey } from './derive';
@@ -88,6 +88,20 @@ interface ChoiceRule {
   alsoTaken?: readonly string[];
   /** For skills: tools that may take Expertise too (the 2014 Rogue's thieves' tools). */
   tools?: RegExp;
+  /**
+   * When a pick can be changed for another (2024): on a new level in the class (a Fighter's
+   * Fighting Style), after a Long Rest (Weapon Mastery), or after a Short or Long Rest (the
+   * Hunter's options).
+   */
+  swap?: ChoiceSwap['when'];
+}
+
+/** A choice whose pick can be changed later, with every option it can change to. */
+export interface ChoiceSwap {
+  feature: string;
+  when: 'level' | 'long' | 'short';
+  of?: ChoiceFeature['of'];
+  options: ChoiceOptionItem[];
 }
 
 /** Thieves' tools, however the sheet spells the apostrophe. */
@@ -114,6 +128,7 @@ const RULES_2024: Readonly<Record<string, readonly ChoiceRule[]>> = {
       count: columnRise('Weapon Mastery'),
       from: 'weapons',
       weapons: (w) => w.melee,
+      swap: 'long',
     },
   ],
   bard: [
@@ -129,15 +144,21 @@ const RULES_2024: Readonly<Record<string, readonly ChoiceRule[]>> = {
   cleric: [{ feature: 'Divine Order', count: at([[1, 1]]), from: 'text' }],
   druid: [{ feature: 'Primal Order', count: at([[1, 1]]), from: 'text' }],
   fighter: [
-    { feature: 'Fighting Style', count: at([[1, 1]]), from: 'fightingStyle' },
-    { feature: 'Weapon Mastery', count: columnRise('Weapon Mastery'), from: 'weapons' },
+    // Whenever the Fighter gains a level, the Fighting Style feat can be replaced.
+    { feature: 'Fighting Style', count: at([[1, 1]]), from: 'fightingStyle', swap: 'level' },
+    {
+      feature: 'Weapon Mastery',
+      count: columnRise('Weapon Mastery'),
+      from: 'weapons',
+      swap: 'long',
+    },
   ],
   paladin: [
-    { feature: 'Weapon Mastery', count: at([[1, 2]]), from: 'weapons' },
+    { feature: 'Weapon Mastery', count: at([[1, 2]]), from: 'weapons', swap: 'long' },
     { feature: 'Fighting Style', count: at([[2, 1]]), from: 'fightingStyle' },
   ],
   ranger: [
-    { feature: 'Weapon Mastery', count: at([[1, 2]]), from: 'weapons' },
+    { feature: 'Weapon Mastery', count: at([[1, 2]]), from: 'weapons', swap: 'long' },
     { feature: 'Fighting Style', count: at([[2, 1]]), from: 'fightingStyle' },
     { feature: 'Expertise', count: at([[9, 2]]), from: 'skills' },
   ],
@@ -156,6 +177,7 @@ const RULES_2024: Readonly<Record<string, readonly ChoiceRule[]>> = {
       from: 'weapons',
       // A Rogue's weapons: Simple, and Martial ones with Finesse or Light.
       weapons: (w) => !w.martial || w.finesseOrLight,
+      swap: 'long',
     },
   ],
 };
@@ -235,8 +257,9 @@ const SUBCLASS_RULES_2024: Readonly<Record<string, readonly ChoiceRule[]>> = {
     },
   ],
   hunter: [
-    { feature: "Hunter's Prey", count: at([[3, 1]]), from: 'text' },
-    { feature: 'Defensive Tactics', count: at([[7, 1]]), from: 'text' },
+    // Each can be replaced with the other option on a Short or Long Rest.
+    { feature: "Hunter's Prey", count: at([[3, 1]]), from: 'text', swap: 'short' },
+    { feature: 'Defensive Tactics', count: at([[7, 1]]), from: 'text', swap: 'short' },
   ],
 };
 
@@ -339,34 +362,7 @@ function choicesFrom(
           .filter((t) => from.has(normalizeKey(t.feature)))
           .map((t) => normalizeKey(t.option)),
       );
-      let options: ChoiceOptionItem[];
-      if (r.from === 'skills') {
-        options = [
-          ...(ctx.skills ?? []).map((name) => ({ name, text: '' })),
-          ...(r.tools ? (ctx.tools ?? []).filter((t) => r.tools!.test(t.trim())) : []).map(
-            (name) => ({ name, text: '' }),
-          ),
-        ];
-      } else if (r.from === 'newSkills') {
-        options = (ctx.newSkills ?? []).map((name) => ({ name, text: '' }));
-      } else if (r.from === 'weapons') {
-        options = (ctx.weapons ?? [])
-          .filter((w) => !r.weapons || r.weapons(w))
-          .map((w) => ({ name: w.name, text: '' }));
-      } else if (r.from === 'list') {
-        options = (r.list ?? []).map((o) => ({ ...o }));
-      } else if (r.from === 'classText') {
-        options = textOptions(ctx.classFeature?.(r.classFeature ?? '') ?? '');
-      } else {
-        options = [
-          ...(r.from === 'fightingStyle'
-            ? (ctx.feats ?? [])
-                .filter((f) => f.fightingStyle)
-                .map((f) => ({ name: f.name, text: f.text, ref: f.ref }))
-            : []),
-          ...textOptions(featureText(r.feature)),
-        ];
-      }
+      let options = optionsFor(r, ctx, featureText);
       const seen = new Set<string>();
       options = options
         .filter((o) => {
@@ -384,16 +380,103 @@ function choicesFrom(
           ...(Math.min(count, options.length) > 1
             ? { choose: Math.min(count, options.length) }
             : {}),
-          ...(r.from === 'skills'
-            ? { of: 'expertise' as const }
-            : r.from === 'newSkills'
-              ? { of: 'skill' as const }
-              : r.from === 'weapons'
-                ? { of: 'weapon' as const }
-                : {}),
+          ...ofRule(r),
         },
       ];
     });
+}
+
+/** What a pick of a rule does (`ChoiceFeature.of`). */
+function ofRule(r: ChoiceRule): Pick<ChoiceFeature, 'of'> {
+  return r.from === 'skills'
+    ? { of: 'expertise' }
+    : r.from === 'newSkills'
+      ? { of: 'skill' }
+      : r.from === 'weapons'
+        ? { of: 'weapon' }
+        : {};
+}
+
+/** Every option a rule offers, before the picks already made are taken out. */
+function optionsFor(
+  r: ChoiceRule,
+  ctx: ChoiceContext,
+  featureText: (name: string) => string,
+): ChoiceOptionItem[] {
+  let options: ChoiceOptionItem[];
+  if (r.from === 'skills') {
+    options = [
+      ...(ctx.skills ?? []).map((name) => ({ name, text: '' })),
+      ...(r.tools ? (ctx.tools ?? []).filter((t) => r.tools!.test(t.trim())) : []).map((name) => ({
+        name,
+        text: '',
+      })),
+    ];
+  } else if (r.from === 'newSkills') {
+    options = (ctx.newSkills ?? []).map((name) => ({ name, text: '' }));
+  } else if (r.from === 'weapons') {
+    options = (ctx.weapons ?? [])
+      .filter((w) => !r.weapons || r.weapons(w))
+      .map((w) => ({ name: w.name, text: '' }));
+  } else if (r.from === 'list') {
+    options = (r.list ?? []).map((o) => ({ ...o }));
+  } else if (r.from === 'classText') {
+    options = textOptions(ctx.classFeature?.(r.classFeature ?? '') ?? '');
+  } else {
+    options = [
+      ...(r.from === 'fightingStyle'
+        ? (ctx.feats ?? [])
+            .filter((f) => f.fightingStyle)
+            .map((f) => ({ name: f.name, text: f.text, ref: f.ref }))
+        : []),
+      ...textOptions(featureText(r.feature)),
+    ];
+  }
+  return options;
+}
+
+/** The choices of a set of rules whose picks can be changed later, with all their options. */
+function swapsFrom(
+  rules: readonly ChoiceRule[],
+  featureText: (name: string) => string,
+): (context?: ChoiceContext) => ChoiceSwap[] {
+  return (ctx = {}) =>
+    rules.flatMap((r): ChoiceSwap[] => {
+      if (!r.swap) return [];
+      const seen = new Set<string>();
+      const options = optionsFor(r, ctx, featureText)
+        .filter((o) => {
+          const k = normalizeKey(o.name);
+          if (!k || seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return [{ feature: r.feature, when: r.swap, ...ofRule(r), options }];
+    });
+}
+
+/**
+ * An SRD class's choices whose picks can be changed later (2024: a Fighter's Fighting Style on a
+ * new Fighter level, Weapon Mastery after a Long Rest); undefined for a class with none.
+ */
+export function srdSwaps(
+  key: string,
+  edition: Edition,
+  featureText: (name: string) => string,
+): ((context?: ChoiceContext) => ChoiceSwap[]) | undefined {
+  const rules = (edition === '2014' ? RULES_2014 : RULES_2024)[key];
+  return rules?.some((r) => r.swap) ? swapsFrom(rules, featureText) : undefined;
+}
+
+/** An SRD subclass's choices whose picks can be changed later (the 2024 Hunter's options). */
+export function srdSubclassSwaps(
+  key: string,
+  edition: Edition,
+  featureText: (name: string) => string,
+): ((context?: ChoiceContext) => ChoiceSwap[]) | undefined {
+  const rules = (edition === '2014' ? SUBCLASS_RULES_2014 : SUBCLASS_RULES_2024)[key];
+  return rules?.some((r) => r.swap) ? swapsFrom(rules, featureText) : undefined;
 }
 
 const EXPERTISE_MARK = /\s*\(expertise\)\s*$/i;
@@ -422,6 +505,8 @@ export interface ChoicePick {
 }
 
 const WEAPONS_LINE = /^Weapons mastered: (.*)\n\n/;
+/** The same line, also when it is all the feature's text (a sheet that lacked the feature). */
+const WEAPONS_HELD = /^Weapons mastered: ([^\n]*)(\n\n|$)/;
 
 /**
  * Writes picks onto a sheet's features and skills (ADR 0085), in place:
@@ -490,4 +575,80 @@ export function applyPicks(
       text: `Weapons mastered: ${all.join(', ')}\n\n${f.text.replace(WEAPONS_LINE, '')}`,
     };
   }
+}
+
+/**
+ * What a choice holds on the sheet now: for Weapon Mastery the weapons its feature names, for
+ * any other choice the options of its "<Feature>: <Option>" rows. The sheet, not the log, says
+ * what is held, so a character with no log can change a pick too.
+ */
+export function heldOptions(
+  features: Sheet['features'],
+  swap: Pick<ChoiceSwap, 'feature' | 'of'>,
+): string[] {
+  const key = normalizeKey(swap.feature);
+  if (swap.of === 'weapon') {
+    const row = features.find((f) => normalizeKey(f.name) === key);
+    return WEAPONS_HELD.exec(row?.text ?? '')?.[1]?.split(', ') ?? [];
+  }
+  const prefix = `${swap.feature}: `;
+  return features
+    .filter((f) => f.name.startsWith(prefix))
+    .map((f) => f.name.slice(prefix.length).trim())
+    .filter(Boolean);
+}
+
+/** One pick changed for another (`ChoiceSwap`): `from` is held now, `to` takes its place. */
+export interface SwapPick {
+  feature: string;
+  of?: ChoiceFeature['of'];
+  from: string;
+  to: ChoiceOptionItem;
+}
+
+/**
+ * The features and log after a pick is changed for another (ADR 0085): a weapon renamed in
+ * Weapon Mastery's list, or a "<Feature>: <Option>" row given the new option's name, text and
+ * ref. The log's pick of the old option names the new one, keeping the level it was taken at.
+ */
+export function applySwap(
+  features: Sheet['features'],
+  picks: CharacterBuild['picks'],
+  s: SwapPick,
+): { features: Sheet['features']; picks: CharacterBuild['picks'] } {
+  const same = (a: string, b: string) => normalizeKey(a) === normalizeKey(b);
+  let next = features;
+  if (s.of === 'weapon') {
+    next = features.map((f) => {
+      if (!same(f.name, s.feature)) return f;
+      const held = WEAPONS_HELD.exec(f.text)?.[1]?.split(', ') ?? [];
+      if (!held.some((w) => same(w, s.from)) || held.some((w) => same(w, s.to.name))) return f;
+      const list = held.map((w) => (same(w, s.from) ? s.to.name : w));
+      return {
+        ...f,
+        text: f.text.replace(
+          WEAPONS_HELD,
+          (_line, _held: string, end: string) => `Weapons mastered: ${list.join(', ')}${end}`,
+        ),
+      };
+    });
+  } else {
+    next = features.map((f) => {
+      if (!same(f.name, `${s.feature}: ${s.from}`)) return f;
+      const { ref: _ref, ...rest } = f;
+      return {
+        ...rest,
+        name: `${s.feature}: ${s.to.name}`,
+        text: s.to.text,
+        ...(s.to.ref ? { ref: s.to.ref } : {}),
+      };
+    });
+  }
+  let done = false;
+  const nextPicks = picks?.map((p) => {
+    if (done || !same(p.feature, s.feature) || !same(p.option, s.from)) return p;
+    done = true;
+    return { ...p, option: s.to.name };
+  });
+  return { features: next, picks: nextPicks };
 }

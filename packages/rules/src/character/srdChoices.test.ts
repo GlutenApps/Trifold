@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Sheet } from '@trifold/schema';
 import {
   applyPicks,
+  applySwap,
+  heldOptions,
+  srdSubclassSwaps,
+  srdSwaps,
   choiceWeapon,
   srdChoices,
   srdSubclassChoices,
@@ -302,5 +306,113 @@ describe('the 2014 Rogue’s Expertise in thieves’ tools (ADR 0085)', () => {
     const bare = { features: [] as Sheet['features'], skills: {}, otherProficiencies: '' };
     applyPicks(bare, [pick('Thieves’ tools')], 'Rogue 1', () => 'id');
     expect(bare.otherProficiencies).toBe('Tools: Thieves’ tools (expertise).');
+  });
+});
+
+describe('changing a class choice later (ADR 0085)', () => {
+  it('says which 2024 choices can change, and when', () => {
+    const fighter = srdSwaps('fighter', '2024', featureText)!(ctx);
+    expect(fighter.map((s) => [s.feature, s.when, s.of])).toEqual([
+      ['Fighting Style', 'level', undefined],
+      ['Weapon Mastery', 'long', 'weapon'],
+    ]);
+    // Every option, the taken ones too: the sheet decides what is held.
+    expect(fighter[1]!.options.map((o) => o.name)).toEqual([
+      'Dagger',
+      'Longbow',
+      'Longsword',
+      'Rapier',
+    ]);
+    const rogue = srdSwaps('rogue', '2024', featureText)!(ctx);
+    expect(rogue.map((s) => s.feature)).toEqual(['Weapon Mastery']);
+    expect(rogue[0]!.options.map((o) => o.name)).toEqual(['Dagger', 'Rapier']);
+    expect(srdSwaps('cleric', '2024', featureText)).toBeUndefined();
+    expect(srdSwaps('fighter', '2014', featureText)).toBeUndefined();
+    const hunter = srdSubclassSwaps(
+      'hunter',
+      '2024',
+      () => '**Colossus Slayer.** Extra damage.\n\n**Horde Breaker.** Another attack.',
+    )!();
+    expect(hunter.map((s) => [s.feature, s.when])).toEqual([
+      ["Hunter's Prey", 'short'],
+      ['Defensive Tactics', 'short'],
+    ]);
+    expect(srdSubclassSwaps('hunter', '2014', () => '')).toBeUndefined();
+  });
+
+  it('reads what a choice holds from the sheet, and swaps one weapon or one option', () => {
+    const features: Sheet['features'] = [
+      {
+        id: 'w',
+        name: 'Weapon Mastery',
+        from: 'Fighter 1',
+        text: 'Weapons mastered: Longsword, Dagger\n\nYour training…',
+      },
+      { id: 'p', name: "Hunter's Prey: Colossus Slayer", from: 'Ranger 3', text: 'Extra damage.' },
+    ];
+    const mastery = { feature: 'Weapon Mastery', of: 'weapon' as const };
+    expect(heldOptions(features, mastery)).toEqual(['Longsword', 'Dagger']);
+    expect(heldOptions(features, { feature: "Hunter's Prey" })).toEqual(['Colossus Slayer']);
+    const picks = [
+      { level: 1, feature: 'Weapon Mastery', option: 'Longsword' },
+      { level: 1, feature: 'Weapon Mastery', option: 'Dagger' },
+      { level: 3, feature: "Hunter's Prey", option: 'Colossus Slayer' },
+    ];
+    const weapon = applySwap(features, picks, {
+      ...mastery,
+      from: 'Dagger',
+      to: { name: 'Rapier', text: '' },
+    });
+    expect(weapon.features[0]!.text).toBe('Weapons mastered: Longsword, Rapier\n\nYour training…');
+    expect(weapon.picks).toEqual([
+      { level: 1, feature: 'Weapon Mastery', option: 'Longsword' },
+      { level: 1, feature: 'Weapon Mastery', option: 'Rapier' },
+      { level: 3, feature: "Hunter's Prey", option: 'Colossus Slayer' },
+    ]);
+    // A weapon already held is not taken twice.
+    expect(
+      applySwap(features, picks, {
+        ...mastery,
+        from: 'Dagger',
+        to: { name: 'Longsword', text: '' },
+      }).features,
+    ).toEqual(features);
+    const prey = applySwap(features, picks, {
+      feature: "Hunter's Prey",
+      from: 'Colossus Slayer',
+      to: { name: 'Horde Breaker', text: 'Another attack.' },
+    });
+    expect(prey.features[1]).toEqual({
+      id: 'p',
+      name: "Hunter's Prey: Horde Breaker",
+      from: 'Ranger 3',
+      text: 'Another attack.',
+    });
+    expect(prey.picks![2]).toEqual({ level: 3, feature: "Hunter's Prey", option: 'Horde Breaker' });
+    // A sheet with no log changes its rows all the same.
+    expect(
+      applySwap(features, undefined, {
+        ...mastery,
+        from: 'Dagger',
+        to: { name: 'Rapier', text: '' },
+      }).picks,
+    ).toBeUndefined();
+  });
+
+  it('reads and swaps a weapons line that is all the feature says', () => {
+    const features: Sheet['features'] = [
+      {
+        id: 'w',
+        name: 'Weapon Mastery',
+        from: 'Rogue 1',
+        text: 'Weapons mastered: Dagger, Shortbow',
+      },
+    ];
+    const s = { feature: 'Weapon Mastery', of: 'weapon' as const };
+    expect(heldOptions(features, s)).toEqual(['Dagger', 'Shortbow']);
+    expect(
+      applySwap(features, [], { ...s, from: 'Shortbow', to: { name: 'Rapier', text: '' } })
+        .features[0]!.text,
+    ).toBe('Weapons mastered: Dagger, Rapier');
   });
 });
