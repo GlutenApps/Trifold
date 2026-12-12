@@ -10,7 +10,14 @@ import { abilityByName } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { clampLevel } from '../numbers';
 import { SUBCLASS_FEATURE_2014, castingAbility2014, spellSlots2014 } from './build2014';
-import { srdChoices, srdSubclassChoices, type ChoiceContext } from './srdChoices';
+import {
+  srdChoices,
+  srdSubclassChoices,
+  srdSubclassSwaps,
+  srdSwaps,
+  type ChoiceContext,
+  type ChoiceSwap,
+} from './srdChoices';
 import { srdSubclassUses, srdUses } from './srdUses';
 
 /**
@@ -130,6 +137,8 @@ export interface ClassOption {
    * the SRD's classes from `srdChoices`, whose options can come from `context`.
    */
   choices?(level: number, context?: ChoiceContext): ChoiceFeature[];
+  /** Choices whose picks can be changed later (2024: Weapon Mastery, a Fighter's Fighting Style). */
+  swaps?(context?: ChoiceContext): ChoiceSwap[];
 }
 
 /** A class record as the builder reads it; null when it has no core traits (manual entry). */
@@ -146,14 +155,16 @@ export function readClass(record: ClassRecord): ClassOption | null {
   const column = (name: string, level: number) => d.extra[`table:${name}`]?.[level - 1] ?? '';
   const edition = record.edition === '2014' ? '2014' : '2024';
   const uses = srdUses(record.key, edition, column);
-  const choices = srdChoices(record.key, edition, column, (name) => {
+  const featureText = (name: string) => {
     const key = normalizeKey(name);
     for (const l of d.levels) {
       const f = l.features.find((x) => normalizeKey(x.name) === key);
       if (f) return f.text;
     }
     return '';
-  });
+  };
+  const choices = srdChoices(record.key, edition, column, featureText);
+  const swaps = srdSwaps(record.key, edition, featureText);
   // Every 2024 class picks its subclass at 3rd level; a record that does not say so (the
   // snapshot's Bard has no 3rd-level features) still gets it there.
   const subclassLevel =
@@ -178,6 +189,7 @@ export function readClass(record: ClassRecord): ClassOption | null {
     column,
     ...(uses ? { uses } : {}),
     ...(choices ? { choices } : {}),
+    ...(swaps ? { swaps } : {}),
     features: (level) =>
       (d.levels.find((l) => l.level === level)?.features ?? []).map((f) => ({
         name: f.name,
@@ -210,6 +222,8 @@ export interface SubclassOption {
    * `srdSubclassChoices`, whose options can come from `context`.
    */
   choices?(level: number, context?: ChoiceContext): ChoiceFeature[];
+  /** Choices whose picks can be changed later (the 2024 Hunter's options). */
+  swaps?(context?: ChoiceContext): ChoiceSwap[];
 }
 
 /** A subclass record (a class record with `subclassOf`) as Level up reads it. */
@@ -218,14 +232,16 @@ export function readSubclass(record: ClassRecord): SubclassOption | null {
   if (!of) return null;
   const edition = record.edition === '2014' ? '2014' : '2024';
   const uses = srdSubclassUses(record.key, edition);
-  const choices = srdSubclassChoices(record.key, edition, (name) => {
+  const featureText = (name: string) => {
     const key = normalizeKey(name);
     for (const l of record.data.levels) {
       const f = l.features.find((x) => normalizeKey(x.name) === key);
       if (f) return f.text;
     }
     return '';
-  });
+  };
+  const choices = srdSubclassChoices(record.key, edition, featureText);
+  const swaps = srdSubclassSwaps(record.key, edition, featureText);
   return {
     key: record.key,
     name: record.displayName,
@@ -237,6 +253,7 @@ export function readSubclass(record: ClassRecord): SubclassOption | null {
       })),
     ...(uses ? { uses } : {}),
     ...(choices ? { choices } : {}),
+    ...(swaps ? { swaps } : {}),
     ...(record.sourceBook ? { book: record.sourceBook } : {}),
     sourceId: record.sourceId,
   };

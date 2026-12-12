@@ -146,7 +146,7 @@ function readImportedClass(record: ClassRecord): ClassDefinitions | null {
   if (!read) return null;
   // A book's class counts its uses and offers its choices from its own record, never the SRD
   // class of its key's.
-  const { uses: _srdUses, choices: _srdChoices, ...base } = read;
+  const { uses: _srdUses, choices: _srdChoices, swaps: _srdSwaps, ...base } = read;
   const levels = [...record.data.levels].sort((a, b) => a.level - b.level);
 
   // The subclasses, from their declarations.

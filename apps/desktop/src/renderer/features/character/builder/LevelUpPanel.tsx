@@ -35,7 +35,10 @@ import {
   ClassChoices,
   choiceContext,
   levelChoices,
+  levelSwaps,
+  LevelSwaps,
   picksOf,
+  swapPicksOf,
   type PicksByFeature,
 } from './ClassChoices';
 import { rollOnSheet } from '../sheetRolls';
@@ -129,6 +132,7 @@ function LevelUpBody({
   const [rolled, setRolled] = useState<number | null>(null);
   const [subclassKey, setSubclassKey] = useState('');
   const [picks, setPicks] = useState<PicksByFeature>({});
+  const [swapChoice, setSwapChoice] = useState<Record<string, string>>({});
   const [impKind, setImpKind] = useState<'plus2' | 'plus1' | 'feat'>('plus2');
   const [a1, setA1] = useState<Ability | ''>('');
   const [a2, setA2] = useState<Ability | ''>('');
@@ -206,6 +210,16 @@ function LevelUpBody({
     choiceContext(lists.feats, lists.items, sheet.skills, build, option, sheet.otherProficiencies),
   );
   const picked = picksOf(choices, picks);
+  // A pick a new level in the class may change (a 2024 Fighter's Fighting Style): not on the
+  // first level in a class, which makes the pick instead.
+  const swaps = row
+    ? levelSwaps(
+        option,
+        choiceContext(lists.feats, lists.items, sheet.skills, build, option),
+        sheet.features,
+      )
+    : [];
+  const swapped = swapPicksOf(swaps, swapChoice);
   const atAsi = option.asiLevels.includes(level);
   const feats = levelUpFeats(lists.feats);
   const feat = feats.find((f) => f.key === featKey);
@@ -439,6 +453,7 @@ function LevelUpBody({
       )}
 
       <ClassChoices choices={choices} picks={picks} onChange={setPicks} />
+      <LevelSwaps swaps={swaps} chosen={swapChoice} onChange={setSwapChoice} />
 
       {atSubclass && (
         <label className="field">
@@ -623,6 +638,7 @@ function LevelUpBody({
               ...levelSubclass,
               ...(improvement ? { improvement } : {}),
               ...(picked?.length ? { picks: picked } : {}),
+              ...(swapped.length ? { swaps: swapped } : {}),
               ...(gain
                 ? {
                     multiclass: {

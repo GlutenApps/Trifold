@@ -22,6 +22,7 @@ import {
   type SheetItem,
   type TableNumbers,
 } from '@trifold/schema';
+import { useState } from 'react';
 import { Icon } from '../shell/icons';
 import { SheetRow } from './LinkedRow';
 import { Pips, ResourcesSection } from './Resources';
@@ -30,6 +31,7 @@ import { d20 } from './sheetRolls';
 import { AddPanel, ItemEditor, Unlinked } from './SheetEdit';
 import { AttuneButton, AttunedCount, EquipButton } from './rowActions';
 import { OffNum, ProfMark, RollNum, Section, SetNum } from './sheetParts';
+import { SwapButton, SwapEditor, type RowSwap } from './SwapChoice';
 import type { SheetActions, SheetResources, SheetRolls } from './useSheetActions';
 
 /**
@@ -54,6 +56,8 @@ export interface ViewApi extends SheetActions {
   rolls: SheetRolls | undefined;
   away: { heldAt: string | null } | undefined;
   dieOf: HitDieLookup | undefined;
+  /** Feature rows whose class choice can be changed on the sheet (ADR 0085), by row id. */
+  swaps: ReadonlyMap<string, RowSwap>;
 }
 
 /** The tab's Add button, in its header (UI guidelines §9). */
@@ -291,7 +295,9 @@ export function ViewActions({ api }: { api: ViewApi }) {
 }
 
 export function ViewFeatures({ api, sheet }: { api: ViewApi; sheet: Sheet }) {
-  const { save, setFeatureUsed } = api;
+  const { save, setFeatureUsed, swaps, character } = api;
+  // The row whose choice is being changed (ADR 0085), if any.
+  const [swapping, setSwapping] = useState<string | null>(null);
   return (
     <Section title="Features and traits" solo className="sh-feats">
       <div className="sh-flow">
@@ -313,6 +319,29 @@ export function ViewFeatures({ api, sheet }: { api: ViewApi; sheet: Sheet }) {
                   />
                 )}
               </>
+            }
+            actions={
+              save &&
+              swaps.get(f.id) && (
+                <SwapButton
+                  name={f.name}
+                  swap={swaps.get(f.id)!.swap}
+                  open={swapping === f.id}
+                  onToggle={() => setSwapping(swapping === f.id ? null : f.id)}
+                />
+              )
+            }
+            below={
+              save &&
+              swapping === f.id &&
+              swaps.get(f.id) && (
+                <SwapEditor
+                  character={character}
+                  sheet={sheet}
+                  row={swaps.get(f.id)!}
+                  onDone={() => setSwapping(null)}
+                />
+              )
             }
           />
         ))}
