@@ -194,7 +194,7 @@ Spell, item, feat, species, background, class, condition and rule records keep t
 `Combatant`: `{ id, templateId?, name, maskedName, revealed, ref, role, initiative, initiativeBonus, dexterity, hp: { current, max, temp }, ac?, saves, damage and condition immunities, resistances and vulnerabilities, conditions: ConditionInstance[], concentrating, counters: Counter[], recharges, deathSaves, dead, hidden, held, isLair, tokenId?, recordId? }`
 `EncounterResult`: `{ endedAt, rounds, xpEarned, casualties, log }`
 
-**Scene**: `{ id, kind: "folder"|"title"|"image"|"map"|"blankGrid", title, subtitle, showTitleOverride: boolean|null, parentId, order, notes, image?: { path, displayPath, width, height }, backgrounds?: { id, name, image }[], activeBackgroundId?, backdrop?: "parchment"|"stone"|"dark", grid?: { cellPx, offsetX, offsetY, color, opacity, showToPlayers }, blank?: { cols, rows }, tokens: Token[], entryMarkers (unused), audio?: { playlistId?, trackId?, loop?, ambienceIds (unused) }, encounterId?, fog?: { enabled, shapes }, playerCamera: { mode: "fitMap"|"fitTokens"|"follow"|"manual", x, y, zoom } }`
+**Scene**: `{ id, kind: "folder"|"title"|"image"|"map"|"blankGrid", title, subtitle, showTitleOverride: boolean|null, parentId, order, notes, image?: { path, displayPath, width, height }, backgrounds?: { id, name, image }[], activeBackgroundId?, backdrop?: "parchment"|"stone"|"dark", grid?: { cellPx, offsetX, offsetY, color, opacity, showToPlayers }, blank?: { cols, rows }, tokens: Token[], entryMarkers (unused), audio?: { playlistId?, trackId?, loop?, ambienceIds (unused) }, encounterId?, fog?: { enabled, shapes }, playerCamera: { mode: "fitMap"|"fitTokens"|"follow"|"manual", x, y, zoom, fitZoom? } }`
 
 `backgrounds` are art variants of one map (day and night, say) that share its grid and tokens. Fog shapes are rectangles, polygons or the whole map, each revealing or hiding, applied in order, in map pixels.
 
@@ -325,7 +325,7 @@ During a fight, on the map in play (the live map, else the encounter's map), a t
 
 **Party placement.** When a map is live, the party is placed where the DM clicks on the map. The PC tokens land as a compact cluster around that point (a column two wide) and can be nudged. Nothing carries over between scenes; a map keeps its tokens where they were left.
 
-**Cameras.** A DM camera (free pan and zoom, mouse wheel and drag) and a player camera controlled from the console: fit map, fit tokens, follow the active combatant, or manual pan and zoom. The console draws the player's viewport as a rectangle over the map. The target display's aspect ratio is respected; letterboxing uses the scene's backdrop color. The player camera ignores tokens that are hidden or under fog, so Fit tokens and Follow never point at what the players cannot see.
+**Cameras.** A DM camera (free pan and zoom, mouse wheel and drag) and a player camera controlled from the console: fit map, fit tokens, follow the active combatant (the last two with a zoom), or mirror the DM's own view as it pans and zooms (ADR 0097). The console draws the player's viewport as a rectangle over the map. The target display's aspect ratio is respected; letterboxing uses the scene's backdrop color. The player camera ignores tokens that are hidden or under fog, so Fit tokens and Follow never point at what the players cannot see.
 
 **Overlays on the TV.** Scene title (a campaign setting with a per-scene override), the initiative strip, PC health bars, round counter, counters and a timer (bottom-left), the break screen (a title and an optional countdown; music keeps playing), and blackout, a curtain over everything. Each overlay has its own switch on the TV tab. **Clear active scene** (the scene's stop button, the TV tab, the strip, `Ctrl+Shift+X`) ends the active scene and leaves the overlays up; it can be undone (ADR 0030, ADR 0046). The player window can also show a handout over the live scene, which has no console control yet.
 
@@ -537,7 +537,6 @@ None open on 2026-12-12: items 63, 10, 12, 21, 64 and 25 were built (the last as
 
 Built in this order: small, independent items first, then pictures in notes, table rolls and a player's token art, which build the pieces that messages use.
 
-- **66. The player camera's zoom**: a zoom control for Fit tokens and Follow active, which today use a fixed framing (two cells of margin, at least 8 cells wide; 16 cells wide when following), and a clearer Use my view, which copies the GM's current view once and so matches Fit map until the GM zooms or pans. S–M
 - **17. Weapon properties and mastery** shown on the attack (`CHARACTER-SHEET.md` 12). S
 - **18. The preparation count**: "Prepared 7 of 9" on Spells (`CHARACTER-SHEET.md` 16). S
 - **22. Who the character is**: personality traits, ideals, bonds, flaws, appearance, backstory and allies as named fields (`CHARACTER-SHEET.md` 25). S

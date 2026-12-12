@@ -157,7 +157,7 @@ Drag to pan and use the wheel to zoom; this is your view, not the players'. The 
 
 - **Grid**: **Align grid to map** asks for two opposite corners of a block of cells (set **Cells across** to 10 or more for a printed grid), plus cell size, colour, opacity and **Show to players**. A blank grid also picks a parchment, stone or dark backdrop.
 - **Backgrounds**: several images for one map, switched with tokens and grid kept.
-- **Camera**: the dashed box the TV shows, set with **Fit map**, **Fit tokens**, **Follow active** or **Use my view**.
+- **Camera**: the dashed box the TV shows, set with **Fit map**, **Fit tokens**, **Follow active** or **Mirror my view**. Fit tokens and Follow active have **Zoom − 100% +** to bring the TV closer or show more around the tokens; press the percent to go back to 100%. **Mirror my view** has the TV follow your view of the map as you pan and zoom, so the players see what you see; pick another mode before looking around on your own.
 - **Player characters**: **Place whole party**, then click the map.
 - **Creatures**: your campaign's NPCs at the top, one token each, starting neutral; then a compendium search to place any creature, or a marker token.
 - **Ruler**, **Area shapes** and **Fog of war**, described below.

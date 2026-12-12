@@ -597,6 +597,11 @@ export const PlayerCamera = z.object({
   x: z.number().default(0),
   y: z.number().default(0),
   zoom: z.number().positive().default(1),
+  /**
+   * Fit tokens' and Follow active's zoom (ADR 0097): 1 frames as before, 2 shows half as wide,
+   * 0.5 twice as wide. Optional: a scene without it frames as before.
+   */
+  fitZoom: z.number().positive().optional(),
 });
 export type PlayerCamera = z.infer<typeof PlayerCamera>;
 

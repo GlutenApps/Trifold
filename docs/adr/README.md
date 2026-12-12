@@ -121,6 +121,7 @@ Product-level choices that come from `DESIGN.md` itself.
 | [0033](0033-creature-art.md) | In force | Creature art: Set art… asks This token or Every <name>; Library › Images lists everything that can be a token; art is fitted to 512 px PNG and the original not kept. |
 | [0046](0046-go-live.md) | Amended | Go live is one switch for the TV and phones; Set active scene and Clear active scene replace Send to TV and Take off TV; phones show only what the TV shows. |
 | [0050](0050-area-shapes.md) | In force | Area shapes (`S`): the DM's cone, sphere, cube or line, squares at least half inside shaded, visual only; from a token the shape follows the creature (a sphere becomes an Emanation); TV and phones show it under the fog. |
+| [0097](0097-player-camera-zoom-and-mirror.md) | In force | The player camera: Zoom − 100% + for Fit tokens and Follow active (50–300%, one per scene); Mirror my view replaces Use my view, the TV following the GM's pans and zooms. |
 
 ## Music and phone audio
 

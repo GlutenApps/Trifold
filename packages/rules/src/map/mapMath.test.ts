@@ -10,6 +10,7 @@ import {
   showBackground,
   alignFromClicks,
   cameraRect,
+  stepCameraZoom,
   encounterFormation,
   fitAspect,
   initials,
@@ -146,6 +147,39 @@ describe('map math', () => {
       null,
     );
     expect(manual).toEqual({ x: 475, y: 437.5, width: 1050, height: 525 });
+  });
+
+  it('zooms Fit tokens and Follow active in or out about their centre (ADR 0097)', () => {
+    const size = { width: 2100, height: 1400 };
+    const tokens = [token('a', 2, 2), token('b', 5, 4)];
+    const frame = (mode: 'fitTokens' | 'follow', fitZoom?: number) =>
+      cameraRect(
+        { mode, x: 0, y: 0, zoom: 1, ...(fitZoom ? { fitZoom } : {}) },
+        size,
+        DEFAULT_GRID,
+        tokens,
+        1,
+        'b',
+      );
+    const centre = (r: { x: number; width: number }) => r.x + r.width / 2;
+    const fit = frame('fitTokens');
+    expect(frame('fitTokens', 1)).toEqual(fit);
+    expect(frame('fitTokens', 2).width).toBe(280);
+    expect(centre(frame('fitTokens', 2))).toBe(centre(fit));
+    expect(frame('fitTokens', 0.5).width).toBe(1120);
+    // Never wider than the whole map.
+    expect(frame('fitTokens', 0.1).width).toBe(2100);
+    expect(frame('follow', 2).width).toBe(560);
+    expect(frame('follow', 0.5).width).toBe(2100);
+    expect(centre(frame('follow', 2))).toBe(385);
+  });
+
+  it('steps the camera zoom in and out, stopping at the ends', () => {
+    expect(stepCameraZoom(1, 1)).toBe(1.25);
+    expect(stepCameraZoom(1, -1)).toBe(0.8);
+    expect(stepCameraZoom(3, 1)).toBe(3);
+    expect(stepCameraZoom(0.5, -1)).toBe(0.5);
+    expect(stepCameraZoom(1.1, -1)).toBe(1);
   });
 
   it('places the party as a two-wide column around the click', () => {

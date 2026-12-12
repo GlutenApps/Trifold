@@ -116,10 +116,31 @@ function padded(rect: CameraRect, pad: number): CameraRect {
   };
 }
 
+/** The steps of the player camera's zoom for Fit tokens and Follow active (ADR 0097). */
+export const CAMERA_ZOOM_STEPS: readonly number[] = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 3];
+
+/** The next camera zoom step in or out from `zoom`, or the last one there is. */
+export function stepCameraZoom(zoom: number, direction: 1 | -1): number {
+  const steps = CAMERA_ZOOM_STEPS;
+  if (direction === 1) return steps.find((s) => s > zoom + 1e-6) ?? steps.at(-1)!;
+  return [...steps].reverse().find((s) => s < zoom - 1e-6) ?? steps[0]!;
+}
+
+/** A rect `zoom` times closer about its centre (wider when `zoom` is under 1). */
+function zoomed(rect: CameraRect, zoom: number): CameraRect {
+  const cx = rect.x + rect.width / 2;
+  const cy = rect.y + rect.height / 2;
+  const width = rect.width / zoom;
+  const height = rect.height / zoom;
+  return { x: cx - width / 2, y: cy - height / 2, width, height };
+}
+
 /**
  * The player camera as a rectangle in map pixels. `fitMap` shows everything; `fitTokens` frames
  * the visible tokens (falling back to the map); `follow` centres on the active token; `manual`
- * uses the stored centre and zoom (zoom 1 = whole map width).
+ * uses the stored centre and zoom (zoom 1 = whole map width), which the GM's view keeps up to
+ * date while the map is open (Mirror my view). `fitZoom` brings Fit tokens and Follow active in
+ * or out, never wider than the whole map unless the tokens already are.
  */
 export function cameraRect(
   camera: PlayerCamera,
@@ -135,15 +156,20 @@ export function cameraRect(
     case 'fitTokens': {
       const bounds = tokenBounds(tokens, grid);
       if (!bounds) return whole;
-      const rect = fitAspect(padded(bounds, grid.cellPx * 2), aspect);
-      return rect.width < minWidth ? fitAspect({ ...rect, width: minWidth }, aspect) : rect;
+      let rect = fitAspect(padded(bounds, grid.cellPx * 2), aspect);
+      if (rect.width < minWidth) rect = fitAspect({ ...rect, width: minWidth }, aspect);
+      const z = camera.fitZoom ?? 1;
+      if (z === 1) return rect;
+      const out = zoomed(rect, z);
+      const widest = Math.max(rect.width, whole.width);
+      return out.width > widest ? zoomed(rect, rect.width / widest) : out;
     }
     case 'follow': {
       const active = tokens.find((t) => t.id === activeTokenId && !t.hidden);
       if (!active)
         return cameraRect({ ...camera, mode: 'fitTokens' }, size, grid, tokens, aspect, null);
       const p = gridToPixel(active.x, active.y, grid);
-      const width = Math.min(size.width, grid.cellPx * 16);
+      const width = Math.min(size.width, (grid.cellPx * 16) / (camera.fitZoom ?? 1));
       const half = active.footprint * grid.cellPx * 0.5;
       return fitAspect({ x: p.x + half - width / 2, y: p.y + half, width, height: 0 }, aspect);
     }
