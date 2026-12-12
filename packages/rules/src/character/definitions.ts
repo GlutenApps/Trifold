@@ -73,6 +73,10 @@ export interface ChoiceOptionItem {
   name: string;
   text: string;
   ref?: SheetRef;
+  /** Can be picked again ("Repeatable", an Eldritch Invocation's). */
+  repeatable?: true;
+  /** What the option's "Prerequisite" line asks: a class level, other options held. */
+  prerequisite?: { level?: number; options?: string[] };
 }
 
 /** A choice a class feature asks for, with its options (ADR 0085): Divine Order, Protector or Thaumaturge. */
@@ -160,6 +164,12 @@ export function readClass(record: ClassRecord): ClassOption | null {
     for (const l of d.levels) {
       const f = l.features.find((x) => normalizeKey(x.name) === key);
       if (f) return f.text;
+    }
+    // An option list belongs to no level (the Metamagic and Eldritch Invocation options).
+    for (const [k, v] of Object.entries(d.extra)) {
+      if (k.startsWith('options:') && normalizeKey(k.slice('options:'.length)) === key) {
+        return v.join('\n\n');
+      }
     }
     return '';
   };

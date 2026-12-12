@@ -217,6 +217,7 @@ function LevelUpBody({
         option,
         choiceContext(lists.feats, lists.items, sheet.skills, build, option),
         sheet.features,
+        level,
       )
     : [];
   const swapped = swapPicksOf(swaps, swapChoice);

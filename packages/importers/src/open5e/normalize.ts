@@ -675,6 +675,26 @@ const SRD_2014_MISSING_IMPROVEMENTS: Readonly<Record<string, readonly number[]>>
   warlock: [16],
 };
 
+/**
+ * Option headings Open5e's SRD 5.1 data runs into the option before them: the Warlock's Armor of
+ * Shadows has no `###` of its own, so its text would read as part of Agonizing Blast.
+ */
+const SRD_2014_MISSING_OPTION_HEADINGS: readonly string[] = ['Armor of Shadows'];
+
+/**
+ * A class's option list (`CLASS_FEATURE_OPTION_LIST`: the Metamagic and Eldritch Invocation
+ * options), its options as `### Name` headings. A heading the SRD 5.1 data lacks is put back.
+ */
+function optionList(desc: string | null | undefined, ctx: Open5eContext): string {
+  let list = text(desc);
+  if (ctx.sourceId !== 'srd-2014') return list;
+  for (const name of SRD_2014_MISSING_OPTION_HEADINGS) {
+    // Only a bare line of the name: data that has the heading is left as it is.
+    list = list.replace(new RegExp(`\\n${name}\\n`), `\n\n### ${name}\n`);
+  }
+  return list;
+}
+
 export function normalizeClass(raw: O5eClass, ctx: Open5eContext): CompendiumRecord {
   const byLevel = new Map<number, ClassLevel>();
   const level = (n: number): ClassLevel => {
@@ -779,6 +799,13 @@ export function normalizeClass(raw: O5eClass, ctx: Open5eContext): CompendiumRec
     }
     columns[`table:${text(f.name)}`] = values;
   }
+  // The options a feature picks from, kept whole (ADR 0085): they belong to no level.
+  const options: Record<string, string[]> = {};
+  for (const f of raw.features ?? []) {
+    if (f.feature_type !== 'CLASS_FEATURE_OPTION_LIST' || !f.name) continue;
+    const list = optionList(f.desc, ctx);
+    if (list) options[`options:${text(f.name)}`] = [list];
+  }
   const record = {
     ...header(raw, ctx, 'class'),
     kind: 'class' as const,
@@ -801,6 +828,7 @@ export function normalizeClass(raw: O5eClass, ctx: Open5eContext): CompendiumRec
         ...(equipmentChoices.length ? { equipmentChoices } : {}),
         ...(primary ? { primaryAbility: [primary] } : {}),
         ...columns,
+        ...options,
       },
     },
   };

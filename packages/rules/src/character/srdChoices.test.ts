@@ -4,6 +4,7 @@ import {
   applyPicks,
   applySwap,
   heldOptions,
+  qualifies,
   srdSubclassSwaps,
   srdSwaps,
   choiceWeapon,
@@ -414,5 +415,172 @@ describe('changing a class choice later (ADR 0085)', () => {
       applySwap(features, [], { ...s, from: 'Shortbow', to: { name: 'Rapier', text: '' } })
         .features[0]!.text,
     ).toBe('Weapons mastered: Dagger, Rapier');
+  });
+});
+
+/** Option lists as the snapshot keeps them (`options:<Name>`): `### Name` headings. */
+const METAMAGIC =
+  'The following options are available to your Metamagic feature.\n\n### Careful Spell\n\n*Cost: 1 Sorcery Point*\n\nProtect some creatures.\n\n### Quickened Spell\n\n*Cost: 2 Sorcery Points*\n\nCast it as a Bonus Action.\n\n### Twinned Spell\n\n*Cost: 1 Sorcery Point*\n\nOne more target.';
+const INVOCATIONS_2024 =
+  'Eldritch Invocation options appear in alphabetical order.\n\n### Agonizing Blast\n\n*Prerequisite: Level 2+ Warlock, a Warlock Cantrip That Deals Damage*\n\nAdd your Charisma modifier.\n\n**Repeatable.** You can gain this invocation more than once.\n\n### Armor of Shadows\n\nCast Mage Armor.\n\n### **Lessons of the First Ones**\n\n*Prerequisite: Level 2+ Warlock*\n\nAn Origin feat.\n\n**Repeatable.** Choose a different feat each time.\n\n### Pact of the Blade\n\nConjure a pact weapon.\n\n### Thirsting Blade\n\n*Prerequisite: Level 5+ Warlock, Pact of the Blade Invocation*\n\nExtra Attack with the pact weapon.';
+const INVOCATIONS_2014 =
+  '### Agonizing Blast\n\nPrerequisite: eldritch blast cantrip\n\nAdd your Charisma modifier.\n\n### Armor of Shadows\n\nCast mage armor at will.\n\n### Thirsting Blade\n\nPrerequisite: 5th level, Pact of the Blade feature\n\nAttack twice.';
+const LISTS: Record<string, string> = {
+  'Metamagic Options': METAMAGIC,
+  'Eldritch Invocation Options': INVOCATIONS_2024,
+  'Eldritch Invocation List': INVOCATIONS_2014,
+  'Pact Boon': '**Pact of the Blade.** A weapon.\n\n**Pact of the Tome.** A book.',
+};
+const listText = (name: string) => LISTS[name] ?? '';
+const invocations: Record<string, string[]> = {
+  'Eldritch Invocations': ['1', '3', '3', '3', '5', '5', '6'],
+};
+const invocationColumn = (name: string, level: number) => invocations[name]?.[level - 1] ?? '';
+
+describe('the Metamagic and Eldritch Invocation options (ADR 0085)', () => {
+  it('reads a heading in bold, a Repeatable option and a prerequisite', () => {
+    const options = textOptions(INVOCATIONS_2024);
+    expect(options.map((o) => o.name)).toEqual([
+      'Agonizing Blast',
+      'Armor of Shadows',
+      'Lessons of the First Ones',
+      'Pact of the Blade',
+      'Thirsting Blade',
+    ]);
+    expect(options[0]).toMatchObject({ repeatable: true, prerequisite: { level: 2 } });
+    expect(options[0]!.prerequisite?.options).toBeUndefined();
+    expect(options[1]!.repeatable).toBeUndefined();
+    expect(options[1]!.prerequisite).toBeUndefined();
+    expect(options[2]).toMatchObject({ repeatable: true, prerequisite: { level: 2 } });
+    expect(options[4]!.prerequisite).toEqual({ level: 5, options: ['Pact of the Blade'] });
+    // SRD 5.1's lines, neither italic nor in the 2024 words.
+    const legacy = textOptions(INVOCATIONS_2014);
+    expect(legacy[0]!.prerequisite).toBeUndefined();
+    expect(legacy[2]!.prerequisite).toEqual({ level: 5, options: ['Pact of the Blade'] });
+  });
+
+  it('checks a prerequisite against the class level and the options held', () => {
+    const thirsting = { prerequisite: { level: 5, options: ['Pact of the Blade'] } };
+    expect(qualifies(thirsting, 5, new Set(['pact of the blade']))).toBe(true);
+    expect(qualifies(thirsting, 4, new Set(['pact of the blade']))).toBe(false);
+    expect(qualifies(thirsting, 5, new Set())).toBe(false);
+    expect(qualifies({}, 1, new Set())).toBe(true);
+  });
+
+  it('asks a 2024 sorcerer for two Metamagic options at 2nd, 10th and 17th level', () => {
+    const sorcerer = srdChoices('sorcerer', '2024', () => '', listText)!;
+    expect(sorcerer(1)).toEqual([]);
+    const second = sorcerer(2);
+    expect(second).toMatchObject([{ feature: 'Metamagic', choose: 2 }]);
+    expect(second[0]!.options.map((o) => o.name)).toEqual([
+      'Careful Spell',
+      'Quickened Spell',
+      'Twinned Spell',
+    ]);
+    expect(second[0]!.options[1]!.text).toBe(
+      '*Cost: 2 Sorcery Points*\n\nCast it as a Bonus Action.',
+    );
+    expect(sorcerer(3)).toEqual([]);
+    const tenth = sorcerer(10, {
+      taken: [
+        { feature: 'Metamagic', option: 'Careful Spell' },
+        { feature: 'Metamagic', option: 'Twinned Spell' },
+      ],
+    });
+    // Only one is left, so one select.
+    expect(tenth).toMatchObject([{ feature: 'Metamagic', options: [{ name: 'Quickened Spell' }] }]);
+    expect(tenth[0]!.choose).toBeUndefined();
+    expect(sorcerer(17)[0]!.choose).toBe(2);
+  });
+
+  it('asks a 2024 warlock for invocations as the class table rises, those it qualifies for', () => {
+    const warlock = srdChoices('warlock', '2024', invocationColumn, listText)!;
+    // 1st level: one, with no level prerequisite and no Pact it lacks.
+    const first = warlock(1);
+    expect(first).toMatchObject([{ feature: 'Eldritch Invocations' }]);
+    expect(first[0]!.choose).toBeUndefined();
+    expect(first[0]!.options.map((o) => o.name)).toEqual(['Armor of Shadows', 'Pact of the Blade']);
+    // 2nd level: two more. A Repeatable one stays on offer after it is taken.
+    const taken = [
+      { feature: 'Eldritch Invocations', option: 'Armor of Shadows' },
+      { feature: 'Eldritch Invocations', option: 'Agonizing Blast' },
+    ];
+    const second = warlock(2, { taken: taken.slice(0, 1) });
+    expect(second[0]!.choose).toBe(2);
+    expect(second[0]!.options.map((o) => o.name)).toEqual([
+      'Agonizing Blast',
+      'Lessons of the First Ones',
+      'Pact of the Blade',
+    ]);
+    expect(warlock(3)).toEqual([]);
+    expect(warlock(5, { taken })[0]!.options.map((o) => o.name)).toEqual([
+      'Agonizing Blast',
+      'Lessons of the First Ones',
+      'Pact of the Blade',
+    ]);
+    // Thirsting Blade once the warlock holds Pact of the Blade.
+    const blade = [...taken, { feature: 'Eldritch Invocations', option: 'Pact of the Blade' }];
+    expect(warlock(5, { taken: blade })[0]!.options.map((o) => o.name)).toEqual([
+      'Agonizing Blast',
+      'Lessons of the First Ones',
+      'Thirsting Blade',
+    ]);
+  });
+
+  it('asks a 2014 warlock for invocations from 2nd level, a Pact Boon opening some', () => {
+    const warlock = srdChoices('warlock', '2014', () => '', listText)!;
+    expect(warlock(1)).toEqual([]);
+    expect(warlock(2)).toMatchObject([{ feature: 'Eldritch Invocations', choose: 2 }]);
+    expect(warlock(3).map((c) => c.feature)).toEqual(['Pact Boon']);
+    const fifth = (option: string) =>
+      warlock(5, { taken: [{ feature: 'Pact Boon', option }] })[0]!.options.map((o) => o.name);
+    expect(fifth('Pact of the Tome')).toEqual(['Agonizing Blast', 'Armor of Shadows']);
+    expect(fifth('Pact of the Blade')).toEqual([
+      'Agonizing Blast',
+      'Armor of Shadows',
+      'Thirsting Blade',
+    ]);
+    expect(warlock(18)[0]!.choose).toBeUndefined();
+  });
+
+  it('lets each be replaced on a new level in the class', () => {
+    expect(srdSwaps('sorcerer', '2024', listText)!().map((s) => [s.feature, s.when])).toEqual([
+      ['Metamagic', 'level'],
+    ]);
+    const warlock = srdSwaps('warlock', '2024', listText)!();
+    expect(warlock.map((s) => [s.feature, s.when])).toEqual([['Eldritch Invocations', 'level']]);
+    // Every option, with what it asks: Level up checks the prerequisites.
+    expect(warlock[0]!.options).toHaveLength(5);
+    expect(srdSwaps('warlock', '2014', listText)!().map((s) => s.feature)).toEqual([
+      'Eldritch Invocations',
+    ]);
+    expect(srdSwaps('sorcerer', '2014', listText)).toBeUndefined();
+  });
+
+  it('gives a Repeatable option taken again a row of its own, and swaps one row of two', () => {
+    const blast = textOptions(INVOCATIONS_2024)[0]!;
+    const sheet = { features: [] as Sheet['features'], skills: {} };
+    let n = 0;
+    const pick = { feature: 'Eldritch Invocations', option: blast };
+    applyPicks(sheet, [pick], 'Warlock 2', () => `f${(n += 1)}`);
+    applyPicks(sheet, [pick], 'Warlock 5', () => `f${(n += 1)}`);
+    expect(sheet.features.map((f) => f.name)).toEqual([
+      'Eldritch Invocations: Agonizing Blast',
+      'Eldritch Invocations: Agonizing Blast',
+    ]);
+    const armor = textOptions(INVOCATIONS_2024)[1]!;
+    applyPicks(sheet, [{ feature: 'Eldritch Invocations', option: armor }], 'Warlock 5', () => 'x');
+    applyPicks(sheet, [{ feature: 'Eldritch Invocations', option: armor }], 'Warlock 7', () => 'y');
+    expect(sheet.features).toHaveLength(3);
+    const swapped = applySwap(sheet.features, [], {
+      feature: 'Eldritch Invocations',
+      from: 'Agonizing Blast',
+      to: { name: 'Pact of the Blade', text: 'Conjure a pact weapon.' },
+    });
+    expect(swapped.features.map((f) => f.name)).toEqual([
+      'Eldritch Invocations: Pact of the Blade',
+      'Eldritch Invocations: Agonizing Blast',
+      'Eldritch Invocations: Armor of Shadows',
+    ]);
   });
 });

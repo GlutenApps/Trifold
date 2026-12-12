@@ -2,8 +2,15 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import type { ChoiceFeature } from '@trifold/rules';
-import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
+import type { ChoiceFeature, ChoiceSwap } from '@trifold/rules';
+import type { Sheet } from '@trifold/schema';
+import {
+  ClassChoices,
+  choiceContext,
+  levelSwaps,
+  picksOf,
+  type PicksByFeature,
+} from './ClassChoices';
 
 const expertise: ChoiceFeature = {
   feature: 'Expertise',
@@ -59,5 +66,60 @@ describe('a class’s choice features (ADR 0085)', () => {
     );
     expect(ctx.skills).toEqual(['Stealth']);
     expect(ctx.taken).toEqual([{ level: 1, feature: 'Expertise', option: 'Perception' }]);
+  });
+});
+
+describe('replacing an invocation at Level up (ADR 0085)', () => {
+  const swap: ChoiceSwap = {
+    feature: 'Eldritch Invocations',
+    when: 'level',
+    options: [
+      { name: 'Agonizing Blast', text: '', repeatable: true, prerequisite: { level: 2 } },
+      { name: 'Armor of Shadows', text: '' },
+      { name: 'Ascendant Step', text: '', prerequisite: { level: 5 } },
+      { name: 'Pact of the Blade', text: '' },
+      {
+        name: 'Thirsting Blade',
+        text: '',
+        prerequisite: { level: 5, options: ['Pact of the Blade'] },
+      },
+    ],
+  };
+  const row = (option: string) => ({
+    id: option,
+    name: `Eldritch Invocations: ${option}`,
+    from: 'Warlock 1',
+    text: '',
+  });
+  const swaps = (features: Sheet['features'], level: number) =>
+    levelSwaps({ swaps: () => [swap] }, {}, features, level).map((s) => [
+      s.from,
+      s.options.map((o) => o.name),
+    ]);
+
+  it('offers the options the new level qualifies for, a Repeatable one even when held', () => {
+    expect(swaps([row('Armor of Shadows'), row('Agonizing Blast')], 4)).toEqual([
+      ['Armor of Shadows', ['Agonizing Blast', 'Pact of the Blade']],
+      ['Agonizing Blast', ['Agonizing Blast', 'Pact of the Blade']],
+    ]);
+    expect(swaps([row('Armor of Shadows')], 5)[0]![1]).toEqual([
+      'Agonizing Blast',
+      'Ascendant Step',
+      'Pact of the Blade',
+    ]);
+  });
+
+  it('keeps an invocation another one needs, and offers what a held Pact opens', () => {
+    expect(
+      swaps([row('Pact of the Blade'), row('Thirsting Blade'), row('Armor of Shadows')], 6),
+    ).toEqual([
+      ['Thirsting Blade', ['Agonizing Blast', 'Ascendant Step']],
+      ['Armor of Shadows', ['Agonizing Blast', 'Ascendant Step']],
+    ]);
+    // Without Thirsting Blade, Pact of the Blade can go, and Thirsting Blade needs it.
+    expect(swaps([row('Pact of the Blade'), row('Armor of Shadows')], 6)).toEqual([
+      ['Pact of the Blade', ['Agonizing Blast', 'Ascendant Step']],
+      ['Armor of Shadows', ['Agonizing Blast', 'Ascendant Step', 'Thirsting Blade']],
+    ]);
   });
 });

@@ -531,7 +531,7 @@ Done on 2026-12-10 (item 62, ADR 0096): every ADR says what is in force or point
 
 **3. Features left incomplete**
 
-- **25. The 2024 Metamagic and Eldritch Invocation options** at Level up (ADR 0085, "Not asked for"), which wait for data the SRD snapshot does not hold; the rest of the class rules Level up lacked is built. S
+None open on 2026-12-12: items 63, 10, 12, 21, 64 and 25 were built (the last as ADR 0085, "Metamagic and Eldritch Invocations").
 
 **4. New features**
 

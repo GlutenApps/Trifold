@@ -271,6 +271,38 @@ describe('SRD 5.1 classes (docs/BUILDER.md, the 2014 builder)', () => {
     ]);
   });
 
+  it('keeps an option list whole, putting back the heading the SRD 5.1 data lacks', () => {
+    const raw = (desc: string) => ({
+      key: 'srd_warlock',
+      name: 'Warlock',
+      hit_dice: 'D8',
+      features: [
+        {
+          name: 'Eldritch Invocation List',
+          desc,
+          feature_type: 'CLASS_FEATURE_OPTION_LIST',
+          gained_at: [],
+        },
+      ],
+    });
+    const list = (desc: string, ctx: Open5eContext) => {
+      const record = normalizeClass(raw(desc), ctx);
+      if (record.kind !== 'class') throw new Error('kind');
+      expect(record.data.levels).toEqual([]);
+      return record.data.extra['options:Eldritch Invocation List'];
+    };
+    const runOn =
+      '### Agonizing Blast\r\n\r\nA blast.\r\nArmor of Shadows\r\n\r\nYou can cast mage armor.';
+    expect(list(runOn, ctx2014)).toEqual([
+      '### Agonizing Blast\n\nA blast.\n\n### Armor of Shadows\n\nYou can cast mage armor.',
+    ]);
+    const fixed =
+      '### Agonizing Blast\n\nA blast.\n\n### Armor of Shadows\n\nYou can cast mage armor.';
+    expect(list(fixed, ctx2014)).toEqual([fixed]);
+    // The 2024 data has its headings.
+    expect(list(runOn, ctx2024)).toEqual([runOn.replace(/\r\n/g, '\n')]);
+  });
+
   it('reads the proficiencies feature, the equipment lines and the caster type from the slots', () => {
     const wizard = get('classes', 'srd_wizard', ctx2014);
     if (wizard.kind !== 'class') throw new Error('kind');

@@ -131,6 +131,34 @@ describe('RecordDetail', () => {
     expect(row('Starting wealth')).toHaveTextContent('4d4 x 10');
   });
 
+  it('shows a class’s option lists after its levels, one entry per option', () => {
+    const base = { schemaVersion: 1, sourceId: 'srd-2024', edition: '2024', tags: [] };
+    const cls = CompendiumRecord.parse({
+      ...base,
+      id: 'srd-2024:class:sorcerer',
+      kind: 'class',
+      key: 'sorcerer',
+      name: 'Sorcerer',
+      displayName: 'Sorcerer',
+      data: {
+        hd: 6,
+        levels: [],
+        extra: {
+          'options:Metamagic Options': [
+            'The following options are available.\n\n### Careful Spell\n\n*Cost: 1 Sorcery Point*\n\nProtect some creatures.\n\n### Twinned Spell\n\nOne more target.',
+          ],
+        },
+      },
+    });
+    renderDetail(cls);
+    const list = screen.getByRole('heading', { name: 'Metamagic Options' }).parentElement!;
+    expect(within(list).getByText('The following options are available.')).toBeInTheDocument();
+    expect(within(list).getByText('Careful Spell')).toHaveProperty('tagName', 'STRONG');
+    expect(within(list).getByText('Twinned Spell')).toHaveProperty('tagName', 'STRONG');
+    expect(within(list).getByText('Protect some creatures.')).toBeInTheDocument();
+    expect(within(list).queryByText(/###/)).toBeNull();
+  });
+
   it('shows a rule as formatted text under its section, with no Edit (ADR 0041)', async () => {
     const cover: CompendiumRecord = {
       schemaVersion: 1,
