@@ -8,7 +8,7 @@ import { formatProficiencies, parseProficiencies } from './proficiencies';
  * The SRD classes' choice features (ADR 0085 §3, "Choice features become picks"): which features
  * ask for a pick, how many at each level, and where the options come from.
  * - **The feature's own text**, where it lists its options: Divine Order, Primal Order, the 2014
- *   Fighting Style, Metamagic and Pact Boon.
+ *   Fighting Style, the 2014 Metamagic and Pact Boon.
  * - **The Fighting Style feats** (2024), with the option a Paladin's or Ranger's text adds.
  * - **The character's skills**, for Expertise: a pick marks the skill. The 2014 Rogue's may take
  *   thieves' tools instead, when the character is proficient with them.
@@ -22,8 +22,9 @@ import { formatProficiencies, parseProficiencies } from './proficiencies';
  * dragon. Choices made again at every rest (Fiendish Resilience, the 2024 Circle of the Land's
  * land) and spells picked from a list are not asked for.
  *
- * A feature whose options the snapshot does not hold (the 2024 Metamagic and Eldritch
- * Invocations) is not asked for, and stays as text on the sheet.
+ * - **A class's option list**, kept apart from its levels (`options:<Name>` in the record's
+ *   extra): the 2024 Metamagic options, and both editions' Eldritch Invocations. An option's
+ *   prerequisite (a class level, a Pact) is checked, and a Repeatable one is offered again.
  */
 
 type Edition = '2024' | '2014';
@@ -84,6 +85,8 @@ interface ChoiceRule {
   list?: ReadonlyArray<{ name: string; text: string }>;
   /** For classText: the class feature whose text lists the options. */
   classFeature?: string;
+  /** For text: the class's option list that holds the options, when not the feature's own text. */
+  optionsIn?: string;
   /** Other features whose picks are not offered again (an additional Fighting Style). */
   alsoTaken?: readonly string[];
   /** For skills: tools that may take Expertise too (the 2014 Rogue's thieves' tools). */
@@ -180,6 +183,30 @@ const RULES_2024: Readonly<Record<string, readonly ChoiceRule[]>> = {
       swap: 'long',
     },
   ],
+  sorcerer: [
+    // Two at 2nd level and two more at 10th and 17th; one can be replaced on each new level.
+    {
+      feature: 'Metamagic',
+      count: at([
+        [2, 2],
+        [10, 2],
+        [17, 2],
+      ]),
+      from: 'text',
+      optionsIn: 'Metamagic Options',
+      swap: 'level',
+    },
+  ],
+  warlock: [
+    // As many as the class table's column gives; one can be replaced on each new level.
+    {
+      feature: 'Eldritch Invocations',
+      count: columnRise('Eldritch Invocations'),
+      from: 'text',
+      optionsIn: 'Eldritch Invocation Options',
+      swap: 'level',
+    },
+  ],
 };
 
 const RULES_2014: Readonly<Record<string, readonly ChoiceRule[]>> = {
@@ -218,7 +245,26 @@ const RULES_2014: Readonly<Record<string, readonly ChoiceRule[]>> = {
       from: 'text',
     },
   ],
-  warlock: [{ feature: 'Pact Boon', count: at([[3, 1]]), from: 'text' }],
+  warlock: [
+    // Invocations Known, which the snapshot's class table lacks: two at 2nd level, one more at
+    // 5th, 7th, 9th, 12th, 15th and 18th. One can be replaced on each new level.
+    {
+      feature: 'Eldritch Invocations',
+      count: at([
+        [2, 2],
+        [5, 1],
+        [7, 1],
+        [9, 1],
+        [12, 1],
+        [15, 1],
+        [18, 1],
+      ]),
+      from: 'text',
+      optionsIn: 'Eldritch Invocation List',
+      swap: 'level',
+    },
+    { feature: 'Pact Boon', count: at([[3, 1]]), from: 'text' },
+  ],
 };
 
 /** The dragons a 2014 Draconic Bloodline sorcerer descends from, with their damage types. */
@@ -303,13 +349,17 @@ const SUBCLASS_RULES_2014: Readonly<Record<string, readonly ChoiceRule[]>> = {
  * name (`**Protector.** …`, or bold italic as SRD 5.1 writes some), each with the text up to the
  * next.
  */
-export function textOptions(text: string): Array<{ name: string; text: string }> {
+export function textOptions(text: string): ChoiceOptionItem[] {
   const lines = text.split(/\r?\n/);
   const out: Array<{ name: string; text: string[] }> = [];
   let current: { name: string; text: string[] } | null = null;
+  // A heading may be bold too ("### **Lessons of the First Ones**").
+  const HEADING = /^#{2,4}\s*(?:\*\*)?(.+?)(?:\*\*)?\s*$/;
+  // Under headings, a bold paragraph is part of its option ("**Repeatable.** …").
+  const headings = lines.some((l) => HEADING.test(l));
   for (const line of lines) {
-    const heading = /^#{2,4}\s*(.+?)\s*$/.exec(line);
-    const bold = /^\*\*\*?([^*]+?)\.\*\*\*?\s*(.*)$/.exec(line);
+    const heading = HEADING.exec(line);
+    const bold = headings ? null : /^\*\*\*?([^*]+?)\.\*\*\*?\s*(.*)$/.exec(line);
     if (heading || bold) {
       current = { name: (heading?.[1] ?? bold![1]!).trim(), text: bold?.[2] ? [bold[2]] : [] };
       out.push(current);
@@ -317,7 +367,51 @@ export function textOptions(text: string): Array<{ name: string; text: string }>
       current.text.push(line);
     }
   }
-  return out.map((o) => ({ name: o.name, text: o.text.join('\n').trim() }));
+  return out.map((o) => {
+    const body = o.text.join('\n').trim();
+    const prerequisite = readPrerequisite(body);
+    return {
+      name: o.name,
+      text: body,
+      ...(/^\*\*Repeatable\.\*\*/m.test(body) ? { repeatable: true as const } : {}),
+      ...(prerequisite ? { prerequisite } : {}),
+    };
+  });
+}
+
+/**
+ * An option's "Prerequisite" line, as far as a sheet can check it: a class level ("Level 5+
+ * Warlock", "5th level") and other options held ("Pact of the Blade Invocation", "Pact of the
+ * Tome feature"). Anything else it names (a cantrip that deals damage) is left to the reader.
+ */
+function readPrerequisite(text: string): ChoiceOptionItem['prerequisite'] | undefined {
+  const line = /^\*?Prerequisites?:\s*(.+?)\*?\s*$/im.exec(text)?.[1];
+  if (!line) return undefined;
+  let level: number | undefined;
+  const options: string[] = [];
+  for (const part of line.split(/\s*,\s*/)) {
+    const lv = /^Level (\d+)\+/i.exec(part) ?? /^(\d+)(?:st|nd|rd|th) level$/i.exec(part);
+    const option = /^(.+?) (?:Invocation|feature)$/i.exec(part)?.[1];
+    if (lv) level = Number(lv[1]);
+    else if (option) options.push(option);
+  }
+  return level || options.length
+    ? { ...(level ? { level } : {}), ...(options.length ? { options } : {}) }
+    : undefined;
+}
+
+/**
+ * Whether a character meets an option's prerequisite: at least its class level, holding every
+ * option it names (`held`: option names as `normalizeKey` gives them).
+ */
+export function qualifies(
+  option: Pick<ChoiceOptionItem, 'prerequisite'>,
+  level: number,
+  held: ReadonlySet<string>,
+): boolean {
+  const p = option.prerequisite;
+  if (!p) return true;
+  return (p.level ?? 0) <= level && (p.options ?? []).every((o) => held.has(normalizeKey(o)));
 }
 
 /**
@@ -362,12 +456,15 @@ function choicesFrom(
           .filter((t) => from.has(normalizeKey(t.feature)))
           .map((t) => normalizeKey(t.option)),
       );
+      // Every option held, from any feature, for a prerequisite (a Pact Boon, an invocation).
+      const held = new Set((ctx.taken ?? []).map((t) => normalizeKey(t.option)));
       let options = optionsFor(r, ctx, featureText);
       const seen = new Set<string>();
       options = options
         .filter((o) => {
           const k = normalizeKey(o.name);
-          if (!k || taken.has(k) || seen.has(k)) return false;
+          if (!k || (taken.has(k) && !o.repeatable) || seen.has(k)) return false;
+          if (!qualifies(o, level, held)) return false;
           seen.add(k);
           return true;
         })
@@ -429,7 +526,7 @@ function optionsFor(
             .filter((f) => f.fightingStyle)
             .map((f) => ({ name: f.name, text: f.text, ref: f.ref }))
         : []),
-      ...textOptions(featureText(r.feature)),
+      ...textOptions(featureText(r.optionsIn ?? r.feature)),
     ];
   }
   return options;
@@ -545,7 +642,8 @@ export function applyPicks(
     }
     const name = `${p.feature}: ${p.option.name}`;
     const key = normalizeKey(name);
-    if (has.has(key)) continue;
+    // A Repeatable option taken again gets a row of its own.
+    if (has.has(key) && !p.option.repeatable) continue;
     has.add(key);
     sheet.features.push({
       id: newId(),
@@ -633,8 +731,11 @@ export function applySwap(
       };
     });
   } else {
+    // One row only: a Repeatable option can be held twice.
+    let renamed = false;
     next = features.map((f) => {
-      if (!same(f.name, `${s.feature}: ${s.from}`)) return f;
+      if (renamed || !same(f.name, `${s.feature}: ${s.from}`)) return f;
+      renamed = true;
       const { ref: _ref, ...rest } = f;
       return {
         ...rest,

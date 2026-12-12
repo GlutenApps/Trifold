@@ -1,7 +1,7 @@
 import { FormToggle } from '../character/Forms';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { errorMessage, type CompendiumRecord, type Roll } from '@trifold/schema';
-import { isCampaignSource, spellRollDice } from '@trifold/rules';
+import { isCampaignSource, spellRollDice, textOptions } from '@trifold/rules';
 import { useRollLogStore } from '../../stores/rollLogStore';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { RollReveal, useRollReveal } from '../dice/RollReveal';
@@ -460,6 +460,33 @@ export function RecordBody({
               ))}
             </section>
           ))}
+          {/* Option lists that belong to no level: the Metamagic and Eldritch Invocation options. */}
+          {Object.entries(d.extra)
+            .filter(([k]) => k.startsWith('options:'))
+            .map(([k, v]) => {
+              const list = v.join('\n\n');
+              const options = textOptions(list);
+              // The text before the first option: a heading, or a bold name.
+              const intro = list.slice(0, Math.max(0, list.search(/^(#{2,4}\s|\*\*)/m))).trim();
+              return (
+                <section key={k} className="sb-section">
+                  <h3>{k.slice('options:'.length)}</h3>
+                  {options.length ? (
+                    <>
+                      {intro && <Text text={intro} />}
+                      {options.map((o) => (
+                        <div key={o.name} className="sb-feature">
+                          <strong>{o.name}</strong>
+                          <Text text={o.text} />
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <Text text={list} />
+                  )}
+                </section>
+              );
+            })}
         </article>
       );
     }

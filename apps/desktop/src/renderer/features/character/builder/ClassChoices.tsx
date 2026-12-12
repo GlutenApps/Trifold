@@ -5,6 +5,7 @@ import {
   SKILL_NAMES,
   toolsWithoutExpertise,
   heldOptions,
+  qualifies,
   type ChoiceContext,
   type ChoiceFeature,
   type ChoicePick,
@@ -164,7 +165,13 @@ export function levelSwaps(
   cls: Pick<ClassOption, 'swaps'>,
   context: ChoiceContext,
   features: Sheet['features'],
+  /** The class level being gained: an option's prerequisite is checked against it. */
+  level: number,
 ): Array<{ swap: ChoiceSwap; from: string; options: ChoiceSwap['options'] }> {
+  // Every option the sheet holds, from any feature's "<Feature>: <Option>" row.
+  const all = features
+    .filter((f) => f.name.includes(':'))
+    .map((f) => normalizeKey(f.name.slice(f.name.indexOf(':') + 1)));
   return (cls.swaps?.(context) ?? [])
     .filter((s) => s.when === 'level')
     .flatMap((swap) => {
@@ -173,8 +180,27 @@ export function levelSwaps(
           .filter((f) => normalizeKey(f.name).includes(normalizeKey(swap.feature)))
           .map((f) => normalizeKey(f.name.slice(f.name.indexOf(':') + 1))),
       );
-      const options = swap.options.filter((o) => !held.has(normalizeKey(o.name)));
-      return heldOptions(features, swap).map((from) => ({ swap, from, options }));
+      const from = heldOptions(features, swap);
+      // An option another held one needs (Pact of the Blade, for Thirsting Blade) stays.
+      const needed = new Set(
+        from.flatMap(
+          (h) =>
+            swap.options
+              .find((o) => normalizeKey(o.name) === normalizeKey(h))
+              ?.prerequisite?.options?.map(normalizeKey) ?? [],
+        ),
+      );
+      return from
+        .filter((h) => !needed.has(normalizeKey(h)))
+        .map((h) => {
+          // What the character holds once this one is gone.
+          const rest = new Set(all);
+          rest.delete(normalizeKey(h));
+          const options = swap.options.filter(
+            (o) => (o.repeatable || !held.has(normalizeKey(o.name))) && qualifies(o, level, rest),
+          );
+          return { swap, from: h, options };
+        });
     });
 }
 
