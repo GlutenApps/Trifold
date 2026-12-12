@@ -256,6 +256,62 @@ describe('MapEditor: tools and selection', () => {
     expect(screen.getByRole('button', { name: 'Remove party' })).toBeDisabled();
   });
 
+  it('zooms Fit tokens and Follow active from the camera pop-up, and nothing else (ADR 0097)', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Camera' }));
+    const pop = screen.getByRole('dialog', { name: 'Player camera' });
+    // Fit map frames the whole map: no zoom.
+    expect(within(pop).queryByRole('group', { name: 'Camera zoom' })).toBeNull();
+    await userEvent.click(within(pop).getByRole('button', { name: 'Fit tokens' }));
+    const zoom = within(pop).getByRole('group', { name: 'Camera zoom' });
+    expect(within(zoom).getByRole('button', { name: 'Zoom 100%, reset' })).toBeDisabled();
+    await userEvent.click(within(zoom).getByRole('button', { name: 'Zoom in' }));
+    await userEvent.click(within(zoom).getByRole('button', { name: 'Zoom in' }));
+    expect(latest.playerCamera).toMatchObject({ mode: 'fitTokens', fitZoom: 1.5 });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Follow active' }));
+    // One zoom for both modes.
+    await userEvent.click(within(zoom).getByRole('button', { name: 'Zoom 150%, reset' }));
+    expect(latest.playerCamera).toMatchObject({ mode: 'follow', fitZoom: 1 });
+    for (let i = 0; i < 4; i += 1) {
+      await userEvent.click(within(zoom).getByRole('button', { name: 'Zoom out' }));
+    }
+    expect(latest.playerCamera.fitZoom).toBe(0.5);
+    expect(within(zoom).getByRole('button', { name: 'Zoom out' })).toBeDisabled();
+  });
+
+  describe('Mirror my view (ADR 0097)', () => {
+    const box = (width: number, height: number) => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(height);
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('has the TV follow the GM’s view as they zoom the map', async () => {
+      box(800, 450);
+      render(<Harness />);
+      await userEvent.click(screen.getByRole('button', { name: 'Camera' }));
+      const pop = screen.getByRole('dialog', { name: 'Player camera' });
+      await userEvent.click(within(pop).getByRole('button', { name: 'Mirror my view' }));
+      expect(within(pop).getByText(/The TV moves with your view/)).toBeInTheDocument();
+      expect(latest.playerCamera.mode).toBe('manual');
+      const before = latest.playerCamera.zoom;
+      fireEvent.wheel(screen.getByTestId('map-canvas'), { deltaY: -100, clientX: 0, clientY: 0 });
+      await waitFor(() => expect(latest.playerCamera.zoom).toBeGreaterThan(before * 1.1));
+      expect(latest.playerCamera.mode).toBe('manual');
+    });
+
+    it('opens a mirrored scene on the view the TV shows, without moving it', async () => {
+      box(800, 450);
+      const mirrored: Scene = {
+        ...blank,
+        playerCamera: { mode: 'manual', x: 300, y: 200, zoom: 2 },
+      };
+      render(<Harness initial={mirrored} />);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(latest.playerCamera).toEqual(mirrored.playerCamera);
+    });
+  });
+
   it('keeps grid settings in the grid pop-up, which closes on Escape', async () => {
     render(<Harness />);
     expect(screen.queryByLabelText('Cell px')).toBeNull();

@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -42,6 +43,7 @@ import { useTokenActions } from './useTokenActions';
 import { FogDraft, FogTools } from './FogTools';
 import { AreaTools } from './AreaTools';
 import { AlignPreview, BackgroundsPop, CameraPop, GridPop } from './MapSetupPops';
+import { cameraForView, sameView, viewCamera, type DmCamera } from './mirrorView';
 import { CreaturePop, PartyPop } from './MapTokenPops';
 import { TokenMenu } from './TokenMenu';
 import { TokenInspector } from './TokenInspector';
@@ -70,14 +72,10 @@ type ToolMode = 'fog' | 'ruler' | 'area';
 /** The tool strip's and action bar's pop-ups; one open at a time. */
 type Pop = 'grid' | 'backgrounds' | 'camera' | 'party' | 'creature' | 'encounter';
 
-interface DmCamera {
-  x: number;
-  y: number;
-  zoom: number;
-}
-
 const ZOOM_MIN = 0.05;
 const ZOOM_MAX = 8;
+/** How often, at most, Mirror my view writes the GM's view while it moves. */
+const MIRROR_MS = 120;
 const NO_SCENES: Scene[] = [];
 const NO_NPCS: NPC[] = [];
 const NO_COMBATANTS: Combatant[] = [];
@@ -135,6 +133,8 @@ export function MapEditor({
   useArtStore((s) => s.byKey);
   const loadIcons = useIconStore((s) => s.load);
   const aspect = usePresenterStore((s) => s.liveOptions.aspect);
+  const aspectRef = useRef(aspect);
+  aspectRef.current = aspect;
   const artStoreError = useArtStore((s) => s.error);
   const clearArtStoreError = useArtStore((s) => s.clearError);
 
@@ -231,6 +231,20 @@ export function MapEditor({
       const cw = el.clientWidth;
       const ch = el.clientHeight;
       if (!cw || !ch) return;
+      // A scene the TV mirrors opens on the view the TV shows, so opening it does not move the TV.
+      const camera = sceneRef.current.playerCamera;
+      if (camera.mode === 'manual') {
+        const placed = cameraForView(
+          camera,
+          { width: cw, height: ch },
+          { width: size.width, height: size.height },
+          aspectRef.current,
+        );
+        if (placed.zoom >= ZOOM_MIN && placed.zoom <= ZOOM_MAX) {
+          setCam(placed);
+          return;
+        }
+      }
       const zoom = Math.min(cw / size.width, ch / size.height) * 0.95;
       setCam({ x: (cw - size.width * zoom) / 2, y: (ch - size.height * zoom) / 2, zoom });
     };
@@ -455,17 +469,44 @@ export function MapEditor({
     });
   };
 
-  const useMyView = () => {
-    const el = containerRef.current;
-    if (!el) return;
-    const centre = mapPoint({
-      clientX: el.getBoundingClientRect().left + el.clientWidth / 2,
-      clientY: el.getBoundingClientRect().top + el.clientHeight / 2,
-    });
-    const visibleWidth = el.clientWidth / cam.zoom;
-    patch({
-      playerCamera: { mode: 'manual', x: centre.x, y: centre.y, zoom: size.width / visibleWidth },
-    });
+  /** The GM's view as the player camera stores it, while the map has a size on screen. */
+  const viewOf = useCallback(
+    (camera: DmCamera) => {
+      const el = containerRef.current;
+      if (!el?.clientWidth || !el.clientHeight) return null;
+      return viewCamera(
+        camera,
+        { width: el.clientWidth, height: el.clientHeight },
+        { width: size.width, height: size.height },
+        aspect,
+      );
+    },
+    [size.width, size.height, aspect],
+  );
+  const patchRef = useRef(patch);
+  patchRef.current = patch;
+
+  // Mirror my view (ADR 0097): the TV follows the GM's pans and zooms, a write at most every
+  // 120 ms while the view moves. The stored view is where the TV stays when the map is closed.
+  const mirroring = scene.playerCamera.mode === 'manual';
+  const lastMirror = useRef(0);
+  useEffect(() => {
+    if (!mirroring) return;
+    const view = viewOf(cam);
+    if (!view || sameView(view, sceneRef.current.playerCamera)) return;
+    const wait = Math.max(0, MIRROR_MS - (Date.now() - lastMirror.current));
+    const timer = setTimeout(() => {
+      lastMirror.current = Date.now();
+      patchRef.current((latest) => ({ playerCamera: { ...latest.playerCamera, ...view } }));
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [mirroring, cam, viewOf]);
+
+  const mirrorMyView = () => {
+    const view = viewOf(cam);
+    patch((latest) => ({
+      playerCamera: { ...latest.playerCamera, ...(view ?? {}), mode: 'manual' },
+    }));
   };
 
   /** The grid cell in the middle of the DM's view, where a placed encounter goes. */
@@ -640,7 +681,7 @@ export function MapEditor({
           onClose={closePop}
           scene={scene}
           patch={patch}
-          onUseMyView={useMyView}
+          onMirror={mirrorMyView}
         />
 
         {/* Tokens: the party, NPCs, creatures and markers */}

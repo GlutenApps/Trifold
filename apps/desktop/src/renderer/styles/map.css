@@ -390,6 +390,12 @@
   align-self: stretch;
 }
 
+/* The player camera's zoom: − 100% + on the compact tier, as the mode buttons above it. */
+.map-pop .camera-zoom {
+  --control-h: var(--control-h-compact);
+  align-items: center;
+}
+
 .map-pop h3,
 .map-inspector h3 {
   margin: 0;

@@ -12,6 +12,7 @@ import {
   sameShape,
   showBackground,
   type Point,
+  stepCameraZoom,
 } from '@trifold/rules';
 import type { Scene } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -353,13 +354,17 @@ export function CameraPop({
   onClose,
   scene,
   patch,
-  onUseMyView,
+  onMirror,
 }: PopProps & {
   scene: Scene;
   patch(p: ScenePatch): void;
-  /** Shows the players what the DM sees now. */
-  onUseMyView(): void;
+  /** Has the TV follow the GM's view of the map (ADR 0097). */
+  onMirror(): void;
 }) {
+  const camera = scene.playerCamera;
+  const fitZoom = camera.fitZoom ?? 1;
+  const setFitZoom = (z: number) =>
+    patch((latest) => ({ playerCamera: { ...latest.playerCamera, fitZoom: z } }));
   return (
     <MapPop
       open={open}
@@ -393,8 +398,10 @@ export function CameraPop({
             key={m}
             type="button"
             className="btn small"
-            aria-pressed={scene.playerCamera.mode === m}
-            onClick={() => patch({ playerCamera: { ...scene.playerCamera, mode: m } })}
+            aria-pressed={camera.mode === m}
+            onClick={() =>
+              patch((latest) => ({ playerCamera: { ...latest.playerCamera, mode: m } }))
+            }
           >
             {label}
           </button>
@@ -402,13 +409,51 @@ export function CameraPop({
         <button
           type="button"
           className="btn small"
-          aria-pressed={scene.playerCamera.mode === 'manual'}
-          onClick={onUseMyView}
-          title="Show the players what you see now"
+          aria-pressed={camera.mode === 'manual'}
+          onClick={onMirror}
+          title="The TV moves with your view as you pan and zoom the map"
         >
-          Use my view
+          Mirror my view
         </button>
       </div>
+      {(camera.mode === 'fitTokens' || camera.mode === 'follow') && (
+        <div className="row camera-zoom" role="group" aria-label="Camera zoom">
+          <span className="muted small">Zoom</span>
+          <button
+            type="button"
+            className="chrome-btn"
+            aria-label="Zoom out"
+            title="Zoom out: the TV shows more around the tokens"
+            disabled={fitZoom <= stepCameraZoom(fitZoom, -1)}
+            onClick={() => setFitZoom(stepCameraZoom(fitZoom, -1))}
+          >
+            <Icon name="minus" />
+          </button>
+          <button
+            type="button"
+            className="btn small"
+            aria-label={`Zoom ${Math.round(fitZoom * 100)}%, reset`}
+            title="Reset the zoom"
+            disabled={fitZoom === 1}
+            onClick={() => setFitZoom(1)}
+          >
+            {Math.round(fitZoom * 100)}%
+          </button>
+          <button
+            type="button"
+            className="chrome-btn"
+            aria-label="Zoom in"
+            title="Zoom in: the TV shows the tokens closer"
+            disabled={fitZoom >= stepCameraZoom(fitZoom, 1)}
+            onClick={() => setFitZoom(stepCameraZoom(fitZoom, 1))}
+          >
+            <Icon name="plus" />
+          </button>
+        </div>
+      )}
+      {camera.mode === 'manual' && (
+        <p className="muted small">The TV moves with your view while this map is open.</p>
+      )}
     </MapPop>
   );
 }
