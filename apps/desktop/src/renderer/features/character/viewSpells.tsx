@@ -6,6 +6,7 @@ import {
   castingByClass,
   slotPools,
   spellAbility,
+  type PreparedCount,
 } from '@trifold/rules';
 import type { Roll as RecordRoll, Sheet } from '@trifold/schema';
 import { Icon } from '../shell/icons';
@@ -128,7 +129,18 @@ function CastAt({
 }
 
 /** The Spells tab: spell attack and save DC, then each level's slots and spells, in two columns. */
-export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: SheetNumbers }) {
+export function ViewSpells({
+  api,
+  sheet,
+  n,
+  prepared,
+}: {
+  api: ViewApi;
+  sheet: Sheet;
+  n: SheetNumbers;
+  /** Each preparing class's count against its limit (`preparedCounts`). */
+  prepared: readonly PreparedCount[];
+}) {
   const {
     roll,
     save,
@@ -197,6 +209,26 @@ export function ViewSpells({ api, sheet, n }: { api: ViewApi; sheet: Sheet; n: S
               </span>
             </span>
           )}
+          {prepared.map((c) => {
+            const over = c.prepared > c.limit;
+            return (
+              <span
+                key={c.name}
+                className={`sh-kv${over ? ' over' : ''}`}
+                data-testid="prepared-count"
+                title={
+                  over
+                    ? `${c.name} prepares ${c.limit} at this level. Spells a feature keeps always prepared count here too.`
+                    : `${c.name} prepares ${c.limit} spells at this level`
+                }
+              >
+                <span className="k">{prepared.length > 1 ? `${c.name} prepared` : 'Prepared'}</span>
+                <span className="num">
+                  {c.prepared} of {c.limit}
+                </span>
+              </span>
+            );
+          })}
           <AddButton api={api} kind="spell" />
           {/* Which spells show, said in words with the lit one pressed, and Prepared
                       wearing the rows' own Prepare icon. */}

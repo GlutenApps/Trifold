@@ -46,6 +46,7 @@ export * from './character/srdChoices';
 export * from './character/multiclass';
 export * from './character/multiclassProficiencies';
 export * from './character/classCasting';
+export * from './character/preparedCount';
 export * from './character/check';
 export * from './character/contentCheck';
 export * from './character/importedClass';
