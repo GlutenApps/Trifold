@@ -20,7 +20,7 @@ import { signed } from '../fields';
 import { refOf, type BuilderOptions } from './options';
 import { bookOf } from '../classDefinitions';
 import { AskYourGm, ASK_TITLE } from './BuildingFor';
-import { choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
+import { choiceContext, levelChoices, picksOf, type PicksByFeature } from './ClassChoices';
 import {
   abbr,
   AbilityScoreFields,
@@ -154,12 +154,24 @@ function Steps({
     : [];
   const spellPicks = counts.spellbook || counts.spells;
   const casts = counts.cantrips + spellPicks > 0 && classSpells.length > 0;
-  // The class's choices at 1st level, from the skills its background and class give so far.
-  const choices =
-    cls?.option.choices?.(
-      1,
-      choiceContext(o.feats, o.items, skillsSoFar(background?.option.skills ?? [], classSkills)),
-    ) ?? [];
+  // The class's choices at 1st level, from the skills its background and class give so far,
+  // then those of a subclass taken at 1st level (a sorcerer's dragon).
+  const choices = cls
+    ? levelChoices(
+        cls.option,
+        needsSubclass ? subclass?.option : undefined,
+        1,
+        choiceContext(
+          o.feats,
+          o.items,
+          skillsSoFar(background?.option.skills ?? [], classSkills),
+          null,
+          cls.option,
+          // The class's tools, for the Rogue's Expertise in thieves' tools.
+          cls.option.tools ? `Tools: ${cls.option.tools}` : '',
+        ),
+      )
+    : [];
   const choicesPicked = picksOf(choices, choicePicks);
   const steps = STEPS.filter(
     (s) => (s.id !== 'spells' || casts) && (s.id !== 'features' || choices.length > 0),

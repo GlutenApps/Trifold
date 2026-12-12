@@ -4,7 +4,9 @@ import {
   applyPicks,
   choiceWeapon,
   srdChoices,
+  srdSubclassChoices,
   textOptions,
+  toolsWithoutExpertise,
   type ChoiceContext,
 } from './srdChoices';
 
@@ -175,5 +177,130 @@ describe('the SRD classes’ choice features (ADR 0085)', () => {
     expect(sheet.features[0]!.text).toBe(
       'Weapons mastered: Longsword, Longbow, Rapier\n\nMastery text.',
     );
+  });
+});
+
+describe('the SRD subclasses’ choice features (ADR 0085)', () => {
+  const hunterText: Record<string, string> = {
+    "Hunter's Prey":
+      'You gain one of the following feature options of your choice.\n\n**Colossus Slayer.** Extra 1d8 damage.\n\n**Horde Breaker.** Another attack.',
+    'Defensive Tactics':
+      'At 7th level, you gain one of the following features of your choice.\n\n***Escape the Horde.*** Opportunity attacks against you are made with disadvantage.\n\n***Steel Will.*** You have advantage on saving throws against being frightened.',
+  };
+  const subText = (name: string) => hunterText[name] ?? '';
+
+  it('asks a Champion for another Fighting Style, never the one taken', () => {
+    const champion = srdSubclassChoices('champion', '2024', subText)!;
+    expect(champion(6, ctx)).toEqual([]);
+    const taken = { ...ctx, taken: [{ feature: 'Fighting Style', option: 'Defense' }] };
+    expect(champion(7, ctx)[0]).toMatchObject({
+      feature: 'Additional Fighting Style',
+      options: [{ name: 'Defense' }],
+    });
+    // The only Fighting Style feat is taken: nothing is left to offer.
+    expect(champion(7, taken)).toEqual([]);
+    // 2014: from the class's Fighting Style text, at 10th level.
+    const champion2014 = srdSubclassChoices('champion', '2014', subText)!;
+    const withClass = { ...ctx, classFeature: featureText };
+    expect(champion2014(7, withClass)).toEqual([]);
+    expect(
+      champion2014(10, { ...withClass, taken: [{ feature: 'Fighting Style', option: 'Archery' }] }),
+    ).toMatchObject([{ feature: 'Additional Fighting Style', options: [{ name: 'Defense' }] }]);
+  });
+
+  it('asks the Hunter for each option, in bold or bold italic', () => {
+    const hunter = srdSubclassChoices('hunter', '2014', subText)!;
+    expect(hunter(3, ctx)[0]!.options.map((o) => o.name)).toEqual([
+      'Colossus Slayer',
+      'Horde Breaker',
+    ]);
+    expect(hunter(7, ctx)[0]!.options).toEqual([
+      {
+        name: 'Escape the Horde',
+        text: 'Opportunity attacks against you are made with disadvantage.',
+      },
+      { name: 'Steel Will', text: 'You have advantage on saving throws against being frightened.' },
+    ]);
+  });
+
+  it('asks for three new skills for the College of Lore, and makes them proficient', () => {
+    const lore = srdSubclassChoices('college of lore', '2024', subText)!;
+    const [c] = lore(3, { ...ctx, newSkills: ['Arcana', 'History', 'Nature', 'Religion'] });
+    expect(c).toMatchObject({ feature: 'Bonus Proficiencies', choose: 3, of: 'skill' });
+    const sheet = {
+      features: [] as Sheet['features'],
+      skills: { stealth: 'expertise' } as Sheet['skills'],
+    };
+    applyPicks(
+      sheet,
+      [
+        { feature: 'Bonus Proficiencies', option: { name: 'Arcana', text: '' }, of: 'skill' },
+        { feature: 'Bonus Proficiencies', option: { name: 'Stealth', text: '' }, of: 'skill' },
+      ],
+      'Bard 3',
+      () => 'id',
+    );
+    // A skill already held keeps its Expertise.
+    expect(sheet.skills).toEqual({ stealth: 'expertise', arcana: 'proficient' });
+    expect(sheet.features).toEqual([]);
+  });
+
+  it('asks a sorcerer for a damage type or a dragon, and a 2014 druid for a land', () => {
+    const affinity = srdSubclassChoices('draconic sorcery', '2024', subText)!(6, ctx);
+    expect(affinity[0]!.options.map((o) => o.name)).toEqual([
+      'Acid',
+      'Cold',
+      'Fire',
+      'Lightning',
+      'Poison',
+    ]);
+    const ancestor = srdSubclassChoices('draconic bloodline', '2014', subText)!(1, ctx);
+    expect(ancestor[0]!.options).toContainEqual({ name: 'Gold', text: 'Damage type: Fire.' });
+    expect(ancestor[0]!.options).toHaveLength(10);
+    const land = srdSubclassChoices('circle of the land', '2014', subText)!;
+    expect(land(3, ctx)[0]!.options.map((o) => o.name)).toContain('Forest');
+    expect(land(5, ctx)).toEqual([]);
+    // The 2024 land is chosen at every Long Rest, not at a level.
+    expect(srdSubclassChoices('circle of the land', '2024', subText)).toBeUndefined();
+  });
+});
+
+describe('the 2014 Rogue’s Expertise in thieves’ tools (ADR 0085)', () => {
+  const rogue = srdChoices('rogue', '2014', column, featureText)!;
+
+  it('offers thieves’ tools beside the skills, while the character has them without Expertise', () => {
+    const tools = toolsWithoutExpertise('Armor: Light armor. Tools: Thieves’ tools, Lute.');
+    expect(tools).toEqual(['Thieves’ tools', 'Lute']);
+    expect(rogue(1, { ...ctx, tools })[0]!.options.map((o) => o.name)).toEqual([
+      'Perception',
+      'Stealth',
+      'Thieves’ tools',
+    ]);
+    expect(toolsWithoutExpertise('Tools: Thieves’ tools (expertise).')).toEqual([]);
+    // Only the Rogue's Expertise takes a tool; the Bard's does not.
+    const bard = srdChoices('bard', '2014', column, featureText)!;
+    expect(bard(3, { ...ctx, tools })[0]!.options.map((o) => o.name)).toEqual([
+      'Perception',
+      'Stealth',
+    ]);
+  });
+
+  it('marks the tool’s Expertise in the Tools line, adding the line when it is missing', () => {
+    const pick = (name: string) => ({
+      feature: 'Expertise',
+      option: { name, text: '' },
+      of: 'expertise' as const,
+    });
+    const sheet = {
+      features: [] as Sheet['features'],
+      skills: { stealth: 'proficient' } as Sheet['skills'],
+      otherProficiencies: 'Armor: Light armor. Tools: Thieves’ tools.',
+    };
+    applyPicks(sheet, [pick('Stealth'), pick('Thieves’ tools')], 'Rogue 1', () => 'id');
+    expect(sheet.skills).toEqual({ stealth: 'expertise' });
+    expect(sheet.otherProficiencies).toBe('Armor: Light armor. Tools: Thieves’ tools (expertise).');
+    const bare = { features: [] as Sheet['features'], skills: {}, otherProficiencies: '' };
+    applyPicks(bare, [pick('Thieves’ tools')], 'Rogue 1', () => 'id');
+    expect(bare.otherProficiencies).toBe('Tools: Thieves’ tools (expertise).');
   });
 });

@@ -31,7 +31,13 @@ import {
   SKILLS,
 } from '@trifold/schema';
 import { bookOf, useContentFor } from '../classDefinitions';
-import { ClassChoices, choiceContext, picksOf, type PicksByFeature } from './ClassChoices';
+import {
+  ClassChoices,
+  choiceContext,
+  levelChoices,
+  picksOf,
+  type PicksByFeature,
+} from './ClassChoices';
 import { rollOnSheet } from '../sheetRolls';
 import { refOf, useBuilderOptions, type BuilderOptions } from './options';
 import { ASK_TITLE } from './BuildingFor';
@@ -192,9 +198,13 @@ function LevelUpBody({
   });
   const subclass = subclasses.find((s) => s.option.key === subclassKey) ?? currentSub;
   // Choice features (ADR 0085): a book's options, or the SRD's from the feats, the weapons and
-  // the skills the character has.
-  const choices =
-    option.choices?.(level, choiceContext(lists.feats, lists.items, sheet.skills, build)) ?? [];
+  // the skills the character has; then the subclass's own.
+  const choices = levelChoices(
+    option,
+    subclass?.option,
+    level,
+    choiceContext(lists.feats, lists.items, sheet.skills, build, option, sheet.otherProficiencies),
+  );
   const picked = picksOf(choices, picks);
   const atAsi = option.asiLevels.includes(level);
   const feats = levelUpFeats(lists.feats);

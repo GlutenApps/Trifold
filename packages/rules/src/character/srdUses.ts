@@ -12,6 +12,11 @@ import { scoreModifier } from './derive';
  *
  * A feature that brings back one use on a short rest and all on a long rest is a long rest one
  * here: a sheet's pips have one rest each, and a player taps one back by hand.
+ *
+ * The SRD's subclasses have their own (`srdSubclassUses`): a feature used once before a rest, or
+ * a number of times by an ability. Not counted: uses spent from a class's pool (Preserve Life
+ * spends Channel Divinity), a cost paid in damage (Overchannel), and the 2024 Circle of the
+ * Land's Natural Recovery, two once-a-day benefits in one feature.
  */
 
 type Abilities = Sheet['abilities'];
@@ -165,6 +170,36 @@ const RULES_2014: Readonly<Record<string, readonly UseRule[]>> = {
   wizard: [{ name: 'Arcane Recovery', count: steps([[1, 1]]), reset: 'long' }],
 };
 
+/** Once, from the level the subclass gains the feature (a sheet without it gets no pips). */
+const once = steps([[1, 1]]);
+
+/** The SRD subclasses' limited uses, by subclass key. */
+const SUBCLASS_RULES_2024: Readonly<Record<string, readonly UseRule[]>> = {
+  'draconic sorcery': [
+    { name: 'Dragon Wings', count: once, reset: 'long' },
+    { name: 'Dragon Companion', count: once, reset: 'long' },
+  ],
+  'fiend patron': [
+    { name: "Dark One's Own Luck", count: modifierUses('cha'), reset: 'long' },
+    { name: 'Hurl Through Hell', count: once, reset: 'long' },
+  ],
+  'oath of devotion': [{ name: 'Holy Nimbus', count: once, reset: 'long' }],
+  'path of the berserker': [{ name: 'Intimidating Presence', count: once, reset: 'long' }],
+  'warrior of the open hand': [
+    { name: 'Wholeness of Body', count: modifierUses('wis'), reset: 'long' },
+  ],
+};
+
+const SUBCLASS_RULES_2014: Readonly<Record<string, readonly UseRule[]>> = {
+  'circle of the land': [{ name: 'Natural Recovery', count: once, reset: 'long' }],
+  'oath of devotion': [{ name: 'Holy Nimbus', count: once, reset: 'long' }],
+  'the fiend': [
+    { name: "Dark One's Own Luck", count: once, reset: 'short' },
+    { name: 'Hurl Through Hell', count: once, reset: 'long' },
+  ],
+  'way of the open hand': [{ name: 'Wholeness of Body', count: once, reset: 'long' }],
+};
+
 /**
  * An SRD class's limited uses at a level, by its key and edition; undefined for a class this
  * table does not know (a book's class gives its own from its counters). `column` reads the class
@@ -176,7 +211,25 @@ export function srdUses(
   column: (name: string, level: number) => string,
 ): ((level: number, abilities?: Abilities) => LimitedUse[]) | undefined {
   const rules = (edition === '2014' ? RULES_2014 : RULES_2024)[key];
-  if (!rules) return undefined;
+  return rules ? usesFrom(rules, column) : undefined;
+}
+
+/**
+ * An SRD subclass's limited uses at a class level, by its key and edition; undefined for a
+ * subclass this table does not know. A feature counts only once the sheet has it.
+ */
+export function srdSubclassUses(
+  key: string,
+  edition: '2024' | '2014',
+): ((level: number, abilities?: Abilities) => LimitedUse[]) | undefined {
+  const rules = (edition === '2014' ? SUBCLASS_RULES_2014 : SUBCLASS_RULES_2024)[key];
+  return rules ? usesFrom(rules, () => '') : undefined;
+}
+
+function usesFrom(
+  rules: readonly UseRule[],
+  column: (name: string, level: number) => string,
+): (level: number, abilities?: Abilities) => LimitedUse[] {
   return (level, abilities) =>
     rules.flatMap((r) => {
       const max = r.column

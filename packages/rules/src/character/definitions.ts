@@ -10,8 +10,8 @@ import { abilityByName } from '../abilities';
 import { normalizeKey } from '../normalizeKey';
 import { clampLevel } from '../numbers';
 import { SUBCLASS_FEATURE_2014, castingAbility2014, spellSlots2014 } from './build2014';
-import { srdChoices, type ChoiceContext } from './srdChoices';
-import { srdUses } from './srdUses';
+import { srdChoices, srdSubclassChoices, type ChoiceContext } from './srdChoices';
+import { srdSubclassUses, srdUses } from './srdUses';
 
 /**
  * Class and subclass definitions, for either edition (docs/BUILDER.md, ADR 0085): the options the
@@ -75,10 +75,10 @@ export interface ChoiceFeature {
   /** How many options to pick; 1 when absent. */
   choose?: number;
   /**
-   * What a pick does: `expertise` marks a skill, `weapon` names a weapon on the feature; absent,
-   * it adds a feature "<Feature>: <Option>".
+   * What a pick does: `expertise` marks a skill, `skill` makes the character proficient in one,
+   * `weapon` names a weapon on the feature; absent, it adds a feature "<Feature>: <Option>".
    */
-  of?: 'expertise' | 'weapon';
+  of?: 'expertise' | 'skill' | 'weapon';
 }
 
 export interface ClassOption {
@@ -200,14 +200,32 @@ export interface SubclassOption {
   book?: string;
   /** The compendium source of its record. */
   sourceId?: string;
-  /** Its own limited uses at a level, from a book's counters (ADR 0085). */
+  /**
+   * Its own limited uses at a level (ADR 0085): from a book's counters, or for the SRD's
+   * subclasses from `srdSubclassUses`.
+   */
   uses?(level: number, abilities?: Sheet['abilities']): LimitedUse[];
+  /**
+   * Its own choice features at a class level (ADR 0085): for the SRD's subclasses, from
+   * `srdSubclassChoices`, whose options can come from `context`.
+   */
+  choices?(level: number, context?: ChoiceContext): ChoiceFeature[];
 }
 
 /** A subclass record (a class record with `subclassOf`) as Level up reads it. */
 export function readSubclass(record: ClassRecord): SubclassOption | null {
   const of = record.data.extra['subclassOf']?.[0];
   if (!of) return null;
+  const edition = record.edition === '2014' ? '2014' : '2024';
+  const uses = srdSubclassUses(record.key, edition);
+  const choices = srdSubclassChoices(record.key, edition, (name) => {
+    const key = normalizeKey(name);
+    for (const l of record.data.levels) {
+      const f = l.features.find((x) => normalizeKey(x.name) === key);
+      if (f) return f.text;
+    }
+    return '';
+  });
   return {
     key: record.key,
     name: record.displayName,
@@ -217,6 +235,8 @@ export function readSubclass(record: ClassRecord): SubclassOption | null {
         name: f.name,
         text: f.text,
       })),
+    ...(uses ? { uses } : {}),
+    ...(choices ? { choices } : {}),
     ...(record.sourceBook ? { book: record.sourceBook } : {}),
     sourceId: record.sourceId,
   };
