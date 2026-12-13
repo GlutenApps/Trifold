@@ -1,0 +1,91 @@
+# ADR 0103 · Messages between the GM and the players
+
+**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Not built yet: DESIGN §10 item 8, in the five PRs below.
+
+- **Amends:** DESIGN §10 item 8 (built from here), §4.2 (a new campaign folder, `messages/`), ADR 0060 (a shared record can travel in a message), ADR 0059 (a roll can be made into a conversation), ADR 0101 (a player's picture can go in a message as well as to the card); `PLAYER-CONNECTOR.md` (new messages), `DATA-FORMATS.md` (conversation files, `joined/<id>/messages.json`), and the layouts' dock tools (`MinorKind`, `PlayerMinorKind`).
+
+## Context
+
+A GM hands one player something private today by saying it, passing a note, or showing it on the TV to everyone. ADR 0008 lets the player window show a handout, but only to the whole table. PLAYER-MODE schedule item 15 asked for private handouts or messages, and Ian chose messages in place of handouts (2026-12-10). His decisions are kept in DESIGN §10 item 8:
+
+- Every conversation includes the GM, with one player or a group (a split party).
+- Messages live in the side panel of both consoles and behind their own button on the phone page. They are never on the TV, and there are no pop-ups during combat: an unread badge instead.
+- A message can carry text; a picture from anyone, shrunk on upload; a compendium record; a campaign note as a read-only handout; an item the receiver can add to their character's inventory; and a roll.
+- Rolls stay their own tool: a roll is shared into a conversation from the roll log, and a dice button in a conversation rolls into it, privately when the GM is its only other member. The roll card is built from the table roll's float (ADR 0099).
+- Conversations are kept in the campaign, and a player gets what they missed when they connect.
+- Compendium records follow what the campaign shares (ADR 0060), with inline confirms to share a book or a record, and a creature sent with its full stat block inside that message only.
+
+This ADR settles how that is built: who a conversation belongs to, where it is kept, how it travels, and what each attachment does.
+
+## Decision
+
+### Conversations belong to characters
+
+- **Members are PCs, not devices.** A conversation is the GM and one or more PC cards. The device holding a PC (a phone or a player's Trifold) reads and writes that PC's conversations, as that PC. A player holding two PCs picks which one a message is from. A device that lets a PC go loses its conversations with it, and the next device to hold it gets them, the history included. A companion has no conversations.
+- **Each PC has one conversation with the GM**, made the first time either side writes. It is called by the PC's name on the GM's side and "Your GM" on the player's.
+- **Groups.** The GM or a player starts one from **New conversation**, choosing PCs and optionally naming it ("The rooftop"). The GM is always in it, and sees it even when a player started it (Ian, 2026-12-13). Without a name it is called by its members' names.
+  - A player can choose any PC on the campaign's party list. Their own PC is always a member.
+  - The GM can add and remove members later; the player who started it can add members.
+  - A member who is removed keeps nothing on their device and gets nothing new.
+- **A PC that leaves the campaign** (ADR 0093) keeps its place in the conversation's history. Its conversations stay readable to the GM, and come back with the card.
+
+### Where they are kept
+
+- **The GM's campaign holds them**, one file per conversation: `campaigns/<slug>/messages/<id>.json`, schema `Conversation`, through `LibraryStore` like every campaign file. It holds `id`, `title?`, `members` (PC ids), `messages` and `read`. Each message holds:
+  - `id`, a ULID, so messages sort by time;
+  - `at`;
+  - `from`, either `gm` or a PC id, with the `deviceLabel` that sent it;
+  - `text?` and one `attachment?`.
+
+  `read` keeps the last message each side has read: the GM's, and each member PC's. A phone keeps nothing, so its unread count comes from here. Backups carry these files like the rest of the campaign.
+- **Pictures in messages** are files in the campaign's `images/` with Trifold's names. A conversation file names them, so the unused-picture sweep (ADR 0100) keeps them while the message is there.
+- **A player's Trifold keeps a copy** of the conversations it was sent, in `joined/<campaignId>/messages.json`, so they can be read with the table down, as the map can (ADR 0058). The GM's copy is the record. The player's copy is replaced from it at each connection.
+- **Campaign export leaves them out** (Ian, 2026-12-13), as it leaves out `players.json`. They are between the people at one table, and an exported campaign usually goes to another GM. Backups keep them.
+
+### How they travel
+
+- **To a page** the table sends `conversations` when the device's held PCs change: each conversation of those PCs, with its last 200 messages and its unread count for that PC. It sends `message {conversationId, message}` for each new message to every device holding a member, and to the console. An older message is fetched on request (`history {conversationId, before}`).
+- **From a page:** `send {as, conversationId?, text?, attachment?}`. `as` is a PC the device holds, and without `conversationId` the message goes to that PC's conversation with the GM. The table checks that the device holds `as`, that `as` is a member, and the limits. A `read {conversationId, upTo}` moves that PC's read mark. Text is at most 2,000 characters. A device may send 10 messages in any 10 seconds. A message with a picture or a record may pass the 16 KiB cap, up to the socket's 256 KiB, as a shared sheet may.
+- **The console** sends and reads through IPC, and the table server writes through the campaign repository, so the GM's Trifold writes each conversation in one place and in order.
+- **Only to a table that takes them.** The `campaign` greeting says `messages: true`. A player's Trifold at an older table shows no Messages tool. The phone page is always served by its own table, so it never needs the flag (ADR 0102).
+
+### Where they show
+
+- **The GM's console:** a **Messages** dock tool after Timers, and `Ctrl+Alt+M`. It lists the conversations, the most recent first, each with its unread count, and opens one into its thread and a composer below. The dock icon carries an unread badge, folded or not. There is no pop-up, float or sound, in combat or out. The live strip gets no Messages control: the dock tool is its home (`live-strip-is-a-mirror`).
+- **A player's console:** the same dock tool, with that player's conversations.
+- **The phone page:** a Messages button with its badge in the page header. It opens as a tool does: a sheet on a phone in portrait, the panel beside the rail in landscape, and the side panel on a tablet or laptop.
+- **New layout kinds:** `messages` joins `MinorKind` and `PlayerMinorKind`, with a library schema bump and a migration that adds it to saved layouts, so an older build refuses the layouts rather than dropping the tool.
+
+### What a message can carry
+
+One attachment a message, beside its text.
+
+- **A picture**, from anyone. The GM's is fitted in main as a note's picture is, to 2048 px (`fitPicture`, DESIGN §6.3). A player's is fitted on their device to 1024 px and at most 240 KiB, by `fitTablePicture` with those limits. The table checks it as ADR 0101 checks a portrait, and writes it to `images/`. Members' devices fetch it from the table at a path that names the conversation and the message, never a campaign file, and only a member's device is served it.
+- **A compendium record**, as DESIGN §10 item 8 says. The message carries the record itself, as homebrew does when a player sends it (ADR 0086), so a phone can show it and a later change to the book does not change what was sent. A player's Trifold that has the record offers **Open in Compendium**.
+  - The GM's picker searches what the campaign shares and can widen to its other sources. A record from a book that is not shared gets an inline confirm, **Share the book and send**; a homebrew record gets **Share this record and send**.
+  - A creature goes with its full stat block, in that message only. Its book must still be shared.
+  - Players attach only records they can open.
+- **A note as a handout**, from the GM: the note's title, text and pictures, read-only. It is a copy made when it is sent (Ian, 2026-12-13): what a player was shown stays what they were shown, and nothing the GM adds to the note later reaches them. Sending the note again sends the new text.
+- **An item.** The GM gives one from the compendium (its record) or by name and quantity. On a player's Trifold, a Trifold sheet's holder gets **Add to inventory**, once. An external sheet or a phone shows the item as text, for the player to note.
+  - A player gives an item from their sheet's inventory with **Give to…**, to the GM or to a group they share.
+  - **It leaves the giver's inventory when the receiver adds it** (Ian, 2026-12-13). Until then the message shows it as offered, and the giver can take it back. That way an item sent to someone who never takes it, or to a phone, is never lost.
+- **A roll.** **Share** on a roll in the roll log puts it into a conversation, as a card shaped like its float (ADR 0099). A dice button in the composer rolls into the conversation:
+  - privately, made on the roller's own machine and seen only by the conversation, when the GM is its only other member;
+  - otherwise as a table roll, made on the GM's machine (ADR 0059), and shown only in that conversation, not in the table's roll log or as a float.
+
+### How it is built
+
+Five PRs, each shippable on its own:
+
+1. Text conversations end to end: storage, the protocol, the three places they show, and the badges.
+2. Pictures.
+3. Rolls.
+4. Records and note handouts.
+5. Items.
+
+## Consequences
+
+- A GM can hand one player, or part of the party, something no one else sees, and a player can ask the GM something quietly, from a phone or their own Trifold.
+- Conversations are campaign files like any other: backed up, readable without the table, and owned by the GM's Library.
+- The table server gains a third kind of thing it stores for players (beside `players.json` and sheet notices), so the GM's Trifold must be running for a message to go. There is no store-and-forward between players.
+- Items given between players add a state (offered, taken) to a message, the only message that changes after it is sent.

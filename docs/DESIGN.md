@@ -550,7 +550,7 @@ Built in this order: small, independent items first, then messages. Pictures in 
     - **A homebrew record that is not shared:** the inline confirm offers **Share this record and send**, for that one record. A copy of a book's record keeps the warning it already has.
     - **A creature:** sent with its full stat block, inside that message only. It does not join the player's compendium, as ADR 0060 keeps creatures out of shared content. Its book must still be shared, through the same inline confirm.
     - **Players** attach only records they can already open.
-  - **Before building:** its own ADR. L
+  - **How it is built:** ADR 0103 (conversations belong to PCs, players may start groups too, kept in the campaign's `messages/` and left out of campaign export, a handout is a copy made at send, an item leaves the giver when it is taken), in five PRs: text, pictures, rolls, records and handouts, items. L
 
 **5. The code audit**
 
