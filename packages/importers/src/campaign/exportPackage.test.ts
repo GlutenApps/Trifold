@@ -381,4 +381,11 @@ describe('withNewIds', () => {
     expect(copy.npcs[0]!.recordRef).toEqual(homebrewWolf);
     expect(copy.scenes[0]!.tokens[0]!.id).toBe('tok');
   });
+
+  it('tells the new id maker each old id', () => {
+    const copy = withNewIds(parts(), (old) => `${old}-mine`);
+    expect(copy.campaign.id).toBe('CAMP-mine');
+    expect(copy.pcs[0]!.id).toBe('PC1-mine');
+    expect(copy.encounters[0]!.combatants[1]!.ref).toMatchObject({ pcId: 'PC1-mine' });
+  });
 });

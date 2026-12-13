@@ -17,6 +17,7 @@ import type {
   CampaignPackageInfo,
   CampaignPackageMode,
   CampaignPackageResult,
+  CampaignSummary,
 } from '@trifold/api';
 import {
   filesOnlyLeftOutPcsUse,
@@ -135,6 +136,16 @@ export interface CampaignPackagerDeps {
   bookNames?(keys: readonly string[]): Array<{ key: string; name: string }>;
 }
 
+/** How a campaign file is imported, beyond its mode. */
+export interface ImportOptions {
+  /** Duplicate in this Library: the copy keeps no players' sheets. */
+  duplicate?: boolean;
+  /** New ids, each from the file's (the sample campaign's own, ADR 0016). */
+  ids?: (old: string) => string;
+  /** The campaign a Replace replaces, when it is not the one with the file's id. */
+  existing?: CampaignPackageInfo['existing'];
+}
+
 /**
  * `.trifold-campaign` files (ADR 0015): one campaign, its media, the homebrew it uses and,
  * optionally, its console layout, in a zip with a `kind: "campaign"` manifest. Imported sources
@@ -142,6 +153,11 @@ export interface CampaignPackagerDeps {
  */
 export class CampaignPackager {
   constructor(private readonly deps: CampaignPackagerDeps) {}
+
+  /** The Library's campaigns, as an import finds what it would replace. */
+  campaigns(): Promise<CampaignSummary[]> {
+    return this.deps.campaigns.list();
+  }
 
   private async read(campaignId: string): Promise<{ slug: string; parts: CampaignParts }> {
     const slug = await this.deps.campaigns.slugFor(campaignId);
@@ -327,11 +343,11 @@ export class CampaignPackager {
   async importFrom(
     path: string,
     requested: CampaignPackageMode,
-    opts: { duplicate?: boolean } = {},
+    opts: ImportOptions = {},
   ): Promise<CampaignPackageResult> {
     const checked = await this.inspect(path);
     if (checked.problem) throw new Error(checked.problem);
-    const existing = checked.existing;
+    const existing = opts.existing !== undefined ? opts.existing : checked.existing;
     if (existing && requested === 'new') {
       throw new Error(`${existing.name} is already in this Library: replace it or import a copy`);
     }
@@ -374,7 +390,7 @@ export class CampaignPackager {
     contents: PackageContents,
     mode: CampaignPackageMode,
     existing: CampaignPackageInfo['existing'],
-    opts: { duplicate?: boolean },
+    opts: ImportOptions,
   ): Promise<ImportPlan> {
     let { parts, creatures } = contents;
     // The campaign's creatures (ADR 0035): a copy gives them new ids, swapped wherever the
@@ -400,7 +416,7 @@ export class CampaignPackager {
         .catch(() => null);
     } else {
       if (mode === 'copy') {
-        parts = withNewIds(parts, ulid);
+        parts = withNewIds(parts, () => ulid());
         parts = {
           ...parts,
           campaign: { ...parts.campaign, name: `${parts.campaign.name} (copy)` },
@@ -408,6 +424,8 @@ export class CampaignPackager {
       }
       slug = await this.deps.campaigns.freeSlug(parts.campaign.name);
     }
+    // Ids of this Library's own (the sample campaign's, ADR 0016), in place of the file's.
+    if (opts.ids && mode !== 'copy') parts = withNewIds(parts, opts.ids);
     if (opts.duplicate) {
       // A duplicate starts with no players: their shared sheets and the answers to them stay.
       parts = {
