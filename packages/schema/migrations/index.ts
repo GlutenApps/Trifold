@@ -238,6 +238,14 @@ export const MIGRATIONS: MigrationRegistry = {
       // 6) are new; older builds would drop them when they save, so they refuse the file instead.
       migrate: (doc) => doc,
     },
+    {
+      from: 4,
+      to: 5,
+      // Changes nothing. The sheet's story (personality, ideals, bonds, flaws, appearance,
+      // backstory, allies) is new; older builds would drop it when they save, so they refuse the
+      // file instead.
+      migrate: (doc) => doc,
+    },
   ],
 };
 

@@ -221,9 +221,13 @@ describe('the official 2014 field set', () => {
       'Second Wind',
       'Action Surge',
     ]);
-    expect(imported.notes).toBe(
-      'Personality traits: I face problems head-on.\n\nFlaws: I obey the law, even when it hurts.\n\nAlignment: Lawful Neutral',
-    );
+    // Who the character is goes to the sheet's story (docs/CHARACTER-SHEET.md, item 25); a
+    // detail it has no field for stays in the notes.
+    expect(s.story).toEqual({
+      personality: 'I face problems head-on.',
+      flaws: 'I obey the law, even when it hurts.',
+    });
+    expect(imported.notes).toBe('Alignment: Lawful Neutral');
   });
 
   it('reads the same scores when the big box holds the score', () => {
@@ -390,9 +394,10 @@ describe('the export a character app makes', () => {
     ]);
     expect(s.gp).toBe(40);
     expect(s.coins).toBeUndefined();
-    expect(imported.notes).toBe(
-      'Backstory:\nRaised in a mountain library.\nLeft to find a lost book.',
-    );
+    expect(s.story).toEqual({
+      backstory: 'Raised in a mountain library.\nLeft to find a lost book.',
+    });
+    expect(imported.notes).toBe('');
   });
 
   it('keeps a half-proficiency number as an override, not as proficiency', () => {
