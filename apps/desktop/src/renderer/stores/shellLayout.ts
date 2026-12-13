@@ -102,6 +102,7 @@ export const MINOR_TITLES: Record<ToolKind, string> = {
   timers: 'Timers',
   myCharacters: 'My characters',
   initiative: 'Initiative',
+  messages: 'Messages',
 };
 
 /**

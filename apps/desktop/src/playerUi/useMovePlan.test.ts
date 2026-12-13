@@ -41,6 +41,10 @@ function setup(onBegin?: (tokenId: string) => void) {
     sheetAnswer: null,
     addsCharacters: false,
     takesPictures: false,
+    messages: false,
+    talk: null,
+    seedTalk: () => undefined,
+    markRead: () => undefined,
     send: (m) => void sent.push(m),
   });
   const hook = renderHook(

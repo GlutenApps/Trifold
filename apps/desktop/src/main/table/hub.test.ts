@@ -32,6 +32,8 @@ import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
 import { sampleXml, testLogger } from '../test/support';
 import { TableHub } from './hub';
+import { TalkService } from '../messages/service';
+import type { TalkChange } from '../messages/conversations';
 import { SHEET_TOO_NEW } from './sheets';
 import { lanAddresses, type LanAddress } from './listen';
 
@@ -261,6 +263,8 @@ let shares: TableSheetShareEvent[];
 let pictures: TablePictureEvent[];
 let lefts: TableLeftEvent[];
 let status: TableStatus;
+let talk: TalkService;
+let talked: TalkChange[];
 
 const phone = async (origin?: string): Promise<Phone> => {
   const p = await Phone.open(port, origin);
@@ -285,19 +289,23 @@ beforeEach(async () => {
   shares = [];
   pictures = [];
   lefts = [];
+  talked = [];
   await mkdir(join(root, 'web'));
+  const campaigns = {
+    campaignDir: async (id: string, ...rest: string[]) => ['campaigns', id, ...rest].join('/'),
+  };
+  talk = new TalkService(
+    { requireStore: () => store, requireCampaigns: () => campaigns } as unknown as LibrarySession,
+    logger,
+  );
+  talk.listen((_id, change) => talked.push(change));
   await writeFile(join(root, 'web', 'index.html'), '<!doctype html><title>Table</title>');
   hub = new TableHub({
     config: {
       get: () => ({ tableServerPort: null }),
       update: async () => undefined,
     } as unknown as AppConfigStore,
-    session: {
-      store,
-      campaigns: {
-        campaignDir: async (id: string, ...rest: string[]) => ['campaigns', id, ...rest].join('/'),
-      },
-    } as unknown as LibrarySession,
+    session: { store, campaigns } as unknown as LibrarySession,
     logger,
     icons: {} as IconResources,
     webDir: join(root, 'web'),
@@ -311,6 +319,7 @@ beforeEach(async () => {
     onPicture: (e) => pictures.push(e),
     pictureMs: 300,
     onLeft: (e) => lefts.push(e),
+    talk,
     addresses: () => [LAN!],
     mdns: null,
     ports: [port],
@@ -1245,5 +1254,101 @@ describe.skipIf(!LAN)('characters leaving the campaign (ADR 0093)', () => {
     // The GM removed them: nothing for the GM to read.
     expect(lefts).toEqual([]);
     expect(notices()).toEqual([]);
+  });
+});
+
+describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () => {
+  const say = (as: string, text: string, conversationId?: string) =>
+    ({ type: 'messageSend', as, text, ...(conversationId ? { conversationId } : {}) }) as const;
+
+  it('sends a page the conversations of the PCs it holds, and each new message to members only', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    expect(sam.got[0]).toMatchObject({ type: 'campaign', messages: true });
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    const first = await sam.take('conversations');
+    expect(first.list).toEqual([]);
+    expect(first.party.map((p) => p.id).sort()).toEqual(['brannoc', 'wren']);
+
+    // A player's first message starts their conversation with the GM.
+    sam.send(say('brannoc', '  Is the bridge safe?  '));
+    const started = await sam.take('conversation');
+    expect(started.conversation).toMatchObject({ kind: 'direct', members: ['brannoc'] });
+    const got = await sam.take('messageNew');
+    expect(got.message).toMatchObject({
+      from: 'brannoc',
+      text: 'Is the bridge safe?',
+      deviceLabel: 'Sam',
+    });
+    await until(() => expect(talked.some((c) => c.kind === 'message')).toBe(true));
+    const id = started.conversation.id;
+    const file = JSON.parse(
+      await readFile(join(root, 'campaigns', CAMPAIGN, 'messages', `${id}.json`), 'utf8'),
+    ) as { messages: unknown[] };
+    expect(file.messages).toHaveLength(1);
+
+    // The GM answers through main; only Brannoc's holder hears.
+    await talk.send(CAMPAIGN, { from: 'gm', conversationId: id, text: 'It creaks.' });
+    const answer = await sam.take('messageNew');
+    expect(answer.message).toMatchObject({ from: 'gm', text: 'It creaks.' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(alex.got.some((m) => m.type === 'messageNew' || m.type === 'conversation')).toBe(false);
+
+    // What a player writes they have read; the GM's answer they read, and the mark comes back
+    // with the holder's marks only.
+    expect(started.conversation.read).toEqual({ brannoc: got.message.id });
+    sam.send({ type: 'messageRead', as: 'brannoc', conversationId: id, upTo: answer.message.id });
+    const read = await sam.take(
+      'conversation',
+      (m) => m.conversation.read['brannoc'] === answer.message.id,
+    );
+    expect(read.conversation.read).toEqual({ brannoc: answer.message.id });
+  });
+
+  it('starts a player’s group with the GM in it, and lets only its starter add to it', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    await alex.take('conversations');
+    sam.send({ type: 'conversationStart', as: 'brannoc', members: ['wren'], text: 'Plan?' });
+    const group = await alex.take('conversation');
+    expect(group.conversation).toMatchObject({
+      kind: 'group',
+      members: ['brannoc', 'wren'],
+      startedBy: 'brannoc',
+    });
+    await alex.take('messageNew');
+    alex.send({
+      type: 'conversationAdd',
+      as: 'wren',
+      conversationId: group.conversation.id,
+      members: ['brannoc'],
+    });
+    expect((await alex.take('error')).message).toBe('Only your GM can change this conversation.');
+    // Members are the campaign's PCs.
+    sam.send({ type: 'conversationStart', as: 'brannoc', members: ['nobody'], text: 'Hi' });
+    expect((await sam.take('error')).message).toBe('That character is not in this campaign.');
+  });
+
+  it('refuses writing as a PC the device does not hold, and too many messages at once', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send(say('wren', 'Hello'));
+    expect((await sam.take('error')).message).toBe('You no longer hold that character.');
+    for (let i = 0; i < 11; i += 1) sam.send(say('brannoc', `Message ${i}`));
+    expect((await sam.take('error')).message).toMatch(/a lot of messages at once/);
+    await until(async () => expect((await talk.list(CAMPAIGN))[0]?.messages).toHaveLength(10));
+  });
+
+  it('takes a PC’s conversations from a device that lets it go', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    await talk.send(CAMPAIGN, { from: 'gm', pcId: 'brannoc', text: 'Welcome.' });
+    await sam.take('messageNew');
+    await hub.release({ kind: 'pc', id: 'brannoc' });
+    await sam.take('conversations', (m) => m.list.length === 0);
   });
 });

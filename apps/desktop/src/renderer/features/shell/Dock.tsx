@@ -9,6 +9,7 @@ import { Icon } from './icons';
 import { MINOR_ICON, MinorBody } from './minors';
 import { PanelBoundary } from './PanelBoundary';
 import { usePlayerTableIfAny } from '../joined/PlayerTable';
+import { useMessagesUnread } from '../messages/MessagesTool';
 
 /**
  * The dock (ADR 0004, dock): minors as toggled sections on the right. Wide 400, narrow 360 or
@@ -27,6 +28,15 @@ export function Dock() {
   const [collapsed, setCollapsed] = useState<Set<ToolKind>>(new Set());
   const pips = useLivePips();
   const alerts = useAlertPips();
+  const unread = useMessagesUnread();
+  const mark = (tool: ToolKind) =>
+    tool === 'messages' && unread > 0 ? (
+      <span className="dock-count" aria-label={`${unread} unread`}>
+        {unread > 99 ? '99+' : unread}
+      </span>
+    ) : pips.has(tool) ? (
+      <span className={`pip${alerts.has(tool) ? ' alert' : ''}`} />
+    ) : null;
   const fit = useFit();
   const effective = fit.dock;
   const expandDock = useShellStore((s) => s.expandDock);
@@ -57,7 +67,7 @@ export function Dock() {
             onClick={() => openTool(s.tool)}
           >
             <Icon name={MINOR_ICON[s.tool]} />
-            {pips.has(s.tool) && <span className={`pip${alerts.has(s.tool) ? ' alert' : ''}`} />}
+            {mark(s.tool)}
           </button>
         ))}
       </aside>
@@ -105,7 +115,7 @@ export function Dock() {
             onClick={() => toggleSection(s.tool)}
           >
             <Icon name={MINOR_ICON[s.tool]} />
-            {pips.has(s.tool) && <span className={`pip${alerts.has(s.tool) ? ' alert' : ''}`} />}
+            {mark(s.tool)}
           </button>
         ))}
         <span className="spacer" />
@@ -133,9 +143,7 @@ export function Dock() {
               <header className="dh">
                 <Icon name={MINOR_ICON[s.tool]} size={14} />
                 <span className="dh-name">{MINOR_TITLES[s.tool]}</span>
-                {pips.has(s.tool) && (
-                  <span className={`pip${alerts.has(s.tool) ? ' alert' : ''}`} />
-                )}
+                {mark(s.tool)}
                 <SectionSummary tool={s.tool} collapsed={isCollapsed} />
                 <span className="spacer" />
                 <button

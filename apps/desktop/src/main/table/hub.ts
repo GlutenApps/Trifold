@@ -66,6 +66,8 @@ import { DEVICE_LABEL_FALLBACK, type Client } from './client';
 import { TokenDrags } from './drags';
 import { serveTable, type TableHttpHost } from './http';
 import { SheetDesk } from './sheets';
+import { TableTalk } from './talk';
+import type { TalkService } from '../messages/service';
 
 /** The most summons one device may have waiting for the DM's answer. */
 const SUMMON_ASKS_PER_DEVICE = 5;
@@ -117,6 +119,8 @@ export interface TableHubOptions {
   onLeft?(event: TableLeftEvent): void;
   /** A player's character picture, written to `tokens/`, for the PC card's portrait (ADR 0101). */
   onPicture?(event: TablePictureEvent): void;
+  /** The campaigns' messages (ADR 0103); absent, the table keeps none. */
+  talk?: TalkService;
   /** The least time between two pictures for one PC; `PICTURE_MS` unless a test says. */
   pictureMs?: number;
   /**
@@ -165,6 +169,8 @@ export class TableHub {
   private readonly drags: TokenDrags;
   /** Sheets and homebrew players send the DM (sheets.ts). */
   private readonly desk: SheetDesk;
+  /** Messages between the GM and the players (talk.ts). */
+  private readonly talk: TableTalk;
   /** What the HTTP side reads of the table (http.ts). */
   private readonly http: TableHttpHost;
   /** Switch character's undo: what each device released, until when. */
@@ -200,6 +206,20 @@ export class TableHub {
       onSheetShare: (event) => this.opts.onSheetShare?.(event),
       onLeft: (event) => this.opts.onLeft?.(event),
       releasePc: (pcId, deviceId) => this.releasePc(pcId, deviceId),
+      logger: opts.logger,
+    });
+    this.talk = new TableTalk({
+      talk: opts.talk,
+      campaignId: () => (this.state === 'on' ? this.campaignId : null),
+      clients: () => this.clients,
+      held: (client) => this.heldPcs(client),
+      party: () =>
+        (this.snapshot?.creatures ?? [])
+          .filter((c) => c.kind === 'pc')
+          .map((c) => ({ id: c.id, name: c.name })),
+      send: (client, msg) => this.send(client, msg),
+      reject: (client, message) => this.reject(client, message),
+      labelOf: (client) => this.labelOf(client),
       logger: opts.logger,
     });
     this.http = {
@@ -475,6 +495,7 @@ export class TableHub {
     this.notices = null;
     this.approvals = [];
     this.desk.clear();
+    this.talk.clear();
     this.pinTries.clear();
     this.grace.clear();
     this.drags.clear();
@@ -705,6 +726,8 @@ export class TableHub {
         addsCharacters: true,
         // And a character's picture becomes its PC's portrait (ADR 0101).
         takesPictures: true,
+        // And keeps messages between the GM and the players (ADR 0103).
+        ...(this.opts.talk ? { messages: true } : {}),
       });
     }
     this.emit();
@@ -805,6 +828,12 @@ export class TableHub {
         return this.desk.homebrewOffer(client, msg.record);
       case 'picture':
         return this.picture(client, msg.creatureId, msg.picture.type, msg.picture.data);
+      case 'messageSend':
+      case 'messageRead':
+      case 'conversationStart':
+      case 'conversationAdd':
+      case 'messageHistory':
+        return this.talk.receive(client, msg);
     }
   }
 
@@ -1460,9 +1489,19 @@ export class TableHub {
     };
   }
 
+  /** The PCs the client's device holds. */
+  private heldPcs(client: Client): string[] {
+    if (!client.deviceId) return [];
+    return (this.players?.claims ?? [])
+      .filter((c) => c.deviceId === client.deviceId && c.creatureKind === 'pc')
+      .map((c) => c.creatureId);
+  }
+
   private sendState(client: Client): void {
     const snapshot = this.snapshot;
     if (!snapshot) return;
+    // Its conversations follow what the device holds (ADR 0103).
+    this.talk.sync(client);
     const view = viewFor(
       this.withPending(snapshot),
       this.claimList(),

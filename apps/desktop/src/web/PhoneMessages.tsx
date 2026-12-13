@@ -1,0 +1,46 @@
+import { unreadTotal } from '@trifold/rules';
+import type { Connection } from '../playerUi/connection';
+import { Messages } from '../playerUi/Messages';
+
+/**
+ * The phone page's Messages tool (ADR 0103): the conversations of the PCs this phone holds,
+ * through its own link to the table. The phone keeps nothing; the table sends the conversations
+ * each time it connects. A refusal shows where the page shows every other.
+ */
+export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readonly string[] }) {
+  const talk = conn.talk;
+  if (!talk) return <p className="pc-hint">Loading messages…</p>;
+  return (
+    <Messages
+      variant="phone"
+      list={talk.list}
+      party={talk.party}
+      readers={pcIds}
+      offline={conn.link === 'open' ? null : 'Reconnecting to your GM’s table…'}
+      send={({ conversationId, as, text }) =>
+        conn.send({ type: 'messageSend', as, text, ...(conversationId ? { conversationId } : {}) })
+      }
+      start={({ as, members, title, text }) =>
+        conn.send({ type: 'conversationStart', as, members, text, ...(title ? { title } : {}) })
+      }
+      edit={(conversationId, change) => {
+        const startedBy = talk.list.find((c) => c.id === conversationId)?.startedBy;
+        const as = pcIds.find((id) => id === startedBy);
+        if (as && change.members) {
+          conn.send({ type: 'conversationAdd', as, conversationId, members: change.members });
+        }
+      }}
+      read={(id, as, upTo) => {
+        if (conn.link === 'open') conn.markRead(id, as, upTo);
+      }}
+      more={(conversationId, before) =>
+        conn.send({ type: 'messageHistory', conversationId, before })
+      }
+    />
+  );
+}
+
+/** Unread messages for the phone's Messages badge. */
+export function usePhoneUnread(conn: Connection, pcIds: readonly string[]): number {
+  return conn.talk ? unreadTotal(conn.talk.list, pcIds) : 0;
+}

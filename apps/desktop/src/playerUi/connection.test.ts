@@ -88,6 +88,61 @@ describe('useConnection', () => {
   });
 });
 
+describe('messages (ADR 0103)', () => {
+  const conversation = {
+    id: 'c1',
+    kind: 'direct' as const,
+    members: ['brannoc'],
+    startedBy: 'gm',
+    createdAt: '2026-12-13T09:00:00.000Z',
+    messages: [{ id: '01', at: '2026-12-13T09:00:01.000Z', from: 'gm', text: 'Hi' }],
+    more: false,
+    read: {},
+  };
+
+  it('says whether the table keeps messages, and keeps what it sends of them', () => {
+    const fake = fakeClient();
+    const { result } = renderHook(() => useConnection(fake.client));
+    expect(result.current.messages).toBe(false);
+    fake.message({
+      type: 'campaign',
+      campaignId: 'c',
+      campaignName: 'Greyford',
+      now: Date.now(),
+      protocol: 1,
+      messages: true,
+    } as ServerMessage);
+    expect(result.current.messages).toBe(true);
+    // A kept copy shows until the table's own list comes, and never over it.
+    act(() => result.current.seedTalk({ party: [], list: [{ ...conversation, id: 'kept' }] }));
+    expect(result.current.talk?.list.map((c) => c.id)).toEqual(['kept']);
+    fake.message({
+      type: 'conversations',
+      party: [{ id: 'brannoc', name: 'Brannoc' }],
+      list: [conversation],
+    });
+    act(() => result.current.seedTalk({ party: [], list: [] }));
+    expect(result.current.talk?.list.map((c) => c.id)).toEqual(['c1']);
+    fake.message({
+      type: 'messageNew',
+      conversationId: 'c1',
+      message: { id: '02', at: '2026-12-13T09:00:02.000Z', from: 'brannoc', text: 'Yes?' },
+    });
+    expect(result.current.talk?.list[0]!.messages.map((m) => m.id)).toEqual(['01', '02']);
+  });
+
+  it('marks a conversation read at once and tells the table', () => {
+    const fake = fakeClient();
+    const { result } = renderHook(() => useConnection(fake.client));
+    fake.message({ type: 'conversations', party: [], list: [conversation] });
+    act(() => result.current.markRead('c1', 'brannoc', '01'));
+    expect(result.current.talk?.list[0]!.read).toEqual({ brannoc: '01' });
+    expect(fake.sent).toEqual([
+      { type: 'messageRead', as: 'brannoc', conversationId: 'c1', upTo: '01' },
+    ]);
+  });
+});
+
 describe('createWebSocketClient', () => {
   class FakeSocket {
     static OPEN = 1;

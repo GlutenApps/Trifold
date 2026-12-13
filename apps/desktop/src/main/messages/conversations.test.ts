@@ -1,0 +1,150 @@
+import { mkdtemp, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { LibraryStore } from '../library/LibraryStore';
+import { ConversationStore, TalkError } from './conversations';
+
+const DIR = 'campaigns/greyford/messages';
+
+let root: string;
+let store: LibraryStore;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'trifold-talk-'));
+  store = await LibraryStore.open(root);
+});
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+const open = () => ConversationStore.open(store, DIR);
+
+describe('ConversationStore (ADR 0103)', () => {
+  it('starts a PC’s own conversation with its first message, once, and keeps it in a file', async () => {
+    const talk = await open();
+    const first = await talk.send({ from: 'brannoc', text: '  Hello  ', deviceLabel: 'Sam' });
+    expect(first.created).toBe(true);
+    expect(first.conversation).toMatchObject({
+      kind: 'direct',
+      members: ['brannoc'],
+      startedBy: 'brannoc',
+      read: { brannoc: first.message.id },
+    });
+    expect(first.message).toMatchObject({ from: 'brannoc', text: 'Hello', deviceLabel: 'Sam' });
+    const answer = await talk.send({ from: 'gm', pcId: 'brannoc', text: 'Hi' });
+    expect(answer.created).toBe(false);
+    expect(answer.conversation.id).toBe(first.conversation.id);
+    // The GM starting it again gets the same one.
+    const again = await talk.start({ from: 'gm', members: ['brannoc'] });
+    expect(again.conversation.id).toBe(first.conversation.id);
+
+    const reread = await open();
+    expect(reread.list()).toHaveLength(1);
+    expect(reread.get(first.conversation.id)?.messages.map((m) => m.text)).toEqual(['Hello', 'Hi']);
+    expect(await readdir(store.resolvePath(DIR))).toEqual([`${first.conversation.id}.json`]);
+  });
+
+  it('lets only members write, and refuses empty or long text', async () => {
+    const talk = await open();
+    const { conversation } = await talk.start({ from: 'gm', members: ['brannoc', 'wren'] });
+    expect(conversation.kind).toBe('group');
+    await expect(
+      talk.send({ from: 'pip', conversationId: conversation.id, text: 'Let me in' }),
+    ).rejects.toBeInstanceOf(TalkError);
+    await expect(
+      talk.send({ from: 'gm', conversationId: conversation.id, text: '  ' }),
+    ).rejects.toThrow('Write something first.');
+    await expect(
+      talk.send({ from: 'gm', conversationId: conversation.id, text: 'x'.repeat(2001) }),
+    ).rejects.toThrow(/up to 2000/);
+    await expect(talk.send({ from: 'gm', conversationId: 'gone', text: 'Hi' })).rejects.toThrow(
+      'That conversation is gone.',
+    );
+  });
+
+  it('puts a player in the group they start, and lets them add to it but nothing more', async () => {
+    const talk = await open();
+    const { conversation, message } = await talk.start({
+      from: 'brannoc',
+      members: ['wren'],
+      title: '  Night watch ',
+      text: 'Plan?',
+    });
+    expect(conversation).toMatchObject({
+      kind: 'group',
+      members: ['brannoc', 'wren'],
+      title: 'Night watch',
+    });
+    expect(message?.text).toBe('Plan?');
+    const added = await talk.edit(conversation.id, 'brannoc', { members: ['pip'] });
+    expect(added.conversation.members).toEqual(['brannoc', 'wren', 'pip']);
+    expect(added.before).toEqual(['brannoc', 'wren']);
+    await expect(talk.edit(conversation.id, 'wren', { members: ['pip'] })).rejects.toThrow(
+      'Only your GM can change this conversation.',
+    );
+    await expect(talk.edit(conversation.id, 'brannoc', { title: 'Mine' })).rejects.toThrow(
+      'Only your GM can change this conversation.',
+    );
+  });
+
+  it('lets the GM rename a group and take members out, with their read marks', async () => {
+    const talk = await open();
+    const { conversation } = await talk.start({
+      from: 'gm',
+      members: ['brannoc', 'wren'],
+      text: 'Hi',
+    });
+    const last = conversation.messages[0]!.id;
+    await talk.read(conversation.id, 'wren', last);
+    const { conversation: next } = await talk.edit(conversation.id, 'gm', {
+      title: 'Scouts',
+      members: ['brannoc'],
+    });
+    expect(next.title).toBe('Scouts');
+    expect(next.members).toEqual(['brannoc']);
+    expect(next.read).toEqual({ gm: last });
+    const untitled = await talk.edit(conversation.id, 'gm', { title: null });
+    expect(untitled.conversation.title).toBeUndefined();
+    const direct = (await talk.start({ from: 'gm', members: ['pip'] })).conversation;
+    await expect(talk.edit(direct.id, 'gm', { title: 'No' })).rejects.toThrow(
+      'Only a group can change its name or members.',
+    );
+  });
+
+  it('moves a read mark forward only, to a message that is there', async () => {
+    const talk = await open();
+    const a = await talk.send({ from: 'gm', pcId: 'brannoc', text: 'One' });
+    const b = await talk.send({ from: 'gm', pcId: 'brannoc', text: 'Two' });
+    const id = a.conversation.id;
+    expect(await talk.read(id, 'brannoc', b.message.id)).not.toBeNull();
+    expect(await talk.read(id, 'brannoc', a.message.id)).toBeNull();
+    expect(await talk.read(id, 'brannoc', 'nope')).toBeNull();
+    expect(await talk.read(id, 'wren', b.message.id)).toBeNull();
+  });
+
+  it('gives older messages a page at a time', async () => {
+    const talk = await open();
+    const sent = [];
+    for (let i = 0; i < 5; i += 1) {
+      sent.push((await talk.send({ from: 'gm', pcId: 'brannoc', text: `M${i}` })).message);
+    }
+    const id = talk.list()[0]!.id;
+    const page = talk.history(id, sent[4]!.id, 2);
+    expect(page.messages.map((m) => m.text)).toEqual(['M2', 'M3']);
+    expect(page.more).toBe(true);
+    expect(talk.history(id, sent[1]!.id, 2)).toEqual({ messages: [sent[0]], more: false });
+  });
+
+  it('sets a damaged file aside and reads the rest', async () => {
+    const talk = await open();
+    const { conversation } = await talk.send({ from: 'gm', pcId: 'brannoc', text: 'Kept' });
+    await mkdir(store.resolvePath(DIR), { recursive: true });
+    await writeFile(join(store.resolvePath(DIR), 'broken.json'), '{ not json', 'utf8');
+    const warnings: string[] = [];
+    const reread = await ConversationStore.open(store, DIR, (m) => warnings.push(m));
+    expect(reread.list().map((c) => c.id)).toEqual([conversation.id]);
+    expect(warnings).toHaveLength(1);
+  });
+});

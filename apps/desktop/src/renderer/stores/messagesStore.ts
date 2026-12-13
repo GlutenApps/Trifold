@@ -1,0 +1,115 @@
+import { create } from 'zustand';
+import { applyTalk, markTalkRead, type TableConversation } from '@trifold/rules';
+import { errorMessage } from '@trifold/schema';
+import { useCampaignStore } from './campaignStore';
+import { summonable, type Summonable } from './summonable';
+
+/**
+ * The GM's messages (ADR 0103): the open campaign's conversations, as main keeps them, and every
+ * change main hears of, from this console or a player's device. The GM reads as `gm`.
+ */
+interface MessagesState extends Summonable {
+  campaignId: string | null;
+  list: TableConversation[];
+  error: string | null;
+  clearError(): void;
+  load(campaignId: string | null): Promise<void>;
+  send(input: { conversationId?: string; text: string }): Promise<void>;
+  start(input: { members: string[]; title: string; text: string }): Promise<void>;
+  edit(
+    conversationId: string,
+    change: { title?: string | null; members?: string[] },
+  ): Promise<void>;
+  read(conversationId: string, upTo: string): void;
+  more(conversationId: string, before: string): Promise<void>;
+  /** A conversation main changed, with the message that changed it when there is one. */
+  receive(campaignId: string, conversation: TableConversation): void;
+}
+
+export const useMessagesStore = create<MessagesState>((set, get) => {
+  /** Runs a change; a refusal is shown, and rethrown so the composer keeps its text. */
+  const attempt = async (run: () => Promise<unknown>) => {
+    try {
+      await run();
+      set({ error: null });
+    } catch (err) {
+      set({ error: errorMessage(err) });
+      throw err;
+    }
+  };
+  const upsert = (conversation: TableConversation) =>
+    set((s) => ({
+      list: applyTalk({ party: [], list: s.list }, { type: 'conversation', conversation }).list,
+    }));
+  return {
+    campaignId: null,
+    list: [],
+    error: null,
+    clearError: () => set({ error: null }),
+    async load(campaignId) {
+      set({ campaignId, list: [], error: null });
+      if (!campaignId) return;
+      try {
+        const list = await window.trifold.messages.list();
+        if (get().campaignId === campaignId) set({ list });
+      } catch (err) {
+        if (get().campaignId === campaignId) set({ error: errorMessage(err) });
+      }
+    },
+    send: (input) => attempt(async () => upsert(await window.trifold.messages.send(input))),
+    start: (input) =>
+      attempt(async () =>
+        upsert(
+          await window.trifold.messages.start({
+            members: input.members,
+            ...(input.title ? { title: input.title } : {}),
+            ...(input.text ? { text: input.text } : {}),
+          }),
+        ),
+      ),
+    edit: (conversationId, change) =>
+      attempt(async () => upsert(await window.trifold.messages.edit(conversationId, change))),
+    read(conversationId, upTo) {
+      set((s) => ({
+        list: markTalkRead({ party: [], list: s.list }, conversationId, 'gm', upTo).list,
+      }));
+      void window.trifold.messages.read(conversationId, upTo).catch(() => undefined);
+    },
+    async more(conversationId, before) {
+      try {
+        const { messages, more } = await window.trifold.messages.history(conversationId, before);
+        set((s) => ({
+          list: applyTalk(
+            { party: [], list: s.list },
+            { type: 'messageHistory', conversationId, messages, more },
+          ).list,
+        }));
+      } catch (err) {
+        set({ error: errorMessage(err) });
+      }
+    },
+    receive(campaignId, conversation) {
+      if (campaignId === get().campaignId) upsert(conversation);
+    },
+    ...summonable(set, 'messages'),
+  };
+});
+
+/** Keeps the store on the open campaign and hears every change main makes (AppShell). */
+export function installMessagesFeed(): () => void {
+  let campaignId = useCampaignStore.getState().current?.campaign.id ?? null;
+  void useMessagesStore.getState().load(campaignId);
+  const offCampaign = useCampaignStore.subscribe((s) => {
+    const id = s.current?.campaign.id ?? null;
+    if (id === campaignId) return;
+    campaignId = id;
+    void useMessagesStore.getState().load(id);
+  });
+  const offEvent = window.trifold.on('messages', (event) =>
+    useMessagesStore.getState().receive(event.campaignId, event.conversation),
+  );
+  return () => {
+    offCampaign();
+    offEvent();
+  };
+}

@@ -5,6 +5,7 @@ import { MusicTool } from '../music/MusicTool';
 import { ScenesTool } from '../presenter/ScenesTool';
 import { InitiativeTool } from '../joined/InitiativeTool';
 import { MyCharactersTool } from '../joined/MyCharactersTool';
+import { MessagesTool } from '../messages/MessagesTool';
 import type { ToolKind } from '../../stores/shellLayout';
 import type { IconName } from './icons';
 
@@ -22,6 +23,7 @@ export const MINOR_ICON: Record<ToolKind, IconName> = {
   timers: 'stopwatch',
   myCharacters: 'party',
   initiative: 'combat',
+  messages: 'chat',
 };
 
 /** Minor kind → the tool that fills its dock section or flyout. */
@@ -41,5 +43,7 @@ export function MinorBody({ kind }: { kind: ToolKind }) {
       return <MyCharactersTool />;
     case 'initiative':
       return <InitiativeTool />;
+    case 'messages':
+      return <MessagesTool />;
   }
 }

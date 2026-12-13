@@ -23,6 +23,7 @@ import { persistentTools, type Layout } from './useLayout';
 import { useMovePlan } from '../playerUi/useMovePlan';
 import { InitiativeCard } from '../playerUi/InitiativeCard';
 import { CharacterEdit } from './CharacterEdit';
+import { PhoneMessages, usePhoneUnread } from './PhoneMessages';
 
 /**
  * The page while a player holds characters (player UI handoff, 2026-11-15): the map as large as
@@ -93,6 +94,14 @@ export function Playing({
   }, [tool]);
 
   const conditionCount = me.conditions.length;
+  // Messages (ADR 0103): for the PCs this phone holds.
+  const pcIds = useMemo(() => ordered.filter((c) => c.kind === 'pc').map((c) => c.id), [ordered]);
+  const talking = conn.messages && pcIds.length > 0;
+  const unread = usePhoneUnread(conn, pcIds);
+  useEffect(() => {
+    if (tool === 'messages' && !talking) setTool(persistent ? 'health' : null);
+  }, [tool, talking, persistent]);
+  const tabs = { conditionCount, unread, messages: talking };
   const chips = (
     <TargetChips targets={ordered} selected={creatureKey(current)} onPick={setTarget} />
   );
@@ -149,6 +158,8 @@ export function Playing({
         }
         onRemove={(c) => removeCompanion(conn, c)}
       />
+    ) : tool === 'messages' ? (
+      <PhoneMessages conn={conn} pcIds={pcIds} />
     ) : tool === 'move' ? (
       <>
         {chips}
@@ -283,7 +294,11 @@ export function Playing({
           {tool && tool !== 'move' && (
             <>
               <button type="button" className="pc-scrim" aria-label="Close menu" onClick={close} />
-              <section className="pc-sheet" role="dialog" aria-label={toolTitle}>
+              <section
+                className={`pc-sheet${tool === 'messages' ? ' talk-sheet' : ''}`}
+                role="dialog"
+                aria-label={toolTitle}
+              >
                 <div className="pc-sheet-head">
                   <span className="pc-sheet-title">{toolTitle}</span>
                   <button
@@ -310,12 +325,7 @@ export function Playing({
               </section>
             </>
           )}
-          <ToolTabs
-            className="pc-tabbar"
-            open={tool}
-            onPick={pick}
-            conditionCount={conditionCount}
-          />
+          <ToolTabs className="pc-tabbar" open={tool} onPick={pick} {...tabs} />
         </>
       )}
 
@@ -333,12 +343,7 @@ export function Playing({
                 <span className={band} style={{ width: `${pct}%` }} />
               </span>
             </div>
-            <ToolTabs
-              className="pc-railtabs"
-              open={tool}
-              onPick={pick}
-              conditionCount={conditionCount}
-            />
+            <ToolTabs className="pc-railtabs" open={tool} onPick={pick} {...tabs} />
           </div>
         </aside>
       )}
@@ -347,12 +352,7 @@ export function Playing({
         <aside className="pc-side">
           <div className="pc-side-nav">
             <Summary creature={me} variant="card" />
-            <ToolTabs
-              className="pc-sidetabs"
-              open={tool}
-              onPick={pick}
-              conditionCount={conditionCount}
-            />
+            <ToolTabs className="pc-sidetabs" open={tool} onPick={pick} {...tabs} />
           </div>
           <section className="pc-side-tool" aria-label={toolTitle}>
             {toolBody}

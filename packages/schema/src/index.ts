@@ -12,3 +12,4 @@ export * from './music';
 export * from './noteTemplate';
 export * from './character';
 export * from './sync';
+export * from './messages';

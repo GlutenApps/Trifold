@@ -51,9 +51,9 @@ This ADR settles how that is built: who a conversation belongs to, where it is k
 
 ### Where they show
 
-- **The GM's console:** a **Messages** dock tool after Timers, and `Ctrl+Alt+M`. It lists the conversations, the most recent first, each with its unread count, and opens one into its thread and a composer below. The dock icon carries an unread badge, folded or not. There is no pop-up, float or sound, in combat or out. The live strip gets no Messages control: the dock tool is its home (`live-strip-is-a-mirror`).
+- **The GM's console:** a **Messages** dock tool after Timers, and `Ctrl+Alt+E` (`Ctrl+Alt+M` is music panic; changed while building PR 1). It lists the conversations, the most recent first, each with its unread count, and opens one into its thread and a composer below. The dock icon carries an unread badge, folded or not. There is no pop-up, float or sound, in combat or out. The live strip gets no Messages control: the dock tool is its home (`live-strip-is-a-mirror`).
 - **A player's console:** the same dock tool, with that player's conversations.
-- **The phone page:** a Messages button with its badge in the page header. It opens as a tool does: a sheet on a phone in portrait, the panel beside the rail in landscape, and the side panel on a tablet or laptop.
+- **The phone page:** a **Messages** tool beside the character's four, with its badge (built in PR 1 as a fifth tool button rather than a header button, so it opens as the others do with no new control: a sheet on a phone in portrait, the panel beside the rail in landscape, and the side panel on a tablet or laptop). It shows while the phone holds a PC.
 - **New layout kinds:** `messages` joins `MinorKind` and `PlayerMinorKind`, with a library schema bump and a migration that adds it to saved layouts, so an older build refuses the layouts rather than dropping the tool.
 
 ### What a message can carry
@@ -77,7 +77,7 @@ One attachment a message, beside its text.
 
 Five PRs, each shippable on its own:
 
-1. Text conversations end to end: storage, the protocol, the three places they show, and the badges.
+1. Text conversations end to end: storage, the protocol, the three places they show, and the badges. Built (PR 1).
 2. Pictures.
 3. Rolls.
 4. Records and note handouts.

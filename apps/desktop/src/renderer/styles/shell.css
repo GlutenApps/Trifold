@@ -496,6 +496,26 @@ body.resizing {
   height: 6px;
 }
 
+/* Unread messages (ADR 0103): a count, not a pip, and never a pop-up. */
+.dock-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.dock-ib .dock-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
 .dock-sections {
   flex: 1;
   min-height: 0;

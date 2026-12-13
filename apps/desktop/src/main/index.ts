@@ -23,7 +23,8 @@ import { createSplashWindow, Splash } from './splash';
 import { TableHub } from './table/hub';
 import { JoinedService } from './joined/service';
 import { CharactersRepository } from './characters';
-import { playerSheetOf, sharedSourceId } from '@trifold/rules';
+import { playerSheetOf, sharedSourceId, tableConversation } from '@trifold/rules';
+import { TalkService } from './messages/service';
 import { NsisSelfInstaller, selfUpdateBlocker } from './updateInstaller';
 import { UpdateService, releaseFolder } from './updates';
 import { UPDATE_PUBLIC_KEYS } from './updateSignature';
@@ -269,6 +270,16 @@ async function main(): Promise<void> {
     return false;
   };
 
+  // Messages between the GM and the players (ADR 0103), kept in each campaign's folder.
+  const talk = new TalkService(activeSession, logger);
+  talk.listen((campaignId, change) =>
+    windows.sendToConsole(EVENT_CHANNELS.messages, {
+      campaignId,
+      conversation: tableConversation(change.conversation),
+      ...(change.kind === 'message' ? { message: change.message } : {}),
+    }),
+  );
+
   // The table server (ADR 0043): off until the DM starts it from the VTT tab.
   const smokePort = Number(process.env['TRIFOLD_TABLE_PORT']);
   const table = new TableHub({
@@ -283,6 +294,7 @@ async function main(): Promise<void> {
     onSheet: (event) => windows.sendToConsole(EVENT_CHANNELS.tableSheet, event),
     onSheetShare: (event) => windows.sendToConsole(EVENT_CHANNELS.tableSheetShare, event),
     onPicture: (event) => windows.sendToConsole(EVENT_CHANNELS.tablePicture, event),
+    talk,
     onLeft: (event) => windows.sendToConsole(EVENT_CHANNELS.tableLeft, event),
     onToken: (event) => windows.sendToConsole(EVENT_CHANNELS.tableToken, event),
     onSummon: (event) => windows.sendToConsole(EVENT_CHANNELS.tableSummon, event),
@@ -347,6 +359,7 @@ async function main(): Promise<void> {
       presenter,
       table,
       joined,
+      talk,
       logger,
       icons,
       phoneAudio,

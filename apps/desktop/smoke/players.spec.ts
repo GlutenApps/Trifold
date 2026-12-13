@@ -337,6 +337,36 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await tools.getByRole('button', { name: 'Health' }).click();
     await expect(phone.getByRole('dialog', { name: 'Health' })).toHaveCount(0);
 
+    // Messages (ADR 0103): the phone writes to the GM, the GM's dock counts it, and the GM's
+    // answer comes back to the phone. No pop-up anywhere: a badge.
+    await tools.getByRole('button', { name: 'Messages', exact: true }).click();
+    const talk = phone.getByRole('dialog', { name: 'Messages' });
+    await talk.getByText('Write to your GM').click();
+    await talk.getByRole('textbox', { name: 'Message' }).fill('Is the bridge safe?');
+    await talk.getByRole('button', { name: 'Send' }).click();
+    await expect(talk.getByText('Is the bridge safe?')).toBeVisible({ timeout: 10_000 });
+    const messagesTool = page
+      .getByTestId('dock')
+      .getByRole('button', { name: 'Messages tool', exact: true });
+    await expect(messagesTool.getByLabel('1 unread')).toBeVisible({ timeout: 10_000 });
+    await messagesTool.click();
+    await page
+      .getByRole('list', { name: 'Conversations' })
+      .getByText('Brannoc Hale', { exact: true })
+      .click();
+    await expect(page.getByText('Is the bridge safe?')).toBeVisible();
+    await expect(messagesTool.getByLabel('1 unread')).toHaveCount(0);
+    const answer = page.getByRole('textbox', { name: 'Message' });
+    await answer.fill('It creaks, but holds.');
+    await answer.press('Enter');
+    await expect(talk.getByText('It creaks, but holds.')).toBeVisible({ timeout: 10_000 });
+    // The conversation is kept in the campaign's messages/ folder.
+    const kept = await readdir(join(dir, 'messages'));
+    expect(kept).toHaveLength(1);
+    await messagesTool.click();
+    await tools.getByRole('button', { name: /Messages/ }).click();
+    await expect(talk).toHaveCount(0);
+
     // The fight asks for Brannoc's initiative and the phone answers it once. He joins
     // the linked encounter because his token stands on the map (ADR 0044).
     await page.getByRole('tab', { name: 'VTT', exact: true }).click();

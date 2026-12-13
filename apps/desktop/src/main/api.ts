@@ -10,6 +10,8 @@ import type { AppConfigStore } from './appConfig';
 import { copyStatus } from './backupCopy';
 import { createCampaignApi } from './campaignApi';
 import { createArtApi } from './art';
+import { createMessagesApi } from './messagesApi';
+import type { TalkService } from './messages/service';
 import { createMusicApi } from './musicApi';
 import { createNoteTemplatesApi } from './noteTemplates';
 import { createCharactersApi } from './characters';
@@ -47,6 +49,8 @@ export interface ApiContext {
   presenter: PresenterHub;
   table: TableHub;
   joined: JoinedService;
+  /** Messages between the GM and the players (ADR 0103). */
+  talk: TalkService;
   logger: Logger;
   icons: IconResources;
   phoneAudio: PhoneAudioReceiver;
@@ -281,6 +285,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
         ctx.joined.keepSynced(campaignId, pcId, characterId, synced),
       pictureSent: (campaignId, pcId, characterId, path) =>
         ctx.joined.pictureSent(campaignId, pcId, characterId, path),
+      messages: (campaignId) => ctx.joined.messages(campaignId),
       addNotice: (campaignId, notice) => ctx.joined.addNotice(campaignId, notice),
       setNotice: (campaignId, noticeId, notice) =>
         ctx.joined.setNotice(campaignId, noticeId, notice),
@@ -401,6 +406,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
     ),
     ...createMusicApi(ctx.session, ctx.windows),
     ...createArtApi(ctx.session),
+    ...createMessagesApi(ctx.session, ctx.talk),
     ...createPhoneAudioApi(ctx.phoneAudio, ctx.config, ctx.logger),
 
     homebrew: {

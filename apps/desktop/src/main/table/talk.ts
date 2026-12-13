@@ -1,0 +1,208 @@
+import type { ClientMessage, ServerMessage } from '@trifold/api';
+import {
+  TALK_RECENT,
+  TALK_SENDS,
+  TALK_WINDOW_MS,
+  conversationsOf,
+  latestFirst,
+  tableConversation,
+  type TalkMember,
+} from '@trifold/rules';
+import type { Conversation } from '@trifold/schema';
+import type { Logger } from '../log';
+import { TalkError, type TalkChange } from '../messages/conversations';
+import type { TalkService } from '../messages/service';
+import type { Client } from './client';
+
+type TalkMessage = Extract<
+  ClientMessage,
+  {
+    type:
+      'messageSend' | 'messageRead' | 'conversationStart' | 'conversationAdd' | 'messageHistory';
+  }
+>;
+
+export interface TableTalkHost {
+  talk: TalkService | undefined;
+  campaignId(): string | null;
+  clients(): Iterable<Client>;
+  /** The PCs the client's device holds now. */
+  held(client: Client): string[];
+  /** The campaign's PCs, for a player to name and to add to a group. */
+  party(): TalkMember[];
+  send(client: Client, msg: ServerMessage): void;
+  reject(client: Client, message: string): void;
+  labelOf(client: Client): string;
+  logger: Logger;
+}
+
+/**
+ * Messages at the table (ADR 0103): what each page is sent of the campaign's conversations, and
+ * what a player sends, checked here and kept by `TalkService`. A page gets the conversations of
+ * the PCs its device holds, and nothing of any other. Each page is sent the whole list when what
+ * it holds changes, and every change after that as it happens.
+ */
+export class TableTalk {
+  /** What each page was last sent the list for: the PCs it held and the party's names. */
+  private sentFor = new WeakMap<Client, string>();
+  /** Each device's recent sends, for `TALK_SENDS` in `TALK_WINDOW_MS`. */
+  private sends = new Map<string, number[]>();
+  private stopListening: (() => void) | null = null;
+
+  constructor(private readonly host: TableTalkHost) {
+    this.stopListening = host.talk?.listen((id, change) => this.changed(id, change)) ?? null;
+  }
+
+  dispose(): void {
+    this.stopListening?.();
+    this.stopListening = null;
+  }
+
+  clear(): void {
+    this.sends.clear();
+  }
+
+  /** Sends the page its conversations when what it holds, or the party, changed since. */
+  sync(client: Client): void {
+    const talk = this.host.talk;
+    const campaignId = this.host.campaignId();
+    if (!talk || !campaignId || !client.deviceId) return;
+    const held = this.host.held(client);
+    const party = this.host.party();
+    const key = JSON.stringify([held, party]);
+    if (this.sentFor.get(client) === key) return;
+    this.sentFor.set(client, key);
+    void this.sendList(client, campaignId, held, party);
+  }
+
+  /** Sends the page its whole list again, as soon as it can. */
+  private resend(client: Client): void {
+    this.sentFor.delete(client);
+    this.sync(client);
+  }
+
+  private async sendList(
+    client: Client,
+    campaignId: string,
+    held: string[],
+    party: TalkMember[],
+  ): Promise<void> {
+    try {
+      const all = (await this.host.talk?.list(campaignId)) ?? [];
+      if (this.host.campaignId() !== campaignId) return;
+      const list = latestFirst(conversationsOf(all, held)).map((c) => tableConversation(c, held));
+      this.host.send(client, { type: 'conversations', party, list });
+    } catch (err) {
+      this.sentFor.delete(client);
+      this.host.logger.warn(`table server: could not read messages (${String(err)})`);
+    }
+  }
+
+  /** A change the GM or a player made: to every page holding one of its members. */
+  private changed(campaignId: string, change: TalkChange): void {
+    if (campaignId !== this.host.campaignId()) return;
+    const c = change.conversation;
+    for (const client of this.host.clients()) {
+      if (!client.deviceId) continue;
+      const held = this.host.held(client);
+      const member = c.members.some((m) => held.includes(m));
+      if (change.kind === 'message') {
+        if (member) {
+          this.host.send(client, {
+            type: 'messageNew',
+            conversationId: c.id,
+            message: change.message,
+          });
+        }
+      } else if (change.kind === 'conversation') {
+        const was = change.before.some((m) => held.includes(m));
+        // A page that lost the conversation gets its list again, without it.
+        if (was && !member) this.resend(client);
+        else if (member) this.sendOne(client, c, held);
+      } else if (member) {
+        this.sendOne(client, c, held);
+      }
+    }
+  }
+
+  private sendOne(client: Client, c: Conversation, held: string[]): void {
+    this.host.send(client, { type: 'conversation', conversation: tableConversation(c, held) });
+  }
+
+  /** A player's message, read mark, new group, added members or history request. */
+  async receive(client: Client, msg: TalkMessage): Promise<void> {
+    const talk = this.host.talk;
+    const campaignId = this.host.campaignId();
+    if (!talk || !campaignId || !client.deviceId) return;
+    const held = this.host.held(client);
+    if (msg.type === 'messageHistory') {
+      const store = await talk.of(campaignId);
+      const c = store.get(msg.conversationId);
+      if (!c || !c.members.some((m) => held.includes(m))) return;
+      const { messages, more } = store.history(msg.conversationId, msg.before, TALK_RECENT);
+      this.host.send(client, {
+        type: 'messageHistory',
+        conversationId: msg.conversationId,
+        messages,
+        more,
+      });
+      return;
+    }
+    if (!held.includes(msg.as))
+      return this.host.reject(client, 'You no longer hold that character.');
+    if ('members' in msg) {
+      const party = new Set(this.host.party().map((p) => p.id));
+      if (!msg.members.every((m) => party.has(m))) {
+        return this.host.reject(client, 'That character is not in this campaign.');
+      }
+    }
+    try {
+      switch (msg.type) {
+        case 'messageRead':
+          return await talk.read(campaignId, msg.conversationId, msg.as, msg.upTo);
+        case 'messageSend':
+          if (!this.allowSend(client.deviceId)) return this.slowDown(client);
+          await talk.send(campaignId, {
+            from: msg.as,
+            text: msg.text,
+            deviceLabel: this.host.labelOf(client),
+            ...(msg.conversationId ? { conversationId: msg.conversationId } : { pcId: msg.as }),
+          });
+          return;
+        case 'conversationStart':
+          if (!this.allowSend(client.deviceId)) return this.slowDown(client);
+          await talk.start(campaignId, {
+            from: msg.as,
+            members: msg.members,
+            text: msg.text,
+            deviceLabel: this.host.labelOf(client),
+            ...(msg.title?.trim() ? { title: msg.title } : {}),
+          });
+          return;
+        case 'conversationAdd':
+          await talk.edit(campaignId, msg.conversationId, msg.as, { members: msg.members });
+          return;
+      }
+    } catch (err) {
+      if (err instanceof TalkError) return this.host.reject(client, err.message);
+      this.host.logger.warn(`table server: a message was not kept (${String(err)})`);
+      this.host.reject(client, 'Your message was not kept. Try again.');
+    }
+  }
+
+  private allowSend(deviceId: string): boolean {
+    const now = Date.now();
+    const recent = (this.sends.get(deviceId) ?? []).filter((t) => now - t < TALK_WINDOW_MS);
+    if (recent.length >= TALK_SENDS) {
+      this.sends.set(deviceId, recent);
+      return false;
+    }
+    recent.push(now);
+    this.sends.set(deviceId, recent);
+    return true;
+  }
+
+  private slowDown(client: Client): void {
+    this.host.reject(client, 'That is a lot of messages at once. Wait a moment and send again.');
+  }
+}

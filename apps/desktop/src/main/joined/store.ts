@@ -7,6 +7,8 @@ import {
   JOINED_SCHEMA_VERSION,
   JoinedCampaign,
   JoinedCampaignId,
+  JOINED_MESSAGES_SCHEMA_VERSION,
+  JoinedMessages,
   Note,
   nowIso,
   PinnedRoll,
@@ -290,6 +292,35 @@ export class JoinedStore {
 
   async removePinnedRoll(campaignId: string, id: string): Promise<void> {
     await this.store.removeFile(this.own(campaignId, 'pinnedRolls', id));
+  }
+
+  // ---------- messages (ADR 0103) ----------
+
+  private messagesFile(campaignId: string): string {
+    return `joined/${JoinedCampaignId.parse(campaignId)}/messages.json`;
+  }
+
+  /** What the table last sent of the player's conversations; null when it never has. */
+  async messages(campaignId: string): Promise<JoinedMessages | null> {
+    try {
+      return await this.store.readJson(
+        this.messagesFile(campaignId),
+        JoinedMessages,
+        'joinedMessages',
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  /** Keeps the player's conversations as the table last sent them. */
+  async saveMessages(
+    campaignId: string,
+    talk: Omit<JoinedMessages, 'schemaVersion'>,
+  ): Promise<void> {
+    await this.mustBeJoined(campaignId);
+    const file: JoinedMessages = { schemaVersion: JOINED_MESSAGES_SCHEMA_VERSION, ...talk };
+    await this.store.writeJson(this.messagesFile(campaignId), file);
   }
 
   // ---------- shared content (ADR 0060) ----------
