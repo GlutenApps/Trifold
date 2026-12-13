@@ -239,6 +239,19 @@ export class SheetDesk {
     host.logger.info(`table server: sheet ${character ? 'shared' : 'unshared'} for pc ${pcId}`);
   }
 
+  /** A player's character picture became their PC's portrait (ADR 0101): the GM is told. */
+  pictureChanged(client: Client, pcId: string): void {
+    const { host } = this;
+    this.tell({
+      from: host.deviceLabel(client) || DEVICE_LABEL_FALLBACK,
+      pcId,
+      name: host.nameOf('pc', pcId),
+      changes: ['New picture'],
+      conflicts: [],
+    });
+    host.emit();
+  }
+
   // ---------- a player's changes to their PC (ADR 0093) ----------
 
   /**

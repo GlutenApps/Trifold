@@ -185,6 +185,7 @@ export function installBridgeMock(): TrifoldBridge {
         }),
       ),
       keepSynced: vi.fn(async () => null),
+      pictureSent: vi.fn(async () => null),
       addNotice: vi.fn(async () => null),
       setNotice: vi.fn(async () => null),
       leaveCharacter: vi.fn(async (campaignId: string) => ({

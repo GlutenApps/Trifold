@@ -1114,6 +1114,16 @@ export interface TableSheetShareEvent {
   character: PlayerSheet | null;
 }
 
+/**
+ * A player's character picture for their PC (ADR 0101), already written to the campaign's
+ * `tokens/` as `path`, for the console to put on the PC card as its portrait.
+ */
+export interface TablePictureEvent {
+  deviceLabel: string;
+  pcId: string;
+  path: string;
+}
+
 export interface TrifoldApi {
   app: {
     getInfo(): Promise<AppInfo>;
@@ -1346,6 +1356,16 @@ export interface TrifoldApi {
       pcId: string,
       characterId: string,
       synced: SyncBase,
+    ): Promise<JoinedSummary | null>;
+    /**
+     * Notes the character's picture (its Library path) as sent for the PC's portrait (ADR 0101),
+     * while the same character is paired with it. Resolves to the campaign; null when not joined.
+     */
+    pictureSent(
+      campaignId: string,
+      pcId: string,
+      characterId: string,
+      path: string,
     ): Promise<JoinedSummary | null>;
     /**
      * A notice of what the GM changed (ADR 0093), added to the one still unread for the same PC,
@@ -1922,6 +1942,7 @@ export const API_METHODS = {
     'leaveCharacter',
     'setArchived',
     'keepSynced',
+    'pictureSent',
     'addNotice',
     'setNotice',
     'booksMissing',
@@ -2084,6 +2105,8 @@ export interface JoinedSummary {
     synced?: SyncBase | null;
     /** Taken out of the campaign, until the table has heard (ADR 0093). */
     leaving?: true;
+    /** The character's picture as last sent for the PC's portrait, by its path (ADR 0101). */
+    pictureSent?: string;
   }[];
   /** What the GM changed on the player's characters while apart, until Got it (ADR 0093). */
   notices?: SyncNotice[];
@@ -2176,6 +2199,8 @@ export interface TrifoldEvents {
   tableSheet: TableSheetEvent;
   /** A player's sheet to keep on a PC card, to read (ADR 0078). */
   tableSheetShare: TableSheetShareEvent;
+  /** A player's character picture for their PC's portrait (ADR 0101). */
+  tablePicture: TablePictureEvent;
   tableLeft: TableLeftEvent;
   /** The tables found on the local network, while Join a campaign is searching. */
   joinedTables: FoundTableSummary[];
@@ -2217,6 +2242,7 @@ export const EVENT_CHANNELS: { [E in keyof TrifoldEvents]: string } = {
   tableSummon: 'trifold:event:table-summon',
   tableSheet: 'trifold:event:table-sheet',
   tableSheetShare: 'trifold:event:table-sheet-share',
+  tablePicture: 'trifold:event:table-picture',
   tableLeft: 'trifold:event:table-left',
   joinedTables: 'trifold:event:joined-tables',
   joinedLink: 'trifold:event:joined-link',

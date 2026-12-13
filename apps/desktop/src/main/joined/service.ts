@@ -38,7 +38,15 @@ import type { LibrarySession } from '../library/session';
 import { errorMessage, type Logger } from '../log';
 import type { FoundTable } from '../table/mdns';
 import { TableDiscovery } from './discovery';
-import { dropRemoved, keepSynced, leaveCharacter, pair, pairHeld, pairingOf } from './pairings';
+import {
+  dropRemoved,
+  keepSynced,
+  leaveCharacter,
+  notePictureSent,
+  pair,
+  pairHeld,
+  pairingOf,
+} from './pairings';
 import {
   formatTableAddress,
   LanClient,
@@ -128,6 +136,7 @@ export function summarize(joined: JoinedCampaign): JoinedSummary {
       characterId: s.characterId,
       ...(s.synced ? { synced: s.synced } : {}),
       ...(s.leaving ? { leaving: true as const } : {}),
+      ...(s.pictureSent ? { pictureSent: s.pictureSent } : {}),
     })),
     ...(joined.notices.length ? { notices: joined.notices } : {}),
     joinedAt: joined.joinedAt,
@@ -691,6 +700,20 @@ export class JoinedService {
     const base = SyncBase.parse(synced);
     const next = await this.queued((store) =>
       store.changeSheets(campaignId, (sheets) => keepSynced(sheets, pcId, characterId, base)),
+    );
+    if (next && this.current?.campaignId === campaignId) this.current.sheets = next.sheets;
+    return next ? summarize(next) : null;
+  }
+
+  /** Notes the character picture sent for a PC (ADR 0101), so it is not sent again. */
+  async pictureSent(
+    campaignId: string,
+    pcId: string,
+    characterId: string,
+    path: string,
+  ): Promise<JoinedSummary | null> {
+    const next = await this.queued((store) =>
+      store.changeSheets(campaignId, (sheets) => notePictureSent(sheets, pcId, characterId, path)),
     );
     if (next && this.current?.campaignId === campaignId) this.current.sheets = next.sheets;
     return next ? summarize(next) : null;

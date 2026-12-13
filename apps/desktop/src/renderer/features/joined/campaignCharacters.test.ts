@@ -52,6 +52,7 @@ const conn = (over: Partial<Connection> = {}): Connection => ({
   dragEnded: null,
   sheetAnswer: null,
   addsCharacters: true,
+  takesPictures: false,
   send: vi.fn(),
   ...over,
 });

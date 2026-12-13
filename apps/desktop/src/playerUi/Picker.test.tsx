@@ -26,6 +26,7 @@ const connection = (
   dragEnded: null,
   sheetAnswer: null,
   addsCharacters: false,
+  takesPictures: false,
   send,
 });
 

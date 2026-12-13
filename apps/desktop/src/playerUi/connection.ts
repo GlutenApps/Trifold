@@ -153,6 +153,8 @@ export interface Connection {
    * for an older table, or before it has said.
    */
   addsCharacters: boolean;
+  /** The table takes a character's picture for its PC (ADR 0101); false for an older table. */
+  takesPictures: boolean;
   send(msg: ClientMessage): void;
 }
 
@@ -180,6 +182,7 @@ export function useConnection(
   const [dragEnded, setDragEnded] = useState<Connection['dragEnded']>(null);
   const [sheetAnswer, setSheetAnswer] = useState<Connection['sheetAnswer']>(null);
   const [addsCharacters, setAddsCharacters] = useState(false);
+  const [takesPictures, setTakesPictures] = useState(false);
   // What the device held at the last state, to see a creature newly held.
   const held = useRef<ReadonlySet<string>>(new Set());
 
@@ -192,6 +195,7 @@ export function useConnection(
             case 'campaign':
               syncClock(msg.now);
               setAddsCharacters(!!msg.addsCharacters);
+              setTakesPictures(!!msg.takesPictures);
               break;
             case 'token':
               break;
@@ -254,6 +258,7 @@ export function useConnection(
     dragEnded,
     sheetAnswer,
     addsCharacters,
+    takesPictures,
     send: (msg) => client.send(msg),
   };
 }

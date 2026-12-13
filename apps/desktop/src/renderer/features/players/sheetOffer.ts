@@ -1,4 +1,9 @@
-import type { SheetOffer, TableSheetEvent, TableSheetShareEvent } from '@trifold/api';
+import type {
+  SheetOffer,
+  TablePictureEvent,
+  TableSheetEvent,
+  TableSheetShareEvent,
+} from '@trifold/api';
 import { ulid } from 'ulid';
 import {
   autoApprove,
@@ -178,6 +183,18 @@ export async function applyTableSheetShare(event: TableSheetShareEvent): Promise
         }
       : rest,
   );
+}
+
+/**
+ * A player's character picture (ADR 0101), which main has written to the campaign's `tokens/`:
+ * the PC card's portrait from now on, and so its token art wherever the token has none of its
+ * own. The portrait it replaces stays in the folder until it is removed as unused (ADR 0100).
+ */
+export async function applyTablePicture(event: TablePictureEvent): Promise<void> {
+  const campaign = useCampaignStore.getState();
+  const pc = campaign.current?.pcs.find((p) => p.id === event.pcId);
+  if (!pc || pc.portrait === event.path) return;
+  await campaign.savePc({ ...pc, portrait: event.path });
 }
 
 /** A shared sheet's rules check findings, when the campaign approves them automatically. */
