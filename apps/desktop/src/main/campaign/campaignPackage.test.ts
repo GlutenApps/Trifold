@@ -350,7 +350,17 @@ describe('CampaignPackager', () => {
         reclaimMode: 'pin',
       }),
     );
+    // Conversations and their pictures (ADR 0103) and sheet notices (ADR 0093) are the table's
+    // own too, and no export carries them.
+    const keep = join(a.root, 'campaigns', 'sunken-keep');
+    await mkdir(join(keep, 'messages', 'pictures'), { recursive: true });
+    await writeFile(join(keep, 'messages', '01JTALK.json'), '{"talk":1}');
+    await writeFile(join(keep, 'messages', 'pictures', '01JPIC.png'), 'png');
+    await writeFile(join(keep, 'sheet-notices.json'), '{"notices":[]}');
     const replaced = await a.packager.importFrom(file, 'replace');
+    expect(await readFile(join(keep, 'messages', '01JTALK.json'), 'utf8')).toBe('{"talk":1}');
+    expect(await readFile(join(keep, 'messages', 'pictures', '01JPIC.png'), 'utf8')).toBe('png');
+    expect(await readFile(join(keep, 'sheet-notices.json'), 'utf8')).toBe('{"notices":[]}');
     const kept = JSON.parse(await readFile(playersFile, 'utf8')) as {
       claims: { creatureId: string }[];
       reclaimMode: string;
