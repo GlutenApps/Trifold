@@ -360,9 +360,11 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await answer.fill('It creaks, but holds.');
     await answer.press('Enter');
     await expect(talk.getByText('It creaks, but holds.')).toBeVisible({ timeout: 10_000 });
-    // The conversation is kept in the campaign's messages/ folder.
-    const kept = await readdir(join(dir, 'messages'));
-    expect(kept).toHaveLength(1);
+    // The conversation is kept in the campaign's messages/ folder. A read mark may still be
+    // landing (its temp file beside it), so count the finished files.
+    await expect
+      .poll(async () => (await readdir(join(dir, 'messages'))).filter((n) => n.endsWith('.json')))
+      .toHaveLength(1);
     await messagesTool.click();
     await tools.getByRole('button', { name: /Messages/ }).click();
     await expect(talk).toHaveCount(0);
