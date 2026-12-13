@@ -84,6 +84,22 @@ export class TalkService {
     return conversation;
   }
 
+  /** An item taken or taken back (ADR 0103): told to everyone as the message, changed. */
+  async handItem(
+    campaignId: string,
+    id: string,
+    messageId: string,
+    by: Speaker,
+    action: 'take' | 'return',
+    characterId?: string,
+  ): Promise<Conversation> {
+    const { conversation, message } = await (
+      await this.of(campaignId)
+    ).handItem(id, messageId, by, action, characterId);
+    this.emit(campaignId, { kind: 'changed', conversation, message });
+    return conversation;
+  }
+
   async read(campaignId: string, id: string, who: Speaker, upTo: string): Promise<void> {
     const conversation = await (await this.of(campaignId)).read(id, who, upTo);
     if (conversation) this.emit(campaignId, { kind: 'read', conversation });

@@ -1505,6 +1505,76 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect((await sam.take('error')).message).toBe('A message carries one thing beside its text.');
   });
 
+  it('offers a player’s item until another member takes it, and tells both (ADR 0103)', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    await sam.take('conversations');
+    await alex.take('conversations');
+    const group = await talk.start(CAMPAIGN, { from: 'gm', members: ['brannoc', 'wren'] });
+    await sam.take('conversation');
+    await alex.take('conversation');
+    // What the page says of who took it, or a record, is not the table's to take from it.
+    sam.send({
+      type: 'messageSend',
+      as: 'brannoc',
+      conversationId: group.id,
+      text: 'Catch',
+      item: {
+        kind: 'item',
+        name: 'Rope',
+        quantity: 2,
+        from: { characterId: 'char-b', itemId: 'i1' },
+        state: 'taken',
+        taken: { by: 'brannoc', at: '2026-12-13T10:00:00.000Z' },
+      },
+    });
+    const offered = await alex.take('messageNew');
+    await sam.take('messageNew');
+    expect(offered.message.attachment).toEqual({
+      kind: 'item',
+      name: 'Rope',
+      quantity: 2,
+      from: { characterId: 'char-b', itemId: 'i1' },
+      state: 'offered',
+    });
+    const messageId = offered.message.id;
+    // Its giver cannot take it; another member can, onto their character's sheet.
+    sam.send({
+      type: 'messageItem',
+      as: 'brannoc',
+      conversationId: group.id,
+      messageId,
+      action: 'take',
+    });
+    expect((await sam.take('error')).message).toMatch(/take it back/);
+    alex.send({
+      type: 'messageItem',
+      as: 'wren',
+      conversationId: group.id,
+      messageId,
+      action: 'take',
+      characterId: 'char-w',
+    });
+    // Both hear of it as the message again, changed.
+    const forGiver = await sam.take('messageNew', (m) => m.message.id === messageId);
+    expect(forGiver.message.attachment).toMatchObject({
+      state: 'taken',
+      taken: { by: 'wren', characterId: 'char-w' },
+    });
+    await alex.take('messageNew', (m) => m.message.id === messageId);
+    await until(() => expect(talked.some((c) => c.kind === 'changed')).toBe(true));
+    sam.send({
+      type: 'messageItem',
+      as: 'brannoc',
+      conversationId: group.id,
+      messageId,
+      action: 'return',
+    });
+    expect((await sam.take('error')).message).toBe('That item was already taken.');
+  });
+
   it('serves a handout’s pictures by their place, only while a member is here', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');

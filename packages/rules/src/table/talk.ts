@@ -113,6 +113,7 @@ export function messageSummary(m: Message): string {
   if (a?.kind === 'roll') return `Rolled ${a.total}: ${a.label}`;
   if (a?.kind === 'record') return a.record.displayName || a.record.name;
   if (a?.kind === 'handout') return `Handout: ${a.title}`;
+  if (a?.kind === 'item') return `Item: ${a.quantity === 1 ? a.name : `${a.quantity} × ${a.name}`}`;
   return '';
 }
 
@@ -238,7 +239,10 @@ export type TalkUpdate =
   | { type: 'conversations'; party: TalkMember[]; list: TableConversation[] }
   /** A conversation was started or renamed, gained members, or was read. */
   | { type: 'conversation'; conversation: TableConversation }
-  /** A new message in a conversation of a PC this device holds. */
+  /**
+   * A new message in a conversation of a PC this device holds, or one that changed (an item
+   * taken or taken back), which replaces the page's copy.
+   */
   | { type: 'messageNew'; conversationId: string; message: Message }
   /** Older messages, as asked for with `messageHistory`, oldest first. */
   | { type: 'messageHistory'; conversationId: string; messages: Message[]; more: boolean };

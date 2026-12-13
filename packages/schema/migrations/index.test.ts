@@ -33,6 +33,7 @@ const versions = {
   character: 1,
   conversation: 1,
   joinedMessages: 1,
+  joinedHandoffs: 1,
 };
 const registry: MigrationRegistry = {
   appConfig: [],
@@ -63,6 +64,7 @@ const registry: MigrationRegistry = {
   character: [],
   conversation: [],
   joinedMessages: [],
+  joinedHandoffs: [],
 };
 const run = createMigrator(registry, versions);
 

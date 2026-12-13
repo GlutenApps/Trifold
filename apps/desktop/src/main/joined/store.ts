@@ -7,7 +7,10 @@ import {
   JOINED_SCHEMA_VERSION,
   JoinedCampaign,
   JoinedCampaignId,
+  JOINED_HANDOFFS_MAX,
+  JOINED_HANDOFFS_SCHEMA_VERSION,
   JOINED_MESSAGES_SCHEMA_VERSION,
+  JoinedHandoffs,
   JoinedMessages,
   Note,
   nowIso,
@@ -321,6 +324,35 @@ export class JoinedStore {
     await this.mustBeJoined(campaignId);
     const file: JoinedMessages = { schemaVersion: JOINED_MESSAGES_SCHEMA_VERSION, ...talk };
     await this.store.writeJson(this.messagesFile(campaignId), file);
+  }
+
+  private handoffsFile(campaignId: string): string {
+    return `joined/${JoinedCampaignId.parse(campaignId)}/handoffs.json`;
+  }
+
+  /**
+   * What this Library has done to its characters' sheets for items given in messages (ADR 0103).
+   * None before the first; a damaged file is set aside, and one from a newer Trifold refused.
+   */
+  async handoffs(campaignId: string): Promise<string[]> {
+    const read = await this.store.readJsonOrSetAside(
+      this.handoffsFile(campaignId),
+      JoinedHandoffs,
+      'joinedHandoffs',
+      this.warn,
+    );
+    return read?.done ?? [];
+  }
+
+  /** Notes handoffs done; the oldest are let go past `JOINED_HANDOFFS_MAX`. */
+  async noteHandoffs(campaignId: string, keys: readonly string[]): Promise<void> {
+    await this.mustBeJoined(campaignId);
+    const done = [...new Set([...(await this.handoffs(campaignId)), ...keys])];
+    const file: JoinedHandoffs = {
+      schemaVersion: JOINED_HANDOFFS_SCHEMA_VERSION,
+      done: done.slice(-JOINED_HANDOFFS_MAX),
+    };
+    await this.store.writeJson(this.handoffsFile(campaignId), file);
   }
 
   // ---------- shared content (ADR 0060) ----------

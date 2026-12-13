@@ -4,6 +4,7 @@ import { applyTalk, markTalkRead, type SharedRoll, type TableConversation } from
 import { errorMessage } from '@trifold/schema';
 import { useCampaignStore } from './campaignStore';
 import { summonable, type Summonable } from './summonable';
+import type { PendingItem } from '../../playerUi/Messages';
 
 /**
  * The GM's messages (ADR 0103): the open campaign's conversations, as main keeps them, and every
@@ -23,7 +24,18 @@ interface MessagesState extends Summonable {
     sharedRoll?: SharedRoll & { by?: string };
     recordId?: string;
     noteId?: string;
+    item?: { recordId?: string; name?: string; quantity: number };
   }): Promise<void>;
+  /** The GM takes an item a player gave, or takes back one the GM gave (ADR 0103). */
+  handItem(conversationId: string, messageId: string, action: 'take' | 'return'): Promise<void>;
+  /**
+   * An item from a sheet's inventory on its way into a conversation (ADR 0103, a player's
+   * console): `give` opens Messages to pick one, as `share` does for a roll.
+   */
+  giving: PendingItem | null;
+  give(item: PendingItem): void;
+  givingTaken(): void;
+  cancelGiving(): void;
   /**
    * A roll from the roll log on its way into a conversation (ADR 0103), in either console:
    * `share` opens Messages to pick one, `shareTaken` and `cancelShare` let it go.
@@ -64,9 +76,16 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
     error: null,
     sharing: null,
     share(roll) {
-      set({ sharing: roll });
+      set({ sharing: roll, giving: null });
       get().summon();
     },
+    giving: null,
+    give(item) {
+      set({ giving: item, sharing: null });
+      get().summon();
+    },
+    givingTaken: () => set({ giving: null }),
+    cancelGiving: () => set({ giving: null }),
     shareTaken: () => set({ sharing: null }),
     cancelShare: () => set({ sharing: null }),
     clearError: () => set({ error: null }),
@@ -81,6 +100,10 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
       }
     },
     send: (input) => attempt(async () => upsert(await window.trifold.messages.send(input))),
+    handItem: (conversationId, messageId, action) =>
+      attempt(async () =>
+        upsert(await window.trifold.messages.handItem(conversationId, messageId, action)),
+      ),
     start: (input) =>
       attempt(async () =>
         upsert(

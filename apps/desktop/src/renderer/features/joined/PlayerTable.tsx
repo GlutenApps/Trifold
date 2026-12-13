@@ -21,6 +21,7 @@ import { createBridgeClient, withTableUrls } from './bridgeClient';
 import { useCampaignCharacters } from './campaignCharacters';
 import { usePictureSync } from './pictureSync';
 import { useSheetSync } from './sheetSync';
+import { useItemHandoffs } from './itemHandoffs';
 import { useTableConcentration } from './tableConcentration';
 
 /**
@@ -109,6 +110,8 @@ export function PlayerTableProvider({
   // its PC card (ADR 0093).
   useCampaignCharacters(conn, campaign.displayName);
   useSheetSync(conn);
+  // Items given and taken in messages, on this Library's sheets (ADR 0103).
+  useItemHandoffs(conn);
   // Each paired character's picture, for its PC's portrait and token (ADR 0101).
   usePictureSync(conn);
   // Damage at the table while concentrating (ADR 0083).

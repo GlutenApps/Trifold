@@ -10,8 +10,9 @@ import { sharedOf } from '../players/SharedTab';
 
 /**
  * What a console's composer can add to a message beside a picture and a roll (ADR 0103): a
- * compendium record (both consoles) and one of the GM's notes as a handout (the GM's only). The
- * phone adds neither: it has no compendium and no notes.
+ * compendium record (both consoles), and the GM's own: one of their notes as a handout, and an
+ * item to give, from the compendium or by name. A player gives an item from their sheet (Give
+ * to…), not from here. The phone adds none: it has no compendium and no notes.
  */
 
 const NO_COLLECTIONS: LibrarySettings['collections'] = [];
@@ -29,7 +30,7 @@ const KIND_NAMES: Record<string, string> = {
   rule: 'Rule',
 };
 
-/** The GM's pickers: a record, with what its sharing needs, and a note as a handout. */
+/** The GM's pickers: a record, with what its sharing needs, a note as a handout, and an item. */
 export function useGmPickers(): AttachPicker[] {
   const shared = useCampaignStore((s) => s.current?.campaign.settings.shared);
   const collections = useAppStore((s) => s.library?.settings?.collections ?? NO_COLLECTIONS);
@@ -46,6 +47,28 @@ export function useGmPickers(): AttachPicker[] {
         kind: 'handout',
         label: 'Add a handout',
         render: ({ pick, close }) => <HandoutPicker pick={pick} close={close} />,
+      },
+      {
+        kind: 'item',
+        label: 'Give an item',
+        render: ({ pick, close }) => (
+          <RecordPicker
+            pick={pick}
+            close={close}
+            shareNeed={need}
+            kinds={ITEM_ONLY}
+            label="Give an item"
+            searchLabel="Search for an item"
+            toPicked={(record, share) => ({
+              item: {
+                name: record.displayName || record.name,
+                quantity: 1,
+                record: { record, share },
+              },
+            })}
+            byName={(name) => ({ item: { name, quantity: 1 } })}
+          />
+        ),
       },
     ];
   }, [shared, collections]);
@@ -90,15 +113,30 @@ export async function findPlayerRecord(record: CompendiumRecord): Promise<(() =>
   return found ? () => navigate({ type: 'record', id: found.id }) : null;
 }
 
+const ITEM_ONLY: readonly string[] = ['item'];
+
 function RecordPicker({
   pick,
   close,
   shareNeed,
+  kinds,
+  label = 'Add a record',
+  searchLabel = 'Search the compendium',
+  toPicked = (record, share) => ({ record: { record, share } }),
+  byName,
 }: {
   pick(picked: Picked): void;
   close(): void;
   /** The GM's: what must be shared before the record goes. */
   shareNeed?(record: CompendiumRecord, sourceName: string): RecordShareNeed | null;
+  /** Only records of these kinds (an item to give). */
+  kinds?: readonly string[];
+  label?: string;
+  searchLabel?: string;
+  /** What picking a record waits to go as: the record itself, or an item to give. */
+  toPicked?(record: CompendiumRecord, share: RecordShareNeed | null): Picked;
+  /** What was typed, given as it is written: an item by name. */
+  byName?(name: string): Picked;
 }) {
   const [text, setText] = useState('');
   const [rows, setRows] = useState<{ row: CompendiumSuggestion; record: CompendiumRecord }[]>([]);
@@ -115,13 +153,15 @@ function RecordPicker({
     let stale = false;
     const t = window.setTimeout(() => {
       void window.trifold.compendium
-        .suggest(query, { limit: 20 })
+        .suggest(query, { limit: kinds ? 60 : 20 })
         .then((found) =>
           Promise.all(
-            found.map(async (row) => {
-              const record = await window.trifold.compendium.get(row.id).catch(() => null);
-              return record ? { row, record } : null;
-            }),
+            (kinds ? found.filter((row) => kinds.includes(row.kind)).slice(0, 20) : found).map(
+              async (row) => {
+                const record = await window.trifold.compendium.get(row.id).catch(() => null);
+                return record ? { row, record } : null;
+              },
+            ),
           ),
         )
         .then((found) => {
@@ -139,7 +179,7 @@ function RecordPicker({
       stale = true;
       window.clearTimeout(t);
     };
-  }, [query]);
+  }, [query, kinds]);
 
   const needs = rows.map((r) => shareNeed?.(r.record, r.row.sourceName) ?? null);
   const shown = rows
@@ -147,11 +187,11 @@ function RecordPicker({
     .filter((r) => everything || !r.need);
   const hidden = rows.length - shown.length;
   return (
-    <div className="talk-pick" role="group" aria-label="Add a record">
+    <div className="talk-pick" role="group" aria-label={label}>
       <input
         type="search"
-        aria-label="Search the compendium"
-        placeholder="Search the compendium"
+        aria-label={searchLabel}
+        placeholder={searchLabel}
         value={text}
         autoFocus
         onChange={(e) => setText(e.target.value)}
@@ -176,7 +216,7 @@ function RecordPicker({
             <button
               type="button"
               className="talk-pick-row"
-              onClick={() => pick({ record: { record, share: need } })}
+              onClick={() => pick(toPicked(record, need))}
             >
               <span>{row.displayName}</span>
               <span className="muted small">
@@ -187,6 +227,11 @@ function RecordPicker({
           </li>
         ))}
       </ul>
+      {byName && query && (
+        <button type="button" className="btn small" onClick={() => pick(byName(query))}>
+          Give “{query}” by name
+        </button>
+      )}
       {query.length >= 2 && shown.length === 0 && !error && (
         <p className="muted small">
           {hidden > 0

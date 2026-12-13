@@ -68,7 +68,7 @@ const campaign = (over: object = {}) =>
     ...over,
   }) as never;
 
-function Picker({ kind, pick }: { kind: 'record' | 'handout'; pick(p: Picked): void }) {
+function Picker({ kind, pick }: { kind: 'record' | 'handout' | 'item'; pick(p: Picked): void }) {
   const pickers = useGmPickers();
   return <>{pickers.find((p) => p.kind === kind)!.render({ pick, close: () => undefined })}</>;
 }
@@ -106,6 +106,49 @@ describe('message pickers (ADR 0103)', () => {
     expect(pick).toHaveBeenCalledWith({
       record: { record: book, share: { kind: 'book', key: 'lantern lore', name: 'Lantern Lore' } },
     });
+  });
+
+  it('gives an item from the compendium, only items, or one by name', async () => {
+    useCampaignStore.setState({ current: campaign() });
+    const lamp = {
+      ...srd,
+      id: 'srd-2024:lamp',
+      key: 'lamp',
+      name: 'Lamp',
+      displayName: 'Lamp',
+      kind: 'item',
+      data: {
+        typeCode: 'G',
+        magic: false,
+        stealthDisadvantage: false,
+        properties: [],
+        text: 'A lamp.',
+        rolls: [],
+        modifiers: [],
+        contents: [],
+        extra: {},
+      },
+    } as CompendiumRecord;
+    vi.mocked(window.trifold.compendium.suggest).mockResolvedValue([
+      row(srd, 'SRD 5.2'),
+      row(lamp, 'SRD 5.2'),
+    ]);
+    vi.mocked(window.trifold.compendium.get).mockImplementation(async (id) =>
+      id === lamp.id ? lamp : id === srd.id ? srd : null,
+    );
+    const pick = vi.fn();
+    render(<Picker kind="item" pick={pick} />);
+    expect(screen.getByRole('group', { name: 'Give an item' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search for an item' }), {
+      target: { value: 'la' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Lamp/ }));
+    expect(screen.queryByRole('button', { name: /Light/ })).toBeNull();
+    expect(pick).toHaveBeenLastCalledWith({
+      item: { name: 'Lamp', quantity: 1, record: { record: lamp, share: null } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Give “la” by name' }));
+    expect(pick).toHaveBeenLastCalledWith({ item: { name: 'la', quantity: 1 } });
   });
 
   it('lists the GM’s notes, newest first, and picks one as a handout', () => {

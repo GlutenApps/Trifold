@@ -11,15 +11,25 @@ import {
   type MessageAttachment,
   type Speaker,
 } from '@trifold/schema';
-import { messageTextProblem } from '@trifold/rules';
+import {
+  messageTextProblem,
+  returnProblem,
+  takeProblem,
+  withItemReturned,
+  withItemTaken,
+} from '@trifold/rules';
 import type { LibraryStore } from '../library/LibraryStore';
 
 /** A change a player or the GM asked for that cannot be made; its message is for them. */
 export class TalkError extends Error {}
 
-/** What a conversation changed by: a new message, its members or name, or a read mark. */
+/**
+ * What a conversation changed by: a new message, one that changed (an item taken or taken back),
+ * its members or name, or a read mark.
+ */
 export type TalkChange =
   | { kind: 'message'; conversation: Conversation; message: Message }
+  | { kind: 'changed'; conversation: Conversation; message: Message }
   | { kind: 'conversation'; conversation: Conversation; before: readonly string[] }
   | { kind: 'read'; conversation: Conversation };
 
@@ -233,6 +243,39 @@ export class ConversationStore {
       const next = { ...c, read: { ...c.read, [who]: upTo } };
       await this.save(next);
       return next;
+    });
+  }
+
+  /**
+   * A message's item taken by `by` (anyone in the conversation but its giver), onto
+   * `characterId`'s sheet when a player's Trifold says which; or taken back by its giver
+   * (ADR 0103). Each item changes once: an item taken or taken back stays so.
+   */
+  handItem(
+    id: string,
+    messageId: string,
+    by: Speaker,
+    action: 'take' | 'return',
+    characterId?: string,
+  ): Promise<{ conversation: Conversation; message: Message }> {
+    return this.run(async () => {
+      const c = this.byId.get(id);
+      if (!c) throw new TalkError('That conversation is gone.');
+      mayWrite(c, by);
+      const found = c.messages.find((m) => m.id === messageId);
+      if (!found) throw new TalkError('That message is gone.');
+      const problem = action === 'take' ? takeProblem(found, by) : returnProblem(found, by);
+      if (problem) throw new TalkError(problem);
+      const message =
+        action === 'take'
+          ? withItemTaken(found, by, nowIso(), characterId)
+          : withItemReturned(found, nowIso());
+      const next: Conversation = {
+        ...c,
+        messages: c.messages.map((m) => (m.id === messageId ? message : m)),
+      };
+      await this.save(next);
+      return { conversation: next, message };
     });
   }
 

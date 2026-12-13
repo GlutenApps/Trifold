@@ -1248,6 +1248,16 @@ export class JoinedService {
     this.save('the messages', (store) => store.saveMessages(pending.campaignId, pending.talk));
   }
 
+  /** What this Library did to its sheets for items given in messages (ADR 0103). */
+  handoffs(campaignId: string): Promise<string[]> {
+    return this.queued((store) => store.handoffs(campaignId));
+  }
+
+  /** Notes handoffs done, one write after another. */
+  noteHandoffs(campaignId: string, keys: readonly string[]): Promise<void> {
+    return this.queued((store) => store.noteHandoffs(campaignId, keys));
+  }
+
   /** The player's conversations in a joined campaign: this connection's, or the last kept. */
   async messages(campaignId: string): Promise<TalkState | null> {
     const current = this.current;

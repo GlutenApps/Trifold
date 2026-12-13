@@ -1387,6 +1387,14 @@ export interface TrifoldApi {
      */
     messages(campaignId: string): Promise<TalkState | null>;
     /**
+     * What this Library has done to its characters' sheets for items given in messages (ADR
+     * 0103): each `<message id>:in` taken onto a sheet and `<message id>:out` given away from one,
+     * kept in `joined/<id>/handoffs.json`.
+     */
+    handoffs(campaignId: string): Promise<string[]>;
+    /** Notes handoffs done, so none is done twice. */
+    noteHandoffs(campaignId: string, keys: string[]): Promise<void>;
+    /**
      * A notice of what the GM changed (ADR 0093), added to the one still unread for the same PC,
      * or kept as a new one. Resolves to the campaign; null when not joined.
      */
@@ -1786,14 +1794,17 @@ export interface TrifoldApi {
        * rolled here into the conversation; `sharedRoll`, a roll from the GM's roll log, named
        * for `by` (a player's character for their table roll, else the GM); `recordId`, a
        * compendium record, sent as it is now; or `noteId`, one of the open campaign's notes, sent
-       * as a handout: a copy of its title, text and pictures made now. Sharing a record's book
-       * or a homebrew record first is the console's, through the campaign's settings.
+       * as a handout: a copy of its title, text and pictures made now; or `item`, an item given,
+       * a compendium item by `recordId` or one by `name`, offered until it is taken. Sharing a
+       * record's book or a homebrew record first is the console's, through the campaign's
+       * settings.
        */
       picture?: MessagePictureFile;
       roll?: string;
       sharedRoll?: SharedRoll & { by?: string };
       recordId?: string;
       noteId?: string;
+      item?: { recordId?: string; name?: string; quantity: number };
     }): Promise<TableConversation>;
     /**
      * Copies a picture into the open campaign's `messages/pictures/`, shrunk to 2048 px as a
@@ -1810,6 +1821,15 @@ export interface TrifoldApi {
     ): Promise<TableConversation>;
     /** The GM has read a conversation up to this message. */
     read(conversationId: string, upTo: string): Promise<void>;
+    /**
+     * The GM takes an item a player gave, or takes back one the GM gave while nobody has taken
+     * it (ADR 0103).
+     */
+    handItem(
+      conversationId: string,
+      messageId: string,
+      action: 'take' | 'return',
+    ): Promise<TableConversation>;
   };
   backups: {
     list(): Promise<BackupInfo[]>;
@@ -2014,6 +2034,8 @@ export const API_METHODS = {
     'keepSynced',
     'pictureSent',
     'messages',
+    'handoffs',
+    'noteHandoffs',
     'addNotice',
     'setNotice',
     'booksMissing',
@@ -2089,7 +2111,7 @@ export const API_METHODS = {
   timers: ['save', 'remove', 'move'],
   pinnedRolls: ['save', 'remove'],
   sessions: ['save', 'remove'],
-  messages: ['list', 'history', 'send', 'addPicture', 'start', 'edit', 'read'],
+  messages: ['list', 'history', 'send', 'addPicture', 'start', 'edit', 'read', 'handItem'],
   pcs: ['save', 'remove', 'copyFrom'],
   encounters: ['save', 'remove', 'saveState', 'finish'],
   backups: [

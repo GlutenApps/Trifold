@@ -9,7 +9,11 @@ import { NOTE_TEMPLATE_SCHEMA_VERSION } from '../src/noteTemplate';
 import { RECORD_SCHEMA_VERSION } from '../src/record';
 import { SOURCE_SCHEMA_VERSION } from '../src/source';
 import { SHEET_NOTICES_SCHEMA_VERSION } from '../src/sync';
-import { CONVERSATION_SCHEMA_VERSION, JOINED_MESSAGES_SCHEMA_VERSION } from '../src/messages';
+import {
+  CONVERSATION_SCHEMA_VERSION,
+  JOINED_HANDOFFS_SCHEMA_VERSION,
+  JOINED_MESSAGES_SCHEMA_VERSION,
+} from '../src/messages';
 
 /**
  * Forward-only migrations for every stored file kind (CLAUDE.md ground rule 6).
@@ -40,6 +44,7 @@ export type FileKind =
   | 'sheetNotices'
   | 'conversation'
   | 'joinedMessages'
+  | 'joinedHandoffs'
   | 'character';
 
 export type JsonObject = Record<string, unknown>;
@@ -89,6 +94,7 @@ export const CURRENT_SCHEMA_VERSION: VersionTable = {
   sheetNotices: SHEET_NOTICES_SCHEMA_VERSION,
   conversation: CONVERSATION_SCHEMA_VERSION,
   joinedMessages: JOINED_MESSAGES_SCHEMA_VERSION,
+  joinedHandoffs: JOINED_HANDOFFS_SCHEMA_VERSION,
   character: CHARACTER_SCHEMA_VERSION,
 };
 
@@ -224,17 +230,21 @@ export const MIGRATIONS: MigrationRegistry = {
   sheetNotices: [],
   // A message may carry a picture and then no text (ADR 0103): nothing changes in the file, but an
   // older build would refuse such a message, so it refuses the file instead.
-  // A message may carry a roll (3), or a record or a handout (4): the same, for the same reason.
+  // A message may carry a roll (3), a record or a handout (4), or an item (5): the same, for the
+  // same reason.
   conversation: [
     { from: 1, to: 2, migrate: (doc) => doc },
     { from: 2, to: 3, migrate: (doc) => doc },
     { from: 3, to: 4, migrate: (doc) => doc },
+    { from: 4, to: 5, migrate: (doc) => doc },
   ],
   joinedMessages: [
     { from: 1, to: 2, migrate: (doc) => doc },
     { from: 2, to: 3, migrate: (doc) => doc },
     { from: 3, to: 4, migrate: (doc) => doc },
+    { from: 4, to: 5, migrate: (doc) => doc },
   ],
+  joinedHandoffs: [],
   character: [
     {
       from: 1,
