@@ -1,6 +1,6 @@
 # Data formats and parsing rules
 
-Every file Trifold reads or writes, and the rules its importers follow. Companion to [`DESIGN.md`](DESIGN.md). Everything here describes the code as it is, except §2.15, which is a plan.
+Every file Trifold reads or writes, and the rules its importers follow. Companion to [`DESIGN.md`](DESIGN.md). Everything here describes the code as it is.
 
 The rules in §2 and §3 come from real files: the SRD compendium XML bundled with Fight Club 5e (v1.65) and Game Master 5e (v1.30), the apps' in-app import tutorials, a Game Master 5e campaign export, and large compendium files tested locally. A rule marked **(observed)** is read from files rather than from documentation. A detail marked **(verify)** has not been confirmed against a real file, and the parser tolerates the plausible shapes.
 
@@ -12,7 +12,7 @@ Test fixtures: [`fixtures/compendium-sample.xml`](../fixtures/compendium-sample.
 
 | Format                    | Root                                       | Producer                                                 | Trifold use                                          |
 | ------------------------- | ------------------------------------------ | -------------------------------------------------------- | ---------------------------------------------------- |
-| Compendium XML            | `<compendium version="5" auto_indent="NO">` | Lion's Den apps, other compendium builders               | Import (all kinds); export of homebrew is planned    |
+| Compendium XML            | `<compendium version="5" auto_indent="NO">` | Lion's Den apps, other compendium builders               | Import (all kinds); export of homebrew (§2.15)       |
 | Campaign XML              | `<data version="5">` wrapping `<campaign>` | Game Master 5e export; Fight Club "GM export"            | Import PCs, NPCs, notes, items, encounters           |
 | Open5e v2 JSON            | REST API                                   | Open5e                                                   | Build-time SRD snapshot                              |
 | Trifold JSON / JSONL      | see §5                                     | Trifold                                                  | The Library on disk                                  |
@@ -215,9 +215,20 @@ Feat: `name`, `prerequisite`, `text`, `modifier`, `proficiency`, `special`, `rol
 
 **(observed)** Some files list a spell's rolls one per slot (`3d8`, `4d8` … `11d8`) or a cantrip's one per step (`1d8` … `4d8`) with no `level`, so each would belong to every level. The importer fills in the levels only where the spell's own text says how it scales and the rolls match it exactly (`levelSpellRolls`): a levelled spell whose text adds dice "for each slot level above" its own level, with one roll of that die per slot from its level to 9th, each adding that many dice ("for every two slot levels" never matches); a cantrip whose text names its steps ("when you reach 5th level (2d8), 11th level (3d8), and 17th level (4d8)", or "levels 5 (2d10), 11 (3d10)…"), each step's dice one of its rolls in that order after a smaller roll of the same die, which becomes level 0. Any other roll keeps no level, and a roll with a level is never changed. Importer version 6.
 
-### 2.15 Export **(not built)**
+### 2.15 Export
 
-Planned: Trifold writes the same schema, `<compendium version="5" auto_indent="NO">`, one element per record, fields in the documented order, `text` paragraphs as separate `<text>` elements, and `Source: Trifold Homebrew` appended to homebrew descriptions. Names are unique per kind. Exporting a record whose `basedOn` points at a `nonSrd` source shows a warning first (`DESIGN.md` §8).
+Only the DM's own records export (ADR 0098): the Library's homebrew, from its row on Library › Compendium › Sources › Files, and a campaign's own creatures, from the campaign card's Export panel. Each is one file. Imported files and the SRD never export: the DM has the original, and a file written from what the import read would carry its gaps (records and fields skipped with a warning, defaults filled in) as if the original said so. The writer is `writeCompendiumXml` in `packages/importers/src/compendium/exportXml.ts`. The file is written so the importer reads it back as the same records:
+
+- `<?xml version="1.0" encoding="UTF-8"?>`, then `<compendium version="5" auto_indent="NO">` holding one element per record: classes, species (`<race>`), backgrounds, feats, spells, items, then monsters, each kind by name. An equipment pack is a `<container>` of `<item>` entries with their `<quantity>`.
+- Each kind's fields in the order §2.2 to §2.13 list them; an empty field is left out, and `YES` flags only when true. What an import kept as unknown elements (`data.extra`) is written back as it came.
+- A `text` becomes one `<text>` per paragraph. A blank line with whitespace beside it stays inside one element, since the importer trims each element. The citation is a closing `Source: <book> p. <N>` paragraph (§2.9): homebrew's book is `Trifold Homebrew`, and a campaign creature's the campaign's name. A monster's goes at the end of its `<description>`; a species' or a background's at the end of its last trait.
+- A 2024 record whose name lacks `[5.5e]` gets it (§2.10).
+- A monster's proficiency bonus is a `Proficiency Bonus` trait (§2.2); a legendary header names the pool (`Legendary Actions (3/Turn)`, `<recharge>3/TURN</recharge>`) with its text; lair actions are `<legendary category="lair">`. A feature's name gains `(Bonus Action)` or `(Costs N Actions)` when the record says so and the name does not, and uses or a recharge the name does not give are a `<recharge>` code. Attacks are `label|toHit|damage` triples, and roll buttons `label||dice`.
+- A `<modifier>` is written as it was read (`raw`), or as `target ±N`.
+- Names are unique per kind: a second record of a name is written as `<Name> 2`, counted.
+- Conditions and rules have no element and are left out, counted.
+- A file with copies of SRD records starts with that SRD's attribution statement as an XML comment.
+- Before the save dialog, an export with copies (`basedOn`) of records from a `nonSrd` source, or copies whose original's source is gone, asks to confirm, naming the sources (`DESIGN.md` §8).
 
 ---
 

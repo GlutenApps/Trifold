@@ -74,6 +74,44 @@ describe('Export campaign (ADR 0015)', () => {
     );
     expect(await screen.findByText('Exported to D:\\Sunken Keep.trifold-campaign')).toBeVisible();
   });
+
+  it("hides the creatures' XML export for a campaign with none of its own", async () => {
+    const user = userEvent.setup();
+    render(<CampaignsPage />);
+    await user.click(screen.getByRole('button', { name: 'Export Sunken Keep…' }));
+    await waitFor(() =>
+      expect(window.trifold.sources.exportPreview).toHaveBeenCalledWith('campaign:sunken-keep'),
+    );
+    expect(screen.queryByTestId('creatures-xml')).toBeNull();
+  });
+
+  it("exports the campaign's own creatures as compendium XML (ADR 0098)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.trifold.sources.exportPreview).mockResolvedValue({
+      sourceName: 'This campaign',
+      written: { monster: 2 },
+      leftOut: {},
+      userContent: { records: 0, sources: [] },
+    });
+    vi.mocked(window.trifold.sources.exportXml).mockResolvedValue({
+      path: 'D:\\Sunken Keep creatures.xml',
+      written: { monster: 2 },
+      renamed: 0,
+    });
+    render(<CampaignsPage />);
+    await user.click(screen.getByRole('button', { name: 'Export Sunken Keep…' }));
+    expect(await screen.findByTestId('creatures-xml')).toHaveTextContent(
+      'Its own 2 creatures, as compendium XML for the other apps',
+    );
+    await user.click(screen.getByRole('button', { name: 'Export creatures as XML…' }));
+    expect(window.trifold.sources.exportXml).toHaveBeenCalledWith(
+      'campaign:sunken-keep',
+      'Sunken Keep creatures',
+    );
+    expect(await screen.findByTestId('creatures-exported')).toHaveTextContent(
+      'Exported 2 monsters to D:\\Sunken Keep creatures.xml.',
+    );
+  });
 });
 
 describe('Import campaign (ADR 0015)', () => {

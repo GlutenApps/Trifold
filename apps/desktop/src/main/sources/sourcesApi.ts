@@ -1,9 +1,10 @@
 import { dialog } from 'electron';
 import type { TrifoldApi } from '@trifold/api';
-import { pickedPath } from '../dialogs';
+import { pickedPath, safeFileName } from '../dialogs';
 import { markLibraryChoices, syncIndex } from '../index/sync';
 import type { SourcesContext, SourcesHelpers } from './apiHelpers';
 import { canLimitToCampaigns } from './campaignScope';
+import { planXmlExport, writeXmlExport } from './exportXml';
 import { importXmlSource, isStale, reimportSource } from './importXml';
 
 /**
@@ -123,6 +124,23 @@ export function createSourcesApi(
         index.removeSource(sourceId);
         sourcesChanged();
         ctx.logger.info(`source ${sourceId} removed`);
+      },
+      async exportPreview(sourceId) {
+        return (await planXmlExport(ctx.session.require().catalog, sourceId)).preview;
+      },
+      async exportXml(sourceId, name) {
+        const plan = await planXmlExport(ctx.session.require().catalog, sourceId);
+        const result = await dialog.showSaveDialog({
+          title: 'Export as compendium XML',
+          defaultPath: `${safeFileName(name || plan.source.name)}.xml`,
+          filters: [{ name: 'Compendium XML', extensions: ['xml'] }],
+        });
+        if (result.canceled || !result.filePath) return null;
+        const { written, renamed } = await writeXmlExport(plan, result.filePath);
+        ctx.logger.info(
+          `source ${sourceId} exported as compendium XML, ${plan.records.length} records`,
+        );
+        return { path: result.filePath, written, renamed };
       },
       async rebuildIndex() {
         const { store, catalog, index } = ctx.session.require();

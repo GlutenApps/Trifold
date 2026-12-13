@@ -15,15 +15,16 @@ import { Icon } from '../shell/icons';
 import { SubTabs } from '../shell/SubTabs';
 import { BooksView } from './BooksView';
 import { DuplicatesView } from './DuplicatesView';
+import { userContentLine, useXmlExport } from './xmlExport';
 import { formatWhen, joinNames, kindCount, plural } from '../../format';
 
 /**
  * The Sources card, shown under Library › Compendium › Sources (DESIGN.md §6.1), with three tabs:
  * Books (ADR 0061), Files and Duplicates (ADR 0063). Files is housekeeping for what was imported
  * (ADR 0067): each source's on switch, record counts, import warnings, Re-parse when the parser
- * has moved on, and Remove. Rules, sharing and where books show are set on books. Importing runs
- * in main and reports progress over the `importProgress` event (its button is in the page
- * header, ADR 0025).
+ * has moved on, Remove, and on the homebrew Export as compendium XML (ADR 0098). Rules, sharing
+ * and where books show are set on books. Importing runs in main and reports progress over the
+ * `importProgress` event (its button is in the page header, ADR 0025).
  */
 
 /** "14 monsters and 3 spells appear twice in this file…", or null when nothing clashes. */
@@ -99,6 +100,8 @@ function SourceRow({
   const setCampaigns = useSourcesStore((s) => s.setCampaigns);
   const [showWarnings, setShowWarnings] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Export as compendium XML (ADR 0098): the homebrew only, never an imported file or an SRD.
+  const xml = useXmlExport(source.id);
   const clash = clashLine(source);
   // A campaign file's stat blocks start in their campaign only (ADR 0036); the DM can widen it.
   const limited = !source.bundled && source.kind === 'xml' ? limitedLine(source, campaigns) : null;
@@ -139,6 +142,17 @@ function SourceRow({
             onConfirm={() => void remove(source.id)}
             onKeep={() => setConfirmRemove(false)}
           />
+        ) : xml.warning ? (
+          <InlineConfirm
+            name={source.name}
+            verb="Export"
+            question="Export copies of user content?"
+            action="Export…"
+            tone="primary"
+            keep="Cancel"
+            onConfirm={() => void xml.confirm()}
+            onKeep={xml.cancel}
+          />
         ) : (
           <span className="row-actions">
             {source.stale && (
@@ -167,6 +181,18 @@ function SourceRow({
                 onClick={() => setShowWarnings((v) => !v)}
               >
                 <Icon name="warning" />
+              </button>
+            )}
+            {source.kind === 'homebrew' && (
+              <button
+                type="button"
+                className="chrome-btn xs"
+                title="Export as compendium XML, for the other apps"
+                aria-label={`Export ${source.name} as XML`}
+                disabled={xml.busy}
+                onClick={() => void xml.start()}
+              >
+                <Icon name="export" />
               </button>
             )}
             {!source.bundled && (
@@ -210,6 +236,16 @@ function SourceRow({
           <button type="button" className="btn small" onClick={onShowBooks}>
             Mark rules on Books…
           </button>
+        </p>
+      )}
+      {xml.warning && (
+        <p className="source-clash" data-testid="export-warning">
+          <span>⚠ {userContentLine(xml.warning)}</span>
+        </p>
+      )}
+      {xml.message && (
+        <p className="muted small" data-testid="source-exported">
+          {xml.message}
         </p>
       )}
       {showWarnings && <pre className="source-text warnings">{source.warnings.join('\n')}</pre>}
@@ -321,8 +357,8 @@ export function SourcesCard({
         <>
           <p className="muted small" data-testid="files-hint">
             What you imported, and what ships with Trifold: switch a file on or off, re-parse it,
-            read its import warnings or remove it. Rules, sharing, stars and collections are set on
-            the Books tab.
+            read its import warnings or remove it, and export your homebrew as XML for the other
+            apps. Rules, sharing, stars and collections are set on the Books tab.
           </p>
           <div className="source-list">
             {ranked.map((s) => (

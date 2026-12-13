@@ -6,7 +6,7 @@ import type {
   CampaignPackageResult,
   CampaignSummary,
 } from '@trifold/api';
-import { booksMissing, DEFAULT_CHARACTER_CONTENT } from '@trifold/rules';
+import { booksMissing, campaignSourceId, DEFAULT_CHARACTER_CONTENT } from '@trifold/rules';
 import { CharacterContent, errorMessage, type CampaignExportOptions } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -15,6 +15,7 @@ import { useShellStore } from '../../stores/shellStore';
 import { CharacterContentPicker } from '../campaign/CharacterContentPicker';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { joinNames, plural } from '../../format';
+import { userContentLine, useXmlExport } from '../settings/xmlExport';
 
 /**
  * Campaign export and import (ADR 0015). `CampaignExportPanel` sits inline in a campaign's card;
@@ -24,7 +25,8 @@ import { joinNames, plural } from '../../format';
  */
 /**
  * Export campaign (ADR 0015), inline in the campaign's card: the state to keep, what to include,
- * what stays behind, then the OS save dialog.
+ * what stays behind, then the OS save dialog. Below it, a campaign with creatures of its own can
+ * export them as compendium XML for the other apps (ADR 0098).
  */
 export function CampaignExportPanel({
   campaign,
@@ -165,6 +167,70 @@ export function CampaignExportPanel({
           {busy ? 'Exporting…' : 'Export…'}
         </button>
       </div>
+      <CreaturesXmlExport campaign={campaign} />
+    </div>
+  );
+}
+
+/**
+ * The campaign's own creatures (ADR 0035) as compendium XML (ADR 0098), shown only when it has
+ * some: the creatures a DM made for it, to take into the other apps.
+ */
+function CreaturesXmlExport({ campaign }: { campaign: CampaignSummary }) {
+  const sourceId = campaignSourceId(campaign.slug);
+  const [creatures, setCreatures] = useState(0);
+  const xml = useXmlExport(sourceId, `${campaign.name} creatures`);
+  useEffect(() => {
+    let live = true;
+    void window.trifold.sources
+      .exportPreview(sourceId)
+      .then((p) => live && setCreatures(Object.values(p.written).reduce((a, n) => a + (n ?? 0), 0)))
+      // A campaign with no creatures of its own has nothing to export.
+      .catch(() => live && setCreatures(0));
+    return () => {
+      live = false;
+    };
+  }, [sourceId]);
+  if (creatures === 0) return null;
+  return (
+    <div className="campaign-xml" data-testid="creatures-xml">
+      <div className="row">
+        <span className="muted small">
+          Its own {plural(creatures, 'creature')}, as compendium XML for the other apps
+        </span>
+        <span className="spacer" />
+        {xml.warning ? (
+          <InlineConfirm
+            name={campaign.name}
+            verb="Export"
+            question="Export copies of user content?"
+            action="Export…"
+            tone="primary"
+            keep="Cancel"
+            onConfirm={() => void xml.confirm()}
+            onKeep={xml.cancel}
+          />
+        ) : (
+          <button
+            type="button"
+            className="btn"
+            disabled={xml.busy}
+            onClick={() => void xml.start()}
+          >
+            Export creatures as XML…
+          </button>
+        )}
+      </div>
+      {xml.warning && (
+        <p className="muted small" data-testid="export-warning">
+          ⚠ {userContentLine(xml.warning)}
+        </p>
+      )}
+      {xml.message && (
+        <p className="muted small" data-testid="creatures-exported">
+          {xml.message}
+        </p>
+      )}
     </div>
   );
 }
