@@ -1,6 +1,6 @@
 # ADR 0060 — What a campaign shares with its players
 
-**Status:** accepted, 2026-11-23. In force, amended by ADR 0062 (a campaign can share collections of books, read through the index), ADR 0067 (imported content is shared by book from the Books tab and the campaign's Shared sources; nothing writes `sourceIds` any more, though a campaign's whole-file shares from before still work, and the per-file choice under Edit source is gone) and ADR 0086 (the character builder reads shared content, a character that leaves the campaign shows a shared option that is gone as no longer available, and players can send homebrew to the GM, listed under **Sent by players** on Shared sources). Not built: a legal review of sharing imported books (DESIGN §10 item 2).
+**Status:** accepted, 2026-11-23. In force, amended by ADR 0062 (a campaign can share collections of books, read through the index), ADR 0067 (imported content is shared by book from the Books tab and the campaign's Shared sources; nothing writes `sourceIds` any more, though a campaign's whole-file shares from before still work, and the per-file choice under Edit source is gone) and ADR 0086 (the character builder reads shared content, a character that leaves the campaign shows a shared option that is gone as no longer available, and players can send homebrew to the GM, listed under **Sent by players** on Shared sources). Not built: a legal review of sharing imported books (DESIGN §10 item 2); a shared record sent in a message, with Share the book and send (ADR 0103, DESIGN §10 item 8).
 
 ## Context
 
