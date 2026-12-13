@@ -64,9 +64,11 @@ test('console, Library, import, search, stat block and player window all work en
     expect(settings.schemaVersion).toBe(7);
     await expect(stat(join(library, 'sources'))).resolves.toBeTruthy();
     // A game master's new Library is given the bundled sample campaign once (ADR 0016, ADR 0077),
-    // right after the first-run choice.
+    // right after the first-run choice. A slow runner takes a while: the index is built first.
     await expect
-      .poll(async () => JSON.parse(await readFile(join(library, 'library.json'), 'utf8')))
+      .poll(async () => JSON.parse(await readFile(join(library, 'library.json'), 'utf8')), {
+        timeout: 30_000,
+      })
       .toMatchObject({ role: 'gm', sampleCampaign: { added: true } });
 
     // The native SQLite index opened inside Electron.

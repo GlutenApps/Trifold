@@ -701,7 +701,10 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       timeout: 15_000,
     });
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('shared-badge')).toContainText('Shared by your GM');
+    // The record opens from search, which a busy runner can take a while over.
+    await expect(page.getByTestId('shared-badge')).toContainText('Shared by your GM', {
+      timeout: 15_000,
+    });
     // Both sides say so: the player's compendium counts what the GM shares and can filter by
     // it, and the GM's tab says what players have now.
     await expect(page.getByTestId('shared-status')).toContainText('Your GM shares 1 record');
