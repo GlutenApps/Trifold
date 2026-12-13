@@ -8,6 +8,7 @@ import {
   MESSAGE_TEXT_MAX,
   nowIso,
   type Message,
+  type MessagePicture,
   type Speaker,
 } from '@trifold/schema';
 import { messageTextProblem } from '@trifold/rules';
@@ -87,11 +88,13 @@ export class ConversationStore {
     from: Speaker;
     conversationId?: string;
     pcId?: string;
+    /** May be empty when the message carries a picture. */
     text: string;
+    attachment?: MessagePicture;
     deviceLabel?: string;
   }): Promise<{ conversation: Conversation; message: Message; created: boolean }> {
     return this.run(async () => {
-      const text = checkedText(input.text);
+      const text = input.attachment && !input.text.trim() ? undefined : checkedText(input.text);
       let c: Conversation | undefined;
       let created = false;
       if (input.conversationId) {
@@ -112,7 +115,8 @@ export class ConversationStore {
         at: nowIso(),
         from: input.from,
         ...(input.deviceLabel ? { deviceLabel: input.deviceLabel.slice(0, 60) } : {}),
-        text,
+        ...(text !== undefined ? { text } : {}),
+        ...(input.attachment ? { attachment: input.attachment } : {}),
       };
       const next: Conversation = {
         ...c,

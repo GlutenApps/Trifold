@@ -7,8 +7,12 @@ import {
   latestFirst,
   tableConversation,
   type TalkMember,
+  pageMessage,
+  PICTURE_BYTES,
+  PICTURE_TYPES,
+  pictureTypeOf,
 } from '@trifold/rules';
-import type { Conversation } from '@trifold/schema';
+import type { Conversation, MessagePicture } from '@trifold/schema';
 import type { Logger } from '../log';
 import { TalkError, type TalkChange } from '../messages/conversations';
 import type { TalkService } from '../messages/service';
@@ -33,6 +37,14 @@ export interface TableTalkHost {
   send(client: Client, msg: ServerMessage): void;
   reject(client: Client, message: string): void;
   labelOf(client: Client): string;
+  /**
+   * Keeps a picture's bytes in the campaign's `messages/pictures/` and gives back the path the
+   * message names it by; `forget` takes one away again when its message was not kept.
+   */
+  pictures: {
+    keep(bytes: Buffer, ext: string): Promise<string>;
+    forget(path: string): Promise<void>;
+  };
   logger: Logger;
 }
 
@@ -111,7 +123,7 @@ export class TableTalk {
           this.host.send(client, {
             type: 'messageNew',
             conversationId: c.id,
-            message: change.message,
+            message: pageMessage(change.message),
           });
         }
       } else if (change.kind === 'conversation') {
@@ -143,7 +155,7 @@ export class TableTalk {
       this.host.send(client, {
         type: 'messageHistory',
         conversationId: msg.conversationId,
-        messages,
+        messages: messages.map(pageMessage),
         more,
       });
       return;
@@ -160,15 +172,44 @@ export class TableTalk {
       switch (msg.type) {
         case 'messageRead':
           return await talk.read(campaignId, msg.conversationId, msg.as, msg.upTo);
-        case 'messageSend':
+        case 'messageSend': {
           if (!this.allowSend(client.deviceId)) return this.slowDown(client);
-          await talk.send(campaignId, {
-            from: msg.as,
-            text: msg.text,
-            deviceLabel: this.host.labelOf(client),
-            ...(msg.conversationId ? { conversationId: msg.conversationId } : { pcId: msg.as }),
-          });
+          if (msg.conversationId) {
+            const c = (await talk.of(campaignId)).get(msg.conversationId);
+            if (!c) return this.host.reject(client, 'That conversation is gone.');
+            if (!c.members.includes(msg.as)) {
+              return this.host.reject(client, 'That character is not in this conversation.');
+            }
+          }
+          let attachment: MessagePicture | undefined;
+          if (msg.picture) {
+            const bytes = Buffer.from(msg.picture.data, 'base64');
+            // Checked as a character picture is (ADR 0101): its first bytes must say what it is.
+            if (bytes.length > PICTURE_BYTES || pictureTypeOf(bytes) !== msg.picture.type) {
+              return this.host.reject(client, 'That picture can’t be used.');
+            }
+            const path = await this.host.pictures.keep(bytes, PICTURE_TYPES[msg.picture.type]);
+            attachment = {
+              kind: 'picture',
+              path,
+              ...(msg.picture.width ? { width: msg.picture.width } : {}),
+              ...(msg.picture.height ? { height: msg.picture.height } : {}),
+            };
+          }
+          try {
+            await talk.send(campaignId, {
+              from: msg.as,
+              text: msg.text,
+              ...(attachment ? { attachment } : {}),
+              deviceLabel: this.host.labelOf(client),
+              ...(msg.conversationId ? { conversationId: msg.conversationId } : { pcId: msg.as }),
+            });
+          } catch (err) {
+            if (attachment?.path) await this.host.pictures.forget(attachment.path).catch(() => {});
+            throw err;
+          }
           return;
+        }
         case 'conversationStart':
           if (!this.allowSend(client.deviceId)) return this.slowDown(client);
           await talk.start(campaignId, {

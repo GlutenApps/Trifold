@@ -1,6 +1,6 @@
 # ADR 0103 · Messages between the GM and the players
 
-**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Not built yet: DESIGN §10 item 8, in the five PRs below.
+**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Partly built: DESIGN §10 item 8, in the five PRs below, of which text and pictures are built.
 
 - **Amends:** DESIGN §10 item 8 (built from here), §4.2 (a new campaign folder, `messages/`), ADR 0060 (a shared record can travel in a message), ADR 0059 (a roll can be made into a conversation), ADR 0101 (a player's picture can go in a message as well as to the card); `PLAYER-CONNECTOR.md` (new messages), `DATA-FORMATS.md` (conversation files, `joined/<id>/messages.json`), and the layouts' dock tools (`MinorKind`, `PlayerMinorKind`).
 
@@ -38,7 +38,7 @@ This ADR settles how that is built: who a conversation belongs to, where it is k
   - `text?` and one `attachment?`.
 
   `read` keeps the last message each side has read: the GM's, and each member PC's. A phone keeps nothing, so its unread count comes from here. Backups carry these files like the rest of the campaign.
-- **Pictures in messages** are files in the campaign's `images/` with Trifold's names. A conversation file names them, so the unused-picture sweep (ADR 0100) keeps them while the message is there.
+- **Pictures in messages** are files in the campaign's `messages/pictures/` with Trifold's names, which the message's `attachment` names. Built in PR 2 there rather than in `images/` as first planned: campaign export copies all of `images/`, and export leaves conversations out, so a picture sent privately would otherwise leave in an exported campaign. The unused-picture sweep (ADR 0100) looks only in `images/` and `tokens/`, so it never takes them; they go with their conversation.
 - **A player's Trifold keeps a copy** of the conversations it was sent, in `joined/<campaignId>/messages.json`, so they can be read with the table down, as the map can (ADR 0058). The GM's copy is the record. The player's copy is replaced from it at each connection.
 - **Campaign export leaves them out** (Ian, 2026-12-13), as it leaves out `players.json`. They are between the people at one table, and an exported campaign usually goes to another GM. Backups keep them.
 
@@ -60,7 +60,7 @@ This ADR settles how that is built: who a conversation belongs to, where it is k
 
 One attachment a message, beside its text.
 
-- **A picture**, from anyone. The GM's is fitted in main as a note's picture is, to 2048 px (`fitPicture`, DESIGN §6.3). A player's is fitted on their device to 1024 px and at most 240 KiB, by `fitTablePicture` with those limits. The table checks it as ADR 0101 checks a portrait, and writes it to `images/`. Members' devices fetch it from the table at a path that names the conversation and the message, never a campaign file, and only a member's device is served it.
+- **A picture**, from anyone. The GM's is fitted in main as a note's picture is, to 2048 px (`fitPicture`, DESIGN §6.3). A player's is fitted on their device to 1024 px and at most 180 KiB (built in PR 2 at 180 KiB, not the 240 KiB first planned, so its base64 and the rest of the message fit the socket's 256 KiB), by `fitTablePicture` with those limits. The table checks it as ADR 0101 checks a portrait, and writes it to `messages/pictures/`. A picture can go with text or alone. Members' devices fetch it from the table at a path that names the conversation and the message, never a campaign file, and only a member's device is served it.
 - **A compendium record**, as DESIGN §10 item 8 says. The message carries the record itself, as homebrew does when a player sends it (ADR 0086), so a phone can show it and a later change to the book does not change what was sent. A player's Trifold that has the record offers **Open in Compendium**.
   - The GM's picker searches what the campaign shares and can widen to its other sources. A record from a book that is not shared gets an inline confirm, **Share the book and send**; a homebrew record gets **Share this record and send**.
   - A creature goes with its full stat block, in that message only. Its book must still be shared.
@@ -78,7 +78,7 @@ One attachment a message, beside its text.
 Five PRs, each shippable on its own:
 
 1. Text conversations end to end: storage, the protocol, the three places they show, and the badges. Built (PR 1).
-2. Pictures.
+2. Pictures. Built (PR 2).
 3. Rolls.
 4. Records and note handouts.
 5. Items.

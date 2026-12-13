@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -1340,6 +1340,67 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     for (let i = 0; i < 11; i += 1) sam.send(say('brannoc', `Message ${i}`));
     expect((await sam.take('error')).message).toMatch(/a lot of messages at once/);
     await until(async () => expect((await talk.list(CAMPAIGN))[0]?.messages).toHaveLength(10));
+  });
+
+  it('keeps a player’s picture in messages/pictures/ and serves it only while a member is here', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    const bytes = Buffer.alloc(64, 5);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bytes);
+    sam.send({
+      type: 'messageSend',
+      as: 'brannoc',
+      text: '',
+      picture: { type: 'image/png', data: bytes.toString('base64'), width: 10, height: 8 },
+    });
+    const got = await sam.take('messageNew');
+    // The page is never told the file's name; it asks by the message.
+    expect(got.message.attachment).toEqual({ kind: 'picture', width: 10, height: 8 });
+    expect(got.message.text).toBeUndefined();
+    const kept = talked.find((c) => c.kind === 'message');
+    const path = kept?.kind === 'message' ? kept.message.attachment?.path : undefined;
+    expect(path).toMatch(/^messages\/pictures\/[0-9A-Z]{26}\.png$/);
+    expect(await readFile(join(root, 'campaigns', CAMPAIGN, path!))).toEqual(bytes);
+
+    const url = `/m/${got.conversationId}/${got.message.id}`;
+    const served = await http(port, url);
+    expect(served.status).toBe(200);
+    expect(served.body).toEqual(bytes);
+    expect((await http(port, `/m/${got.conversationId}/nope`)).status).toBe(404);
+    await hub.release({ kind: 'pc', id: 'brannoc' });
+    await until(async () => expect((await http(port, url)).status).toBe(404));
+  });
+
+  it('refuses a picture that is not what it says, and keeps nothing of a message refused', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send({
+      type: 'messageSend',
+      as: 'brannoc',
+      text: 'Look',
+      picture: { type: 'image/png', data: Buffer.from('<svg/>').toString('base64') },
+    });
+    expect((await sam.take('error')).message).toBe('That picture can’t be used.');
+    // A message to a conversation the PC is not in is refused before its picture is written.
+    const conversation = await talk.start(CAMPAIGN, { from: 'gm', members: ['wren'] });
+    const png = Buffer.alloc(32, 1);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+    sam.send({
+      type: 'messageSend',
+      as: 'brannoc',
+      conversationId: conversation.id,
+      text: '',
+      picture: { type: 'image/png', data: png.toString('base64') },
+    });
+    expect((await sam.take('error')).message).toBe('That character is not in this conversation.');
+    // Nothing at all to send is refused too.
+    sam.send({ type: 'messageSend', as: 'brannoc', text: '   ' });
+    expect((await sam.take('error')).message).toBe('Write something first.');
+    const pictures = await readdir(join(root, 'campaigns', CAMPAIGN, 'messages', 'pictures')).catch(
+      () => [],
+    );
+    expect(pictures).toEqual([]);
   });
 
   it('takes a PC’s conversations from a device that lets it go', async () => {

@@ -1,7 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keepLogs } from './keepLogs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { chooseGameMaster } from './firstRun';
 import {
   collectRendererErrors,
@@ -360,6 +360,27 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await answer.fill('It creaks, but holds.');
     await answer.press('Enter');
     await expect(talk.getByText('It creaks, but holds.')).toBeVisible({ timeout: 10_000 });
+    // A picture goes from the phone with no text; both sides fetch it by the message, and the
+    // file is kept beside the conversations, never in images/ (which an export copies).
+    await talk.locator('input[type="file"]').setInputFiles({
+      name: 'bridge.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+    });
+    await expect(talk.getByRole('img', { name: 'Picture to send' })).toBeVisible();
+    await talk.getByRole('button', { name: 'Send' }).click();
+    const loaded = (img: Locator) =>
+      expect.poll(
+        () => img.evaluate((el) => (el as unknown as { naturalWidth: number }).naturalWidth),
+        {
+          timeout: 10_000,
+        },
+      );
+    await loaded(talk.locator('.talk-pic img')).toBeGreaterThan(0);
+    await loaded(page.getByRole('img', { name: 'Picture from Brannoc Hale' })).toBeGreaterThan(0);
+    expect(await readdir(join(dir, 'messages', 'pictures'))).toEqual([
+      expect.stringMatching(/^[0-9A-Z]{26}\.png$/),
+    ]);
     // The conversation is kept in the campaign's messages/ folder. A read mark may still be
     // landing (its temp file beside it), so count the finished files.
     await expect

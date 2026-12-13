@@ -61,6 +61,8 @@ export async function importNotePicture(
   store: LibraryStore,
   slug: string,
   input: PictureInput,
+  /** The campaign folder it goes in: a note's `images/`, or a message's (ADR 0103). */
+  folder = 'images',
 ): Promise<NotePicture> {
   let image: NativeImage;
   let name: string | undefined;
@@ -76,7 +78,7 @@ export async function importNotePicture(
   }
   if (image.isEmpty()) throw new Error('That file could not be read as a picture');
   const fitted = fitPicture(image, NOTE_PICTURE_LONG_EDGE);
-  const path = `images/${ulid()}${fitted.ext}`;
+  const path = `${folder}/${ulid()}${fitted.ext}`;
   await store.writeBytes(`campaigns/${slug}/${path}`, fitted.bytes);
   return { path, alt: altOf(name), width: fitted.width, height: fitted.height };
 }

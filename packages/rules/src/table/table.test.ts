@@ -349,6 +349,7 @@ describe('table picture paths', () => {
     tablePaths.screenImage('s1', 'b.png'),
     tablePaths.portrait('npc', 'n1', 'c.png'),
     tablePaths.portrait('summon', 'x', 'd.png'),
+    tablePaths.messagePicture('01J0CONVERSATION', '01J0MESSAGE'),
   ];
 
   it('are all paths a player’s Trifold may fetch, with or without the version', () => {

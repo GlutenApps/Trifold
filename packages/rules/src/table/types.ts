@@ -584,7 +584,15 @@ export type ClientMessage =
    * A message (ADR 0103) written as `as`, a PC this device holds: to a conversation it is a
    * member of, or without `conversationId` to its own conversation with the GM.
    */
-  | { type: 'messageSend'; as: string; conversationId?: string; text: string }
+  | {
+      type: 'messageSend';
+      as: string;
+      conversationId?: string;
+      /** Empty only beside a picture. */
+      text: string;
+      /** A picture in the message, fitted on the device (ADR 0103). */
+      picture?: TablePicture & { width?: number; height?: number };
+    }
   /** `as` has read a conversation up to this message. */
   | { type: 'messageRead'; as: string; conversationId: string; upTo: string }
   /** A group started by a player (ADR 0103): `as` and `members`, the GM always in it. */

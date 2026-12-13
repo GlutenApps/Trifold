@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { MessagePictureFile } from '@trifold/api';
 import { applyTalk, markTalkRead, type TableConversation } from '@trifold/rules';
 import { errorMessage } from '@trifold/schema';
 import { useCampaignStore } from './campaignStore';
@@ -14,7 +15,11 @@ interface MessagesState extends Summonable {
   error: string | null;
   clearError(): void;
   load(campaignId: string | null): Promise<void>;
-  send(input: { conversationId?: string; text: string }): Promise<void>;
+  send(input: {
+    conversationId?: string;
+    text: string;
+    picture?: MessagePictureFile;
+  }): Promise<void>;
   start(input: { members: string[]; title: string; text: string }): Promise<void>;
   edit(
     conversationId: string,

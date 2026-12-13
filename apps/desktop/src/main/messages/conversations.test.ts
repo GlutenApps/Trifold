@@ -113,6 +113,27 @@ describe('ConversationStore (ADR 0103)', () => {
     );
   });
 
+  it('sends a picture with or without text, and refuses a message with neither', async () => {
+    const talk = await open();
+    const attachment = {
+      kind: 'picture' as const,
+      path: 'messages/pictures/01J0000000000000000000000A.jpg',
+    };
+    const bare = await talk.send({ from: 'gm', pcId: 'brannoc', text: '', attachment });
+    expect(bare.message.text).toBeUndefined();
+    expect(bare.message.attachment).toEqual(attachment);
+    const both = await talk.send({ from: 'gm', pcId: 'brannoc', text: ' The map ', attachment });
+    expect(both.message.text).toBe('The map');
+    await expect(talk.send({ from: 'gm', pcId: 'brannoc', text: '' })).rejects.toThrow(
+      'Write something first.',
+    );
+    const reread = await open();
+    expect(reread.list()[0]!.messages.map((m) => m.attachment?.path)).toEqual([
+      attachment.path,
+      attachment.path,
+    ]);
+  });
+
   it('moves a read mark forward only, to a message that is there', async () => {
     const talk = await open();
     const a = await talk.send({ from: 'gm', pcId: 'brannoc', text: 'One' });

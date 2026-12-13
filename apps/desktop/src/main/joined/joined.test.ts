@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ServerMessage } from '@trifold/api';
 import { sharedSourceId } from '@trifold/rules';
+import { JOINED_MESSAGES_SCHEMA_VERSION } from '@trifold/schema';
 import { LibraryStore } from '../library/LibraryStore';
 import {
   formatTableAddress,
@@ -277,7 +278,10 @@ describe('JoinedStore', () => {
       ],
     };
     await joined.saveMessages('c1', talk);
-    expect(await joined.messages('c1')).toEqual({ schemaVersion: 1, ...talk });
+    expect(await joined.messages('c1')).toEqual({
+      schemaVersion: JOINED_MESSAGES_SCHEMA_VERSION,
+      ...talk,
+    });
     expect(await readdir(join(root, 'joined', 'c1'))).toContain('messages.json');
   });
 

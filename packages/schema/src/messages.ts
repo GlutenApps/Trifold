@@ -7,7 +7,8 @@ import { IsoDateTime } from './common';
  * GM and one or more PC cards: whoever holds a PC at the table reads and writes as it.
  */
 
-export const CONVERSATION_SCHEMA_VERSION = 1;
+/** 2: a message may carry a picture, and then needs no text (ADR 0103, PR 2). */
+export const CONVERSATION_SCHEMA_VERSION = 2;
 
 /** The longest a message's text may be. */
 export const MESSAGE_TEXT_MAX = 2000;
@@ -22,15 +23,39 @@ const PcId = z.string().min(1).max(128);
 export const Speaker = z.union([z.literal('gm'), PcId]);
 export type Speaker = z.infer<typeof Speaker>;
 
-export const Message = z.object({
-  /** A ULID, so messages sort by when they were written. */
-  id: z.string().min(1).max(64),
-  at: IsoDateTime,
-  from: Speaker,
-  /** The device a player wrote it from, as the GM's device list names it. */
-  deviceLabel: z.string().max(60).optional(),
-  text: z.string().min(1).max(MESSAGE_TEXT_MAX),
+/** Where the GM's Trifold keeps the pictures sent in messages, inside the campaign's folder. */
+export const MESSAGE_PICTURE_FOLDER = 'messages/pictures';
+
+/**
+ * A picture in a message: a file in the campaign's `messages/pictures/`, named by `path` there.
+ * A page is never told the path: it asks the table for the message's picture by the message.
+ */
+export const MessagePicture = z.object({
+  kind: z.literal('picture'),
+  path: z
+    .string()
+    .regex(/^messages\/pictures\/[0-9A-HJKMNP-TV-Z]{26}\.(?:png|jpg|webp)$/)
+    .optional(),
+  width: z.number().int().min(1).max(8192).optional(),
+  height: z.number().int().min(1).max(8192).optional(),
 });
+export type MessagePicture = z.infer<typeof MessagePicture>;
+
+export const Message = z
+  .object({
+    /** A ULID, so messages sort by when they were written. */
+    id: z.string().min(1).max(64),
+    at: IsoDateTime,
+    from: Speaker,
+    /** The device a player wrote it from, as the GM's device list names it. */
+    deviceLabel: z.string().max(60).optional(),
+    text: z.string().min(1).max(MESSAGE_TEXT_MAX).optional(),
+    /** One thing a message carries beside its text (ADR 0103): a picture, for now. */
+    attachment: MessagePicture.optional(),
+  })
+  .refine((m) => m.text !== undefined || m.attachment !== undefined, {
+    message: 'A message has text, a picture, or both',
+  });
 export type Message = z.infer<typeof Message>;
 
 export const Conversation = z.object({
@@ -56,7 +81,8 @@ export const SharedConversation = Conversation.omit({ schemaVersion: true }).ext
 });
 export type SharedConversation = z.infer<typeof SharedConversation>;
 
-export const JOINED_MESSAGES_SCHEMA_VERSION = 1;
+/** 2: messages may carry a picture (ADR 0103, PR 2). */
+export const JOINED_MESSAGES_SCHEMA_VERSION = 2;
 
 /**
  * A player's Trifold's copy of its conversations at a GM's table (ADR 0103),

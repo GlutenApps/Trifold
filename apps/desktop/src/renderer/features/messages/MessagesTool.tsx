@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { unreadFor, unreadTotal } from '@trifold/rules';
-import { Messages } from '../../../playerUi/Messages';
+import { MEDIA_SCHEME, mediaUrl } from '@trifold/api';
+import { tablePaths, unreadFor, unreadTotal } from '@trifold/rules';
+import { Messages, prepareTablePicture, tableMessageSend } from '../../../playerUi/Messages';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useMessagesStore } from '../../stores/messagesStore';
 import { useShellStore } from '../../stores/shellStore';
@@ -32,6 +33,7 @@ function useFocusKey(): number {
 function GmMessages() {
   const store = useMessagesStore();
   const pcs = useCampaignStore((s) => s.current?.pcs);
+  const slug = useCampaignStore((s) => s.current?.campaign.slug);
   const party = useMemo(() => (pcs ?? []).map((p) => ({ id: p.id, name: p.name })), [pcs]);
   const focusKey = useFocusKey();
   if (!store.campaignId) return <p className="muted">Open a campaign first.</p>;
@@ -45,8 +47,21 @@ function GmMessages() {
       error={store.error}
       clearError={store.clearError}
       focusKey={focusKey}
-      send={({ conversationId, text }) =>
-        store.send({ ...(conversationId ? { conversationId } : {}), text })
+      send={({ conversationId, text, picture }) =>
+        store.send({
+          ...(conversationId ? { conversationId } : {}),
+          text,
+          ...(picture && 'file' in picture ? { picture: picture.file } : {}),
+        })
+      }
+      // The GM's picture is copied into the campaign as it is added, shrunk as a note's is.
+      preparePicture={async (blob) => {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const file = await window.trifold.messages.addPicture({ bytes });
+        return file && slug ? { file, preview: mediaUrl(slug, file.path) } : null;
+      }}
+      pictureUrl={(_id, m) =>
+        slug && m.attachment?.path ? mediaUrl(slug, m.attachment.path) : undefined
       }
       start={({ members, title, text }) => store.start({ members, title, text })}
       edit={(id, change) => void store.edit(id, change).catch(() => undefined)}
@@ -91,13 +106,11 @@ function PlayerMessages() {
       error={conn.error}
       clearError={conn.clearError}
       focusKey={focusKey}
-      send={({ conversationId, as, text }) =>
-        conn.send({
-          type: 'messageSend',
-          as,
-          text,
-          ...(conversationId ? { conversationId } : {}),
-        })
+      send={(input) => conn.send(tableMessageSend(input))}
+      {...(live ? { preparePicture: prepareTablePicture } : {})}
+      // Through main, which fetches it from the table and keeps a copy (as the map's pictures).
+      pictureUrl={(conversationId, m) =>
+        `${MEDIA_SCHEME}://table/${encodeURIComponent(campaign.campaignId)}${tablePaths.messagePicture(conversationId, m.id)}`
       }
       start={({ as, members, title, text }) =>
         conn.send({
