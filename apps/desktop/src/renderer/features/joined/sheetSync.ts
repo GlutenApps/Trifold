@@ -12,6 +12,7 @@ import {
   offeredStatus,
   sameBase,
   sheetSyncValues,
+  type SyncBase,
   syncFieldsFor,
   syncPlan,
   takeCardValues,
@@ -55,12 +56,15 @@ export function useSheetSync(conn: Connection): void {
   /** PCs that had their first round on this connection. */
   const rounds = useRef(new Set<string>());
   const answered = useRef(sheetAnswer?.at);
+  /** Where each PC was last in step by this connection's rounds, until `joined.json` has it. */
+  const bases = useRef(new Map<string, KeptBase>());
 
   useEffect(() => {
     if (conn.link === 'open') return;
     sent.current.clear();
     taken.current.clear();
     rounds.current.clear();
+    bases.current.clear();
   }, [conn.link]);
 
   useEffect(() => {
@@ -79,12 +83,21 @@ export function useSheetSync(conn: Connection): void {
           }) || legacyServed;
         continue;
       }
-      syncRound({
+      const stored = pairing.synced ?? null;
+      let kept = bases.current.get(pc.id);
+      // Once the stored base is the newest, it is where the PC is in step again.
+      if (kept && sameOrNone(stored, kept.chain[kept.chain.length - 1]!)) {
+        bases.current.delete(pc.id);
+        kept = undefined;
+      }
+      const ahead =
+        !!kept && kept.character === character.id && kept.chain.some((b) => sameOrNone(stored, b));
+      const next = syncRound({
         campaignId: current.campaignId,
         pc,
         card: pc.card,
         character,
-        synced: pairing.synced ?? null,
+        synced: ahead ? kept!.chain[kept!.chain.length - 1]! : stored,
         notices: current.notices ?? [],
         first: !rounds.current.has(pc.id),
         sent: sent.current,
@@ -93,12 +106,37 @@ export function useSheetSync(conn: Connection): void {
         change,
       });
       rounds.current.add(pc.id);
+      if (next) {
+        bases.current.set(pc.id, {
+          character: character.id,
+          chain: ahead ? [...kept!.chain.slice(-8), next] : [stored, next],
+        });
+      }
     }
     if (legacyServed) answered.current = sheetAnswer?.at;
   }, [pcs, current, characters, change, send, sheetAnswer]);
 }
 
-/** One round of keeping a PC's sheet and card in step (ADR 0093). */
+/**
+ * The bases a PC's rounds worked out on this connection, oldest first after the stored one they
+ * started from. A round saves its base to `joined.json` without waiting, and the next round can
+ * come before the save is back: while the stored base is still one of these, the newest is where
+ * the PC is in step. Read from the stored one instead, a change the player just made to a value
+ * the card had just taken would look like the card's, and the sheet would take the card's back.
+ */
+interface KeptBase {
+  character: string;
+  chain: (SyncBase | null)[];
+}
+
+function sameOrNone(a: SyncBase | null, b: SyncBase | null): boolean {
+  return a === null || b === null ? a === b : sameBase(a, b);
+}
+
+/**
+ * One round of keeping a PC's sheet and card in step (ADR 0093). Returns the base it saved, or
+ * null when the stored one stays.
+ */
 export function syncRound(o: {
   campaignId: string;
   pc: CreatureView;
@@ -111,7 +149,7 @@ export function syncRound(o: {
   taken?: Map<string, string>;
   send: Connection['send'];
   change(id: string, patch: Partial<Character>): void;
-}): void {
+}): SyncBase | null {
   const { campaignId, pc, card, character } = o;
   const fields = syncFieldsFor(character);
   const sheet = sheetSyncValues(character);
@@ -200,11 +238,11 @@ export function syncRound(o: {
   let next = advanceBase(base, sheetAfter, card, untaken, fields);
   const overruled = untaken.filter((f) => settled.includes(f));
   if (overruled.length) next = { ...next, sheet: withFields(next.sheet, sheetAfter, overruled) };
-  if (!sameBase(o.synced, next)) {
-    void window.trifold.joined
-      .keepSynced(campaignId, pc.id, character.id, next)
-      .then((s) => s && joinedChanged(s));
-  }
+  if (sameBase(o.synced, next)) return null;
+  void window.trifold.joined
+    .keepSynced(campaignId, pc.id, character.id, next)
+    .then((s) => s && joinedChanged(s));
+  return next;
 }
 
 const withoutStatus = ({ status: _status, ...rest }: SyncValues): SheetOffer => rest;

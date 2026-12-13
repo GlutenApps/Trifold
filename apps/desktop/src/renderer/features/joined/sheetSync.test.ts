@@ -1,8 +1,12 @@
+import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CreatureView } from '@trifold/api';
+import type { CreatureView, JoinedSummary } from '@trifold/api';
 import { sheetSyncValues, type SyncBase, type SyncValues } from '@trifold/rules';
 import type { Character, SyncNotice } from '@trifold/schema';
-import { syncRound } from './sheetSync';
+import type { Connection } from '../../../playerUi/connection';
+import { useCharacterStore } from '../../stores/characterStore';
+import { useJoinedStore } from '../../stores/joinedStore';
+import { syncRound, useSheetSync } from './sheetSync';
 
 const pip = (numbers: Partial<Record<'level' | 'ac', number>> = {}) =>
   ({
@@ -176,5 +180,43 @@ describe('keeping a paired sheet in step with its PC card (ADR 0093)', () => {
       conflicts: [{ ...told.conflicts[0], picked: 'card' }],
     });
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('rounds that come before the last one’s base is saved (ADR 0093)', () => {
+  it('reads from the base the last round worked out, not the stored one it replaces', () => {
+    // In step at AC 15; the player makes it 13 and the card takes it. Before joined.json has the
+    // base at 13, the player puts it back to 15: that is the player's change, sent to the card,
+    // not the card's 13 to take back onto the sheet.
+    const at15 = pip({ ac: 15 });
+    const inStep = sheetSyncValues(at15);
+    vi.mocked(window.trifold.joined.keepSynced).mockReturnValue(new Promise(() => undefined));
+    useJoinedStore.setState({
+      current: {
+        campaignId: 'c1',
+        sheets: [{ pcId: 'p1', characterId: 'K1', synced: { sheet: inStep, card: inStep } }],
+        notices: [],
+      } as unknown as JoinedSummary,
+    });
+    const send = vi.fn();
+    const change = vi.fn();
+    useCharacterStore.setState({ characters: [pip({ ac: 13 })], loaded: true, change });
+    const conn = (card: SyncValues) =>
+      ({
+        link: 'open',
+        view: { mine: [{ ...pc(), card }] },
+        send,
+        sheetAnswer: null,
+      }) as unknown as Connection;
+    const { rerender } = renderHook((c: Connection) => useSheetSync(c), {
+      initialProps: conn(inStep),
+    });
+    expect(send.mock.calls.at(-1)![0].offer.numbers.ac).toBe(13);
+
+    rerender(conn(at(at15, { ac: 13 })));
+    useCharacterStore.setState({ characters: [at15] });
+    rerender(conn(at(at15, { ac: 13 })));
+    expect(change).not.toHaveBeenCalled();
+    expect(send.mock.calls.at(-1)![0].offer.numbers.ac).toBe(15);
   });
 });
