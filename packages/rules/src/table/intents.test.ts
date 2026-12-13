@@ -67,6 +67,20 @@ describe('intentProblem', () => {
     expect(intentProblem({ kind: 'initiative', value: 14 }, waiting)).toBeNull();
     expect(intentProblem({ kind: 'initiative', value: 61 }, waiting)).not.toBeNull();
   });
+
+  it('takes a new name for a PC only, up to 80 letters once trimmed (ADR 0102)', () => {
+    expect(intentProblem({ kind: 'rename', name: '  Brannoc the Bold ' }, creature())).toBeNull();
+    expect(intentProblem({ kind: 'rename', name: 'x'.repeat(80) }, creature())).toBeNull();
+    expect(intentProblem({ kind: 'rename', name: 'x'.repeat(81) }, creature())).toMatch(/80/);
+    expect(intentProblem({ kind: 'rename', name: '   ' }, creature())).toMatch(/80/);
+    const companion = creature({ kind: 'npc', id: 'tobin', name: 'Tobin' });
+    expect(intentProblem({ kind: 'rename', name: 'Rex' }, companion)).toMatch(/character’s name/);
+    // Whatever the GM lets players edit, the name is the player's.
+    const locked = creature({
+      editable: { hp: false, maxHp: false, ac: false, conditions: false },
+    });
+    expect(intentProblem({ kind: 'rename', name: 'Rex' }, locked)).toBeNull();
+  });
 });
 
 describe('decideClaim', () => {

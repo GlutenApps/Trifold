@@ -38,6 +38,8 @@ export const INTENT_LIMITS = {
   ac: { min: 0, max: 40 },
   initiative: { min: -20, max: 60 },
   exhaustion: { min: 1, max: 6 },
+  /** The longest name a player may give their character, as a sheet's name (ADR 0093). */
+  name: 80,
 } as const;
 
 const whole = (n: number) => Number.isInteger(n);
@@ -89,6 +91,13 @@ export function intentProblem(intent: TableIntent, creature: TableCreature): str
       return within(intent.value, INTENT_LIMITS.initiative)
         ? null
         : 'Initiative must be −20 to 60.';
+    case 'rename': {
+      // The character's own name, never a companion's: a PC card the player holds (ADR 0102).
+      if (creature.kind !== 'pc') return 'Only your character’s name can be changed.';
+      const name = intent.name.trim();
+      if (!name || name.length > INTENT_LIMITS.name) return 'Enter a name up to 80 letters.';
+      return null;
+    }
   }
 }
 

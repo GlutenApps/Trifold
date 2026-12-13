@@ -22,6 +22,7 @@ import {
 import { persistentTools, type Layout } from './useLayout';
 import { useMovePlan } from '../playerUi/useMovePlan';
 import { InitiativeCard } from '../playerUi/InitiativeCard';
+import { CharacterEdit } from './CharacterEdit';
 
 /**
  * The page while a player holds characters (player UI handoff, 2026-11-15): the map as large as
@@ -99,6 +100,10 @@ export function Playing({
     tool === 'health' ? (
       <>
         {chips}
+        {/* The character's own name and picture (ADR 0102); companions keep the GM's. */}
+        {current.kind === 'pc' && (
+          <CharacterEdit key={creatureKey(current)} creature={current} conn={conn} />
+        )}
         <HealthTool key={creatureKey(current)} creature={current} send={send} />
       </>
     ) : tool === 'conditions' ? (

@@ -67,12 +67,17 @@ export function applyTableIntent(event: TableIntentEvent): void {
           // (PLAYER-CONNECTOR.md, "Initiative").
           if (fighter.initiative === null) combat.setInitiative(f, intent.value);
           return;
+        case 'rename':
+          // A fighter keeps the name it came into the fight with, as after a sheet's new name
+          // (ADR 0093): the card changes, below, for the next fight.
+          return;
       }
     });
     // Max HP and AC belong to the PC card too, so the next fight starts from them.
     if (pc && (intent.kind === 'maxHp' || intent.kind === 'ac')) {
       void campaign.savePc({ ...pc, [intent.kind]: intent.value });
     }
+    if (pc && intent.kind === 'rename') void campaign.savePc({ ...pc, name: intent.name });
     return;
   }
 
@@ -106,6 +111,9 @@ export function applyTableIntent(event: TableIntentEvent): void {
       case 'addCondition':
       case 'removeCondition':
         void campaign.savePc({ ...pc, conditions: changedConditions(pc.conditions, intent) });
+        return;
+      case 'rename':
+        void campaign.savePc({ ...pc, name: intent.name });
         return;
       default:
         // Initiative only exists in a fight; main refuses it outside one.

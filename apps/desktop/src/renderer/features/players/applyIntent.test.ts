@@ -123,12 +123,29 @@ describe('applyTableIntent in the loaded fight', () => {
     apply({ kind: 'initiative', value: 3 });
     expect(k().initiative).toBe(14);
   });
+
+  it('renames the PC card, leaving the fighter as it came in (ADR 0102)', () => {
+    apply({ kind: 'rename', name: 'Brannoc the Bold' });
+    expect(lastSaved<PCCard>(window.trifold.pcs.save as never)).toMatchObject({
+      id: 'b',
+      name: 'Brannoc the Bold',
+    });
+    expect(k().name).toBe('Brannoc Hale');
+  });
 });
 
 describe('applyTableIntent outside a fight', () => {
   beforeEach(() => {
     openCampaign();
     useCombatStore.setState({ encounterId: null, state: null });
+  });
+
+  it('renames the PC card (ADR 0102)', () => {
+    apply({ kind: 'rename', name: 'Brannoc the Bold' });
+    expect(lastSaved<PCCard>(window.trifold.pcs.save as never)).toMatchObject({
+      name: 'Brannoc the Bold',
+      currentHp: 20,
+    });
   });
 
   it('changes the PC card’s HP within 0 and max', async () => {

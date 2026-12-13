@@ -182,7 +182,7 @@ a connection dot.
 
 | Server sends | Meaning |
 | --- | --- |
-| `campaign` | Which campaign this is, and the DM's clock (for the break timer); also the table's `protocol` and `appVersion` (ADR 0076), which a player's Trifold compares before it says anything, and from ADR 0086 `rules` (`preferredEdition`, `allowLegacy`, `characterContent`), which a player's Trifold keeps in `joined.json` for its builder; from ADR 0093 `addsCharacters: true`, which tells a player's Trifold to bring its characters by itself instead of offering Ask your GM to add; from ADR 0101 `takesPictures: true`, which tells it the table takes a character's picture. The phone page ignores `rules`, `addsCharacters` and `takesPictures` |
+| `campaign` | Which campaign this is, and the DM's clock (for the break timer); also the table's `protocol` and `appVersion` (ADR 0076), which a player's Trifold compares before it says anything, and from ADR 0086 `rules` (`preferredEdition`, `allowLegacy`, `characterContent`), which a player's Trifold keeps in `joined.json` for its builder; from ADR 0093 `addsCharacters: true`, which tells a player's Trifold to bring its characters by itself instead of offering Ask your GM to add; from ADR 0101 `takesPictures: true`, which tells it the table takes a character's picture. The phone page ignores `rules`, `addsCharacters` and `takesPictures`: it is served by the same table, so it always takes pictures (ADR 0102) |
 | `state` | The device's view |
 | `token` | A new device token, once, after a first claim |
 | `error {message}` | A refusal or notice, shown inline |
@@ -343,6 +343,7 @@ a log line, never a change.
 | `maxHp {value}`, `ac {value}` | The combatant | The PC card; an NPC's come from its stat block and are not editable outside a fight |
 | `addCondition {name, level?}`, `removeCondition {id}` | The combatant | Refused |
 | `initiative {value}` | Sets it only while it is still empty | Refused |
+| `rename {name}` | The PC card's name; the combatant keeps the name it came in with | The PC card's name. Only for a PC, 1 to 80 letters once trimmed, whatever the DM lets players edit; the same name again is no change, and a new one is told to the DM like a sheet's ("Name A → B", ADR 0102) |
 
 Main enforces: deltas within ±999, temp HP 0 to 999, max HP 1 to 999, AC 0 to 40, initiative −20
 to 60, condition names from the shared list in `packages/rules` (`CONDITION_NAMES`), and
@@ -553,4 +554,4 @@ logged through `log.ts`. Tokens never reach the log.
 
 ## Not built yet
 
-Editing a character's name or picture from the phone, and the table server's port in Settings: `DESIGN.md` §10 items 26 and 37.
+The table server's port in Settings: `DESIGN.md` §10 item 37.

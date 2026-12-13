@@ -24,6 +24,10 @@ import {
 
 const PORT = 18130;
 
+/** A one-pixel PNG, for a character's picture. */
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
 const launch = (userData: string, library: string) =>
   launchTrifold(userData, library, { TRIFOLD_TABLE_PORT: String(PORT) });
 
@@ -285,6 +289,51 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     // Close the sheet, so the initiative box below it takes the taps.
     await tools.getByRole('button', { name: /Conditions/ }).click();
     await expect(phone.getByRole('dialog', { name: 'Conditions' })).toHaveCount(0);
+
+    // The character's name and picture from the phone (ADR 0102): Edit on Health, then Save.
+    // Both land on the PC card, the picture under the campaign's tokens/, and the GM is told.
+    await tools.getByRole('button', { name: 'Health' }).click();
+    await phone.getByRole('button', { name: 'Edit Brannoc Hale’s name and picture' }).click();
+    await phone.getByRole('textbox', { name: 'Name' }).fill('Brannoc the Bold');
+    await phone.getByLabel(/^(Add a picture|Change picture)$/).setInputFiles({
+      name: 'brannoc.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+    });
+    // Fitted on the phone and shown before it goes.
+    await expect(phone.locator('.pc-edit img')).toHaveAttribute('src', /^data:image\/png;base64,/);
+    await phone.getByRole('button', { name: 'Save' }).click();
+    await expect(phone.getByRole('button', { name: 'Brannoc the Bold, open health' })).toBeVisible({
+      timeout: 10_000,
+    });
+    const brannocCard = async () => {
+      for (const f of await readdir(join(dir, 'pcs'))) {
+        const pc = JSON.parse(await readFile(join(dir, 'pcs', f), 'utf8'));
+        if (pc.id === 'pc-brannoc' || /^Brannoc/.test(pc.name))
+          return pc as { name: string; portrait?: string };
+      }
+      return null;
+    };
+    await expect
+      .poll(async () => (await brannocCard())?.portrait, { timeout: 10_000 })
+      .toMatch(/^tokens\/[0-9A-Z]{26}\.png$/);
+    expect((await brannocCard())?.name).toBe('Brannoc the Bold');
+    await page.getByRole('button', { name: 'Player devices', exact: true }).click();
+    const told = pop.getByTestId('sheet-notice');
+    await expect(told).toContainText('Name Brannoc Hale → Brannoc the Bold', { timeout: 10_000 });
+    await expect(told).toContainText('New picture');
+    await told.getByRole('button', { name: /^Got it/ }).click();
+    await expect(told).toHaveCount(0);
+    // Named back, for the rest of the run.
+    await phone.getByRole('button', { name: 'Edit Brannoc the Bold’s name and picture' }).click();
+    await phone.getByRole('textbox', { name: 'Name' }).fill('Brannoc Hale');
+    await phone.getByRole('button', { name: 'Save' }).click();
+    await expect(stats).toBeVisible({ timeout: 10_000 });
+    await expect(told).toContainText('Name Brannoc the Bold → Brannoc Hale', { timeout: 10_000 });
+    await told.getByRole('button', { name: /^Got it/ }).click();
+    await page.keyboard.press('Escape');
+    await tools.getByRole('button', { name: 'Health' }).click();
+    await expect(phone.getByRole('dialog', { name: 'Health' })).toHaveCount(0);
 
     // The fight asks for Brannoc's initiative and the phone answers it once. He joins
     // the linked encounter because his token stands on the map (ADR 0044).

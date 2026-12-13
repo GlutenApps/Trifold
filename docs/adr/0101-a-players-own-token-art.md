@@ -1,6 +1,8 @@
 # ADR 0101 · A player's own token art, from their character's picture
 
-**Status:** accepted, 2026-12-12 (Ian, DESIGN §10 item 9). In force.
+**Status:** accepted, 2026-12-12 (Ian, DESIGN §10 item 9). In force, amended by:
+
+- **ADR 0102:** the phone page sends pictures too, chosen under Edit in its Health tool, and a new name as the `rename` intent.
 
 - **Amends:** ADR 0093 (the card also takes the character's picture, one way: player to GM), ADR 0078 (the picture `PlayerSheet` leaves out travels on its own); `PLAYER-CONNECTOR.md` (the `picture` message and `takesPictures`); `DATA-FORMATS.md` (`joined.json`'s `pictureSent`, and what `tokens/` holds).
 

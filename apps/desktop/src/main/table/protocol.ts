@@ -23,6 +23,7 @@ const IntentSchema: z.ZodType<TableIntent> = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('removeCondition'), id: z.string().min(1).max(64) }),
   z.object({ kind: z.literal('initiative'), value: Int }),
+  z.object({ kind: z.literal('rename'), name: z.string().trim().min(1).max(80) }),
 ]);
 const CreatureKindSchema = z.enum(['pc', 'npc']);
 /**

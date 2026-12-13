@@ -252,6 +252,18 @@ export class SheetDesk {
     host.emit();
   }
 
+  /** A phone renamed the PC it holds (ADR 0102): the GM is told, as of a sheet's new name. */
+  renamed(client: Client, pcId: string, from: string, to: string): void {
+    this.tell({
+      from: this.host.deviceLabel(client) || DEVICE_LABEL_FALLBACK,
+      pcId,
+      name: to,
+      changes: [`Name ${from} → ${to}`],
+      conflicts: [],
+    });
+    this.host.emit();
+  }
+
   // ---------- a player's changes to their PC (ADR 0093) ----------
 
   /**

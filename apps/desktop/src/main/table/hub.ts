@@ -1061,6 +1061,13 @@ export class TableHub {
     }
     const problem = intentProblem(intent, creature);
     if (problem) return this.reject(client, problem);
+    if (intent.kind === 'rename') {
+      // The same name again changes nothing; a new one is the GM's to hear of (ADR 0102).
+      const name = intent.name.trim();
+      if (name === creature.name) return;
+      this.desk.renamed(client, id, creature.name, name);
+      intent = { kind: 'rename', name };
+    }
     this.opts.onIntent({
       deviceLabel: this.labelOf(client),
       creatureKind: kind,

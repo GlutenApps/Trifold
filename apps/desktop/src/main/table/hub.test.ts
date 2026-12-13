@@ -989,7 +989,7 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
   });
 });
 
-describe.skipIf(!LAN)('a player’s character picture (ADR 0101)', () => {
+describe.skipIf(!LAN)('a player’s character picture and name (ADR 0101, ADR 0102)', () => {
   /** A picture's bytes as a page sends them: the PNG signature, then `fill`. */
   const png = (fill = 1, length = 64) => {
     const bytes = Buffer.alloc(length, fill);
@@ -1058,6 +1058,44 @@ describe.skipIf(!LAN)('a player’s character picture (ADR 0101)', () => {
     expect(await kept(pictures[1]!.path)).toEqual(png(3));
     await new Promise((r) => setTimeout(r, 400));
     expect(pictures).toHaveLength(2);
+  });
+
+  it('renames the PC from the device holding it, and tells the GM (ADR 0102)', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    const rename = (name: string) =>
+      ({
+        type: 'intent',
+        creatureKind: 'pc',
+        creatureId: 'brannoc',
+        intent: { kind: 'rename', name },
+      }) as const;
+    alex.send(rename('Not yours'));
+    expect((await alex.take('error')).message).toBe('That character isn’t yours on this device.');
+    // The same name again is no change.
+    sam.send(rename('Brannoc Hale'));
+    sam.send(rename('  Brannoc the Bold '));
+    await until(() => expect(intents).toHaveLength(1));
+    expect(intents[0]).toMatchObject({
+      deviceLabel: 'Sam',
+      creatureKind: 'pc',
+      creatureId: 'brannoc',
+      intent: { kind: 'rename', name: 'Brannoc the Bold' },
+    });
+    await until(() =>
+      expect(notices()).toEqual([
+        expect.objectContaining({
+          from: 'Sam',
+          pcId: 'brannoc',
+          name: 'Brannoc the Bold',
+          changes: ['Name Brannoc Hale → Brannoc the Bold'],
+        }),
+      ]),
+    );
+    sam.sendRaw(JSON.stringify(rename('')));
+    expect((await sam.take('error')).message).toBe('bad message');
   });
 
   it('drops a waiting picture when its PC is released before its turn', async () => {
