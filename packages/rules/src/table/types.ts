@@ -1,5 +1,6 @@
 import type { AreaOutline } from '../areaShapes';
 import type { TableRoll } from './rolls';
+import type { TablePicture } from './picture';
 import type { FogShapeLike } from '../fog';
 import type {
   CharacterContent,
@@ -442,6 +443,11 @@ export type ServerMessage =
        * Absent from older tables, whose GM adds each new PC by hand.
        */
       addsCharacters?: boolean;
+      /**
+       * The table takes a player's character picture for their PC (`picture`, ADR 0101). Absent
+       * from older tables, which would refuse the message.
+       */
+      takesPictures?: boolean;
     }
   | ({ type: 'state' } & ClientView)
   /** A new device token, sent once right after a first claim. */
@@ -551,6 +557,11 @@ export type ClientMessage =
    * (ADR 0078); null when the player unlinks it. It changes nothing on the card.
    */
   | { type: 'sheetShare'; creatureId: string; character: PlayerSheet | null }
+  /**
+   * The picture of the player's character, for the held PC's portrait and token art (ADR 0101):
+   * sent when it changes, fitted by the sender to `PICTURE_EDGE` and `PICTURE_BYTES`.
+   */
+  | { type: 'picture'; creatureId: string; picture: TablePicture }
   /**
    * The player took their character out of the campaign (ADR 0093): the PC leaves the party and
    * its card is kept for the GM under Left the campaign. From the device holding it, or naming

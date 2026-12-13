@@ -1,6 +1,8 @@
 # ADR 0093 — The player owns the character: changes apply, and the other side is told
 
-**Status:** accepted, 2026-12-07 (Ian). In force.
+**Status:** accepted, 2026-12-07 (Ian). In force, amended by:
+
+- **ADR 0101:** the card also takes the character's picture as its portrait, one way, sent as its own `picture` message.
 
 - **Amends:** ADR 0071 (sheet updates: Accept and Dismiss go), ADR 0072 (New PC from player sheet: no longer a request), ADR 0090 (how HP and conditions follow the table) and ADR 0091 (one character waiting for the next PC; Take another character stays); `DATA-FORMATS.md` (`joined.json`, the PC card, `players.json`); `PLAYER-CONNECTOR.md` (messages); `PLAYER-MODE.md`, "My characters and Sheets" and "Sheet updates".
 - **Prompted by:** a player with two characters in a campaign seeing only one in My characters, and a GM's Dismiss being able to undo a player's work.

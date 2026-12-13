@@ -24,6 +24,9 @@ import {
  */
 
 const PORT = 18140;
+/** A one-pixel PNG, for a character's picture. */
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 async function campaignsPage(page: Page) {
   await page
@@ -442,6 +445,32 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .click();
     await expect(notice).toContainText('Name Sam’s rogue → Brannoc Hale', { timeout: 15_000 });
     await notice.getByRole('button', { name: /^Got it/ }).click();
+    // The character's picture becomes the PC card's portrait, and so its token art (ADR 0101):
+    // fitted in the player's Trifold, kept in the GM's campaign under tokens/, and the GM is told.
+    const picturePng = join(playerData, 'brannoc.png');
+    await writeFile(picturePng, Buffer.from(ONE_PIXEL_PNG, 'base64'));
+    await player.evaluate(({ dialog }, picked) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] });
+    }, picturePng);
+    await sheet.getByRole('button', { name: 'Add a picture of Brannoc Hale' }).click();
+    await expect(notice).toContainText('New picture', { timeout: 15_000 });
+    await notice.getByRole('button', { name: /^Got it/ }).click();
+    const gmPcs = join(gmLibrary, 'campaigns', 'the-lantern-at-greyford', 'pcs');
+    const brannocPortrait = async () => {
+      for (const f of await readdir(gmPcs)) {
+        const pc = JSON.parse(await readFile(join(gmPcs, f), 'utf8'));
+        if (pc.name === 'Brannoc Hale') return pc.portrait as string | undefined;
+      }
+      return undefined;
+    };
+    await expect
+      .poll(brannocPortrait, { timeout: 10_000 })
+      .toMatch(/^tokens\/[0-9A-Z]{26}\.(png|webp)$/);
+    const kept = await readFile(
+      join(gmLibrary, 'campaigns', 'the-lantern-at-greyford', (await brannocPortrait())!),
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThanOrEqual(180 * 1024);
     await expect(row).toContainText('AC 13', { timeout: 10_000 });
     // Linked, the setup card is gone, and the GM reads the sheet on the PC card (ADR 0078).
     await expect(table.getByTestId('sheet-setup')).toHaveCount(0);

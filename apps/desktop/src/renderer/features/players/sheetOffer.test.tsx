@@ -8,7 +8,7 @@ import { useTableStore } from '../../stores/tableStore';
 import { TABLE_OFF } from '../../test/setup';
 import { blankPc } from '../campaign/CharacterEditors';
 import { PlayerDevicesPop } from './PlayerDevices';
-import { applyTableSheet, withSheetOffer } from './sheetOffer';
+import { applyTablePicture, applyTableSheet, withSheetOffer } from './sheetOffer';
 
 const brannoc: PCCard = {
   ...blankPc(),
@@ -70,6 +70,24 @@ describe('sheet updates on the GM’s side (ADR 0071)', () => {
     expect(savePc).toHaveBeenCalledWith(expect.objectContaining({ id: 'brannoc', level: 5 }));
     savePc.mockClear();
     applyTableSheet({ deviceLabel: 'Sam', pcId: 'gone', offer: levelUp });
+    expect(savePc).not.toHaveBeenCalled();
+  });
+});
+
+describe('a player’s character picture (ADR 0101)', () => {
+  it('becomes the card’s portrait, once for the same picture', async () => {
+    const savePc = vi.fn(async (pc: PCCard) => pc);
+    const withPicture = { ...brannoc, portrait: 'tokens/01OLD.png' };
+    useCampaignStore.setState({
+      current: { campaign: { id: 'c1' }, pcs: [withPicture], scenes: [] } as never,
+      savePc: savePc as never,
+    });
+    const event = { deviceLabel: 'Sam', pcId: 'brannoc', path: 'tokens/01NEW.webp' };
+    await applyTablePicture(event);
+    expect(savePc).toHaveBeenCalledWith({ ...withPicture, portrait: 'tokens/01NEW.webp' });
+    savePc.mockClear();
+    await applyTablePicture({ ...event, path: 'tokens/01OLD.png' });
+    await applyTablePicture({ ...event, pcId: 'gone' });
     expect(savePc).not.toHaveBeenCalled();
   });
 });

@@ -19,7 +19,8 @@ export function pairingOf(
  * Pairs a character with a PC, or sets it waiting for one (`null`), or takes a PC's pairing away
  * with a null character. The character's pairing with any other PC goes, and so does the PC's
  * with another character; other characters waiting stay (ADR 0093). What was last in step
- * (ADR 0093) is kept only when the same character stays with the same PC.
+ * (ADR 0093), and the picture sent for it (ADR 0101), are kept only when the same character stays
+ * with the same PC.
  */
 export function pair(
   sheets: readonly SheetPairing[],
@@ -35,8 +36,9 @@ export function pair(
       (pcId === null || s.pcId !== pcId) && (characterId === null || s.characterId !== characterId),
   );
   if (characterId === null) return rest;
-  const synced = before?.characterId === characterId ? before.synced : null;
-  return [...rest, { pcId, characterId, synced }];
+  if (before?.characterId !== characterId) return [...rest, { pcId, characterId, synced: null }];
+  const { synced, pictureSent } = before;
+  return [...rest, { pcId, characterId, synced, ...(pictureSent ? { pictureSent } : {}) }];
 }
 
 /** Takes a character's pairing away, whichever PC it is with. */
@@ -109,9 +111,23 @@ export function pairHeld(
         s.characterId === pc.character && !s.leaving && (s.pcId === null || !heldIds.has(s.pcId)),
     );
     if (!found) continue;
-    next = next.map((s) => (s === found ? { ...s, pcId: pc.id, synced: null } : s));
+    // A new PC has neither the card's values nor the picture the old one had.
+    const { pictureSent: _sent, ...moved } = found;
+    next = next.map((s) => (s === found ? { ...moved, pcId: pc.id, synced: null } : s));
   }
   return next;
+}
+
+/** Notes the picture sent for a PC's pairing (ADR 0101), when the same character is paired. */
+export function notePictureSent(
+  sheets: readonly SheetPairing[],
+  pcId: string,
+  characterId: string,
+  path: string,
+): SheetPairing[] {
+  return sheets.map((s) =>
+    s.pcId === pcId && s.characterId === characterId ? { ...s, pictureSent: path } : s,
+  );
 }
 
 /**

@@ -11,6 +11,7 @@ import type {
   TableSheetEvent,
   TableLeftEvent,
   TableSheetShareEvent,
+  TablePictureEvent,
   TableStatus,
   TableTokenEvent,
 } from '@trifold/api';
@@ -257,6 +258,7 @@ let tokens: TableTokenEvent[];
 let summons: TableSummonEvent[];
 let sheets: TableSheetEvent[];
 let shares: TableSheetShareEvent[];
+let pictures: TablePictureEvent[];
 let lefts: TableLeftEvent[];
 let status: TableStatus;
 
@@ -281,6 +283,7 @@ beforeEach(async () => {
   summons = [];
   sheets = [];
   shares = [];
+  pictures = [];
   lefts = [];
   await mkdir(join(root, 'web'));
   await writeFile(join(root, 'web', 'index.html'), '<!doctype html><title>Table</title>');
@@ -305,6 +308,8 @@ beforeEach(async () => {
     onSummon: (e) => summons.push(e),
     onSheet: (e) => sheets.push(e),
     onSheetShare: (e) => shares.push(e),
+    onPicture: (e) => pictures.push(e),
+    pictureMs: 300,
     onLeft: (e) => lefts.push(e),
     addresses: () => [LAN!],
     mdns: null,
@@ -981,6 +986,90 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     });
     expect((await sam.take('error')).message).toBe(SHEET_TOO_NEW);
     expect(shares).toHaveLength(1);
+  });
+});
+
+describe.skipIf(!LAN)('a player’s character picture (ADR 0101)', () => {
+  /** A picture's bytes as a page sends them: the PNG signature, then `fill`. */
+  const png = (fill = 1, length = 64) => {
+    const bytes = Buffer.alloc(length, fill);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bytes);
+    return bytes;
+  };
+  const picture = (bytes: Buffer, type: 'image/png' | 'image/jpeg' = 'image/png') => ({
+    type: 'picture' as const,
+    creatureId: 'brannoc',
+    picture: { type, data: bytes.toString('base64') },
+  });
+  const notices = () => status.sheetNotices ?? [];
+  const kept = (path: string) => readFile(join(root, 'campaigns', CAMPAIGN, path));
+
+  it('says the table takes pictures, keeps one from the holder in tokens/ and tells the GM', async () => {
+    const sam = await phone();
+    expect(sam.got[0]).toMatchObject({ type: 'campaign', takesPictures: true });
+    await sam.join('brannoc', 'Sam');
+    sam.send(picture(png(7)));
+    await until(() => expect(pictures).toHaveLength(1));
+    expect(pictures[0]).toEqual({
+      deviceLabel: 'Sam',
+      pcId: 'brannoc',
+      path: expect.stringMatching(/^tokens\/[0-9A-Z]{26}\.png$/),
+    });
+    expect(await kept(pictures[0]!.path)).toEqual(png(7));
+    await until(() =>
+      expect(notices()).toEqual([
+        expect.objectContaining({ from: 'Sam', pcId: 'brannoc', changes: ['New picture'] }),
+      ]),
+    );
+  });
+
+  it('refuses a picture for a PC the device does not hold, and bytes that are not what they say', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    alex.send(picture(png()));
+    expect((await alex.take('error')).message).toBe('That character isn’t yours on this device.');
+    sam.send(picture(png(), 'image/jpeg'));
+    expect((await sam.take('error')).message).toBe('That picture can’t be used.');
+    sam.send(picture(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')));
+    expect((await sam.take('error')).message).toBe('That picture can’t be used.');
+    sam.sendRaw(
+      JSON.stringify({
+        type: 'picture',
+        creatureId: 'brannoc',
+        picture: { type: 'image/png', data: 'not base64 at all!' },
+      }),
+    );
+    expect((await sam.take('error')).message).toBe('bad message');
+    expect(pictures).toEqual([]);
+  });
+
+  it('keeps only the newest of pictures sent close together, once the wait is up', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send(picture(png(1)));
+    await until(() => expect(pictures).toHaveLength(1));
+    sam.send(picture(png(2)));
+    sam.send(picture(png(3)));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(pictures).toHaveLength(1);
+    await until(() => expect(pictures).toHaveLength(2));
+    expect(await kept(pictures[1]!.path)).toEqual(png(3));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(pictures).toHaveLength(2);
+  });
+
+  it('drops a waiting picture when its PC is released before its turn', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send(picture(png(1)));
+    await until(() => expect(pictures).toHaveLength(1));
+    sam.send(picture(png(2)));
+    sam.send({ type: 'releaseOne', creatureKind: 'pc', creatureId: 'brannoc' });
+    await until(() => expect(held()).toEqual([]));
+    await new Promise((r) => setTimeout(r, 450));
+    expect(pictures).toHaveLength(1);
   });
 });
 

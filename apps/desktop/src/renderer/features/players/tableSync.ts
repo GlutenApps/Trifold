@@ -18,7 +18,7 @@ import { cellCentre, DEFAULT_GRID, squaresBetween } from '@trifold/rules';
 import { tokenArtUrl } from '../presenter/tokenArt';
 import { applyTableIntent } from './applyIntent';
 import { fogMapJpeg } from './fogImage';
-import { applyTableSheet, applyTableSheetShare } from './sheetOffer';
+import { applyTablePicture, applyTableSheet, applyTableSheetShare } from './sheetOffer';
 import { tableSnapshotFrom } from './snapshot';
 import { handleSummonEvent, installSummonUpkeep } from './summons';
 import { pcLeaves } from '../campaign/pcLeaving';
@@ -173,6 +173,8 @@ export function installTableSync(): () => void {
     window.trifold.on('tableSheet', (event) => void applyTableSheet(event)),
     // A player's sheet to read on their PC card (ADR 0078).
     window.trifold.on('tableSheetShare', (event) => void applyTableSheetShare(event)),
+    // A player's character picture, for their PC's portrait and token (ADR 0101).
+    window.trifold.on('tablePicture', (event) => void applyTablePicture(event)),
     // A player took their character out of the campaign (ADR 0093).
     window.trifold.on('tableLeft', (event) => void pcLeaves(event.pcId, 'player')),
     // A roll main made for a player (ADR 0059): into the DM's roll log, as it is into theirs.

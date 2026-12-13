@@ -19,6 +19,7 @@ import { logTableRoll, useTableRollStore } from '../../stores/tableRollStore';
 import { useConnection, type Connection } from '../../../playerUi/connection';
 import { createBridgeClient, withTableUrls } from './bridgeClient';
 import { useCampaignCharacters } from './campaignCharacters';
+import { usePictureSync } from './pictureSync';
 import { useSheetSync } from './sheetSync';
 import { useTableConcentration } from './tableConcentration';
 
@@ -108,6 +109,8 @@ export function PlayerTableProvider({
   // its PC card (ADR 0093).
   useCampaignCharacters(conn, campaign.displayName);
   useSheetSync(conn);
+  // Each paired character's picture, for its PC's portrait and token (ADR 0101).
+  usePictureSync(conn);
   // Damage at the table while concentrating (ADR 0083).
   useTableConcentration(conn);
   useEffect(() => {

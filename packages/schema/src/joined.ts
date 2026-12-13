@@ -42,6 +42,11 @@ export const SheetPairing = z.object({
    * the table is told at the next connection, and the pairing goes once it has answered.
    */
   leaving: z.literal(true).optional(),
+  /**
+   * The character's picture as last sent for the PC's portrait (ADR 0101), by its Library path,
+   * which changes with every new picture. An older build drops it, and the picture goes again.
+   */
+  pictureSent: z.string().max(200).optional(),
 });
 export type SheetPairing = z.infer<typeof SheetPairing>;
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TABLE_ROLL_MAX_LENGTH } from '@trifold/rules';
+import { PICTURE_BASE64_LENGTH, TABLE_ROLL_MAX_LENGTH } from '@trifold/rules';
 import type { ClientMessage, TableIntent } from '@trifold/api';
 import { CompendiumRecord, StoredSheetUrl, TableNumbers, type PlayerSheet } from '@trifold/schema';
 
@@ -151,6 +151,20 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     creatureId: z.string().min(1).max(64),
     character: SharedSheetSchema,
   }),
+  // The player's character picture for the held PC (ADR 0101): allowed past MESSAGE_BYTES. Its
+  // bytes are checked by the hub, which never decodes them.
+  z.object({
+    type: z.literal('picture'),
+    creatureId: z.string().min(1).max(64),
+    picture: z.object({
+      type: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+      data: z
+        .string()
+        .min(8)
+        .max(PICTURE_BASE64_LENGTH)
+        .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+    }),
+  }),
   // Take a character out of the campaign (ADR 0093).
   z.object({
     type: z.literal('leave'),
@@ -162,7 +176,11 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
 ]);
 
 /** Messages that may be larger than MESSAGE_BYTES, up to the socket's payload limit. */
-export const LARGE_MESSAGES: ReadonlySet<unknown> = new Set(['sheetShare', 'homebrewOffer']);
+export const LARGE_MESSAGES: ReadonlySet<unknown> = new Set([
+  'sheetShare',
+  'homebrewOffer',
+  'picture',
+]);
 
 /** The most a message may hold (PLAYER-CONNECTOR.md), but for a shared sheet. */
 export const MESSAGE_BYTES = 16 * 1024;

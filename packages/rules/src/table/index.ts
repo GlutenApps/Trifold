@@ -10,3 +10,4 @@ export * from './statBlock';
 export * from './version';
 export * from './sheetShare';
 export * from './sync';
+export * from './picture';

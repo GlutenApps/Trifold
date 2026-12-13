@@ -5,6 +5,7 @@
 - **ADR 0085 and ADR 0086:** the GM's Trifold runs the rules check on a shared sheet, and a homebrew record (`homebrewOffer`) may also pass the 16 KiB cap, up to 256 KiB.
 - **ADR 0091:** the prompt above the map, the share and My characters work per held PC; `PlayerSheet` also leaves out the character's campaign and its Dead and Archived marks.
 - **ADR 0093:** a linked sheet's numbers reach the card without Accept; PC cards are at version 3; a table that adds characters itself does so at once, so **Ask your GM to add <name>** shows only at a table from before it.
+- **ADR 0101:** the character's picture, which `PlayerSheet` still leaves out, travels on its own as a `picture` message and becomes the PC card's portrait.
 
 ## Since then
 

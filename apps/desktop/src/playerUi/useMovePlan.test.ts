@@ -40,6 +40,7 @@ function setup(onBegin?: (tokenId: string) => void) {
     dragEnded,
     sheetAnswer: null,
     addsCharacters: false,
+    takesPictures: false,
     send: (m) => void sent.push(m),
   });
   const hook = renderHook(

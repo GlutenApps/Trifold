@@ -537,10 +537,9 @@ None open on 2026-12-12: items 63, 10, 12, 21, 64 and 25 were built (the last as
 
 **4. New features**
 
-Built in this order: small, independent items first, then a player's token art, which builds a piece that messages use. Pictures in notes built the shrinking of a picture on the way in (`fitPicture` in `apps/desktop/src/main/campaign/pictures.ts`), which messages can share; table rolls built the roll's float (`RollFloats` in `apps/desktop/src/renderer/features/dice/`, ADR 0099), from which messages can make their roll card.
+Built in this order: small, independent items first, then messages. Pictures in notes built the shrinking of a picture on the way in (`fitPicture` in `apps/desktop/src/main/campaign/pictures.ts`), which messages can share; table rolls built the roll's float (`RollFloats` in `apps/desktop/src/renderer/features/dice/`, ADR 0099), from which messages can make their roll card; a player's own token art built the way for a picture to travel from a player to the GM (the `picture` message, the table's checks, and `fitTablePicture` in `apps/desktop/src/playerUi/picture.ts`, ADR 0101), which items 26 and 8 use.
 
-- **9. A player's own token art**, from their character's picture (`PLAYER-MODE.md` schedule item 15). It builds the way for a picture to travel from a player to the GM, which items 26 and 8 use. S–M
-- **26. A character's name and picture from the phone page**, the picture uploaded and saved as its creature art at 512 px (`PLAYER-CONNECTOR.md`). S–M
+- **26. A character's name and picture from the phone page**, the picture fitted by `fitTablePicture` and sent as `picture` (ADR 0101), saved as the PC card's portrait (`PLAYER-CONNECTOR.md`). S–M
 - **8. Messages** between the GM and the players, in place of private handouts (`PLAYER-MODE.md` schedule item 15; decided by Ian, 2026-12-10):
   - **Who:** every conversation includes the GM, with one player or a group (a split party).
   - **Where:** in the side panel of both consoles, and behind its own button on the phone page. Never on the TV, and no pop-ups during combat: an unread badge instead.

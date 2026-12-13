@@ -4,6 +4,7 @@ import {
   dropRemoved,
   keepSynced,
   leaveCharacter,
+  notePictureSent,
   pair,
   pairHeld,
   pairingOf,
@@ -114,5 +115,25 @@ describe('pairings (ADR 0091)', () => {
     expect(dropRemoved(sheets, 'p9', 'K2')).toMatchObject({ gone: sheets[1], asked: false });
     // One still waiting for its card is not the card that went.
     expect(dropRemoved(sheets, 'p9', 'K3').gone).toBeUndefined();
+  });
+
+  it('notes the picture sent for a PC, kept only while the same character stays with it (ADR 0101)', () => {
+    const sent = notePictureSent(
+      [p('p1', 'K1'), p('p2', 'K2')],
+      'p1',
+      'K1',
+      'characters/portraits/A.png',
+    );
+    expect(sent).toEqual([
+      { ...p('p1', 'K1'), pictureSent: 'characters/portraits/A.png' },
+      p('p2', 'K2'),
+    ]);
+    // For a character no longer paired with the PC: nothing noted.
+    expect(notePictureSent(sent, 'p2', 'K9', 'x.png')).toEqual(sent);
+    expect(pair(sent, 'p1', 'K1')).toEqual([p('p2', 'K2'), sent[0]]);
+    expect(pair(sent, 'p1', 'K3')).toEqual([p('p2', 'K2'), p('p1', 'K3')]);
+    // A character that moves to a newly held PC sends its picture again.
+    const moved = pairHeld(sent, [{ id: 'p5', character: 'K1' }], ['p5'], true);
+    expect(moved).toEqual([p('p5', 'K1'), p('p2', 'K2')]);
   });
 });

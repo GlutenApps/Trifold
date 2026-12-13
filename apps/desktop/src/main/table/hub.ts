@@ -14,6 +14,9 @@ import {
   controller,
   summonProblem,
   rollForTable,
+  pictureTypeOf,
+  PICTURE_BYTES,
+  PICTURE_TYPES,
   SHEET_SHARE_BYTES,
   TABLE_PROTOCOL,
   type TableRoll,
@@ -37,6 +40,7 @@ import type {
   TableLeftEvent,
   TableSheetEvent,
   TableSheetShareEvent,
+  TablePictureEvent,
   TableTokenEvent,
   TableReleaseTarget,
   TableSnapshot,
@@ -71,6 +75,8 @@ const LOCK_SWEEP_MS = 500;
 const INTERFACE_POLL_MS = 10_000;
 const HEARTBEAT_MS = 15_000;
 const BROADCAST_DELAY_MS = 30;
+/** The least time between two pictures for one PC (ADR 0101). */
+const PICTURE_MS = 5_000;
 
 /** A device waiting for the DM in Approval mode (held in memory only). */
 interface ApprovalRequest {
@@ -109,6 +115,10 @@ export interface TableHubOptions {
   onSheetShare?(event: TableSheetShareEvent): void;
   /** A player took their character out of the campaign, for the console to mark (ADR 0093). */
   onLeft?(event: TableLeftEvent): void;
+  /** A player's character picture, written to `tokens/`, for the PC card's portrait (ADR 0101). */
+  onPicture?(event: TablePictureEvent): void;
+  /** The least time between two pictures for one PC; `PICTURE_MS` unless a test says. */
+  pictureMs?: number;
   /**
    * Reads what the open campaign shares with its players (ADR 0060); `heldNpcIds` are the NPCs
    * some device holds now. Absent, nothing is shared.
@@ -438,6 +448,8 @@ export class TableHub {
     this.timers = [];
     if (this.broadcastTimer) clearTimeout(this.broadcastTimer);
     this.broadcastTimer = null;
+    for (const t of this.pictureLater.values()) clearTimeout(t);
+    this.pictureLater.clear();
     for (const c of this.clients) {
       this.send(c, { type: 'closed' });
       c.socket.close(1001, 'stopped');
@@ -691,6 +703,8 @@ export class TableHub {
         ...(this.snapshot?.rules ? { rules: this.snapshot.rules } : {}),
         // A player's characters are added and paired by the table itself (ADR 0093).
         addsCharacters: true,
+        // And a character's picture becomes its PC's portrait (ADR 0101).
+        takesPictures: true,
       });
     }
     this.emit();
@@ -789,7 +803,82 @@ export class TableHub {
         return this.desk.leave(client, msg.creatureId, msg.character);
       case 'homebrewOffer':
         return this.desk.homebrewOffer(client, msg.record);
+      case 'picture':
+        return this.picture(client, msg.creatureId, msg.picture.type, msg.picture.data);
     }
+  }
+
+  // ---------- a player's character picture (ADR 0101) ----------
+
+  /** When each PC last got a picture, for `PICTURE_MS`. */
+  private pictureAt = new Map<string, number>();
+  /** A PC's picture that came sooner than `PICTURE_MS` after the last, kept when the time is up. */
+  private pictureLater = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /**
+   * The picture of the player's character, for the PC their device holds: kept in the
+   * campaign's `tokens/` folder and handed to the console as the PC card's portrait, which
+   * is also the PC's token art. Its first bytes must say it is the picture it claims to be; it is
+   * never decoded here. One every `PICTURE_MS` for a PC, at most: a newer one sent sooner
+   * waits for its turn and replaces any other still waiting, so the last picture always lands.
+   * The picture it replaces stays until the campaign's unused pictures are removed (ADR 0100).
+   */
+  private picture(
+    client: Client,
+    pcId: string,
+    type: keyof typeof PICTURE_TYPES,
+    data: string,
+  ): void {
+    if (!this.snapshot?.creatures.some((c) => c.kind === 'pc' && c.id === pcId)) return;
+    if (!this.holds(client, pcId)) {
+      return this.reject(client, 'That character isn’t yours on this device.');
+    }
+    const bytes = Buffer.from(data, 'base64');
+    if (bytes.length > PICTURE_BYTES || pictureTypeOf(bytes) !== type) {
+      return this.reject(client, 'That picture can’t be used.');
+    }
+    clearTimeout(this.pictureLater.get(pcId));
+    this.pictureLater.delete(pcId);
+    const wait =
+      (this.pictureAt.get(pcId) ?? -Infinity) + (this.opts.pictureMs ?? PICTURE_MS) - Date.now();
+    if (wait <= 0) return void this.keepPicture(client, pcId, type, bytes);
+    const timer = setTimeout(() => {
+      this.pictureLater.delete(pcId);
+      void this.keepPicture(client, pcId, type, bytes);
+    }, wait);
+    timer.unref?.();
+    this.pictureLater.set(pcId, timer);
+  }
+
+  /** Whether the device on this page holds the PC now. */
+  private holds(client: Client, pcId: string): boolean {
+    const held = this.players?.claimOf('pc', pcId);
+    return !!client.deviceId && !!held && held.deviceId === client.deviceId;
+  }
+
+  private async keepPicture(
+    client: Client,
+    pcId: string,
+    type: keyof typeof PICTURE_TYPES,
+    bytes: Buffer,
+  ): Promise<void> {
+    // A picture that waited is kept only if its PC is still that device's.
+    if (!this.clients.has(client) || !this.holds(client, pcId)) return;
+    this.pictureAt.set(pcId, Date.now());
+    const campaignId = this.campaignId;
+    const { campaigns, store } = this.opts.session;
+    if (!campaignId || !campaigns || !store) return;
+    const path = `tokens/${ulid()}${PICTURE_TYPES[type]}`;
+    try {
+      await store.writeBytes(await campaigns.campaignDir(campaignId, path), bytes);
+    } catch (err) {
+      this.opts.logger.warn(`table server: picture for pc ${pcId} not kept: ${errorMessage(err)}`);
+      return;
+    }
+    const deviceLabel = this.device(client)?.label || DEVICE_LABEL_FALLBACK;
+    this.desk.pictureChanged(client, pcId);
+    this.opts.onPicture?.({ deviceLabel, pcId, path });
+    this.opts.logger.info(`table server: new picture for pc ${pcId}, ${bytes.length} bytes`);
   }
 
   // ---------- what players send the DM (sheets.ts) ----------

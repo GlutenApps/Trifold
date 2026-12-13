@@ -282,6 +282,7 @@ async function main(): Promise<void> {
     onIntent: (intent) => windows.sendToConsole(EVENT_CHANNELS.tableIntent, intent),
     onSheet: (event) => windows.sendToConsole(EVENT_CHANNELS.tableSheet, event),
     onSheetShare: (event) => windows.sendToConsole(EVENT_CHANNELS.tableSheetShare, event),
+    onPicture: (event) => windows.sendToConsole(EVENT_CHANNELS.tablePicture, event),
     onLeft: (event) => windows.sendToConsole(EVENT_CHANNELS.tableLeft, event),
     onToken: (event) => windows.sendToConsole(EVENT_CHANNELS.tableToken, event),
     onSummon: (event) => windows.sendToConsole(EVENT_CHANNELS.tableSummon, event),
