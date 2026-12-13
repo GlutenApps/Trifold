@@ -7,6 +7,7 @@ import {
   latestFirst,
   markTalkRead,
   mergeMessages,
+  messageRoll,
   messageSummary,
   messageTextProblem,
   namesText,
@@ -76,7 +77,7 @@ describe('pictures in messages', () => {
 
   it('never tells a page where a picture is kept', () => {
     expect(pageMessage(picture).attachment).toEqual({ kind: 'picture', width: 640, height: 480 });
-    expect(picture.attachment?.path).toBeDefined();
+    expect(picture.attachment).toHaveProperty('path');
     const sent = tableConversation(stored({ messages: [msg('1', 'gm'), picture] }), ['brannoc']);
     expect(sent.messages.map((m) => m.attachment)).toEqual([
       undefined,
@@ -90,6 +91,55 @@ describe('pictures in messages', () => {
     expect(messageSummary(msg('1', 'gm'))).toBe('Message 1');
     expect(messageSummary(picture)).toBe('Picture');
     expect(messageSummary({ ...picture, text: 'The map' })).toBe('The map');
+  });
+});
+
+describe('rolls in messages', () => {
+  const rolled = messageRoll(
+    {
+      by: 'Brannoc',
+      label: 'Stealth check: 1d20+7',
+      expression: '1d20+7',
+      total: 27,
+      faces: '1d20: 20',
+      outcome: 'crit',
+    },
+    'table',
+  );
+
+  it('carries a roll as its card shows it, said in a line', () => {
+    expect(rolled).toEqual({
+      kind: 'roll',
+      by: 'Brannoc',
+      label: 'Stealth check: 1d20+7',
+      expression: '1d20+7',
+      total: 27,
+      faces: '1d20: 20',
+      outcome: 'crit',
+      made: 'table',
+    });
+    const m: Message = {
+      id: '5',
+      at: '2026-12-13T10:00:05.000Z',
+      from: 'brannoc',
+      attachment: rolled,
+    };
+    expect(messageSummary(m)).toBe('Rolled 27: Stealth check: 1d20+7');
+    expect(messageSummary({ ...m, text: 'Sneaking past' })).toBe('Sneaking past');
+    // A page gets a roll as it is: only a picture's file is kept back.
+    expect(pageMessage(m)).toEqual(m);
+  });
+
+  it('holds what a player shares to what a message keeps', () => {
+    const long = messageRoll(
+      { by: '', label: 'x'.repeat(500), expression: '1d4', total: 2.7, faces: '1d4: 2' },
+      'private',
+    );
+    expect(long.label).toHaveLength(120);
+    expect(long.by).toBe('Someone');
+    expect(long.total).toBe(2);
+    expect(long.made).toBe('private');
+    expect(long).not.toHaveProperty('outcome');
   });
 });
 

@@ -381,6 +381,35 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     expect(await readdir(join(dir, 'messages', 'pictures'))).toEqual([
       expect.stringMatching(/^[0-9A-Z]{26}\.png$/),
     ]);
+    // A roll in a conversation is made at the table and shown only there: both sides see the
+    // same card, and it says where it was made.
+    await talk.getByRole('button', { name: 'Roll dice' }).click();
+    await talk.getByRole('textbox', { name: 'Dice to roll' }).fill('1d20+3');
+    await talk.getByRole('button', { name: 'Roll', exact: true }).click();
+    const phoneRoll = talk.locator('.talk-roll').last();
+    await expect(phoneRoll).toContainText('Rolled at the table', { timeout: 10_000 });
+    await expect(phoneRoll).toContainText('1d20+3');
+    const rolledTotal = (await phoneRoll.locator('.talk-roll-total').textContent())!;
+    const gmRoll = page.locator('.talk-thread .talk-roll').last();
+    await expect(gmRoll).toContainText('1d20+3');
+    await expect(gmRoll.locator('.talk-roll-total')).toHaveText(rolledTotal);
+    // The GM shares a roll from the Dice pop-up: Messages asks where, and the roll goes there.
+    await page.getByTestId('live-strip').getByRole('button', { name: 'Dice', exact: true }).click();
+    const gmDice = page.getByRole('dialog', { name: 'Dice' });
+    await gmDice.getByRole('textbox', { name: 'Dice expression' }).fill('2d4');
+    await gmDice.getByRole('button', { name: 'Roll typed' }).click();
+    await gmDice
+      .getByTestId('latest-roll')
+      .getByRole('button', { name: /^Share / })
+      .click();
+    await expect(gmDice).toHaveCount(0);
+    await expect(page.getByText(/pick a conversation/)).toBeVisible();
+    await page
+      .getByRole('list', { name: 'Conversations' })
+      .getByText('Brannoc Hale', { exact: true })
+      .click();
+    await page.locator('.talk-thread').getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(talk.locator('.talk-roll').last()).toContainText('2d4', { timeout: 10_000 });
     // The conversation is kept in the campaign's messages/ folder. A read mark may still be
     // landing (its temp file beside it), so count the finished files.
     await expect

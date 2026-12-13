@@ -113,6 +113,106 @@ describe('Messages (ADR 0103)', () => {
     expect(screen.queryByRole('img', { name: 'Picture to send' })).toBeNull();
   });
 
+  it('shows a roll as a card that says where it was made', () => {
+    const withRolls: TableConversation = {
+      ...direct,
+      messages: [
+        {
+          id: '03',
+          at: '2026-12-13T09:00:03.000Z',
+          from: 'brannoc',
+          attachment: {
+            kind: 'roll',
+            by: 'Brannoc',
+            label: 'Stealth check: 1d20+7',
+            expression: '1d20+7',
+            total: 27,
+            faces: '1d20: 20',
+            outcome: 'crit',
+            made: 'table',
+          },
+        },
+        {
+          id: '04',
+          at: '2026-12-13T09:00:04.000Z',
+          from: 'gm',
+          text: 'Yours, from earlier',
+          attachment: {
+            kind: 'roll',
+            by: 'Wren',
+            label: '4d6kh3',
+            expression: '4d6kh3',
+            total: 15,
+            faces: '4d6: 6, 5, 4, 1',
+            made: 'private',
+          },
+        },
+      ],
+    };
+    renderMessages({ list: [withRolls] });
+    expect(screen.getByText('GM: Yours, from earlier')).toBeTruthy();
+    fireEvent.click(screen.getByText('Your GM'));
+    const cards = document.querySelectorAll('.talk-roll');
+    expect(cards).toHaveLength(2);
+    // The roller's own name is not said twice; someone else's is.
+    expect(cards[0]!.textContent).toBe('27Stealth check: 1d20+71d20: 20Rolled at the table');
+    expect(cards[0]!.classList.contains('crit')).toBe(true);
+    expect(cards[1]!.textContent).toContain('Wren · 4d6kh3');
+    expect(within(cards[1] as HTMLElement).getByText('Rolled privately')).toBeTruthy();
+  });
+
+  it('rolls dice into the conversation with what is written, and refuses what it cannot read', () => {
+    const props = renderMessages({ rolls: true });
+    fireEvent.click(screen.getByText('Your GM'));
+    fireEvent.click(screen.getByRole('button', { name: 'Roll dice' }));
+    const dice = screen.getByRole('textbox', { name: 'Dice to roll' });
+    fireEvent.change(dice, { target: { value: 'two dice' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    expect(screen.getByText(/^Cannot read/)).toBeTruthy();
+    expect(props.send).not.toHaveBeenCalled();
+    fireEvent.change(dice, { target: { value: '1d20+7' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+      target: { value: 'Sneaking ' },
+    });
+    fireEvent.submit(dice);
+    expect(props.send).toHaveBeenCalledWith({
+      conversationId: 'd1',
+      as: 'brannoc',
+      text: 'Sneaking',
+      roll: '1d20+7',
+    });
+    // Ready to roll again; the caption went with the roll.
+    expect((dice as HTMLInputElement).value).toBe('1d20+7');
+    expect((screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement).value).toBe(
+      '',
+    );
+  });
+
+  it('shares a roll into the conversation picked for it', () => {
+    const sharing = {
+      tableId: 'table-1',
+      label: 'Stealth check: 1d20+7',
+      expression: '1d20+7',
+      total: 19,
+      faces: '1d20: 12',
+    };
+    const shareTaken = vi.fn();
+    const cancelShare = vi.fn();
+    const props = renderMessages({ sharing, shareTaken, cancelShare });
+    expect(screen.getByRole('status').textContent).toContain('pick a conversation');
+    fireEvent.click(screen.getByText('Your GM'));
+    expect(shareTaken).toHaveBeenCalled();
+    expect(screen.getByText('Goes with your message, with where it was rolled.')).toBeTruthy();
+    expect(document.querySelector('.talk-pending .talk-roll')?.textContent).toContain('19');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(props.send).toHaveBeenCalledWith({
+      conversationId: 'd1',
+      as: 'brannoc',
+      text: '',
+      sharedRoll: sharing,
+    });
+  });
+
   it('gives a PC with no conversation yet a row to write to their GM from', () => {
     const props = renderMessages({ list: [] });
     fireEvent.click(screen.getByText('Write to your GM'));

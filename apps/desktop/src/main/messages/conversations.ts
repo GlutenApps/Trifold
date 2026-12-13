@@ -8,7 +8,7 @@ import {
   MESSAGE_TEXT_MAX,
   nowIso,
   type Message,
-  type MessagePicture,
+  type MessageAttachment,
   type Speaker,
 } from '@trifold/schema';
 import { messageTextProblem } from '@trifold/rules';
@@ -90,7 +90,7 @@ export class ConversationStore {
     pcId?: string;
     /** May be empty when the message carries a picture. */
     text: string;
-    attachment?: MessagePicture;
+    attachment?: MessageAttachment;
     deviceLabel?: string;
   }): Promise<{ conversation: Conversation; message: Message; created: boolean }> {
     return this.run(async () => {

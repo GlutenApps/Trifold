@@ -1,6 +1,6 @@
 # ADR 0103 · Messages between the GM and the players
 
-**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Partly built: DESIGN §10 item 8, in the five PRs below, of which text and pictures are built.
+**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Partly built: DESIGN §10 item 8, in the five PRs below, of which text, pictures and rolls are built.
 
 - **Amends:** DESIGN §10 item 8 (built from here), §4.2 (a new campaign folder, `messages/`), ADR 0060 (a shared record can travel in a message), ADR 0059 (a roll can be made into a conversation), ADR 0101 (a player's picture can go in a message as well as to the card); `PLAYER-CONNECTOR.md` (new messages), `DATA-FORMATS.md` (conversation files, `joined/<id>/messages.json`), and the layouts' dock tools (`MinorKind`, `PlayerMinorKind`).
 
@@ -69,9 +69,10 @@ One attachment a message, beside its text.
 - **An item.** The GM gives one from the compendium (its record) or by name and quantity. On a player's Trifold, a Trifold sheet's holder gets **Add to inventory**, once. An external sheet or a phone shows the item as text, for the player to note.
   - A player gives an item from their sheet's inventory with **Give to…**, to the GM or to a group they share.
   - **It leaves the giver's inventory when the receiver adds it** (Ian, 2026-12-13). Until then the message shows it as offered, and the giver can take it back. That way an item sent to someone who never takes it, or to a phone, is never lost.
-- **A roll.** **Share** on a roll in the roll log puts it into a conversation, as a card shaped like its float (ADR 0099). A dice button in the composer rolls into the conversation:
-  - privately, made on the roller's own machine and seen only by the conversation, when the GM is its only other member;
-  - otherwise as a table roll, made on the GM's machine (ADR 0059), and shown only in that conversation, not in the table's roll log or as a float.
+- **A roll.** **Share** on a roll in the roll log puts it into a conversation, as a card shaped like its float (ADR 0099): the total, what it was, the faces, and where it was made. A dice button in the composer rolls into the conversation, with what is written as its caption. Built in PR 3 with three changes Ian made on 2026-12-13:
+  - **Every roll made in a conversation is made at the table,** on the GM's machine as a table roll is (ADR 0059), and shown only in that conversation, not in a roll log or as a float. The plan had made it on the roller's own machine when the GM was the only other member; but messages go only while the GM's table is up, so the table can always make it, and the GM can then trust every roll made in a conversation.
+  - **Phones roll in conversations too.** The roll is made on the GM's machine, so the phone page needs no dice of its own. Rolling from the phone outside messages is still DESIGN §10 item 74.
+  - **Any roll of one's own can be shared, and the card says where it was made.** A player's table roll is shared by its id: the table keeps the last 500 table rolls in memory with the device that made each, and shares its own record of one this device made, marked **Rolled at the table**. Anything else a player shares (a Private roll, made on their computer) is marked **Rolled privately**, so the GM knows which to trust. A player cannot share another player's table roll. Every roll in the GM's log was made on the GM's machine or at its table, so the GM's shared rolls are marked as made at the table, named for who rolled them.
 
 ### How it is built
 
@@ -79,7 +80,7 @@ Five PRs, each shippable on its own:
 
 1. Text conversations end to end: storage, the protocol, the three places they show, and the badges. Built (PR 1).
 2. Pictures. Built (PR 2).
-3. Rolls.
+3. Rolls. Built (PR 3).
 4. Records and note handouts.
 5. Items.
 

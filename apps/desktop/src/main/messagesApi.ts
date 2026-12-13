@@ -1,11 +1,17 @@
 import { stat } from 'node:fs/promises';
 import { dialog } from 'electron';
 import type { TrifoldApi } from '@trifold/api';
-import { MESSAGE_PICTURE_FOLDER, MessagePicture } from '@trifold/schema';
+import { MESSAGE_PICTURE_FOLDER, MessagePicture, type MessageAttachment } from '@trifold/schema';
 import { importNotePicture, type PictureInput } from './campaign/pictures';
 import { pickedPath } from './dialogs';
 import { TalkError } from './messages/conversations';
-import { latestFirst, tableConversation, TALK_RECENT } from '@trifold/rules';
+import {
+  latestFirst,
+  messageRoll,
+  rollForTable,
+  tableConversation,
+  TALK_RECENT,
+} from '@trifold/rules';
 import type { LibrarySession } from './library/session';
 import type { TalkService } from './messages/service';
 
@@ -31,8 +37,20 @@ export function createMessagesApi(
         return (await talk.of(campaignId())).history(conversationId, before, TALK_RECENT);
       },
       async send(input) {
-        let attachment: MessagePicture | undefined;
-        if (input.picture) {
+        if ([input.picture, input.roll, input.sharedRoll].filter(Boolean).length > 1) {
+          throw new TalkError('A message carries one thing beside its text.');
+        }
+        let attachment: MessageAttachment | undefined;
+        if (input.roll) {
+          // The GM's machine is the table: a GM's roll is made as a table roll is (ADR 0059).
+          const made = rollForTable(input.roll);
+          if (!made.ok) throw new TalkError(made.problem);
+          attachment = messageRoll({ ...made.roll, by: 'GM' }, 'table');
+        } else if (input.sharedRoll) {
+          // Every roll in the GM's log was made on this machine or at its table.
+          const { tableId: _tableId, by, ...roll } = input.sharedRoll;
+          attachment = messageRoll({ ...roll, by: by || 'GM' }, 'table');
+        } else if (input.picture) {
           // Only a picture `addPicture` put in this campaign's messages/pictures/.
           const picture = MessagePicture.safeParse({ kind: 'picture', ...input.picture });
           const slug = session.requireCampaigns().current;

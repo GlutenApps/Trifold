@@ -2113,3 +2113,87 @@ main.pc-center,
 .talk-pending > span {
   flex: 1;
 }
+
+/* A roll in a conversation (ADR 0103), shaped like a table roll's float: the total first. */
+.talk-roll {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.talk-pending .talk-roll {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.talk-roll-total {
+  min-width: 2ch;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.talk-roll.crit .talk-roll-total {
+  color: var(--ok);
+}
+
+.talk-roll.fumble .talk-roll-total {
+  color: var(--danger);
+}
+
+.talk-roll-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.talk-roll-body > span {
+  overflow-wrap: anywhere;
+}
+
+.talk-roll-made.private {
+  color: var(--warn);
+}
+
+.talk-roll-made.table {
+  color: var(--text-muted);
+}
+
+.talk-rollbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.talk-rollbar input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.talk-rollbar-note {
+  flex: 1 1 100%;
+}
+
+.talk-rollbar-note.problem {
+  color: var(--danger);
+}
+
+.talk-sharing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.talk-sharing > span {
+  flex: 1;
+  min-width: 0;
+}

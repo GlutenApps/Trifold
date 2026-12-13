@@ -29,6 +29,7 @@ import {
   UNDO_MS,
   type Claim,
   type PinTries,
+  messagePicturePath,
 } from '@trifold/rules';
 import { NOTHING_SHARED, type SharedContent } from './sharedContent';
 import type {
@@ -78,6 +79,8 @@ const LOCK_SWEEP_MS = 500;
 const INTERFACE_POLL_MS = 10_000;
 const HEARTBEAT_MS = 15_000;
 const BROADCAST_DELAY_MS = 30;
+/** How many table rolls the hub remembers, for rolls shared into a conversation (ADR 0103). */
+const RECENT_ROLLS = 500;
 /** The least time between two pictures for one PC (ADR 0101). */
 const PICTURE_MS = 5_000;
 
@@ -235,6 +238,10 @@ export class TableHub {
           if (!store || !campaigns || !this.campaignId) return;
           await store.removeFile(await campaigns.campaignDir(this.campaignId, path));
         },
+      },
+      tableRoll: (client, id) => {
+        const made = this.recentRolls.get(id);
+        return made && made.deviceId === client.deviceId ? made.roll : undefined;
       },
       logger: opts.logger,
     });
@@ -1125,6 +1132,11 @@ export class TableHub {
   // ---------- table rolls ----------
 
   private rollSeq = 0;
+  /**
+   * The latest table rolls and the device that made each, so a roll shared into a conversation
+   * (ADR 0103) is shared as the table made it. Memory only, like the rolls themselves.
+   */
+  private recentRolls = new Map<string, { roll: TableRoll; deviceId: string }>();
 
   /**
    * A Table roll (ADR 0059): a player holding a character asks, the roll is made here on the
@@ -1167,6 +1179,10 @@ export class TableHub {
       // A roll from a sheet says what it was (ADR 0075): "Stealth check: 1d20+7".
       ...(what ? { label: `${what}: ${made.roll.label}` } : {}),
     };
+    this.recentRolls.set(roll.id, { roll, deviceId: client.deviceId });
+    if (this.recentRolls.size > RECENT_ROLLS) {
+      this.recentRolls.delete(this.recentRolls.keys().next().value!);
+    }
     const holding = new Set((this.players?.claims ?? []).map((c) => c.deviceId));
     const shared = this.players?.rollsShared ?? true;
     for (const c of this.clients) {
@@ -1519,7 +1535,8 @@ export class TableHub {
     const campaigns = this.opts.session.campaigns;
     if (!talk || !campaignId || !campaigns) return undefined;
     const c = (await talk.of(campaignId)).get(conversationId);
-    const path = c?.messages.find((m) => m.id === messageId)?.attachment?.path;
+    const message = c?.messages.find((m) => m.id === messageId);
+    const path = message && messagePicturePath(message);
     if (!c || !path) return undefined;
     const member = [...this.clients].some((client) =>
       this.heldPcs(client).some((pc) => c.members.includes(pc)),

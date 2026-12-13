@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { MessagePictureFile } from '@trifold/api';
-import { applyTalk, markTalkRead, type TableConversation } from '@trifold/rules';
+import { applyTalk, markTalkRead, type SharedRoll, type TableConversation } from '@trifold/rules';
 import { errorMessage } from '@trifold/schema';
 import { useCampaignStore } from './campaignStore';
 import { summonable, type Summonable } from './summonable';
@@ -19,7 +19,17 @@ interface MessagesState extends Summonable {
     conversationId?: string;
     text: string;
     picture?: MessagePictureFile;
+    roll?: string;
+    sharedRoll?: SharedRoll & { by?: string };
   }): Promise<void>;
+  /**
+   * A roll from the roll log on its way into a conversation (ADR 0103), in either console:
+   * `share` opens Messages to pick one, `shareTaken` and `cancelShare` let it go.
+   */
+  sharing: (SharedRoll & { by?: string }) | null;
+  share(roll: SharedRoll & { by?: string }): void;
+  shareTaken(): void;
+  cancelShare(): void;
   start(input: { members: string[]; title: string; text: string }): Promise<void>;
   edit(
     conversationId: string,
@@ -50,6 +60,13 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
     campaignId: null,
     list: [],
     error: null,
+    sharing: null,
+    share(roll) {
+      set({ sharing: roll });
+      get().summon();
+    },
+    shareTaken: () => set({ sharing: null }),
+    cancelShare: () => set({ sharing: null }),
     clearError: () => set({ error: null }),
     async load(campaignId) {
       set({ campaignId, list: [], error: null });

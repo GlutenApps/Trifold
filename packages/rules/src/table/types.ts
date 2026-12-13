@@ -1,7 +1,7 @@
 import type { AreaOutline } from '../areaShapes';
 import type { TableRoll } from './rolls';
 import type { TablePicture } from './picture';
-import type { TalkUpdate } from './talk';
+import type { SharedRoll, TalkUpdate } from './talk';
 import type { FogShapeLike } from '../fog';
 import type {
   CharacterContent,
@@ -588,10 +588,16 @@ export type ClientMessage =
       type: 'messageSend';
       as: string;
       conversationId?: string;
-      /** Empty only beside a picture. */
+      /** Empty only beside a picture or a roll. */
       text: string;
-      /** A picture in the message, fitted on the device (ADR 0103). */
+      /**
+       * One of these at most (ADR 0103): a picture fitted on the device; `roll`, an expression the
+       * table rolls into the conversation, as a table roll is made but shown nowhere else; or
+       * `sharedRoll`, a roll from the device's roll log.
+       */
       picture?: TablePicture & { width?: number; height?: number };
+      roll?: string;
+      sharedRoll?: SharedRoll;
     }
   /** `as` has read a conversation up to this message. */
   | { type: 'messageRead'; as: string; conversationId: string; upTo: string }

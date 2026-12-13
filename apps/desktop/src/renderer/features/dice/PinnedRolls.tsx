@@ -154,26 +154,24 @@ export function PinButton({ entry }: { entry: RollLogEntry }) {
   const pin = usePinnedRollsStore((s) => s.pin);
   const pinned = pinnedHere(made, pins);
   return (
-    <span className="row-actions roll-actions">
-      <button
-        type="button"
-        className="chrome-btn xs"
-        aria-label={`Pin ${entry.label}`}
-        aria-pressed={pinned}
-        disabled={!open}
-        title={
-          !open
-            ? 'Open a campaign to pin rolls'
-            : pinned
-              ? 'Pinned: unpin it under Pinned'
-              : 'Pin this roll to keep it with the campaign'
-        }
-        onClick={() => {
-          if (!pinned) void pin(entry);
-        }}
-      >
-        <Icon name="pin" />
-      </button>
-    </span>
+    <button
+      type="button"
+      className="chrome-btn xs"
+      aria-label={`Pin ${entry.label}`}
+      aria-pressed={pinned}
+      disabled={!open}
+      title={
+        !open
+          ? 'Open a campaign to pin rolls'
+          : pinned
+            ? 'Pinned: unpin it under Pinned'
+            : 'Pin this roll to keep it with the campaign'
+      }
+      onClick={() => {
+        if (!pinned) void pin(entry);
+      }}
+    >
+      <Icon name="pin" />
+    </button>
   );
 }

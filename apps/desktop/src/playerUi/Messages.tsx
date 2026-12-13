@@ -9,13 +9,16 @@ import {
 } from 'react';
 import type { ClientMessage, MessagePictureFile } from '@trifold/api';
 import { fitTablePicture } from './picture';
-import type { Message, Speaker } from '@trifold/schema';
+import type { Message, MessageRoll, Speaker } from '@trifold/schema';
 import {
   conversationName,
   messageSummary,
   latestFirst,
   speakerName,
+  tableRollProblem,
+  TABLE_ROLL_MAX_LENGTH,
   unreadFor,
+  type SharedRoll,
   type TableConversation,
   TALK_PICTURE_EDGE,
   type TablePicture,
@@ -38,12 +41,7 @@ export interface MessagesProps {
   /** Why nothing can be sent now, or null when it can. */
   offline: string | null;
   /** A message to a conversation; without `conversationId`, to `as`'s own conversation with the GM. */
-  send(input: {
-    conversationId?: string;
-    as: Speaker;
-    text: string;
-    picture?: PendingPicture;
-  }): Promise<void> | void;
+  send(input: MessageSend): Promise<void> | void;
   /**
    * Makes a picture ready to send (ADR 0103): the GM's is copied into the campaign, a player's
    * fitted on the device. Null when it cannot be used. Without it, no picture can be added.
@@ -51,6 +49,18 @@ export interface MessagesProps {
   preparePicture?(file: Blob): Promise<PendingPicture | null>;
   /** Where a message's picture is shown from; none while it cannot be fetched. */
   pictureUrl(conversationId: string, message: Message): string | undefined;
+  /**
+   * Whether the composer has a dice button (ADR 0103): a roll made at the table, on the GM's
+   * machine, and shown only in the conversation.
+   */
+  rolls?: boolean;
+  /**
+   * A roll from the roll log on its way into a conversation: the list asks which, and the one
+   * picked opens with it ready to send. `shareTaken` says it was picked; `cancelShare` drops it.
+   */
+  sharing?: RollToShare | null;
+  shareTaken?(): void;
+  cancelShare?(): void;
   /** A new conversation: the GM with one PC is that PC's own, anything else a group. */
   start(input: {
     as: Speaker;
@@ -69,6 +79,23 @@ export interface MessagesProps {
   focusKey?: number;
 }
 
+/** What a message is sent with: its text, and at most one thing beside it. */
+export interface MessageSend {
+  conversationId?: string;
+  as: Speaker;
+  text: string;
+  picture?: PendingPicture;
+  /** An expression the table rolls into the conversation. */
+  roll?: string;
+  sharedRoll?: RollToShare;
+}
+
+/**
+ * A roll from a roll log to share (ADR 0103). `by` names who rolled when the GM shares it; a
+ * player's is named for the character they write as, and a table roll by the table's own record.
+ */
+export type RollToShare = SharedRoll & { by?: string };
+
 /** A picture made ready to go with the next message, and what shows it before it goes. */
 export type PendingPicture = { preview: string } & (
   { file: MessagePictureFile } | { table: TablePicture & { width?: number; height?: number } }
@@ -80,21 +107,26 @@ export async function prepareTablePicture(file: Blob): Promise<PendingPicture | 
   return fitted ? { table: fitted, preview: `data:${fitted.type};base64,${fitted.data}` } : null;
 }
 
-/** A message from a player's device, with its picture when it has one. */
-export function tableMessageSend(input: {
-  conversationId?: string;
-  as: Speaker;
-  text: string;
-  picture?: PendingPicture;
-}): ClientMessage {
+/** A message from a player's device, with what it carries. */
+export function tableMessageSend(input: MessageSend): ClientMessage {
+  const shared = input.sharedRoll ? sharedOnly(input.sharedRoll) : undefined;
   return {
     type: 'messageSend',
     as: input.as,
     text: input.text,
     ...(input.conversationId ? { conversationId: input.conversationId } : {}),
     ...(input.picture && 'table' in input.picture ? { picture: input.picture.table } : {}),
+    ...(input.roll ? { roll: input.roll } : {}),
+    ...(shared ? { sharedRoll: shared } : {}),
   };
 }
+
+/** A shared roll as the table takes it: who rolled is the table's to say. */
+const sharedOnly = ({ by: _by, ...roll }: RollToShare): SharedRoll => roll;
+
+/** What waits to go with the next message: a picture, or a roll shared from the roll log. */
+type Pending = PendingPicture | { shared: RollToShare };
+const isPicture = (p: Pending | null): p is PendingPicture => !!p && 'preview' in p;
 
 /** What is open: the list, a conversation, a player's first message to the GM, or the form. */
 type Open =
@@ -115,6 +147,20 @@ export function Messages(props: MessagesProps) {
   const { list, party, readers, variant } = props;
   const gm = readers.includes('gm');
   const [open, setOpen] = useState<Open>({ kind: 'list' });
+  // A shared roll, once a conversation is picked for it, goes into that conversation's composer.
+  const [carry, setCarry] = useState<RollToShare | null>(null);
+  const { sharing, shareTaken } = props;
+  // A roll to share asks which conversation: the list shows, whatever was open.
+  useEffect(() => {
+    if (sharing) setOpen({ kind: 'list' });
+  }, [sharing]);
+  const pick = (next: Open) => {
+    if (sharing) {
+      setCarry(sharing);
+      shareTaken?.();
+    }
+    setOpen(next);
+  };
   const names = useMemo(() => new Map(party.map((p) => [p.id, p.name] as const)), [party]);
   const nameOf = (id: string) => names.get(id) ?? 'Someone';
   const btn = variant === 'phone' ? 'pc-btn' : 'btn';
@@ -191,7 +237,11 @@ export function Messages(props: MessagesProps) {
           nameOf={nameOf}
           btn={btn}
           gm={gm}
-          onBack={() => setOpen({ kind: 'list' })}
+          carry={carry}
+          onBack={() => {
+            setCarry(null);
+            setOpen({ kind: 'list' });
+          }}
         />
       </div>
     );
@@ -216,6 +266,18 @@ export function Messages(props: MessagesProps) {
         </button>
         {props.offline && <span className="muted small talk-offline">{props.offline}</span>}
       </div>
+      {sharing && (
+        <div className="talk-sharing" role="status">
+          <span>
+            Share <strong>{sharing.total}</strong> · {sharing.label}: pick a conversation.
+          </span>
+          {props.cancelShare && (
+            <button type="button" className={`${btn} small`} onClick={props.cancelShare}>
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
       <div className="talk-list" role="list" aria-label="Conversations" tabIndex={-1} ref={listRef}>
         {unstarted.map((pc) => (
           <button
@@ -223,7 +285,7 @@ export function Messages(props: MessagesProps) {
             type="button"
             role="listitem"
             className="talk-row"
-            onClick={() => setOpen({ kind: 'direct', pcId: pc })}
+            onClick={() => pick({ kind: 'direct', pcId: pc })}
           >
             <span className="talk-row-name">
               {readers.length > 1 ? `Your GM · ${nameOf(pc)}` : 'Your GM'}
@@ -242,7 +304,7 @@ export function Messages(props: MessagesProps) {
               role="listitem"
               className={`talk-row${unread ? ' unread' : ''}`}
               data-conversation={c.id}
-              onClick={() => setOpen({ kind: 'thread', id: c.id })}
+              onClick={() => pick({ kind: 'thread', id: c.id })}
             >
               <span className="talk-row-name">{title(c)}</span>
               {unread > 0 && (
@@ -279,6 +341,8 @@ function Thread(
     nameOf(id: string): string;
     btn: string;
     gm: boolean;
+    /** A shared roll the reader picked this conversation for. */
+    carry: RollToShare | null;
     onBack(): void;
   },
 ) {
@@ -292,7 +356,12 @@ function Thread(
       : [];
   const [as, setAs] = useState<Speaker>(writers[0] ?? 'gm');
   const [text, setText] = useState('');
-  const [picture, setPicture] = useState<PendingPicture | null>(null);
+  const [pending, setPending] = useState<Pending | null>(
+    props.carry ? { shared: props.carry } : null,
+  );
+  const [rolling, setRolling] = useState(false);
+  const [dice, setDice] = useState('');
+  const [rollProblem, setRollProblem] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [pictureProblem, setPictureProblem] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -332,24 +401,42 @@ function Thread(
   }, [props.focusKey]);
 
   const canSend =
-    !props.offline && !preparing && writers.length > 0 && (text.trim().length > 0 || !!picture);
+    !props.offline && !preparing && writers.length > 0 && (text.trim().length > 0 || !!pending);
   const submit = () => {
     if (!canSend) return;
     const body = text;
-    const sent = picture;
+    const sent = pending;
     setText('');
-    setPicture(null);
+    setPending(null);
     void Promise.resolve(
       props.send({
         ...(c ? { conversationId: c.id } : {}),
         as,
         text: body.trim(),
-        ...(sent ? { picture: sent } : {}),
+        ...(isPicture(sent) ? { picture: sent } : sent ? { sharedRoll: sent.shared } : {}),
       }),
     ).catch(() => {
       setText(body);
-      setPicture(sent);
+      setPending(sent);
     });
+  };
+  // A roll made at the table into this conversation, with what is written as its caption.
+  const roll = () => {
+    const expression = dice.trim();
+    if (!expression || props.offline || writers.length === 0) return;
+    const problem = tableRollProblem(expression);
+    setRollProblem(problem);
+    if (problem) return;
+    const body = text;
+    setText('');
+    void Promise.resolve(
+      props.send({
+        ...(c ? { conversationId: c.id } : {}),
+        as,
+        text: body.trim(),
+        roll: expression,
+      }),
+    ).catch(() => setText(body));
   };
   const { preparePicture } = props;
   const addPicture = (file: Blob) => {
@@ -359,7 +446,7 @@ function Thread(
     void preparePicture(file)
       .then(
         (ready) => {
-          if (ready) setPicture(ready);
+          if (ready) setPending(ready);
           else setPictureProblem('That picture can’t be used.');
         },
         () => setPictureProblem('That picture can’t be used.'),
@@ -466,20 +553,31 @@ function Thread(
           </li>
         )}
       </ol>
-      {(picture || preparing || pictureProblem) && (
+      {(pending || preparing || pictureProblem) && (
         <div className="talk-pending" role="status">
-          {picture && <img src={picture.preview} alt="Picture to send" />}
+          {isPicture(pending) && <img src={pending.preview} alt="Picture to send" />}
+          {pending && 'shared' in pending && (
+            <RollCard
+              roll={{ ...pending.shared, kind: 'roll', by: pending.shared.by ?? '', made: 'table' }}
+              pending
+            />
+          )}
           <span className="muted small">
-            {preparing ? 'Adding the picture…' : (pictureProblem ?? 'Goes with your message.')}
+            {preparing
+              ? 'Adding the picture…'
+              : (pictureProblem ??
+                (pending && 'shared' in pending
+                  ? 'Goes with your message, with where it was rolled.'
+                  : 'Goes with your message.'))}
           </span>
-          {(picture || pictureProblem) && (
+          {(pending || pictureProblem) && (
             <button
               type="button"
               className={variant === 'phone' ? 'pc-btn ghost' : 'chrome-btn'}
-              aria-label="Remove the picture"
-              title="Remove the picture"
+              aria-label={pending && 'shared' in pending ? 'Remove the roll' : 'Remove the picture'}
+              title={pending && 'shared' in pending ? 'Remove the roll' : 'Remove the picture'}
               onClick={() => {
-                setPicture(null);
+                setPending(null);
                 setPictureProblem(null);
               }}
             >
@@ -487,6 +585,35 @@ function Thread(
             </button>
           )}
         </div>
+      )}
+      {rolling && (
+        <form
+          className="talk-rollbar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            roll();
+          }}
+        >
+          <input
+            type="text"
+            aria-label="Dice to roll"
+            placeholder="1d20+5, 2d6 adv"
+            maxLength={TABLE_ROLL_MAX_LENGTH}
+            value={dice}
+            disabled={closed}
+            autoFocus
+            onChange={(e) => {
+              setDice(e.target.value);
+              setRollProblem(null);
+            }}
+          />
+          <button type="submit" className={btn} disabled={closed || !dice.trim()}>
+            Roll
+          </button>
+          <span className={`small talk-rollbar-note${rollProblem ? ' problem' : ' muted'}`}>
+            {rollProblem ?? 'Rolled at the table, seen only here. What you wrote goes with it.'}
+          </span>
+        </form>
       )}
       <div className="talk-compose">
         {writers.length > 1 && (
@@ -514,6 +641,19 @@ function Thread(
           onKeyDown={onKey}
           onPaste={onPaste}
         />
+        {props.rolls && (
+          <button
+            type="button"
+            className={variant === 'phone' ? 'pc-btn' : 'chrome-btn'}
+            aria-label="Roll dice"
+            title="Roll dice"
+            aria-pressed={rolling}
+            disabled={closed}
+            onClick={() => setRolling((r) => !r)}
+          >
+            <DiceIcon />
+          </button>
+        )}
         {preparePicture && (
           <>
             <button
@@ -562,6 +702,7 @@ function MessageItem({
 }) {
   const [large, setLarge] = useState(false);
   const shown = m.attachment?.kind === 'picture';
+  const rolled = m.attachment?.kind === 'roll' ? m.attachment : undefined;
   return (
     <li className={`talk-msg${own ? ' own' : ''}${m.from === 'gm' ? ' gm' : ''}`}>
       <span className="talk-msg-head">
@@ -582,7 +723,7 @@ function MessageItem({
             <img
               src={picture}
               alt={`Picture from ${speakerName(m.from, nameOf)}`}
-              {...(m.attachment?.width && m.attachment.height
+              {...(m.attachment?.kind === 'picture' && m.attachment.width && m.attachment.height
                 ? { width: m.attachment.width, height: m.attachment.height }
                 : {})}
             />
@@ -591,7 +732,50 @@ function MessageItem({
           <span className="muted small talk-pic-missing">Picture (shown at the table)</span>
         ))}
       {m.text && <span className="talk-msg-text">{m.text}</span>}
+      {rolled && <RollCard roll={rolled} sender={speakerName(m.from, nameOf)} />}
     </li>
+  );
+}
+
+/**
+ * A roll in a conversation (ADR 0103), shaped like a table roll's float (ADR 0099): the total,
+ * what it was, the faces, and where it was made, so the GM knows which rolls to trust.
+ */
+function RollCard({
+  roll,
+  sender,
+  pending,
+}: {
+  roll: MessageRoll;
+  /** Who sent the message, so a roll by someone else (the GM sharing theirs) names them. */
+  sender?: string;
+  /** Not sent yet: where it was made is the table's to say. */
+  pending?: boolean;
+}) {
+  const by = roll.by && roll.by !== sender ? roll.by : null;
+  return (
+    <div className={`talk-roll${roll.outcome ? ` ${roll.outcome}` : ''}`}>
+      <span className="talk-roll-total">{roll.total}</span>
+      <span className="talk-roll-body">
+        <span className="talk-roll-label">
+          {by && <strong>{by} · </strong>}
+          {roll.label}
+        </span>
+        {roll.faces && <span className="muted small">{roll.faces}</span>}
+        {!pending && (
+          <span
+            className={`small talk-roll-made ${roll.made}`}
+            title={
+              roll.made === 'table'
+                ? 'Made on the GM’s Trifold'
+                : 'Made on the player’s own computer and shared, not made at the table'
+            }
+          >
+            {roll.made === 'table' ? 'Rolled at the table' : 'Rolled privately'}
+          </span>
+        )}
+      </span>
+    </div>
   );
 }
 
@@ -811,6 +995,25 @@ function PictureIcon() {
     >
       <path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4" />
       <circle cx="15.5" cy="9" r="1.5" />
+    </svg>
+  );
+}
+
+function DiceIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 2.5l8.5 4.9v9.2L12 21.5l-8.5-4.9V7.4z" />
+      <path d="M12 2.5v6M3.5 7.4L12 8.5l8.5-1.1M12 8.5l-5 8.6h10z" />
     </svg>
   );
 }

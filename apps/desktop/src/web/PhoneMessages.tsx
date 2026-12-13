@@ -19,6 +19,8 @@ export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readon
       offline={conn.link === 'open' ? null : 'Reconnecting to your GM’s table…'}
       send={(input) => conn.send(tableMessageSend(input))}
       preparePicture={prepareTablePicture}
+      // A roll is made on the GM's machine (ADR 0103), so the phone rolls in its conversations.
+      rolls
       // The table serves it to a page holding one of the conversation's PCs.
       pictureUrl={(conversationId, m) => tablePaths.messagePicture(conversationId, m.id)}
       start={({ as, members, title, text }) =>

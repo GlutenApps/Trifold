@@ -1,4 +1,5 @@
 import { mkdtemp, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
+import { messagePicturePath } from '@trifold/rules';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -128,10 +129,26 @@ describe('ConversationStore (ADR 0103)', () => {
       'Write something first.',
     );
     const reread = await open();
-    expect(reread.list()[0]!.messages.map((m) => m.attachment?.path)).toEqual([
+    expect(reread.list()[0]!.messages.map(messagePicturePath)).toEqual([
       attachment.path,
       attachment.path,
     ]);
+  });
+
+  it('keeps a roll in a message, and reads it back as it was sent', async () => {
+    const talk = await open();
+    const attachment = {
+      kind: 'roll' as const,
+      by: 'Brannoc Hale',
+      label: 'Stealth check: 1d20+7',
+      expression: '1d20+7',
+      total: 19,
+      faces: '1d20: 12',
+      made: 'table' as const,
+    };
+    await talk.send({ from: 'brannoc', pcId: 'brannoc', text: '', attachment });
+    const reread = await open();
+    expect(reread.list()[0]!.messages[0]!.attachment).toEqual(attachment);
   });
 
   it('moves a read mark forward only, to a message that is there', async () => {
