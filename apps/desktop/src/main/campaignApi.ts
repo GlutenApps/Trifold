@@ -4,6 +4,7 @@ import type { TrifoldApi } from '@trifold/api';
 import { CampaignEntities } from './campaign/entities';
 import { importSceneImage } from './campaign/images';
 import { importNotePicture } from './campaign/pictures';
+import { sweepUnusedMedia, sweptLine } from './campaign/unusedMedia';
 import { importCampaignXml } from './campaign/importCampaign';
 import { syncIndex } from './index/sync';
 import { CAMPAIGN_SCHEMA_VERSION, CharacterContent, nowIso } from '@trifold/schema';
@@ -70,6 +71,26 @@ export function createCampaignApi(
       logger.warn(`Could not record when campaign ${campaignId} was opened: ${errorMessage(err)}`);
     }
   };
+  /** Campaigns swept this run: once each is enough, the files that went stay gone. */
+  const swept = new Set<string>();
+  /**
+   * Removes the pictures nothing in a campaign names (ADR 0100), in the background: opening
+   * never waits for it, and a failure only goes to the log.
+   */
+  const sweepOnce = (slug: string, campaignId: string) => {
+    if (swept.has(campaignId)) return;
+    swept.add(campaignId);
+    const store = session.requireStore();
+    void sweepUnusedMedia(store, slug)
+      .then((result) => {
+        if (result.removed.length) {
+          logger.info(`campaign ${slug}: removed ${sweptLine(result)}`);
+        }
+      })
+      .catch((err: unknown) =>
+        logger.warn(`campaign ${slug}: unused pictures not removed: ${errorMessage(err)}`),
+      );
+  };
   return {
     campaigns: {
       // Most recently opened first (`compareRecent`); a campaign never opened by when it changed.
@@ -93,6 +114,7 @@ export function createCampaignApi(
       async open(campaignId) {
         const bundle = await repo().open(campaignId);
         await setOpenedAt(campaignId, nowIso());
+        sweepOnce(bundle.campaign.slug, campaignId);
         return bundle;
       },
       // Only the campaign opened in this run: every launch starts on the Library (ADR 0079).

@@ -1,4 +1,4 @@
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { tvOnPrimary } from './tv';
@@ -106,11 +106,24 @@ test('counters are made, changed, held at their bounds, shown on the TV and kept
       ['Torches', 8, null, null, 5, false],
     ]);
 
+    // Two pictures nothing uses, written two days ago: one named as Trifold names its files, which
+    // opening the campaign removes (ADR 0100), and one the GM put there by hand, which stays.
+    const images = join(library, 'campaigns', 'counter-campaign', 'images');
+    await mkdir(images, { recursive: true });
+    const unused = join(images, '01JF0000000000000000000001.png');
+    const handout = join(images, 'handout.png');
+    const twoDaysAgo = (Date.now() - 2 * 24 * 60 * 60 * 1000) / 1000;
+    for (const file of [unused, handout]) {
+      await writeFile(file, new Uint8Array(8));
+      await utimes(file, twoDaysAgo, twoDaysAgo);
+    }
+
     // The restarted app starts on Library › Campaigns (ADR 0079); opening the campaign again
     // finds the counters as they were.
     app = await launch(userData, library);
     page = await app.firstWindow();
     await reopenCampaign(page, 'Counter Campaign');
+    await expect.poll(async () => (await readdir(images)).sort()).toEqual(['handout.png']);
     await openCounters(page);
     await expect(
       page.getByRole('listitem', { name: 'Ritual rounds' }).getByRole('button', {
