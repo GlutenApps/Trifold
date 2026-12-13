@@ -3,6 +3,7 @@ import { pickedPath, safeFileName } from './dialogs';
 import type { TrifoldApi } from '@trifold/api';
 import { CampaignEntities } from './campaign/entities';
 import { importSceneImage } from './campaign/images';
+import { importNotePicture } from './campaign/pictures';
 import { importCampaignXml } from './campaign/importCampaign';
 import { syncIndex } from './index/sync';
 import { CAMPAIGN_SCHEMA_VERSION, CharacterContent, nowIso } from '@trifold/schema';
@@ -257,6 +258,23 @@ export function createCampaignApi(
       },
       async capture(input) {
         return entities().captureNote(input);
+      },
+      async addPicture(input) {
+        const slug = repo().current;
+        if (!slug) throw new Error('Open a campaign first');
+        let source: { path: string } | { bytes: Uint8Array; name?: string };
+        if (input) source = input;
+        else {
+          const result = await dialog.showOpenDialog({
+            title: 'Insert a picture',
+            properties: ['openFile'],
+            filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+          });
+          const path = pickedPath(result);
+          if (!path) return null;
+          source = { path };
+        }
+        return importNotePicture(session.require().store, slug, source);
       },
     },
     npcs: {

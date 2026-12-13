@@ -427,6 +427,7 @@ export function installBridgeMock(): TrifoldBridge {
       capture: vi.fn(async () => {
         throw new Error('not mocked');
       }),
+      addPicture: vi.fn(async () => null),
     },
     characters: {
       list: vi.fn(async () => []),

@@ -545,6 +545,18 @@ export interface ArtFolderFile {
 }
 
 /**
+ * A picture put into a note (DESIGN.md §6.3), already shrunk and copied into the open campaign:
+ * `path` is campaign-relative (`images/<id>.jpg`), as the note's markdown holds it.
+ */
+export interface NotePicture {
+  path: string;
+  /** The file's name without its extension, for the picture's alt text; empty when it had none. */
+  alt: string;
+  width: number;
+  height: number;
+}
+
+/**
  * A file inside `campaigns/<slug>/` (a scene image, token art), served by main from the open
  * Library.
  */
@@ -1550,6 +1562,12 @@ export interface TrifoldApi {
      * be blank. Resolves to the note and the folder it went into.
      */
     capture(input: { title: string; body: string }): Promise<{ note: Note; folder: Note }>;
+    /**
+     * Copies a picture into the open campaign's `images/` for a note to show, shrunk to 2048 px
+     * on its long edge, as PNG when it has transparency and JPEG otherwise. With no input it asks
+     * for a file and resolves to null when the DM cancels; `bytes` is a pasted or dropped picture.
+     */
+    addPicture(input?: { bytes: Uint8Array; name?: string }): Promise<NotePicture | null>;
   };
   /**
    * The player's characters (docs/PLAYER-MODE.md, Part 3; ADR 0068): `characters/<id>.json` in
@@ -1954,7 +1972,7 @@ export const API_METHODS = {
     'sample',
     'addSample',
   ],
-  notes: ['save', 'remove', 'move', 'capture'],
+  notes: ['save', 'remove', 'move', 'capture', 'addPicture'],
   noteTemplates: ['list', 'save', 'remove'],
   characters: [
     'list',

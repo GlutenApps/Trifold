@@ -659,6 +659,32 @@ test('console, Library, import, search, stat block and player window all work en
     );
     await expect(console_.getByLabel('Find in notes')).toHaveValue('owes the party');
 
+    // Pictures in notes (DESIGN.md §6.3): Insert picture copies one into the campaign's images,
+    // shrunk to 2048 px on its long edge; the note keeps its path and shows it.
+    const pictureDir = await tempDir('trifold-picture-');
+    await writeFile(join(pictureDir, 'Harbour map.png'), solidPng(3000, 1000));
+    await pickNext(join(pictureDir, 'Harbour map.png'));
+    const notePane = console_.getByTestId('note-pane');
+    await notePane.getByRole('button', { name: 'Insert picture' }).click();
+    const inserted = notePane.getByRole('img', { name: 'Harbour map' });
+    await expect(inserted).toBeVisible();
+    await expect
+      .poll(() =>
+        inserted.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth),
+      )
+      .toBe(2048);
+    await expect
+      .poll(async () => {
+        const files = (await readdir(notesDir)).filter((f) => f.endsWith('.json'));
+        for (const f of files) {
+          const note = JSON.parse(await readFile(join(notesDir, f), 'utf8'));
+          const m = /!\[Harbour map\]\((images\/[0-9A-Z]+\.jpg)\)/.exec(String(note.body));
+          if (note.title === 'Guard took the bribe' && m) return m[1];
+        }
+        return null;
+      })
+      .toMatch(/^images\//);
+
     // Compendium text (ADR 0017): a phrase from a stat block finds the record through the index.
     await console_.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f');
     await searchField.fill('mucous cloud');
