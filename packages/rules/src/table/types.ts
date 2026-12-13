@@ -421,7 +421,9 @@ export type TableIntent =
   | { kind: 'ac'; value: number }
   | { kind: 'addCondition'; name: string; level?: number }
   | { kind: 'removeCondition'; id: string }
-  | { kind: 'initiative'; value: number };
+  | { kind: 'initiative'; value: number }
+  /** A new name for a PC, from the phone page (DESIGN §10 item 26, ADR 0102). */
+  | { kind: 'rename'; name: string };
 
 export type ServerMessage =
   /**

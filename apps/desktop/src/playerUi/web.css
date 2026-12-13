@@ -872,6 +872,72 @@ main.pc-center,
 }
 
 .pc-hpactions .pc-btn,
+/* The character's name and picture, from the phone page (ADR 0102). */
+.pc-edit-row,
+.pc-edit-picture {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pc-edit-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pc-edit-wrap {
+  display: grid;
+  gap: 6px;
+}
+
+/* Sent, not yet shown back by the table. */
+.pc-edit-row.saving .pc-edit-name {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.pc-edit-failed {
+  color: var(--damage-ink);
+}
+
+.pc-edit {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.pc-edit-actions {
+  justify-content: flex-end;
+}
+
+/* A file picker that looks like the other buttons: its input is kept for focus and taps. */
+.pc-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.pc-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+
+.pc-file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .pc-tool-health > .pc-btn.primary {
   min-height: 52px;
   border-radius: 14px;

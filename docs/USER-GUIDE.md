@@ -180,7 +180,7 @@ Drag to pan and use the wheel to zoom; this is your view, not the players'. The 
 
 Players on the same Wi-Fi can follow the table from a phone, tablet or laptop browser, with no install and no account. Nothing leaves your network. Each player picks a character and sees what is on the TV (the map, as large as their screen allows, a title card, an image or the break screen), with four tools one tap away:
 
-- **Health**: Damage, Heal and Temp take an amount (Temp sets temp HP, and 0 clears it); Max HP and AC can be changed too.
+- **Health**: Damage, Heal and Temp take an amount (Temp sets temp HP, and 0 clears it); Max HP and AC can be changed too. **Edit**, beside the character's name, changes the name and picture: choose a picture (from the camera or your photos), then **Save**. The new name shows as saving until your GM's table has it, then **Saved**; if it didn't go through, it says so and you can try again. Your GM sees the change in Player devices, and the picture becomes your token's.
 - **Conditions**: the 14 conditions as toggles and an Exhaustion stepper, during a fight.
 - **Companions**: who is in play with them, and adding companions.
 - **Move**: drag a token, or tap where it should go.
