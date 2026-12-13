@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Conversation, Message } from '@trifold/schema';
+import { CONVERSATION_SCHEMA_VERSION, type Conversation, type Message } from '@trifold/schema';
 import {
   applyTalk,
   conversationName,
@@ -7,9 +7,11 @@ import {
   latestFirst,
   markTalkRead,
   mergeMessages,
+  messageSummary,
   messageTextProblem,
   namesText,
   NO_TALK,
+  pageMessage,
   TALK_RECENT,
   tableConversation,
   unreadFor,
@@ -29,7 +31,7 @@ const msg = (
 });
 
 const stored = (over: Partial<Conversation> = {}): Conversation => ({
-  schemaVersion: 1,
+  schemaVersion: CONVERSATION_SCHEMA_VERSION,
   id: 'c1',
   kind: 'direct',
   members: ['brannoc'],
@@ -56,6 +58,38 @@ describe('tableConversation', () => {
     expect(sent.read).toEqual({ brannoc: '0002' });
     expect(tableConversation(c).read).toEqual(c.read);
     expect('schemaVersion' in sent).toBe(false);
+  });
+});
+
+describe('pictures in messages', () => {
+  const picture: Message = {
+    id: '9',
+    at: '2026-12-13T10:00:09.000Z',
+    from: 'gm',
+    attachment: {
+      kind: 'picture',
+      path: 'messages/pictures/01J0000000000000000000000A.png',
+      width: 640,
+      height: 480,
+    },
+  };
+
+  it('never tells a page where a picture is kept', () => {
+    expect(pageMessage(picture).attachment).toEqual({ kind: 'picture', width: 640, height: 480 });
+    expect(picture.attachment?.path).toBeDefined();
+    const sent = tableConversation(stored({ messages: [msg('1', 'gm'), picture] }), ['brannoc']);
+    expect(sent.messages.map((m) => m.attachment)).toEqual([
+      undefined,
+      { kind: 'picture', width: 640, height: 480 },
+    ]);
+    // A message with no picture is passed as it is.
+    expect(pageMessage(msg('1', 'gm'))).toEqual(msg('1', 'gm'));
+  });
+
+  it('sums a message up by its text, or as a picture', () => {
+    expect(messageSummary(msg('1', 'gm'))).toBe('Message 1');
+    expect(messageSummary(picture)).toBe('Picture');
+    expect(messageSummary({ ...picture, text: 'The map' })).toBe('The map');
   });
 });
 

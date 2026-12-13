@@ -44,6 +44,7 @@ function renderMessages(over: Partial<MessagesProps> = {}) {
     edit: vi.fn(),
     read: vi.fn(),
     more: vi.fn(),
+    pictureUrl: (conversationId, m) => `/m/${conversationId}/${m.id}`,
     variant: 'console',
     ...over,
   };
@@ -78,6 +79,38 @@ describe('Messages (ADR 0103)', () => {
       text: 'Rolling now',
     });
     expect((box as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('shows a message’s picture, and sends one with or without text', async () => {
+    const withPicture: TableConversation = {
+      ...direct,
+      messages: [
+        ...direct.messages,
+        { id: '03', at: '2026-12-13T09:00:03.000Z', from: 'gm', attachment: { kind: 'picture' } },
+      ],
+    };
+    const ready = {
+      preview: 'data:image/png;base64,AAAA',
+      table: { type: 'image/png' as const, data: 'AAAA' },
+    };
+    const preparePicture = vi.fn(async () => ready);
+    const props = renderMessages({ list: [withPicture], preparePicture });
+    expect(screen.getByText('GM: Picture')).toBeTruthy();
+    fireEvent.click(screen.getByText('Your GM'));
+    const img = screen.getByRole('img', { name: 'Picture from GM' });
+    expect(img.getAttribute('src')).toBe('/m/d1/03');
+    const file = new File([new Uint8Array([1])], 'map.png', { type: 'image/png' });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    await screen.findByRole('img', { name: 'Picture to send' });
+    expect(preparePicture).toHaveBeenCalledWith(file);
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(props.send).toHaveBeenCalledWith({
+      conversationId: 'd1',
+      as: 'brannoc',
+      text: '',
+      picture: ready,
+    });
+    expect(screen.queryByRole('img', { name: 'Picture to send' })).toBeNull();
   });
 
   it('gives a PC with no conversation yet a row to write to their GM from', () => {

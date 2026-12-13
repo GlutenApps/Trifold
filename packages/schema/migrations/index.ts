@@ -222,8 +222,10 @@ export const MIGRATIONS: MigrationRegistry = {
     },
   ],
   sheetNotices: [],
-  conversation: [],
-  joinedMessages: [],
+  // A message may carry a picture and then no text (ADR 0103): nothing changes in the file, but an
+  // older build would refuse such a message, so it refuses the file instead.
+  conversation: [{ from: 1, to: 2, migrate: (doc) => doc }],
+  joinedMessages: [{ from: 1, to: 2, migrate: (doc) => doc }],
   character: [
     {
       from: 1,

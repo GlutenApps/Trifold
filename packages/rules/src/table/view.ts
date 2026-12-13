@@ -29,6 +29,9 @@ export const tablePaths = {
     `/t/${encodeURIComponent(tokenId)}/glyph?v=${shortHash(src)}`,
   portrait: (kind: AnyCreatureKind, id: string, src: string) =>
     `/c/${kind}/${encodeURIComponent(id)}/portrait?v=${shortHash(src)}`,
+  /** A picture in a message (ADR 0103): it never changes, so it needs no version. */
+  messagePicture: (conversationId: string, messageId: string) =>
+    `/m/${encodeURIComponent(conversationId)}/${encodeURIComponent(messageId)}`,
 };
 
 /**
@@ -40,6 +43,7 @@ const pictureShapes = (segment: string) => ({
   tokenArt: `/t/(${segment})/(art|glyph)`,
   screenImage: `/screen/(${segment})/image`,
   portrait: `/c/(pc|npc|summon)/(${segment})/portrait`,
+  messagePicture: `/m/(${segment})/(${segment})`,
 });
 
 const whole = (pattern: string) => new RegExp(`^${pattern}$`);
@@ -55,12 +59,19 @@ export const TABLE_PICTURE_ROUTES = (() => {
     tokenArt: whole(shapes.tokenArt),
     screenImage: whole(shapes.screenImage),
     portrait: whole(shapes.portrait),
+    messagePicture: whole(shapes.messagePicture),
   };
 })();
 
 const PICTURE_PATH = (() => {
   const shapes = pictureShapes('[^/?#]+');
-  const any = [shapes.map, shapes.tokenArt, shapes.portrait, shapes.screenImage].join('|');
+  const any = [
+    shapes.map,
+    shapes.tokenArt,
+    shapes.portrait,
+    shapes.screenImage,
+    shapes.messagePicture,
+  ].join('|');
   return whole(`(?:${any})(\\?v=[0-9a-z]+)?`);
 })();
 

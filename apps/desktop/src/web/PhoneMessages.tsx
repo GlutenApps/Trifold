@@ -1,6 +1,6 @@
-import { unreadTotal } from '@trifold/rules';
+import { tablePaths, unreadTotal } from '@trifold/rules';
 import type { Connection } from '../playerUi/connection';
-import { Messages } from '../playerUi/Messages';
+import { Messages, prepareTablePicture, tableMessageSend } from '../playerUi/Messages';
 
 /**
  * The phone page's Messages tool (ADR 0103): the conversations of the PCs this phone holds,
@@ -17,9 +17,10 @@ export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readon
       party={talk.party}
       readers={pcIds}
       offline={conn.link === 'open' ? null : 'Reconnecting to your GM’s table…'}
-      send={({ conversationId, as, text }) =>
-        conn.send({ type: 'messageSend', as, text, ...(conversationId ? { conversationId } : {}) })
-      }
+      send={(input) => conn.send(tableMessageSend(input))}
+      preparePicture={prepareTablePicture}
+      // The table serves it to a page holding one of the conversation's PCs.
+      pictureUrl={(conversationId, m) => tablePaths.messagePicture(conversationId, m.id)}
       start={({ as, members, title, text }) =>
         conn.send({ type: 'conversationStart', as, members, text, ...(title ? { title } : {}) })
       }

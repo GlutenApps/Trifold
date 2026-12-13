@@ -8,6 +8,11 @@ import type { Conversation, Message, Speaker } from '@trifold/schema';
 
 /** How many of a conversation's latest messages the table sends; older ones on request. */
 export const TALK_RECENT = 200;
+/**
+ * The long edge a player's picture in a message is fitted to (ADR 0103), within `PICTURE_BYTES`
+ * like a character picture (ADR 0101), so the message stays inside the socket's limit.
+ */
+export const TALK_PICTURE_EDGE = 1024;
 /** A device may send this many messages in `TALK_WINDOW_MS`. */
 export const TALK_SENDS = 10;
 export const TALK_WINDOW_MS = 10_000;
@@ -39,7 +44,7 @@ export interface TalkMember {
  * marks of `readers` only (all of them when absent).
  */
 export function tableConversation(c: Conversation, readers?: readonly string[]): TableConversation {
-  const recent = c.messages.slice(-TALK_RECENT);
+  const recent = c.messages.slice(-TALK_RECENT).map((m) => (readers ? pageMessage(m) : m));
   const read = readers
     ? Object.fromEntries(Object.entries(c.read).filter(([who]) => readers.includes(who)))
     : { ...c.read };
@@ -54,6 +59,21 @@ export function tableConversation(c: Conversation, readers?: readonly string[]):
     more: c.messages.length > recent.length,
     read,
   };
+}
+
+/**
+ * A message as a page gets it: a picture's file stays on the GM's Trifold, and the page asks for
+ * it by the message (`tablePaths.messagePicture`).
+ */
+export function pageMessage(m: Message): Message {
+  if (!m.attachment?.path) return m;
+  const { path: _path, ...attachment } = m.attachment;
+  return { ...m, attachment };
+}
+
+/** What a message says in one line: its text, or what it carries. */
+export function messageSummary(m: Message): string {
+  return m.text ?? (m.attachment?.kind === 'picture' ? 'Picture' : '');
 }
 
 /** The conversations any of `pcIds` is a member of. */

@@ -1,11 +1,24 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from 'react';
+import type { ClientMessage, MessagePictureFile } from '@trifold/api';
+import { fitTablePicture } from './picture';
 import type { Message, Speaker } from '@trifold/schema';
 import {
   conversationName,
+  messageSummary,
   latestFirst,
   speakerName,
   unreadFor,
   type TableConversation,
+  TALK_PICTURE_EDGE,
+  type TablePicture,
   type TalkMember,
 } from '@trifold/rules';
 import { CONVERSATION_TITLE_MAX, MESSAGE_TEXT_MAX } from '@trifold/schema';
@@ -25,7 +38,19 @@ export interface MessagesProps {
   /** Why nothing can be sent now, or null when it can. */
   offline: string | null;
   /** A message to a conversation; without `conversationId`, to `as`'s own conversation with the GM. */
-  send(input: { conversationId?: string; as: Speaker; text: string }): Promise<void> | void;
+  send(input: {
+    conversationId?: string;
+    as: Speaker;
+    text: string;
+    picture?: PendingPicture;
+  }): Promise<void> | void;
+  /**
+   * Makes a picture ready to send (ADR 0103): the GM's is copied into the campaign, a player's
+   * fitted on the device. Null when it cannot be used. Without it, no picture can be added.
+   */
+  preparePicture?(file: Blob): Promise<PendingPicture | null>;
+  /** Where a message's picture is shown from; none while it cannot be fetched. */
+  pictureUrl(conversationId: string, message: Message): string | undefined;
   /** A new conversation: the GM with one PC is that PC's own, anything else a group. */
   start(input: {
     as: Speaker;
@@ -42,6 +67,33 @@ export interface MessagesProps {
   variant: 'console' | 'phone';
   /** Changed to ask for the focus (a hotkey): the open composer, else the list. */
   focusKey?: number;
+}
+
+/** A picture made ready to go with the next message, and what shows it before it goes. */
+export type PendingPicture = { preview: string } & (
+  { file: MessagePictureFile } | { table: TablePicture & { width?: number; height?: number } }
+);
+
+/** A player's picture fitted on their device for a message (ADR 0103), and its preview. */
+export async function prepareTablePicture(file: Blob): Promise<PendingPicture | null> {
+  const fitted = await fitTablePicture(file, TALK_PICTURE_EDGE).catch(() => null);
+  return fitted ? { table: fitted, preview: `data:${fitted.type};base64,${fitted.data}` } : null;
+}
+
+/** A message from a player's device, with its picture when it has one. */
+export function tableMessageSend(input: {
+  conversationId?: string;
+  as: Speaker;
+  text: string;
+  picture?: PendingPicture;
+}): ClientMessage {
+  return {
+    type: 'messageSend',
+    as: input.as,
+    text: input.text,
+    ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+    ...(input.picture && 'table' in input.picture ? { picture: input.picture.table } : {}),
+  };
 }
 
 /** What is open: the list, a conversation, a player's first message to the GM, or the form. */
@@ -199,7 +251,9 @@ export function Messages(props: MessagesProps) {
                 </span>
               )}
               <span className="talk-row-last muted">
-                {last ? `${speakerName(last.from, nameOf)}: ${last.text}` : 'No messages yet'}
+                {last
+                  ? `${speakerName(last.from, nameOf)}: ${messageSummary(last)}`
+                  : 'No messages yet'}
               </span>
               {last && <span className="talk-row-at muted">{timeText(last.at)}</span>}
             </button>
@@ -238,7 +292,11 @@ function Thread(
       : [];
   const [as, setAs] = useState<Speaker>(writers[0] ?? 'gm');
   const [text, setText] = useState('');
+  const [picture, setPicture] = useState<PendingPicture | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [pictureProblem, setPictureProblem] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLOListElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const messages = c?.messages ?? [];
@@ -257,24 +315,65 @@ function Thread(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readKey]);
 
-  // The newest message in sight; older ones loaded above keep the place.
+  // The newest message in sight; older ones loaded above keep the place. A picture arrives
+  // after its message, so one that loads while the reader is at the end keeps them there.
+  const atEnd = useRef(true);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
+    atEnd.current = true;
   }, [lastId]);
+  const followPicture = () => {
+    const el = scroller.current;
+    if (el && atEnd.current) el.scrollTop = el.scrollHeight;
+  };
   useEffect(() => {
     if (props.focusKey) composer.current?.focus();
   }, [props.focusKey]);
 
-  const canSend = !props.offline && writers.length > 0 && text.trim().length > 0;
+  const canSend =
+    !props.offline && !preparing && writers.length > 0 && (text.trim().length > 0 || !!picture);
   const submit = () => {
     if (!canSend) return;
     const body = text;
+    const sent = picture;
     setText('');
+    setPicture(null);
     void Promise.resolve(
-      props.send({ ...(c ? { conversationId: c.id } : {}), as, text: body }),
-    ).catch(() => setText(body));
+      props.send({
+        ...(c ? { conversationId: c.id } : {}),
+        as,
+        text: body.trim(),
+        ...(sent ? { picture: sent } : {}),
+      }),
+    ).catch(() => {
+      setText(body);
+      setPicture(sent);
+    });
   };
+  const { preparePicture } = props;
+  const addPicture = (file: Blob) => {
+    if (!preparePicture) return;
+    setPreparing(true);
+    setPictureProblem(null);
+    void preparePicture(file)
+      .then(
+        (ready) => {
+          if (ready) setPicture(ready);
+          else setPictureProblem('That picture can’t be used.');
+        },
+        () => setPictureProblem('That picture can’t be used.'),
+      )
+      .finally(() => setPreparing(false));
+  };
+  // A picture pasted into the box goes with the message (the GM's notes take one the same way).
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const file = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'));
+    if (!file || !preparePicture) return;
+    e.preventDefault();
+    addPicture(file);
+  };
+  const closed = !!props.offline || writers.length === 0;
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // On a computer Enter sends and Shift+Enter starts a line; a phone's Return is a line.
     if (variant === 'console' && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -331,7 +430,16 @@ function Thread(
           onCancel={() => setEditing(false)}
         />
       )}
-      <ol className="talk-messages" ref={scroller} aria-label="Messages">
+      <ol
+        className="talk-messages"
+        ref={scroller}
+        aria-label="Messages"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        }}
+        onLoadCapture={followPicture}
+      >
         {c?.more && messages[0] && (
           <li className="talk-more">
             <button
@@ -344,7 +452,13 @@ function Thread(
           </li>
         )}
         {messages.map((m) => (
-          <MessageItem key={m.id} message={m} own={writers.includes(m.from)} nameOf={nameOf} />
+          <MessageItem
+            key={m.id}
+            message={m}
+            own={writers.includes(m.from)}
+            nameOf={nameOf}
+            picture={c && m.attachment ? props.pictureUrl(c.id, m) : undefined}
+          />
         ))}
         {messages.length === 0 && (
           <li className="muted talk-empty">
@@ -352,6 +466,28 @@ function Thread(
           </li>
         )}
       </ol>
+      {(picture || preparing || pictureProblem) && (
+        <div className="talk-pending" role="status">
+          {picture && <img src={picture.preview} alt="Picture to send" />}
+          <span className="muted small">
+            {preparing ? 'Adding the picture…' : (pictureProblem ?? 'Goes with your message.')}
+          </span>
+          {(picture || pictureProblem) && (
+            <button
+              type="button"
+              className={variant === 'phone' ? 'pc-btn ghost' : 'chrome-btn'}
+              aria-label="Remove the picture"
+              title="Remove the picture"
+              onClick={() => {
+                setPicture(null);
+                setPictureProblem(null);
+              }}
+            >
+              <CrossIcon />
+            </button>
+          )}
+        </div>
+      )}
       <div className="talk-compose">
         {writers.length > 1 && (
           <label className="talk-as">
@@ -373,10 +509,38 @@ function Thread(
           rows={2}
           maxLength={MESSAGE_TEXT_MAX}
           value={text}
-          disabled={!!props.offline || writers.length === 0}
+          disabled={closed}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
+          onPaste={onPaste}
         />
+        {preparePicture && (
+          <>
+            <button
+              type="button"
+              className={variant === 'phone' ? 'pc-btn' : 'chrome-btn'}
+              aria-label="Add a picture"
+              title="Add a picture"
+              disabled={closed || preparing}
+              onClick={() => fileInput.current?.click()}
+            >
+              <PictureIcon />
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              hidden
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) addPicture(file);
+              }}
+            />
+          </>
+        )}
         <button type="button" className={`${btn} primary`} disabled={!canSend} onClick={submit}>
           Send
         </button>
@@ -389,11 +553,15 @@ function MessageItem({
   message: m,
   own,
   nameOf,
+  picture,
 }: {
   message: Message;
   own: boolean;
   nameOf(id: string): string;
+  picture: string | undefined;
 }) {
+  const [large, setLarge] = useState(false);
+  const shown = m.attachment?.kind === 'picture';
   return (
     <li className={`talk-msg${own ? ' own' : ''}${m.from === 'gm' ? ' gm' : ''}`}>
       <span className="talk-msg-head">
@@ -402,7 +570,27 @@ function MessageItem({
           {timeText(m.at)}
         </time>
       </span>
-      <span className="talk-msg-text">{m.text}</span>
+      {shown &&
+        (picture ? (
+          <button
+            type="button"
+            className={`talk-pic${large ? ' large' : ''}`}
+            aria-pressed={large}
+            aria-label={large ? 'Show the picture smaller' : 'Show the picture larger'}
+            onClick={() => setLarge((l) => !l)}
+          >
+            <img
+              src={picture}
+              alt={`Picture from ${speakerName(m.from, nameOf)}`}
+              {...(m.attachment?.width && m.attachment.height
+                ? { width: m.attachment.width, height: m.attachment.height }
+                : {})}
+            />
+          </button>
+        ) : (
+          <span className="muted small talk-pic-missing">Picture (shown at the table)</span>
+        ))}
+      {m.text && <span className="talk-msg-text">{m.text}</span>}
     </li>
   );
 }
@@ -604,6 +792,42 @@ function BackIcon() {
       aria-hidden="true"
     >
       <path d="M15 6l-6 6 6 6" />
+    </svg>
+  );
+}
+
+function PictureIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4" />
+      <circle cx="15.5" cy="9" r="1.5" />
+    </svg>
+  );
+}
+
+function CrossIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M6 6l12 12M18 6L6 18" />
     </svg>
   );
 }

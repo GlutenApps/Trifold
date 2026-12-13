@@ -30,6 +30,8 @@ export interface TableHttpHost {
   claims(): Claim[];
   /** The device of each connected page; null for a page that holds nothing yet. */
   viewers(): Array<string | null>;
+  /** A message's picture, as a media address, only for a member's device (ADR 0103). */
+  messagePicture(conversationId: string, messageId: string): Promise<string | undefined>;
   icons: IconResources;
   session: LibrarySession;
   /** The built player client (`out/web`). */
@@ -110,6 +112,11 @@ export async function serveTable(
         .snapshot()
         ?.creatures.find((x) => x.kind === portrait[1] && x.id === portrait[2]);
       return await serveMedia(host, res, c?.portraitSrc, common);
+    }
+    const messagePicture = TABLE_PICTURE_ROUTES.messagePicture.exec(path);
+    if (messagePicture) {
+      const src = await host.messagePicture(messagePicture[1]!, messagePicture[2]!);
+      return await serveMedia(host, res, src, common);
     }
     return await serveStatic(host, res, path, req, common);
   } catch (err) {

@@ -548,6 +548,16 @@ export interface ArtFolderFile {
 }
 
 /**
+ * A picture for a message (ADR 0103), already shrunk and copied into the open campaign's
+ * `messages/pictures/`: `path` is campaign-relative, for `mediaUrl`.
+ */
+export interface MessagePictureFile {
+  path: string;
+  width: number;
+  height: number;
+}
+
+/**
  * A picture put into a note (DESIGN.md §6.3), already shrunk and copied into the open campaign:
  * `path` is campaign-relative (`images/<id>.jpg`), as the note's markdown holds it.
  */
@@ -1762,12 +1772,22 @@ export interface TrifoldApi {
       conversationId: string,
       before: string,
     ): Promise<{ messages: Message[]; more: boolean }>;
-    /** A message to a conversation, or without one to `pcId`'s own conversation with the GM. */
+    /**
+     * A message to a conversation, or without one to `pcId`'s own conversation with the GM.
+     * `text` may be empty beside a picture from `addPicture`.
+     */
     send(input: {
       conversationId?: string;
       pcId?: string;
       text: string;
+      picture?: MessagePictureFile;
     }): Promise<TableConversation>;
+    /**
+     * Copies a picture into the open campaign's `messages/pictures/`, shrunk to 2048 px as a
+     * note's is, for a message to carry: from a file the GM picks (null when they cancel), or
+     * the bytes of a pasted or dropped one. Not sent until `send` names it.
+     */
+    addPicture(input?: { bytes: Uint8Array; name?: string }): Promise<MessagePictureFile | null>;
     /** A PC's own conversation (one member) or a group, with an optional first message. */
     start(input: { members: string[]; title?: string; text?: string }): Promise<TableConversation>;
     /** A group's name (null takes it off) or members. */
@@ -2056,7 +2076,7 @@ export const API_METHODS = {
   timers: ['save', 'remove', 'move'],
   pinnedRolls: ['save', 'remove'],
   sessions: ['save', 'remove'],
-  messages: ['list', 'history', 'send', 'start', 'edit', 'read'],
+  messages: ['list', 'history', 'send', 'addPicture', 'start', 'edit', 'read'],
   pcs: ['save', 'remove', 'copyFrom'],
   encounters: ['save', 'remove', 'saveState', 'finish'],
   backups: [

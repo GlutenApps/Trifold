@@ -46,7 +46,8 @@ import type {
   TableSnapshot,
   TableStatus,
 } from '@trifold/api';
-import type { PlayerDevice } from '@trifold/schema';
+import { MEDIA_SCHEME } from '@trifold/api';
+import { MESSAGE_PICTURE_FOLDER, type PlayerDevice } from '@trifold/schema';
 import type { AppConfigStore } from '../appConfig';
 import type { IconResources } from '../icons';
 import type { LibrarySession } from '../library/session';
@@ -220,6 +221,21 @@ export class TableHub {
       send: (client, msg) => this.send(client, msg),
       reject: (client, message) => this.reject(client, message),
       labelOf: (client) => this.labelOf(client),
+      pictures: {
+        keep: async (bytes, ext) => {
+          const { store, campaigns } = this.opts.session;
+          const campaignId = this.campaignId;
+          if (!store || !campaigns || !campaignId) throw new Error('no campaign is open');
+          const path = `${MESSAGE_PICTURE_FOLDER}/${ulid()}${ext}`;
+          await store.writeBytes(await campaigns.campaignDir(campaignId, path), bytes);
+          return path;
+        },
+        forget: async (path) => {
+          const { store, campaigns } = this.opts.session;
+          if (!store || !campaigns || !this.campaignId) return;
+          await store.removeFile(await campaigns.campaignDir(this.campaignId, path));
+        },
+      },
       logger: opts.logger,
     });
     this.http = {
@@ -230,6 +246,7 @@ export class TableHub {
       knownToken: (token) => !!this.players?.deviceForToken(token),
       claims: () => this.claimList(),
       viewers: () => [...this.clients].map((c) => c.deviceId),
+      messagePicture: (conversationId, messageId) => this.messagePicture(conversationId, messageId),
       icons: opts.icons,
       session: opts.session,
       webDir: opts.webDir,
@@ -1487,6 +1504,29 @@ export class TableHub {
         return pending.length ? { ...c, pending } : c;
       }),
     };
+  }
+
+  /**
+   * A picture in a message (ADR 0103), as a media address to serve, while a page holding one of
+   * the conversation's PCs is connected; otherwise none, so nobody else is ever served it.
+   */
+  private async messagePicture(
+    conversationId: string,
+    messageId: string,
+  ): Promise<string | undefined> {
+    const talk = this.opts.talk;
+    const campaignId = this.state === 'on' ? this.campaignId : null;
+    const campaigns = this.opts.session.campaigns;
+    if (!talk || !campaignId || !campaigns) return undefined;
+    const c = (await talk.of(campaignId)).get(conversationId);
+    const path = c?.messages.find((m) => m.id === messageId)?.attachment?.path;
+    if (!c || !path) return undefined;
+    const member = [...this.clients].some((client) =>
+      this.heldPcs(client).some((pc) => c.members.includes(pc)),
+    );
+    if (!member) return undefined;
+    const file = await campaigns.campaignDir(campaignId, path);
+    return `${MEDIA_SCHEME}://library/${file.split('/').map(encodeURIComponent).join('/')}`;
   }
 
   /** The PCs the client's device holds. */

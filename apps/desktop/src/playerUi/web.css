@@ -2063,3 +2063,53 @@ main.pc-center,
 .talk-phone .small {
   font-size: 13px;
 }
+
+/* Pictures in messages (ADR 0103). */
+.talk-pic {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.talk-pic img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  width: auto;
+  height: auto;
+  border-radius: var(--radius);
+  object-fit: contain;
+}
+
+.talk-pic.large {
+  cursor: zoom-out;
+}
+
+.talk-pic.large img {
+  max-height: none;
+}
+
+.talk-msg:has(.talk-pic.large) {
+  max-width: 100%;
+}
+
+.talk-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.talk-pending img {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+}
+
+.talk-pending > span {
+  flex: 1;
+}

@@ -19,6 +19,15 @@ import {
 /** Client messages, checked before anything reads them (docs/PLAYER-CONNECTOR.md). */
 const Int = z.number().int().min(-100_000).max(100_000);
 const Id = z.string().min(1).max(64);
+/** A picture's type and its bytes in base64 (ADR 0101), which the hub checks without decoding. */
+const PictureSchema = z.object({
+  type: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+  data: z
+    .string()
+    .min(8)
+    .max(PICTURE_BASE64_LENGTH)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+});
 const IntentSchema: z.ZodType<TableIntent> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('hp'), delta: Int }),
   z.object({ kind: z.literal('temp'), delta: Int }),
@@ -166,14 +175,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
   z.object({
     type: z.literal('picture'),
     creatureId: z.string().min(1).max(64),
-    picture: z.object({
-      type: z.enum(['image/png', 'image/jpeg', 'image/webp']),
-      data: z
-        .string()
-        .min(8)
-        .max(PICTURE_BASE64_LENGTH)
-        .regex(/^[A-Za-z0-9+/]+={0,2}$/),
-    }),
+    picture: PictureSchema,
   }),
   // Take a character out of the campaign (ADR 0093).
   z.object({
@@ -188,7 +190,13 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     type: z.literal('messageSend'),
     as: Id,
     conversationId: Id.optional(),
-    text: z.string().min(1).max(MESSAGE_TEXT_MAX),
+    // Empty only beside a picture; the hub's store says so otherwise.
+    text: z.string().max(MESSAGE_TEXT_MAX),
+    // A picture in the message (ADR 0103): allowed past MESSAGE_BYTES, checked as a portrait is.
+    picture: PictureSchema.extend({
+      width: z.number().int().min(1).max(8192).optional(),
+      height: z.number().int().min(1).max(8192).optional(),
+    }).optional(),
   }),
   z.object({ type: z.literal('messageRead'), as: Id, conversationId: Id, upTo: Id }),
   z.object({
@@ -212,6 +220,7 @@ export const LARGE_MESSAGES: ReadonlySet<unknown> = new Set([
   'sheetShare',
   'homebrewOffer',
   'picture',
+  'messageSend',
 ]);
 
 /** The most a message may hold (PLAYER-CONNECTOR.md), but for a shared sheet. */
