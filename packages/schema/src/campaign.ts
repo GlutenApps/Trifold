@@ -867,6 +867,11 @@ export const PlayersFile = z.object({
       cap: z.number().int().min(1).max(20).default(8),
     })
     .prefault({}),
+  /**
+   * Players see each other's rolls (ADR 0099): every table roll goes to every device holding a
+   * creature. Off, a roll goes only to the device that rolled; the GM sees every one either way.
+   */
+  rollsShared: z.boolean().default(true),
 });
 export type PlayersFile = z.infer<typeof PlayersFile>;
 

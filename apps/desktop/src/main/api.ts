@@ -362,6 +362,9 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       setSummoning(summoning) {
         return ctx.table.setSummoning(summoning);
       },
+      setRollsShared(shared) {
+        return ctx.table.setRollsShared(shared);
+      },
       answerHomebrew(requestId, accept) {
         return ctx.table.answerHomebrew(requestId, accept);
       },

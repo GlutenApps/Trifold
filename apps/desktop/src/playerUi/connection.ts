@@ -158,13 +158,13 @@ export interface Connection {
 
 /**
  * What a page shows of one client's link. `client` must stay the same object between renders.
- * `onRolled` hears the rolls made at the table (ADR 0059); the phone page has no roll log and
- * passes none. `onRemoved` hears a PC out of the campaign (ADR 0093), for a player's Trifold.
+ * `onRolled` hears the rolls made at the table (ADR 0059), with `mine` for this device's own
+ * (ADR 0099); the phone page has no roll log and passes none. `onRemoved` hears a PC out of the campaign (ADR 0093), for a player's Trifold.
  */
 export function useConnection(
   client: TableClient,
   handlers: {
-    onRolled?(roll: TableRoll): void;
+    onRolled?(roll: TableRoll, mine: boolean): void;
     onRemoved?(removed: { creatureId: string; name: string; character?: string }): void;
   } = {},
 ): Connection {
@@ -225,7 +225,7 @@ export function useConnection(
               setLink('stopped');
               break;
             case 'rolled':
-              onRolled.current?.(msg.roll);
+              onRolled.current?.(msg.roll, !!msg.mine);
               break;
             case 'removed':
               onRemoved.current?.(msg);

@@ -178,6 +178,8 @@ export function viewFor(
     dragging?: ReadonlyMap<string, { deviceId: string; label: string }>;
     /** Summoning's mode and cap; the options come from the snapshot. */
     summoning?: { mode: SummonMode; cap: number };
+    /** Players see each other's table rolls (ADR 0099); absent counts as yes. */
+    rollsShared?: boolean;
   } = {},
 ): ClientView {
   const reclaimMode = options.reclaimMode ?? 'open';
@@ -312,6 +314,7 @@ export function viewFor(
           }
         : screen,
     reclaimMode,
+    ...(options.rollsShared === false ? { rollsPrivate: true } : {}),
     ...(options.summoning
       ? { summoning: { ...options.summoning, options: snapshot.summonOptions ?? [] } }
       : {}),

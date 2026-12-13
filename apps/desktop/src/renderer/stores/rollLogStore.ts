@@ -29,7 +29,12 @@ export interface RollLogEntry {
   source: 'pool' | 'tracker' | 'compendium' | 'table';
   /** The fight the roll belongs to, when it came from the tracker. */
   encounterId?: string;
+  /** A table roll this player made (ADR 0099), kept in their Mine tab as well as Table. */
+  mine?: boolean;
 }
+
+/** Whether a roll belongs in the Dice pop-up's Mine tab: everything but other people's. */
+export const isMyRoll = (e: RollLogEntry): boolean => e.source !== 'table' || !!e.mine;
 
 const LIMIT = 500;
 let seq = 0;
@@ -40,7 +45,8 @@ export { facesText };
 interface RollLogState {
   entries: RollLogEntry[];
   add(entry: Omit<RollLogEntry, 'id' | 'at'>): RollLogEntry;
-  clear(): void;
+  /** Clears the log, or only the entries `which` picks (one tab of the Dice pop-up). */
+  clear(which?: (entry: RollLogEntry) => boolean): void;
 }
 
 export const useRollLogStore = create<RollLogState>((set, get) => ({
@@ -51,7 +57,7 @@ export const useRollLogStore = create<RollLogState>((set, get) => ({
     set({ entries: [full, ...get().entries].slice(0, LIMIT) });
     return full;
   },
-  clear() {
-    set({ entries: [] });
+  clear(which) {
+    set({ entries: which ? get().entries.filter((e) => !which(e)) : [] });
   },
 }));

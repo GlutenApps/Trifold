@@ -31,6 +31,7 @@ import { Flyout } from './Flyout';
 import { registerGlobalHotkeys } from './globalHotkeys';
 import { LiveStrip } from './LiveStrip';
 import { Pop } from './Pop';
+import { RollFloats } from '../dice/RollFloats';
 import { Stage } from './Stage';
 import { TopBar } from './TopBar';
 
@@ -255,6 +256,7 @@ export function AppShell() {
       {campaignOpen && !joined && <LiveStrip />}
       {!joined && <Flyout />}
       <Pop />
+      <RollFloats />
       <CloseCampaignPrompt />
     </div>
   );

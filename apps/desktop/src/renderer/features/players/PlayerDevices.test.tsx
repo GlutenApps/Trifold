@@ -197,6 +197,17 @@ describe('Player devices pop-up', () => {
     expect(window.trifold.table.setMovementLock).toHaveBeenLastCalledWith('all', false);
   });
 
+  it('lets players see each other’s rolls, or keeps each to the one who rolled', async () => {
+    useTableStore.setState({ status: ON });
+    render(<Pop />);
+    const box = screen.getByRole('checkbox', { name: /Players see each other’s rolls/ });
+    expect(box).toBeChecked();
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    expect(window.trifold.table.setRollsShared).toHaveBeenCalledWith(false);
+  });
+
   it('locks one creature’s movement from its device row, and shows it locked', async () => {
     useTableStore.setState({ status: ON });
     render(<Pop />);

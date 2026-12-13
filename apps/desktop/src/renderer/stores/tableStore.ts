@@ -29,6 +29,7 @@ interface TableState {
     locked: boolean,
   ): Promise<void>;
   setSummoning(summoning: { mode: 'on' | 'approval' | 'off'; cap: number }): Promise<void>;
+  setRollsShared(shared: boolean): Promise<void>;
   /** The GM's pick for a value both a player's sheet and the card changed (ADR 0093). */
   pickSheet(noticeId: string, field: string, pick: 'sheet' | 'card'): Promise<void>;
   /** Got it on a player's changes (ADR 0093). */
@@ -68,6 +69,7 @@ export const useTableStore = create<TableState>((set) => {
     setMovementLock: (target, locked) =>
       run(() => window.trifold.table.setMovementLock(target, locked)),
     setSummoning: (summoning) => run(() => window.trifold.table.setSummoning(summoning)),
+    setRollsShared: (shared) => run(() => window.trifold.table.setRollsShared(shared)),
     pickSheet: (noticeId, field, pick) =>
       run(() => window.trifold.table.pickSheet(noticeId, field, pick)),
     readSheetNotice: (noticeId) => run(() => window.trifold.table.readSheetNotice(noticeId)),

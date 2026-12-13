@@ -2408,14 +2408,97 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   }
 }
 
+/* Table rolls rising from the Dice button (ADR 0099): one per roller, newest roller at the
+   bottom, each fading through its last moments. They take the pointer but never the focus. */
+.roll-floats {
+  position: fixed;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+
+.roll-float {
+  pointer-events: auto;
+  cursor: pointer;
+  max-width: 280px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  transition: opacity 600ms ease-in;
+}
+
+.roll-float:hover {
+  border-color: var(--accent);
+}
+
+.roll-float.fading {
+  opacity: 0;
+}
+
+.roll-float-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 8px;
+  animation: roll-float-rise 260ms ease-out;
+}
+
+.roll-float-total {
+  min-width: 28px;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.roll-float.crit .roll-float-total {
+  color: var(--accent);
+  text-shadow: 0 0 10px var(--accent);
+}
+
+.roll-float.fumble .roll-float-total {
+  color: var(--text-muted);
+}
+
+.roll-float-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.roll-float-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes roll-float-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .roll-reveal,
   .roll-reveal.settled.crit,
-  .roll-reveal.settled.fumble {
+  .roll-reveal.settled.fumble,
+  .roll-float-body {
     animation: none;
   }
 
-  .reveal-detail {
+  .reveal-detail,
+  .roll-float {
     transition: none;
   }
 }
@@ -2452,6 +2535,31 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* Mine and Table (ADR 0099): the tabs sit on the log's top rule, the actions beside them. */
+.dice-roller .roll-log-head {
+  margin-top: 12px;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--border);
+}
+
+.dice-roller .roll-log-head > :not(.roll-log-tabs) {
+  align-self: center;
+}
+
+.roll-log-tabs {
+  padding-left: 0;
+}
+
+.roll-log-tabs .badge {
+  margin-left: 6px;
+}
+
+/* A roll a float was clicked for, picked out in the Table tab. */
+.dice-roller .roll-entry.picked {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* The newest roll: the reveal plays here, marked so it reads as the one just rolled. */

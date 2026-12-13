@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rollAndLog } from '../../stores/dicePoolStore';
-import { useRollLogStore, type RollLogEntry } from '../../stores/rollLogStore';
+import { useRollFloatStore } from '../../stores/rollFloatStore';
+import { isMyRoll, useRollLogStore, type RollLogEntry } from '../../stores/rollLogStore';
 import { useShellStore } from '../../stores/shellStore';
 import { useTableRollStore } from '../../stores/tableRollStore';
 import { Icon } from '../shell/icons';
@@ -16,26 +17,57 @@ import { formatTime } from '../../format';
  * only here. Rolling itself is the pool store's `rollAndLog`.
  *
  * The log reads like a chat: oldest at the top, the newest roll at the bottom with the reveal,
- * and the list keeps itself scrolled to the bottom so each new roll lands in view.
+ * and the list keeps itself scrolled to the bottom so each new roll lands in view. It has two
+ * tabs (ADR 0099): Mine, every roll made here, and Table, the rolls made at the table, everyone's
+ * that this console hears, a player's own in both.
  */
+
+const isTableRoll = (e: RollLogEntry): boolean => e.source === 'table';
 
 /** The pool builder with a typed fallback and the shared log (DESIGN.md §6.7). */
 export function DiceRoller() {
-  const entries = useRollLogStore((s) => s.entries);
+  const all = useRollLogStore((s) => s.entries);
   const clear = useRollLogStore((s) => s.clear);
+  const tab = useRollFloatStore((s) => s.logTab);
+  const highlight = useRollFloatStore((s) => s.highlight);
+  const onTable = tab === 'table';
+  const inTab = onTable ? isTableRoll : isMyRoll;
+  const entries = useMemo(() => all.filter(onTable ? isTableRoll : isMyRoll), [all, onTable]);
   const latest = entries[0] ?? null;
   const reveal = useRollReveal(latest);
   const logRef = useRef<HTMLOListElement>(null);
   // Whether the log sits at its end; scrolling up to read older rolls lets go of it.
   const atEnd = useRef(true);
 
-  // Open at the newest roll, and follow each new one down.
+  // Open at the newest roll, and follow each new one down; a roll a float asked for comes
+  // into view instead.
   useLayoutEffect(() => {
     const log = logRef.current;
     if (!log) return;
+    const picked = highlight
+      ? log.querySelector<HTMLElement>(`[data-entry="${CSS.escape(highlight)}"]`)
+      : null;
+    if (picked && typeof picked.scrollIntoView === 'function') {
+      picked.scrollIntoView({ block: 'nearest' });
+      atEnd.current = log.scrollHeight - log.scrollTop - log.clientHeight < 4;
+      return;
+    }
     log.scrollTop = log.scrollHeight;
     atEnd.current = true;
-  }, [latest?.id]);
+  }, [latest?.id, tab, highlight]);
+
+  // The pick lasts while the pop-up is open.
+  useEffect(() => () => useRollFloatStore.getState().setHighlight(null), []);
+
+  // A roll made here while Table shows, a private one, turns to Mine, where its reveal plays.
+  // Only a roll just added: clearing a tab can leave an older one newest.
+  const before = useRef(all);
+  useEffect(() => {
+    const newest = all[0];
+    const added = !!newest && !before.current.includes(newest);
+    before.current = all;
+    if (added && onTable && !isTableRoll(newest)) useRollFloatStore.getState().setLogTab('mine');
+  }, [all, onTable]);
 
   // Stay at the end when the log changes size (pins appearing above it, the pop-up resizing).
   useEffect(() => {
@@ -83,24 +115,29 @@ export function DiceRoller() {
       )}
       <PinnedRolls />
       <div className="row roll-log-head">
-        <h2 className="mt">Roll log</h2>
-        <span className="muted small">newest at the bottom</span>
+        <RollLogTabs />
         <span className="spacer" />
+        <span className="muted small">newest at the bottom</span>
         <button
           type="button"
           className="chrome-btn"
-          aria-label="Clear roll log"
-          title="Clear roll log"
+          aria-label={onTable ? 'Clear table rolls' : 'Clear my rolls'}
+          title={onTable ? 'Clear table rolls' : 'Clear my rolls'}
           disabled={entries.length === 0}
-          onClick={clear}
+          onClick={() => clear(inTab)}
         >
           <Icon name="trash" />
         </button>
       </div>
       <ol
         className="roll-log"
+        id="roll-log"
         aria-label="Roll log"
-        title="Pool, tracker, compendium and save rolls, oldest first"
+        title={
+          onTable
+            ? 'Rolls made at the table, oldest first'
+            : 'Pool, tracker, compendium and save rolls, oldest first'
+        }
         ref={logRef}
         onScroll={(e) => {
           const log = e.currentTarget;
@@ -114,7 +151,8 @@ export function DiceRoller() {
             e === latest ? (
               <li
                 key={e.id}
-                className={`roll-entry kind-${e.kind} latest`}
+                className={`roll-entry kind-${e.kind} latest${e.id === highlight ? ' picked' : ''}`}
+                data-entry={e.id}
                 data-testid="latest-roll"
                 aria-live="polite"
               >
@@ -129,7 +167,11 @@ export function DiceRoller() {
                 <PinButton entry={e} />
               </li>
             ) : (
-              <li key={e.id} className={`roll-entry kind-${e.kind}`}>
+              <li
+                key={e.id}
+                className={`roll-entry kind-${e.kind}${e.id === highlight ? ' picked' : ''}`}
+                data-entry={e.id}
+              >
                 <span className="roll-total">{e.total}</span>
                 <RollLabel entry={e} />
                 <span className="muted roll-faces">{e.faces}</span>
@@ -138,9 +180,59 @@ export function DiceRoller() {
               </li>
             ),
           )}
-        {entries.length === 0 && <li className="muted">Pick some dice and roll.</li>}
+        {entries.length === 0 && (
+          <li className="muted">{onTable ? <TableEmpty /> : 'Pick some dice and roll.'}</li>
+        )}
       </ol>
     </div>
+  );
+}
+
+/** Mine and Table (ADR 0099); Table counts the rolls that came while Mine was showing. */
+function RollLogTabs() {
+  const tab = useRollFloatStore((s) => s.logTab);
+  const unseen = useRollFloatStore((s) => s.unseen);
+  const setTab = useRollFloatStore((s) => s.setLogTab);
+  return (
+    <div className="subtablist roll-log-tabs" role="tablist" aria-label="Roll log">
+      <button
+        type="button"
+        role="tab"
+        className={`subtab${tab === 'mine' ? ' active' : ''}`}
+        aria-selected={tab === 'mine'}
+        aria-controls="roll-log"
+        onClick={() => setTab('mine')}
+      >
+        Mine
+      </button>
+      <button
+        type="button"
+        role="tab"
+        className={`subtab${tab === 'table' ? ' active' : ''}`}
+        aria-selected={tab === 'table'}
+        aria-controls="roll-log"
+        onClick={() => setTab('table')}
+      >
+        Table
+        {unseen > 0 && (
+          <span className="badge" aria-label={`${unseen} new`}>
+            {unseen}
+          </span>
+        )}
+      </button>
+    </div>
+  );
+}
+
+/** What the Table tab says before anyone has rolled at the table. */
+function TableEmpty() {
+  const player = useShellStore((s) => s.role === 'player');
+  const rollsPrivate = useTableRollStore((s) => s.rollsPrivate);
+  if (!player) return <>Rolls your players make at the table land here.</>;
+  return rollsPrivate ? (
+    <>Your GM keeps each player’s rolls to themselves: your Table rolls land here.</>
+  ) : (
+    <>Everyone’s Table rolls land here, yours among them.</>
   );
 }
 
