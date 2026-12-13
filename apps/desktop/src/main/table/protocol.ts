@@ -5,6 +5,7 @@ import {
   CONVERSATION_MEMBERS_MAX,
   CONVERSATION_TITLE_MAX,
   CompendiumRecord,
+  MESSAGE_ROLL_LABEL_MAX,
   MESSAGE_TEXT_MAX,
   StoredSheetUrl,
   TableNumbers,
@@ -190,8 +191,20 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     type: z.literal('messageSend'),
     as: Id,
     conversationId: Id.optional(),
-    // Empty only beside a picture; the hub's store says so otherwise.
+    // Empty only beside a picture or a roll; the hub's store says so otherwise.
     text: z.string().max(MESSAGE_TEXT_MAX),
+    // A roll the table makes into the conversation, or one shared from the device's roll log.
+    roll: z.string().min(1).max(TABLE_ROLL_MAX_LENGTH).optional(),
+    sharedRoll: z
+      .object({
+        tableId: z.string().min(1).max(64).optional(),
+        label: z.string().min(1).max(MESSAGE_ROLL_LABEL_MAX),
+        expression: z.string().min(1).max(80),
+        total: z.number().int().min(-1_000_000).max(1_000_000),
+        faces: z.string().max(2000),
+        outcome: z.enum(['crit', 'fumble']).optional(),
+      })
+      .optional(),
     // A picture in the message (ADR 0103): allowed past MESSAGE_BYTES, checked as a portrait is.
     picture: PictureSchema.extend({
       width: z.number().int().min(1).max(8192).optional(),

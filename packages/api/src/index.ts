@@ -55,6 +55,7 @@ import type {
   TableSummonEvent,
   SummonMode,
   SheetOffer,
+  SharedRoll,
   TableConversation,
   TalkState,
 } from '@trifold/rules';
@@ -1780,7 +1781,14 @@ export interface TrifoldApi {
       conversationId?: string;
       pcId?: string;
       text: string;
+      /**
+       * One of these at most (ADR 0103): a picture `addPicture` made ready; `roll`, an expression
+       * rolled here into the conversation; or `sharedRoll`, a roll from the GM's roll log, named
+       * for `by` (a player's character for their table roll, else the GM).
+       */
       picture?: MessagePictureFile;
+      roll?: string;
+      sharedRoll?: SharedRoll & { by?: string };
     }): Promise<TableConversation>;
     /**
      * Copies a picture into the open campaign's `messages/pictures/`, shrunk to 2048 px as a

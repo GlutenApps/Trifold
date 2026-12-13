@@ -550,7 +550,7 @@ Built in this order: small, independent items first, then messages. Pictures in 
     - **A homebrew record that is not shared:** the inline confirm offers **Share this record and send**, for that one record. A copy of a book's record keeps the warning it already has.
     - **A creature:** sent with its full stat block, inside that message only. It does not join the player's compendium, as ADR 0060 keeps creatures out of shared content. Its book must still be shared, through the same inline confirm.
     - **Players** attach only records they can already open.
-  - **How it is built:** ADR 0103 (conversations belong to PCs, players may start groups too, kept in the campaign's `messages/` and left out of campaign export, a handout is a copy made at send, an item leaves the giver when it is taken), in five PRs: text and pictures (built), rolls, records and handouts, items. L
+  - **How it is built:** ADR 0103 (conversations belong to PCs, players may start groups too, kept in the campaign's `messages/` and left out of campaign export, a handout is a copy made at send, an item leaves the giver when it is taken), in five PRs: text, pictures and rolls (built), records and handouts, items. L
 
 **5. The code audit**
 
@@ -597,7 +597,7 @@ Built in this order: small, independent items first, then messages. Pictures in 
 - **39. The brand's last pieces**: a tray icon, the player-window watermark and a static first-run splash (`brand/BRAND.md`). S
 - **72. Notes**: an outline for long notes, a pinned-notes reader beside a fight, the notes tree's folded folders kept across restarts, and moving a focused row with Alt and the arrow keys (ADR 0010). S–M
 - **73. A handout on the TV**: a console control for the player window's handout over the live scene, which it can already show (ADR 0008, §6.5). Item 8 covers handouts to one player. S
-- **74. More table rolls**: rolling from the phone page, and the GM's rolls shown to players outside messages (ADR 0059). M
+- **74. More table rolls**: rolling from the phone page outside messages (a phone already rolls in its conversations, ADR 0103), and the GM's rolls shown to players outside messages (ADR 0059). M
 - **75. A character takes its campaign's rules**: a character linked or moved into a campaign follows its 2014 or 2024 rules, as New character already starts from them (ADR 0068, `PLAYER-MODE.md` Editions). S
 
 **9. When what they need arrives** (a file, a report or a machine)

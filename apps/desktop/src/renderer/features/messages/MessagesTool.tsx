@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MEDIA_SCHEME, mediaUrl } from '@trifold/api';
-import { tablePaths, unreadFor, unreadTotal } from '@trifold/rules';
+import { messagePicturePath, tablePaths, unreadFor, unreadTotal } from '@trifold/rules';
 import { Messages, prepareTablePicture, tableMessageSend } from '../../../playerUi/Messages';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useMessagesStore } from '../../stores/messagesStore';
@@ -47,22 +47,29 @@ function GmMessages() {
       error={store.error}
       clearError={store.clearError}
       focusKey={focusKey}
-      send={({ conversationId, text, picture }) =>
+      send={({ conversationId, text, picture, roll, sharedRoll }) =>
         store.send({
           ...(conversationId ? { conversationId } : {}),
           text,
           ...(picture && 'file' in picture ? { picture: picture.file } : {}),
+          ...(roll ? { roll } : {}),
+          ...(sharedRoll ? { sharedRoll } : {}),
         })
       }
+      rolls
+      sharing={store.sharing}
+      shareTaken={store.shareTaken}
+      cancelShare={store.cancelShare}
       // The GM's picture is copied into the campaign as it is added, shrunk as a note's is.
       preparePicture={async (blob) => {
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const file = await window.trifold.messages.addPicture({ bytes });
         return file && slug ? { file, preview: mediaUrl(slug, file.path) } : null;
       }}
-      pictureUrl={(_id, m) =>
-        slug && m.attachment?.path ? mediaUrl(slug, m.attachment.path) : undefined
-      }
+      pictureUrl={(_id, m) => {
+        const path = messagePicturePath(m);
+        return slug && path ? mediaUrl(slug, path) : undefined;
+      }}
       start={({ members, title, text }) => store.start({ members, title, text })}
       edit={(id, change) => void store.edit(id, change).catch(() => undefined)}
       read={(id, _as, upTo) => store.read(id, upTo)}
@@ -74,6 +81,7 @@ function GmMessages() {
 function PlayerMessages() {
   const { campaign, conn, last } = usePlayerTable();
   const focusKey = useFocusKey();
+  const sharing = useMessagesStore((s) => s.sharing);
   const talk = conn.talk;
   // Away from the table, the PCs the player last held still read their conversations.
   const mine = conn.view?.mine ?? last?.view.mine;
@@ -108,6 +116,10 @@ function PlayerMessages() {
       focusKey={focusKey}
       send={(input) => conn.send(tableMessageSend(input))}
       {...(live ? { preparePicture: prepareTablePicture } : {})}
+      rolls={!!live}
+      sharing={live ? sharing : null}
+      shareTaken={useMessagesStore.getState().shareTaken}
+      cancelShare={useMessagesStore.getState().cancelShare}
       // Through main, which fetches it from the table and keeps a copy (as the map's pictures).
       pictureUrl={(conversationId, m) =>
         `${MEDIA_SCHEME}://table/${encodeURIComponent(campaign.campaignId)}${tablePaths.messagePicture(conversationId, m.id)}`

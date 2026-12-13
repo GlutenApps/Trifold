@@ -1,6 +1,6 @@
 # ADR 0059 — Table rolls are made on the GM's machine
 
-**Status:** accepted, 2026-11-23. In force, amended by ADR 0075 (the Sheets tab's rolls follow the Table and Private switch too, and `roll` gains `for` and `initiative`) ADR 0091 (`roll` gains `as`, so a roll is named for whichever held creature it is for) and ADR 0099 (a Table tab and floats from the Dice button in both consoles, `rolled` gains `mine`, and the GM's Players see each other's rolls). Not built: rolls shared in messages and rolled into a conversation (ADR 0103, DESIGN §10 item 8); GM rolls shown to players outside messages, and rolls from the phone page (DESIGN §10 item 74).
+**Status:** accepted, 2026-11-23. In force, amended by ADR 0075 (the Sheets tab's rolls follow the Table and Private switch too, and `roll` gains `for` and `initiative`) ADR 0091 (`roll` gains `as`, so a roll is named for whichever held creature it is for) and ADR 0099 (a Table tab and floats from the Dice button in both consoles, `rolled` gains `mine`, and the GM's Players see each other's rolls). Also amended by ADR 0103: a roll can be rolled into a conversation, made at the table and shown only there, from a phone too, and a roll from a roll log can be shared into one, the table's record of it standing for a table roll. Not built: GM rolls shown to players outside messages, and rolls from the phone page outside messages (DESIGN §10 item 74).
 
 ## Context
 

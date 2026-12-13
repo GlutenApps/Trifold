@@ -11,8 +11,11 @@ import {
   PICTURE_BYTES,
   PICTURE_TYPES,
   pictureTypeOf,
+  messageRoll,
+  rollForTable,
+  type TableRoll,
 } from '@trifold/rules';
-import type { Conversation, MessagePicture } from '@trifold/schema';
+import type { Conversation, MessageAttachment } from '@trifold/schema';
 import type { Logger } from '../log';
 import { TalkError, type TalkChange } from '../messages/conversations';
 import type { TalkService } from '../messages/service';
@@ -45,6 +48,8 @@ export interface TableTalkHost {
     keep(bytes: Buffer, ext: string): Promise<string>;
     forget(path: string): Promise<void>;
   };
+  /** A table roll this client's device made (ADR 0059), from the table's own record of them. */
+  tableRoll(client: Client, id: string): TableRoll | undefined;
   logger: Logger;
 }
 
@@ -181,8 +186,25 @@ export class TableTalk {
               return this.host.reject(client, 'That character is not in this conversation.');
             }
           }
-          let attachment: MessagePicture | undefined;
-          if (msg.picture) {
+          if ([msg.picture, msg.roll, msg.sharedRoll].filter(Boolean).length > 1) {
+            return this.host.reject(client, 'A message carries one thing beside its text.');
+          }
+          const by = this.host.party().find((p) => p.id === msg.as)?.name ?? 'Someone';
+          let attachment: MessageAttachment | undefined;
+          if (msg.roll) {
+            // Made here, as a table roll is (ADR 0059), and shown only in the conversation.
+            const made = rollForTable(msg.roll);
+            if (!made.ok) return this.host.reject(client, made.problem);
+            attachment = messageRoll({ ...made.roll, by }, 'table');
+          } else if (msg.sharedRoll) {
+            // A table roll this device made is shared as the table made it; anything else is the
+            // player's own roll, and its card says so.
+            const { tableId, ...own } = msg.sharedRoll;
+            const table = tableId ? this.host.tableRoll(client, tableId) : undefined;
+            attachment = table
+              ? messageRoll(table, 'table')
+              : messageRoll({ ...own, by }, 'private');
+          } else if (msg.picture) {
             const bytes = Buffer.from(msg.picture.data, 'base64');
             // Checked as a character picture is (ADR 0101): its first bytes must say what it is.
             if (bytes.length > PICTURE_BYTES || pictureTypeOf(bytes) !== msg.picture.type) {
@@ -205,7 +227,9 @@ export class TableTalk {
               ...(msg.conversationId ? { conversationId: msg.conversationId } : { pcId: msg.as }),
             });
           } catch (err) {
-            if (attachment?.path) await this.host.pictures.forget(attachment.path).catch(() => {});
+            if (attachment?.kind === 'picture' && attachment.path) {
+              await this.host.pictures.forget(attachment.path).catch(() => {});
+            }
             throw err;
           }
           return;

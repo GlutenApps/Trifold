@@ -7,6 +7,7 @@ import { useTableRollStore } from '../../stores/tableRollStore';
 import { Icon } from '../shell/icons';
 import { DicePool } from './DicePool';
 import { PinButton, PinnedRolls } from './PinnedRolls';
+import { ShareRollButton } from './ShareRoll';
 import { RollReveal, useRollReveal } from './RollReveal';
 import { formatTime } from '../../format';
 
@@ -164,7 +165,10 @@ export function DiceRoller() {
                   {e.faces}
                 </span>
                 <span className="muted roll-time">{formatTime(e.at)}</span>
-                <PinButton entry={e} />
+                <span className="row-actions roll-actions">
+                  <ShareRollButton entry={e} />
+                  <PinButton entry={e} />
+                </span>
               </li>
             ) : (
               <li
@@ -176,7 +180,10 @@ export function DiceRoller() {
                 <RollLabel entry={e} />
                 <span className="muted roll-faces">{e.faces}</span>
                 <span className="muted roll-time">{formatTime(e.at)}</span>
-                <PinButton entry={e} />
+                <span className="row-actions roll-actions">
+                  <ShareRollButton entry={e} />
+                  <PinButton entry={e} />
+                </span>
               </li>
             ),
           )}

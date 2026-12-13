@@ -1,4 +1,10 @@
-import type { Conversation, Message, Speaker } from '@trifold/schema';
+import {
+  MESSAGE_ROLL_LABEL_MAX,
+  type Conversation,
+  type Message,
+  type MessageRoll,
+  type Speaker,
+} from '@trifold/schema';
 
 /**
  * Messages between the GM and the players (ADR 0103), as both sides see them: what the table
@@ -66,14 +72,54 @@ export function tableConversation(c: Conversation, readers?: readonly string[]):
  * it by the message (`tablePaths.messagePicture`).
  */
 export function pageMessage(m: Message): Message {
-  if (!m.attachment?.path) return m;
+  if (m.attachment?.kind !== 'picture' || !m.attachment.path) return m;
   const { path: _path, ...attachment } = m.attachment;
   return { ...m, attachment };
 }
 
+/** Where a message's picture is kept in the campaign, when it carries one there. */
+export function messagePicturePath(m: Message): string | undefined {
+  return m.attachment?.kind === 'picture' ? m.attachment.path : undefined;
+}
+
 /** What a message says in one line: its text, or what it carries. */
 export function messageSummary(m: Message): string {
-  return m.text ?? (m.attachment?.kind === 'picture' ? 'Picture' : '');
+  if (m.text) return m.text;
+  if (m.attachment?.kind === 'picture') return 'Picture';
+  if (m.attachment?.kind === 'roll') return `Rolled ${m.attachment.total}: ${m.attachment.label}`;
+  return '';
+}
+
+/**
+ * A roll from a roll log, shared into a conversation (ADR 0103). `tableId` names a table roll
+ * the sharing device made: the table finds it in its own record and shares that, made at the
+ * table. Without it, or when the table has no such roll from that device, it is the player's own
+ * roll, made on their computer, and its card says so.
+ */
+export interface SharedRoll {
+  tableId?: string;
+  label: string;
+  expression: string;
+  total: number;
+  faces: string;
+  outcome?: 'crit' | 'fumble';
+}
+
+/** A roll as a message carries it, its label held to the length a message keeps. */
+export function messageRoll(
+  roll: Omit<SharedRoll, 'tableId'> & { by: string },
+  made: MessageRoll['made'],
+): MessageRoll {
+  return {
+    kind: 'roll',
+    by: roll.by.slice(0, 80) || 'Someone',
+    label: roll.label.slice(0, MESSAGE_ROLL_LABEL_MAX) || roll.expression.slice(0, 80),
+    expression: roll.expression.slice(0, 80),
+    total: Math.trunc(roll.total),
+    faces: roll.faces.slice(0, 2000),
+    ...(roll.outcome ? { outcome: roll.outcome } : {}),
+    made,
+  };
 }
 
 /** The conversations any of `pcIds` is a member of. */

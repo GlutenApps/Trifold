@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { RollLogEntry } from '../../stores/rollLogStore';
 
 /**
@@ -49,7 +49,9 @@ export function useRollReveal(entry: RollLogEntry | null): Reveal {
     frame.current = null;
   };
 
-  useEffect(() => {
+  // Before the page is painted or read: a passive effect would leave one frame showing the
+  // last roll's total, settled, beside the new roll's label.
+  useLayoutEffect(() => {
     stop();
     if (total === null) {
       setShown(null);

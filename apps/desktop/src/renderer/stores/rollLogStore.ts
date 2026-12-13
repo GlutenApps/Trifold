@@ -31,6 +31,8 @@ export interface RollLogEntry {
   encounterId?: string;
   /** A table roll this player made (ADR 0099), kept in their Mine tab as well as Table. */
   mine?: boolean;
+  /** A table roll's id at the table, which knows it by that when it is shared (ADR 0103). */
+  tableId?: string;
 }
 
 /** Whether a roll belongs in the Dice pop-up's Mine tab: everything but other people's. */

@@ -7,8 +7,11 @@ import { IsoDateTime } from './common';
  * GM and one or more PC cards: whoever holds a PC at the table reads and writes as it.
  */
 
-/** 2: a message may carry a picture, and then needs no text (ADR 0103, PR 2). */
-export const CONVERSATION_SCHEMA_VERSION = 2;
+/**
+ * 2: a message may carry a picture, and then needs no text (ADR 0103, PR 2).
+ * 3: or a roll (PR 3).
+ */
+export const CONVERSATION_SCHEMA_VERSION = 3;
 
 /** The longest a message's text may be. */
 export const MESSAGE_TEXT_MAX = 2000;
@@ -41,6 +44,34 @@ export const MessagePicture = z.object({
 });
 export type MessagePicture = z.infer<typeof MessagePicture>;
 
+/** How long a roll's label may be: what it was for and its expression. */
+export const MESSAGE_ROLL_LABEL_MAX = 120;
+
+/**
+ * A roll in a message (ADR 0103), as its card shows it. `made` says where: `table`, on the GM's
+ * machine (a roll made in the conversation, a table roll shared from a roll log and found in the
+ * table's own record of it, or any roll the GM shares), or `private`, a player's own roll made on
+ * their computer and shared, which the GM can see but not trust as made fairly.
+ */
+export const MessageRoll = z.object({
+  kind: z.literal('roll'),
+  /** Who rolled, by name when it was rolled: a character, or the GM. */
+  by: z.string().min(1).max(80),
+  /** What the roll log calls it: what it was for, and the expression. */
+  label: z.string().min(1).max(MESSAGE_ROLL_LABEL_MAX),
+  expression: z.string().min(1).max(80),
+  total: z.number().int(),
+  /** Faces rolled, as a roll log shows them (`2d6: 4, 2`). */
+  faces: z.string().max(2000),
+  outcome: z.enum(['crit', 'fumble']).optional(),
+  made: z.enum(['table', 'private']),
+});
+export type MessageRoll = z.infer<typeof MessageRoll>;
+
+/** The one thing a message carries beside its text. */
+export const MessageAttachment = z.discriminatedUnion('kind', [MessagePicture, MessageRoll]);
+export type MessageAttachment = z.infer<typeof MessageAttachment>;
+
 export const Message = z
   .object({
     /** A ULID, so messages sort by when they were written. */
@@ -50,11 +81,11 @@ export const Message = z
     /** The device a player wrote it from, as the GM's device list names it. */
     deviceLabel: z.string().max(60).optional(),
     text: z.string().min(1).max(MESSAGE_TEXT_MAX).optional(),
-    /** One thing a message carries beside its text (ADR 0103): a picture, for now. */
-    attachment: MessagePicture.optional(),
+    /** One thing a message carries beside its text (ADR 0103): a picture or a roll. */
+    attachment: MessageAttachment.optional(),
   })
   .refine((m) => m.text !== undefined || m.attachment !== undefined, {
-    message: 'A message has text, a picture, or both',
+    message: 'A message has text, an attachment, or both',
   });
 export type Message = z.infer<typeof Message>;
 
@@ -81,8 +112,8 @@ export const SharedConversation = Conversation.omit({ schemaVersion: true }).ext
 });
 export type SharedConversation = z.infer<typeof SharedConversation>;
 
-/** 2: messages may carry a picture (ADR 0103, PR 2). */
-export const JOINED_MESSAGES_SCHEMA_VERSION = 2;
+/** 2: messages may carry a picture (ADR 0103, PR 2); 3: or a roll (PR 3). */
+export const JOINED_MESSAGES_SCHEMA_VERSION = 3;
 
 /**
  * A player's Trifold's copy of its conversations at a GM's table (ADR 0103),

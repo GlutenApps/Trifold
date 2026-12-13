@@ -25,6 +25,7 @@ import {
   type TableSnapshot,
   type TableSummonEvent,
   type TableToken,
+  messagePicturePath,
 } from '@trifold/rules';
 import type { AppConfigStore } from '../appConfig';
 import type { IconResources } from '../icons';
@@ -1359,7 +1360,7 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect(got.message.attachment).toEqual({ kind: 'picture', width: 10, height: 8 });
     expect(got.message.text).toBeUndefined();
     const kept = talked.find((c) => c.kind === 'message');
-    const path = kept?.kind === 'message' ? kept.message.attachment?.path : undefined;
+    const path = kept?.kind === 'message' ? messagePicturePath(kept.message) : undefined;
     expect(path).toMatch(/^messages\/pictures\/[0-9A-Z]{26}\.png$/);
     expect(await readFile(join(root, 'campaigns', CAMPAIGN, path!))).toEqual(bytes);
 
@@ -1401,6 +1402,91 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
       () => [],
     );
     expect(pictures).toEqual([]);
+  });
+
+  it('rolls into a conversation at the table, shown there and nowhere else', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    sam.send({ type: 'messageSend', as: 'brannoc', text: 'Sneaking past', roll: '2d6+1' });
+    const got = await sam.take('messageNew');
+    expect(got.message.text).toBe('Sneaking past');
+    const roll = got.message.attachment;
+    expect(roll).toMatchObject({
+      kind: 'roll',
+      by: 'Brannoc Hale',
+      label: '2d6+1',
+      expression: '2d6+1',
+      made: 'table',
+    });
+    expect(roll?.kind === 'roll' && roll.total).toBeGreaterThanOrEqual(3);
+    expect(roll?.kind === 'roll' && roll.total).toBeLessThanOrEqual(13);
+    // Not a table roll for the roll logs: the next `rolled` the device hears is a real one.
+    sam.send({ type: 'roll', expression: '1d4' });
+    expect((await sam.take('rolled')).roll.expression).toBe('1d4');
+    // A roll the table cannot read is refused, and nothing is kept.
+    sam.send({ type: 'messageSend', as: 'brannoc', text: '', roll: 'lots of dice' });
+    expect((await sam.take('error')).message).toMatch(/^Cannot read/);
+  });
+
+  it('shares a table roll as the table made it, and a player’s own roll marked as theirs', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    sam.send({ type: 'roll', expression: '1d20+3', for: 'Stealth check' });
+    const made = (await sam.take('rolled')).roll;
+    // The page says the total was 30: the table shares its own record of the roll.
+    sam.send({
+      type: 'messageSend',
+      as: 'brannoc',
+      text: '',
+      sharedRoll: {
+        tableId: made.id,
+        label: 'Anything',
+        expression: '1d20+3',
+        total: 30,
+        faces: '',
+      },
+    });
+    expect((await sam.take('messageNew')).message.attachment).toEqual({
+      kind: 'roll',
+      by: 'Brannoc Hale',
+      label: 'Stealth check: 1d20+3',
+      expression: '1d20+3',
+      total: made.total,
+      faces: made.faces,
+      ...(made.outcome ? { outcome: made.outcome } : {}),
+      made: 'table',
+    });
+    // A roll the table has no record of from this device is the player's own.
+    const own = { label: '4d6kh3', expression: '4d6kh3', total: 15, faces: '4d6: 6, 5, 4, 1' };
+    sam.send({
+      type: 'messageSend',
+      as: 'brannoc',
+      text: '',
+      sharedRoll: { ...own, tableId: 'x' },
+    });
+    expect((await sam.take('messageNew')).message.attachment).toEqual({
+      kind: 'roll',
+      by: 'Brannoc Hale',
+      ...own,
+      made: 'private',
+    });
+    // A roll made by another device is not this one's to share as the table's.
+    const pip = await phone();
+    await pip.join('wren', 'Pip');
+    await pip.take('conversations');
+    pip.send({
+      type: 'messageSend',
+      as: 'wren',
+      text: '',
+      sharedRoll: { tableId: made.id, label: 'Mine', expression: '1d20', total: 20, faces: '' },
+    });
+    const pips = (await pip.take('messageNew')).message.attachment;
+    expect(pips).toMatchObject({ by: 'Wren Ashby', total: 20, made: 'private' });
+    // One thing beside the text.
+    sam.send({ type: 'messageSend', as: 'brannoc', text: '', roll: '1d4', sharedRoll: own });
+    expect((await sam.take('error')).message).toBe('A message carries one thing beside its text.');
   });
 
   it('takes a PC’s conversations from a device that lets it go', async () => {
