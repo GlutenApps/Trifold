@@ -10,11 +10,20 @@ import {
 } from 'react';
 import type { ClientMessage, MessagePictureFile } from '@trifold/api';
 import { fitTablePicture } from './picture';
-import type { CompendiumRecord, Message, MessageRoll, Speaker } from '@trifold/schema';
+import type {
+  CompendiumRecord,
+  Message,
+  MessageItem as GivenItem,
+  MessageRoll,
+  Speaker,
+} from '@trifold/schema';
 import { MarkdownText, RecordView, recordKindLine } from './ReadOnly';
 import {
   conversationName,
   handoutPictureIndex,
+  itemLine,
+  itemQuantity,
+  itemStateText,
   messageSummary,
   latestFirst,
   speakerName,
@@ -78,6 +87,25 @@ export interface MessagesProps {
   sharing?: RollToShare | null;
   shareTaken?(): void;
   cancelShare?(): void;
+  /**
+   * An item from the player's sheet on its way into a conversation (ADR 0103), as a roll to
+   * share is: the list asks which of the giver's conversations, and the one picked opens with it.
+   */
+  giving?: PendingItem | null;
+  givingTaken?(): void;
+  cancelGiving?(): void;
+  /**
+   * Takes a message's item as `as`, or takes back one `as` gave (ADR 0103). Without it, an item's
+   * card offers neither.
+   */
+  handItem?(
+    conversationId: string,
+    messageId: string,
+    as: Speaker,
+    action: 'take' | 'return',
+  ): Promise<void> | void;
+  /** Whether an item `as` takes goes onto a Trifold sheet here (Add to inventory). */
+  takesToSheet?(as: Speaker): boolean;
   /** A new conversation: the GM with one PC is that PC's own, anything else a group. */
   start(input: {
     as: Speaker;
@@ -109,6 +137,21 @@ export interface MessageSend {
   record?: PendingRecord;
   /** One of the GM's notes, sent as a handout. */
   noteId?: string;
+  /** An item given: from the compendium, by name, or from the player's sheet. */
+  item?: PendingItem;
+}
+
+/**
+ * An item to give (ADR 0103): the GM's from the compendium (`record`, with what the campaign
+ * must share first) or by name; a player's from their sheet (`sheet`, as the table takes it, and
+ * the PC who gives it). `max` is what the sheet has.
+ */
+export interface PendingItem {
+  name: string;
+  quantity: number;
+  max?: number;
+  record?: PendingRecord;
+  sheet?: { item: GivenItem; as: string };
 }
 
 /** A record to send, and what the campaign must share first, when anything (ADR 0103). */
@@ -118,12 +161,15 @@ export interface PendingRecord {
 }
 
 /** Something picked to go with the next message, from a picker. */
-export type Picked = { record: PendingRecord } | { handout: { noteId: string; title: string } };
+export type Picked =
+  | { record: PendingRecord }
+  | { handout: { noteId: string; title: string } }
+  | { item: PendingItem };
 
 /** A composer button that opens a picker for something a message can carry. */
 export interface AttachPicker {
-  kind: 'record' | 'handout';
-  /** The button's name: "Add a record", "Add a handout". */
+  kind: 'record' | 'handout' | 'item';
+  /** The button's name: "Add a record", "Add a handout", "Give an item". */
   label: string;
   render(props: { pick(picked: Picked): void; close(): void }): ReactNode;
 }
@@ -157,6 +203,9 @@ export function tableMessageSend(input: MessageSend): ClientMessage {
     ...(input.roll ? { roll: input.roll } : {}),
     ...(shared ? { sharedRoll: shared } : {}),
     ...(input.record ? { record: input.record.record } : {}),
+    ...(input.item?.sheet
+      ? { item: { ...input.item.sheet.item, quantity: itemQuantity(input.item.quantity) } }
+      : {}),
   };
 }
 
@@ -176,13 +225,22 @@ function carried(p: Pending | null): Partial<MessageSend> {
   if (isPicture(p)) return { picture: p };
   if ('shared' in p) return { sharedRoll: p.shared };
   if ('record' in p) return { record: p.record };
+  if ('item' in p) return { item: p.item };
   return { noteId: p.handout.noteId };
+}
+
+/** What the campaign must share before what waits goes: a record's, or a compendium item's. */
+function shareOf(p: Pending | null): RecordShareNeed | null {
+  if (p && 'record' in p) return p.record.share ?? null;
+  if (p && 'item' in p) return p.item.record?.share ?? null;
+  return null;
 }
 
 /** What waits to go, as its Remove button names it. */
 function pendingName(p: Pending | null): string {
   if (!p || isPicture(p)) return 'picture';
   if ('shared' in p) return 'roll';
+  if ('item' in p) return 'item';
   return 'record' in p ? 'record' : 'handout';
 }
 
@@ -196,6 +254,11 @@ function pendingNote(p: Pending | null, share: RecordShareNeed | null): string {
   }
   if (p && 'shared' in p) return 'Goes with your message, with where it was rolled.';
   if (p && 'handout' in p) return 'A copy of the note as it is now goes with your message.';
+  if (p && 'item' in p) {
+    return p.item.sheet
+      ? 'It leaves your sheet when someone takes it. Until then you can take it back.'
+      : 'Offered until someone takes it. Until then you can take it back.';
+  }
   return 'Goes with your message.';
 }
 
@@ -218,16 +281,22 @@ export function Messages(props: MessagesProps) {
   const { list, party, readers, variant } = props;
   const gm = readers.includes('gm');
   const [open, setOpen] = useState<Open>({ kind: 'list' });
-  // A shared roll, once a conversation is picked for it, goes into that conversation's composer.
-  const [carry, setCarry] = useState<RollToShare | null>(null);
-  const { sharing, shareTaken } = props;
-  // A roll to share asks which conversation: the list shows, whatever was open.
+  // A shared roll or a given item, once a conversation is picked for it, goes into that
+  // conversation's composer.
+  const [carry, setCarry] = useState<Pending | null>(null);
+  const { sharing, shareTaken, giving, givingTaken } = props;
+  // A roll to share or an item to give asks which conversation: the list shows, whatever was open.
   useEffect(() => {
-    if (sharing) setOpen({ kind: 'list' });
-  }, [sharing]);
+    if (sharing || giving) setOpen({ kind: 'list' });
+  }, [sharing, giving]);
+  /** The PC an item from a sheet is given by: only their conversations can take it. */
+  const giver = giving?.sheet?.as;
   const pick = (next: Open) => {
-    if (sharing) {
-      setCarry(sharing);
+    if (giving) {
+      setCarry({ item: giving });
+      givingTaken?.();
+    } else if (sharing) {
+      setCarry({ shared: sharing });
       shareTaken?.();
     }
     setOpen(next);
@@ -321,7 +390,11 @@ export function Messages(props: MessagesProps) {
   // A held PC with no conversation with the GM yet still has a row to write to them from.
   const unstarted = gm
     ? []
-    : readers.filter((pc) => !list.some((c) => c.kind === 'direct' && c.members[0] === pc));
+    : readers.filter(
+        (pc) =>
+          (!giver || pc === giver) && !list.some((c) => c.kind === 'direct' && c.members[0] === pc),
+      );
+  const rows = giver ? sorted.filter((c) => c.members.includes(giver)) : sorted;
   return (
     <div className={`talk talk-${variant}`}>
       {banner}
@@ -337,7 +410,19 @@ export function Messages(props: MessagesProps) {
         </button>
         {props.offline && <span className="muted small talk-offline">{props.offline}</span>}
       </div>
-      {sharing && (
+      {giving && (
+        <div className="talk-sharing" role="status">
+          <span>
+            Give <strong>{itemLine(giving)}</strong>: pick a conversation.
+          </span>
+          {props.cancelGiving && (
+            <button type="button" className={`${btn} small`} onClick={props.cancelGiving}>
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
+      {sharing && !giving && (
         <div className="talk-sharing" role="status">
           <span>
             Share <strong>{sharing.total}</strong> · {sharing.label}: pick a conversation.
@@ -364,7 +449,7 @@ export function Messages(props: MessagesProps) {
             <span className="talk-row-last muted">Write to your GM</span>
           </button>
         ))}
-        {sorted.map((c) => {
+        {rows.map((c) => {
           const reader = readerIn(c);
           const unread = reader ? unreadFor(c, reader) : 0;
           const last = c.messages.at(-1);
@@ -392,7 +477,7 @@ export function Messages(props: MessagesProps) {
             </button>
           );
         })}
-        {sorted.length === 0 && unstarted.length === 0 && (
+        {rows.length === 0 && unstarted.length === 0 && (
           <p className="muted talk-empty">
             {gm
               ? 'No conversations yet. Start one with a player’s character, or a group.'
@@ -412,8 +497,8 @@ function Thread(
     nameOf(id: string): string;
     btn: string;
     gm: boolean;
-    /** A shared roll the reader picked this conversation for. */
-    carry: RollToShare | null;
+    /** A shared roll or a given item the reader picked this conversation for. */
+    carry: Pending | null;
     onBack(): void;
   },
 ) {
@@ -425,11 +510,13 @@ function Thread(
     : props.directPc
       ? [props.directPc]
       : [];
-  const [as, setAs] = useState<Speaker>(writers[0] ?? 'gm');
-  const [text, setText] = useState('');
-  const [pending, setPending] = useState<Pending | null>(
-    props.carry ? { shared: props.carry } : null,
+  // An item from a sheet is given by the PC whose sheet it is.
+  const giver = props.carry && 'item' in props.carry ? props.carry.item.sheet?.as : undefined;
+  const [as, setAs] = useState<Speaker>(
+    giver && writers.includes(giver) ? giver : (writers[0] ?? 'gm'),
   );
+  const [text, setText] = useState('');
+  const [pending, setPending] = useState<Pending | null>(props.carry);
   const [rolling, setRolling] = useState(false);
   const [picking, setPicking] = useState<AttachPicker['kind'] | null>(null);
   const [dice, setDice] = useState('');
@@ -474,8 +561,8 @@ function Thread(
 
   const canSend =
     !props.offline && !preparing && writers.length > 0 && (text.trim().length > 0 || !!pending);
-  /** What the campaign must share before the record waiting goes (the GM's). */
-  const share = pending && 'record' in pending ? (pending.record.share ?? null) : null;
+  /** What the campaign must share before the record or item waiting goes (the GM's). */
+  const share = shareOf(pending);
   const picker = picking ? props.pickers?.find((p) => p.kind === picking) : undefined;
   const submit = () => {
     if (!canSend) return;
@@ -623,6 +710,23 @@ function Thread(
             handoutPicture={(index) => (c ? props.pictureUrl(c.id, m, index) : undefined)}
             findRecord={props.findRecord}
             btn={btn}
+            items={
+              c
+                ? {
+                    writers,
+                    readers,
+                    gm,
+                    phone: variant === 'phone',
+                    ...(props.handItem && !props.offline
+                      ? {
+                          hand: (who: Speaker, action: 'take' | 'return') =>
+                            props.handItem?.(c.id, m.id, who, action),
+                        }
+                      : {}),
+                    ...(props.takesToSheet ? { toSheet: props.takesToSheet } : {}),
+                  }
+                : undefined
+            }
           />
         ))}
         {messages.length === 0 && (
@@ -650,6 +754,25 @@ function Thread(
             <span className="talk-pending-what">
               <strong>{pending.handout.title}</strong>
               <span className="muted small">Handout</span>
+            </span>
+          )}
+          {pending && 'item' in pending && (
+            <span className="talk-pending-what talk-pending-item">
+              <strong>{pending.item.name}</strong>
+              <label className="talk-qty">
+                <span className="muted small">How many</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={pending.item.max ?? 9999}
+                  value={pending.item.quantity}
+                  onChange={(e) => {
+                    const n = itemQuantity(Number(e.target.value));
+                    const quantity = Math.min(n, pending.item.max ?? n);
+                    setPending({ item: { ...pending.item, quantity } });
+                  }}
+                />
+              </label>
             </span>
           )}
           <span className={`small${share ? ' talk-share-note' : ' muted'}`}>
@@ -752,7 +875,13 @@ function Thread(
               setPicking((k) => (k === p.kind ? null : p.kind));
             }}
           >
-            {p.kind === 'record' ? <RecordIcon /> : <HandoutIcon />}
+            {p.kind === 'record' ? (
+              <RecordIcon />
+            ) : p.kind === 'item' ? (
+              <ItemIcon />
+            ) : (
+              <HandoutIcon />
+            )}
           </button>
         ))}
         {props.rolls && (
@@ -810,6 +939,17 @@ function Thread(
   );
 }
 
+/** What an item's card needs to offer Take, Add to inventory or Take back. */
+interface ItemHands {
+  /** Who this reader writes as here. */
+  writers: readonly Speaker[];
+  readers: readonly Speaker[];
+  gm: boolean;
+  phone: boolean;
+  hand?(as: Speaker, action: 'take' | 'return'): Promise<void> | void;
+  toSheet?(as: Speaker): boolean;
+}
+
 function MessageItem({
   message: m,
   own,
@@ -818,6 +958,7 @@ function MessageItem({
   handoutPicture,
   findRecord,
   btn,
+  items,
 }: {
   message: Message;
   own: boolean;
@@ -826,6 +967,7 @@ function MessageItem({
   handoutPicture(index: number): string | undefined;
   findRecord: MessagesProps['findRecord'];
   btn: string;
+  items: ItemHands | undefined;
 }) {
   const [large, setLarge] = useState(false);
   const shown = m.attachment?.kind === 'picture';
@@ -865,6 +1007,16 @@ function MessageItem({
       )}
       {m.attachment?.kind === 'handout' && (
         <HandoutCard handout={m.attachment} picture={handoutPicture} />
+      )}
+      {m.attachment?.kind === 'item' && (
+        <ItemCard
+          item={m.attachment}
+          from={m.from}
+          nameOf={nameOf}
+          hands={items}
+          findRecord={findRecord}
+          btn={btn}
+        />
       )}
     </li>
   );
@@ -926,19 +1078,6 @@ function RecordCard({
   btn: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [openHere, setOpenHere] = useState<(() => void) | null>(null);
-  useEffect(() => {
-    if (!open || !findRecord) return;
-    let stale = false;
-    void findRecord(record)
-      .catch(() => null)
-      .then((go) => {
-        if (!stale) setOpenHere(() => go);
-      });
-    return () => {
-      stale = true;
-    };
-  }, [open, findRecord, record]);
   return (
     <div className="talk-attached talk-record">
       <button
@@ -952,14 +1091,134 @@ function RecordCard({
       </button>
       {open && (
         <div className="talk-attached-body">
-          <RecordView record={record} />
-          {openHere && (
-            <button type="button" className={`${btn} small`} onClick={openHere}>
-              Open in Compendium
-            </button>
-          )}
+          <RecordCardBody record={record} findRecord={findRecord} btn={btn} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** A record as a message carries it, and Open in Compendium when this place has it. */
+function RecordCardBody({
+  record,
+  findRecord,
+  btn,
+}: {
+  record: CompendiumRecord;
+  findRecord: MessagesProps['findRecord'];
+  btn: string;
+}) {
+  const [openHere, setOpenHere] = useState<(() => void) | null>(null);
+  useEffect(() => {
+    if (!findRecord) return;
+    let stale = false;
+    void findRecord(record)
+      .catch(() => null)
+      .then((go) => {
+        if (!stale) setOpenHere(() => go);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [findRecord, record]);
+  return (
+    <>
+      <RecordView record={record} />
+      {openHere && (
+        <button type="button" className={`${btn} small`} onClick={openHere}>
+          Open in Compendium
+        </button>
+      )}
+    </>
+  );
+}
+
+/**
+ * An item given in a message (ADR 0103): what and how many, where it is now, and what this reader
+ * can do while it is offered: take it (onto their Trifold sheet, Add to inventory), or, as its
+ * giver, take it back. A compendium item opens to its record.
+ */
+function ItemCard({
+  item,
+  from,
+  nameOf,
+  hands,
+  findRecord,
+  btn,
+}: {
+  item: GivenItem;
+  from: Speaker;
+  nameOf(id: string): string;
+  hands: ItemHands | undefined;
+  findRecord: MessagesProps['findRecord'];
+  btn: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const who = (s: Speaker) => (s === 'gm' ? 'the GM' : nameOf(s));
+  const state = itemStateText(item, who, hands?.readers ?? []);
+  const writers = hands?.writers ?? [];
+  const gave = writers.includes(from);
+  const taker = writers.find((w) => w !== from);
+  const hand = hands?.hand;
+  const act = (as: Speaker, action: 'take' | 'return') => {
+    if (!hand) return;
+    setBusy(true);
+    void Promise.resolve(hand(as, action))
+      .catch(() => undefined)
+      .finally(() => setBusy(false));
+  };
+  const toSheet = !!taker && !!hands?.toSheet?.(taker);
+  const record = item.record;
+  return (
+    <div className={`talk-attached talk-item ${item.state}`}>
+      {record ? (
+        <button
+          type="button"
+          className="talk-attached-head"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <strong>{itemLine(item)}</strong>
+          <span className="muted small">{recordKindLine(record)}</span>
+        </button>
+      ) : (
+        <span className="talk-attached-head">
+          <strong>{itemLine(item)}</strong>
+          <span className="muted small">Item</span>
+        </span>
+      )}
+      {open && record && (
+        <div className="talk-attached-body">
+          <RecordCardBody record={record} findRecord={findRecord} btn={btn} />
+        </div>
+      )}
+      <div className="talk-item-state">
+        <span className={`small talk-item-${item.state}`}>{state}</span>
+        {item.state === 'offered' && hand && gave && (
+          <button
+            type="button"
+            className={`${btn} small`}
+            disabled={busy}
+            onClick={() => act(from, 'return')}
+          >
+            Take back
+          </button>
+        )}
+        {item.state === 'offered' && hand && !gave && taker && (
+          <>
+            <button
+              type="button"
+              className={`${btn} small primary`}
+              disabled={busy}
+              onClick={() => act(taker, 'take')}
+            >
+              {toSheet ? 'Add to inventory' : 'Take'}
+            </button>
+            {!toSheet && !hands?.gm && <span className="muted small">Write it on your sheet.</span>}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -1280,6 +1539,25 @@ function HandoutIcon() {
     >
       <path d="M6 3h9l4 4v14H6z" />
       <path d="M14 3v5h5M9 12h7M9 16h7" />
+    </svg>
+  );
+}
+
+function ItemIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 8h14l-1 12H6z" />
+      <path d="M9 8V6a3 3 0 0 1 6 0v2" />
     </svg>
   );
 }

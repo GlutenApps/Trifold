@@ -365,6 +365,122 @@ describe('Messages (ADR 0103)', () => {
     });
   });
 
+  it('shows an item offered, with Add to inventory, Take or Take back as the reader may', () => {
+    const offered: TableConversation = {
+      ...group,
+      messages: [
+        {
+          id: '05',
+          at: '2026-12-13T09:00:05.000Z',
+          from: 'gm',
+          attachment: {
+            kind: 'item',
+            name: 'Greyford Lantern',
+            quantity: 1,
+            record: lantern,
+            state: 'offered',
+          },
+        },
+        {
+          id: '06',
+          at: '2026-12-13T09:00:06.000Z',
+          from: 'brannoc',
+          attachment: {
+            kind: 'item',
+            name: 'Rope',
+            quantity: 2,
+            from: { characterId: 'c', itemId: 'i' },
+            state: 'offered',
+          },
+        },
+      ],
+    };
+    const handItem = vi.fn();
+    renderMessages({ list: [offered], handItem, takesToSheet: () => true });
+    fireEvent.click(screen.getByText('Wren and the GM'));
+    const [lamp, rope] = [...document.querySelectorAll('.talk-item')] as HTMLElement[];
+    expect(lamp!.textContent).toContain('Offered');
+    // A compendium item opens to its record.
+    fireEvent.click(within(lamp!).getByRole('button', { name: /Greyford Lantern/ }));
+    expect(lamp!.textContent).toContain('It never goes out.');
+    fireEvent.click(within(lamp!).getByRole('button', { name: 'Add to inventory' }));
+    expect(handItem).toHaveBeenCalledWith('g1', '05', 'brannoc', 'take');
+    // The reader gave the rope: they can take it back, not take it.
+    expect(rope!.textContent).toContain('2 × Rope');
+    expect(within(rope!).queryByRole('button', { name: /Take$|Add to inventory/ })).toBeNull();
+    fireEvent.click(within(rope!).getByRole('button', { name: 'Take back' }));
+    expect(handItem).toHaveBeenCalledWith('g1', '06', 'brannoc', 'return');
+  });
+
+  it('lets a phone take an item to write down, and shows who took one', () => {
+    const items: TableConversation = {
+      ...direct,
+      messages: [
+        {
+          id: '05',
+          at: '2026-12-13T09:00:05.000Z',
+          from: 'gm',
+          attachment: { kind: 'item', name: 'Rope', quantity: 1, state: 'offered' },
+        },
+        {
+          id: '06',
+          at: '2026-12-13T09:00:06.000Z',
+          from: 'gm',
+          attachment: {
+            kind: 'item',
+            name: 'Lamp',
+            quantity: 1,
+            state: 'taken',
+            taken: { by: 'brannoc', at: '2026-12-13T09:01:00.000Z' },
+          },
+        },
+      ],
+    };
+    const handItem = vi.fn();
+    renderMessages({ list: [items], handItem, variant: 'phone' });
+    fireEvent.click(screen.getByText('Your GM'));
+    const [rope, lamp] = [...document.querySelectorAll('.talk-item')] as HTMLElement[];
+    expect(rope!.textContent).toContain('Write it on your sheet.');
+    fireEvent.click(within(rope!).getByRole('button', { name: 'Take' }));
+    expect(handItem).toHaveBeenCalledWith('d1', '05', 'brannoc', 'take');
+    expect(lamp!.textContent).toContain('You took it');
+    expect(within(lamp!).queryByRole('button')).toBeNull();
+  });
+
+  it('gives an item from the sheet into one of the giver’s conversations, as many as asked', () => {
+    const giving = {
+      name: 'Torch',
+      quantity: 1,
+      max: 3,
+      sheet: {
+        item: {
+          kind: 'item' as const,
+          name: 'Torch',
+          quantity: 1,
+          from: { characterId: 'c', itemId: 'i' },
+          state: 'offered' as const,
+        },
+        as: 'brannoc',
+      },
+    };
+    const givingTaken = vi.fn();
+    const props = renderMessages({ giving, givingTaken, cancelGiving: vi.fn() });
+    expect(screen.getByRole('status').textContent).toContain('Give Torch: pick a conversation.');
+    fireEvent.click(screen.getByText('Wren and the GM'));
+    expect(givingTaken).toHaveBeenCalled();
+    expect(screen.getByText(/leaves your sheet when someone takes it/)).toBeTruthy();
+    const many = screen.getByRole('spinbutton', { name: 'How many' });
+    fireEvent.change(many, { target: { value: '9' } });
+    expect((many as HTMLInputElement).value).toBe('3');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(props.send).toHaveBeenCalledWith({
+      conversationId: 'g1',
+      as: 'brannoc',
+      text: '',
+      item: { ...giving, quantity: 3 },
+    });
+  });
+
   it('gives a PC with no conversation yet a row to write to their GM from', () => {
     const props = renderMessages({ list: [] });
     fireEvent.click(screen.getByText('Write to your GM'));

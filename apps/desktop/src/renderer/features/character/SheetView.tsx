@@ -16,7 +16,7 @@ import {
   defenceLines,
   distancesText,
 } from '@trifold/rules';
-import type { Character, Sheet } from '@trifold/schema';
+import type { Character, Sheet, SheetItem } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { SubTabs, type SubTab } from '../shell/SubTabs';
 import { AwayStatus, RecentRolls } from './AwayStatus';
@@ -75,7 +75,13 @@ export function SheetView({
   onAnswer,
   sharedBy,
   picture,
+  onGive,
 }: {
+  /**
+   * Gives an item to someone in a conversation (ADR 0103): while the character is held at a
+   * table that keeps messages. The item leaves the sheet only when it is taken.
+   */
+  onGive?(item: SheetItem): void;
   character: Character;
   /** The character's picture, before its name: on the player's own sheet, not a shared one. */
   picture?: ReactNode;
@@ -226,6 +232,7 @@ export function SheetView({
     away,
     dieOf,
     swaps,
+    give: onGive,
   };
   // The preparation count, once the books' classes are read (CHARACTER-SHEET.md 16).
   const prepared =

@@ -8,6 +8,8 @@ import { pickedPath } from './dialogs';
 import { TalkError } from './messages/conversations';
 import {
   latestFirst,
+  messageItemByName,
+  messageItemFromRecord,
   messageRecord,
   messageRoll,
   rollForTable,
@@ -39,7 +41,14 @@ export function createMessagesApi(
         return (await talk.of(campaignId())).history(conversationId, before, TALK_RECENT);
       },
       async send(input) {
-        const carried = [input.picture, input.roll, input.sharedRoll, input.recordId, input.noteId];
+        const carried = [
+          input.picture,
+          input.roll,
+          input.sharedRoll,
+          input.recordId,
+          input.noteId,
+          input.item,
+        ];
         if (carried.filter(Boolean).length > 1) {
           throw new TalkError('A message carries one thing beside its text.');
         }
@@ -52,6 +61,17 @@ export function createMessagesApi(
           const record = await session.require().index.get(input.recordId);
           if (!record) throw new TalkError('That record is gone.');
           attachment = messageRecord(record);
+        } else if (input.item) {
+          // A compendium item as the Library holds it now, or one by name (ADR 0103).
+          if (input.item.recordId) {
+            const record = await session.require().index.get(input.item.recordId);
+            if (!record) throw new TalkError('That item is gone from the compendium.');
+            attachment = messageItemFromRecord(record, input.item.quantity);
+          } else {
+            const byName = messageItemByName(input.item.name ?? '', input.item.quantity);
+            if (!byName) throw new TalkError('Name the item first.');
+            attachment = byName;
+          }
         } else if (input.noteId) {
           const note = (await session.requireCampaigns().notes()).find(
             (n) => n.id === input.noteId,
@@ -143,6 +163,11 @@ export function createMessagesApi(
       },
       async read(conversationId, upTo) {
         await talk.read(campaignId(), conversationId, 'gm', upTo);
+      },
+      async handItem(conversationId, messageId, action) {
+        return tableConversation(
+          await talk.handItem(campaignId(), conversationId, messageId, 'gm', action),
+        );
       },
     },
   };

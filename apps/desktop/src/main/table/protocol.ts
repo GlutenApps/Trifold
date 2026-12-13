@@ -6,6 +6,7 @@ import {
   CONVERSATION_TITLE_MAX,
   CompendiumRecord,
   MESSAGE_ROLL_LABEL_MAX,
+  MessageItem,
   MESSAGE_TEXT_MAX,
   StoredSheetUrl,
   TableNumbers,
@@ -212,6 +213,8 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     }).optional(),
     // A compendium record the player can open, sent as it is, checked as any record is.
     record: CompendiumRecord.optional(),
+    // An item from the player's Trifold sheet, offered until taken; the hub keeps what it may.
+    item: MessageItem.optional(),
   }),
   z.object({ type: z.literal('messageRead'), as: Id, conversationId: Id, upTo: Id }),
   z.object({
@@ -228,6 +231,14 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     members: z.array(Id).min(1).max(CONVERSATION_MEMBERS_MAX),
   }),
   z.object({ type: z.literal('messageHistory'), conversationId: Id, before: Id }),
+  z.object({
+    type: z.literal('messageItem'),
+    as: Id,
+    conversationId: Id,
+    messageId: Id,
+    action: z.enum(['take', 'return']),
+    characterId: Id.optional(),
+  }),
 ]);
 
 /** Messages that may be larger than MESSAGE_BYTES, up to the socket's payload limit. */

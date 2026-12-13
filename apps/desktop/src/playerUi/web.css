@@ -1845,7 +1845,9 @@ main.pc-center,
 .talk-list {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  /* Two rows at least: in a cramped dock section the section scrolls instead of the list
+     shrinking to nothing under the bar. */
+  min-height: 72px;
   overflow-y: auto;
   outline: none;
 }
@@ -2256,6 +2258,54 @@ main.pc-center,
 
 .talk-share-note {
   color: var(--warn);
+}
+
+/* An item given in a message (ADR 0103): where it is now, and Take, Add to inventory or Take back. */
+span.talk-attached-head:hover {
+  background: none;
+}
+
+.talk-item-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 0 10px 8px;
+}
+
+.talk-item-offered {
+  color: var(--text-muted);
+}
+
+.talk-item-taken {
+  color: var(--ok);
+}
+
+.talk-item-returned {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.talk-item.returned .talk-attached-head strong {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.talk-pending-item {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.talk-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.talk-qty input {
+  width: 7ch;
 }
 
 .talk-picker {

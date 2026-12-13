@@ -796,6 +796,46 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       'Wick of Sam',
     );
     await gmPage.getByRole('tab', { name: 'Compendium', exact: true }).first().click();
+
+    // Items in messages (ADR 0103): the player writes to the GM, who gives three flasks of oil
+    // by name; Add to inventory puts them on the player's sheet. The player gives one back from
+    // the sheet with Give to…, and it leaves the sheet once the GM takes it.
+    // The hotkey opens the tool whether or not it was open already.
+    await page.keyboard.press(`${mod}+Alt+e`);
+    await page.getByText('Write to your GM').click();
+    await page.getByRole('textbox', { name: 'Message' }).fill('Any supplies?');
+    await page.getByRole('textbox', { name: 'Message' }).press('Enter');
+    const gmMessages = gmPage
+      .getByTestId('dock')
+      .getByRole('button', { name: 'Messages tool', exact: true });
+    await expect(gmMessages.getByLabel('1 unread')).toBeVisible({ timeout: 10_000 });
+    await gmPage.keyboard.press(`${mod}+Alt+e`);
+    await gmPage.getByRole('list', { name: 'Conversations' }).getByRole('listitem').first().click();
+    const gmThread = gmPage.locator('.talk-thread');
+    await gmThread.getByRole('button', { name: 'Give an item' }).click();
+    await gmThread.getByRole('searchbox', { name: 'Search for an item' }).fill('Lantern oil');
+    await gmThread.getByRole('button', { name: 'Give “Lantern oil” by name' }).click();
+    await gmThread.getByRole('spinbutton', { name: 'How many' }).fill('3');
+    await gmThread.getByRole('button', { name: 'Send', exact: true }).click();
+    const oil = page.locator('.talk-thread .talk-item').last();
+    await expect(oil).toContainText('3 × Lantern oil', { timeout: 10_000 });
+    await oil.getByRole('button', { name: 'Add to inventory' }).click();
+    await expect(oil).toContainText('You took it', { timeout: 10_000 });
+    await expect(gmThread.locator('.talk-item').last()).toContainText('Taken by');
+    await page.getByRole('tab', { name: 'Sheets', exact: true }).click();
+    const gear = page.getByTestId('sheet-view');
+    await gear.getByRole('tab', { name: 'Equipment' }).click();
+    await expect(gear.locator('.sh-gear')).toContainText('Lantern oil', { timeout: 10_000 });
+    await expect(gear.locator('.sh-gear')).toContainText('×3');
+    await gear.getByRole('button', { name: 'Give Lantern oil to…' }).click();
+    await expect(page.getByText('pick a conversation')).toBeVisible();
+    await page.getByRole('list', { name: 'Conversations' }).getByRole('listitem').first().click();
+    await page.locator('.talk-thread').getByRole('button', { name: 'Send', exact: true }).click();
+    const back = gmThread.locator('.talk-item').last();
+    await expect(back).toContainText('Lantern oil', { timeout: 10_000 });
+    await back.getByRole('button', { name: 'Take', exact: true }).click();
+    await expect(back).toContainText('You took it', { timeout: 10_000 });
+    await expect(gear.locator('.sh-gear')).toContainText('×2', { timeout: 10_000 });
     // Back to each console's VTT tab for what follows.
     await gmPage.keyboard.press(`${mod}+t`);
     await page.keyboard.press(`${mod}+t`);

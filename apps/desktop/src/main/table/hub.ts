@@ -858,6 +858,7 @@ export class TableHub {
       case 'conversationStart':
       case 'conversationAdd':
       case 'messageHistory':
+      case 'messageItem':
         return this.talk.receive(client, msg);
     }
   }

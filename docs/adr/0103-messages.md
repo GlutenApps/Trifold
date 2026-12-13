@@ -1,6 +1,6 @@
 # ADR 0103 · Messages between the GM and the players
 
-**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Partly built: DESIGN §10 item 8, in the five PRs below, of which text, pictures, rolls, records and note handouts are built.
+**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Built: DESIGN §10 item 8, in the five PRs below.
 
 - **Amends:** DESIGN §10 item 8 (built from here), §4.2 (a new campaign folder, `messages/`), ADR 0060 (a shared record can travel in a message), ADR 0059 (a roll can be made into a conversation), ADR 0101 (a player's picture can go in a message as well as to the card); `PLAYER-CONNECTOR.md` (new messages), `DATA-FORMATS.md` (conversation files, `joined/<id>/messages.json`), and the layouts' dock tools (`MinorKind`, `PlayerMinorKind`).
 
@@ -81,6 +81,13 @@ One attachment a message, beside its text.
 - **An item.** The GM gives one from the compendium (its record) or by name and quantity. On a player's Trifold, a Trifold sheet's holder gets **Add to inventory**, once. An external sheet or a phone shows the item as text, for the player to note.
   - A player gives an item from their sheet's inventory with **Give to…**, to the GM or to a group they share.
   - **It leaves the giver's inventory when the receiver adds it** (Ian, 2026-12-13). Until then the message shows it as offered, and the giver can take it back. That way an item sent to someone who never takes it, or to a phone, is never lost.
+
+  Built in PR 5, with these details:
+  - **The GM's picker** is **Give an item** in the composer: the compendium's items only, under the same rule as a record (Ian, 2026-12-13), so an item from a book the players don't have gets **Share the book and send**, and the player's sheet can link to it. **Give "…" by name** gives what was typed. Before it goes, **How many** sets the quantity.
+  - **Phones and external sheets get Take** (Ian, 2026-12-13; the plan had them show the item as text only), with "Write it on your sheet." beside it. The GM gets **Take** for an item given to them. Anyone in the conversation but its giver may take it, and the first to take it has it. The giver's **Take back** works until then.
+  - **On a player's Trifold,** **Add to inventory** shows for a PC whose sheet here is a Trifold sheet, and the take names that character. When the table says it was taken, that Trifold adds it to the sheet: to a plain stack of the same name and link, or as a new row. The giver's Trifold takes the quantity off the row it came from (the row goes at none). Each is done once, noted in `joined/<id>/handoffs.json`, whenever that Trifold next hears of the item: a giver away from the table loses it when they come back.
+  - **Give to…** is on each item row of the Sheets tab's sheet while its PC is held at a table that keeps messages. Like **Share** on a roll, it asks which of that PC's conversations, then waits beside the message box with **How many**, up to what the sheet has.
+  - **What travels:** the GM's item carries its record; a player's names its record by its link only. Taking and taking back are a new request, `messageItem`, and the changed message is sent to pages again as `messageNew`, which replaces the page's copy.
 - **A roll.** **Share** on a roll in the roll log puts it into a conversation, as a card shaped like its float (ADR 0099): the total, what it was, the faces, and where it was made. A dice button in the composer rolls into the conversation, with what is written as its caption. Built in PR 3 with three changes Ian made on 2026-12-13:
   - **Every roll made in a conversation is made at the table,** on the GM's machine as a table roll is (ADR 0059), and shown only in that conversation, not in a roll log or as a float. The plan had made it on the roller's own machine when the GM was the only other member; but messages go only while the GM's table is up, so the table can always make it, and the GM can then trust every roll made in a conversation.
   - **Phones roll in conversations too.** The roll is made on the GM's machine, so the phone page needs no dice of its own. Rolling from the phone outside messages is still DESIGN §10 item 74.
@@ -94,11 +101,11 @@ Five PRs, each shippable on its own:
 2. Pictures. Built (PR 2).
 3. Rolls. Built (PR 3).
 4. Records and note handouts. Built (PR 4).
-5. Items.
+5. Items. Built (PR 5).
 
 ## Consequences
 
 - A GM can hand one player, or part of the party, something no one else sees, and a player can ask the GM something quietly, from a phone or their own Trifold.
 - Conversations are campaign files like any other: backed up, readable without the table, and owned by the GM's Library.
 - The table server gains a third kind of thing it stores for players (beside `players.json` and sheet notices), so the GM's Trifold must be running for a message to go. There is no store-and-forward between players.
-- Items given between players add a state (offered, taken) to a message, the only message that changes after it is sent.
+- Items given between players add a state (offered, taken, taken back) to a message, the only message that changes after it is sent.

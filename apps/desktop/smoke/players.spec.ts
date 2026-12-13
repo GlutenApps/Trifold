@@ -434,6 +434,16 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await expect(card).toContainText('Bless', { timeout: 10_000 });
     await card.getByRole('button', { name: /Bless/ }).click();
     await expect(card).toContainText('Enchantment');
+    // An item the GM gives is taken on the phone, to write down: the GM's card says who took it.
+    await gmThread.getByRole('button', { name: 'Give an item' }).click();
+    await gmThread.getByRole('searchbox', { name: 'Search for an item' }).fill('Rope');
+    await gmThread.getByRole('button', { name: 'Give “Rope” by name' }).click();
+    await gmThread.getByRole('button', { name: 'Send', exact: true }).click();
+    const rope = talk.locator('.talk-item').last();
+    await expect(rope).toContainText('Write it on your sheet.', { timeout: 10_000 });
+    await rope.getByRole('button', { name: 'Take', exact: true }).click();
+    await expect(rope).toContainText('You took it', { timeout: 10_000 });
+    await expect(gmThread.locator('.talk-item').last()).toContainText('Taken by Brannoc Hale');
     // The conversation is kept in the campaign's messages/ folder. A read mark may still be
     // landing (its temp file beside it), so count the finished files.
     await expect

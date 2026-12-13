@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CreatureView, TableIntent } from '@trifold/api';
-import { statBlockRecordId } from '@trifold/rules';
+import { messageItemFromSheet, statBlockRecordId } from '@trifold/rules';
 import type { CompendiumRecord } from '@trifold/schema';
 import { RecordBody } from '../compendium/RecordDetail';
 import { useCharacterStore } from '../../stores/characterStore';
@@ -15,6 +15,7 @@ import { CharacterSaveError } from '../character/CharacterSaveError';
 import { SheetSetup } from './SheetSetup';
 import { FormSheet } from '../character/Forms';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { useMessagesStore } from '../../stores/messagesStore';
 import { usePairedCharacter } from './CharacterLink';
 import { CreatureStatus, TurnBadge } from './CreatureStatus';
 import { sendIntent } from '../../../playerUi/connection';
@@ -284,6 +285,18 @@ export function SheetsPage() {
             }
             // The GM's answers to the rules check (ADR 0086) come with the PC the player holds.
             approvals={me?.approvals}
+            // Give to… (ADR 0103): into one of this PC's conversations, at a table that keeps them.
+            {...(view && me && conn.messages
+              ? {
+                  onGive: (item) =>
+                    useMessagesStore.getState().give({
+                      name: item.name || 'Item',
+                      quantity: 1,
+                      max: Math.max(1, item.quantity),
+                      sheet: { item: messageItemFromSheet(item, 1, character.id), as: me.id },
+                    }),
+                }
+              : {})}
             // Rolling (ADR 0075): an initiative roll while the fight waits for it is entered there.
             rolls={{
               actor: me?.name ?? character.name,

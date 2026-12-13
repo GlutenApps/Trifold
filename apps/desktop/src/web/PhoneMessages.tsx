@@ -41,6 +41,10 @@ export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readon
       more={(conversationId, before) =>
         conn.send({ type: 'messageHistory', conversationId, before })
       }
+      // An item is taken as written down: the phone keeps no sheet (ADR 0103).
+      handItem={(conversationId, messageId, as, action) =>
+        conn.send({ type: 'messageItem', as, conversationId, messageId, action })
+      }
     />
   );
 }

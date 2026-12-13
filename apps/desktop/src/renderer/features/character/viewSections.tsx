@@ -62,6 +62,8 @@ export interface ViewApi extends SheetActions {
   dieOf: HitDieLookup | undefined;
   /** Feature rows whose class choice can be changed on the sheet (ADR 0085), by row id. */
   swaps: ReadonlyMap<string, RowSwap>;
+  /** Give to…: an item into a conversation (ADR 0103), while held at a table. */
+  give: ((item: SheetItem) => void) | undefined;
 }
 
 /** The tab's Add button, in its header (UI guidelines §9). */
@@ -397,6 +399,7 @@ export function ViewEquipment({ api, sheet }: { api: ViewApi; sheet: Sheet }) {
     addItem,
     placeOf,
     setItemUsed,
+    give,
   } = api;
   // Grouped by where each item is kept: on the character first, then each place by name.
   const { places, suggestions: allPlaces } = itemPlaces(sheet.equipment, editing);
@@ -440,6 +443,17 @@ export function ViewEquipment({ api, sheet }: { api: ViewApi; sheet: Sheet }) {
                 canAttune={canAttune}
                 onToggle={() => toggle(item.id, 'attuned')}
               />
+              {give && (
+                <button
+                  type="button"
+                  className="chrome-btn xs"
+                  aria-label={`Give ${name} to…`}
+                  title="Give to someone in a conversation: it leaves your sheet when they take it"
+                  onClick={() => give(item)}
+                >
+                  <Icon name="send" />
+                </button>
+              )}
               <button
                 type="button"
                 className="chrome-btn xs"

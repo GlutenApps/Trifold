@@ -6,6 +6,7 @@ import type { FogShapeLike } from '../fog';
 import type {
   CharacterContent,
   CompendiumRecord,
+  MessageItem,
   PlayerSheet,
   TableNumbers,
 } from '@trifold/schema';
@@ -594,12 +595,14 @@ export type ClientMessage =
        * One of these at most (ADR 0103): a picture fitted on the device; `roll`, an expression the
        * table rolls into the conversation, as a table roll is made but shown nowhere else; or
        * `sharedRoll`, a roll from the device's roll log; or `record`, a compendium record the
-       * player can open, sent as it is.
+       * player can open, sent as it is; or `item`, an item given from the player's Trifold sheet,
+       * offered until it is taken.
        */
       picture?: TablePicture & { width?: number; height?: number };
       roll?: string;
       sharedRoll?: SharedRoll;
       record?: CompendiumRecord;
+      item?: MessageItem;
     }
   /** `as` has read a conversation up to this message. */
   | { type: 'messageRead'; as: string; conversationId: string; upTo: string }
@@ -608,7 +611,19 @@ export type ClientMessage =
   /** The player who started a group adds members to it. */
   | { type: 'conversationAdd'; as: string; conversationId: string; members: string[] }
   /** Older messages of a conversation, before the one named. */
-  | { type: 'messageHistory'; conversationId: string; before: string };
+  | { type: 'messageHistory'; conversationId: string; before: string }
+  /**
+   * `as` takes a message's item (ADR 0103), onto `characterId`'s sheet on a player's Trifold, or
+   * takes back an item `as` gave.
+   */
+  | {
+      type: 'messageItem';
+      as: string;
+      conversationId: string;
+      messageId: string;
+      action: 'take' | 'return';
+      characterId?: string;
+    };
 
 /** What main hands the console to do about summons. */
 export type TableSummonEvent =

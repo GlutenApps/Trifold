@@ -286,6 +286,8 @@ export function createApi(ctx: ApiContext): TrifoldApi {
       pictureSent: (campaignId, pcId, characterId, path) =>
         ctx.joined.pictureSent(campaignId, pcId, characterId, path),
       messages: (campaignId) => ctx.joined.messages(campaignId),
+      handoffs: (campaignId) => ctx.joined.handoffs(campaignId),
+      noteHandoffs: (campaignId, keys) => ctx.joined.noteHandoffs(campaignId, keys),
       addNotice: (campaignId, notice) => ctx.joined.addNotice(campaignId, notice),
       setNotice: (campaignId, noticeId, notice) =>
         ctx.joined.setNotice(campaignId, noticeId, notice),

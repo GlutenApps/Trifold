@@ -5,6 +5,9 @@ import { Messages, prepareTablePicture, tableMessageSend } from '../../../player
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useMessagesStore } from '../../stores/messagesStore';
 import { useShellStore } from '../../stores/shellStore';
+import { useJoinedStore } from '../../stores/joinedStore';
+import { useLibraryCharacters } from '../joined/CharacterLink';
+import type { Speaker } from '@trifold/schema';
 import { linkSentence, usePlayerTable, usePlayerTableIfAny } from '../joined/PlayerTable';
 import {
   findGmRecord,
@@ -56,10 +59,11 @@ function GmMessages() {
       error={store.error}
       clearError={store.clearError}
       focusKey={focusKey}
-      send={async ({ conversationId, text, picture, roll, sharedRoll, record, noteId }) => {
+      send={async ({ conversationId, text, picture, roll, sharedRoll, record, noteId, item }) => {
         // Share the book or the homebrew record first, as the Shared sources tab would (ADR 0103).
-        if (record?.share) {
-          await shareForMessage(record.share, record.record).catch((err: unknown) => {
+        const toShare = record ?? item?.record;
+        if (toShare?.share) {
+          await shareForMessage(toShare.share, toShare.record).catch((err: unknown) => {
             useMessagesStore.setState({ error: `Not shared: ${errorMessage(err)}` });
             throw err;
           });
@@ -72,8 +76,18 @@ function GmMessages() {
           ...(sharedRoll ? { sharedRoll } : {}),
           ...(record ? { recordId: record.record.id } : {}),
           ...(noteId ? { noteId } : {}),
+          ...(item
+            ? {
+                item: item.record
+                  ? { recordId: item.record.record.id, quantity: item.quantity }
+                  : { name: item.name, quantity: item.quantity },
+              }
+            : {}),
         });
       }}
+      handItem={(conversationId, messageId, _as, action) =>
+        store.handItem(conversationId, messageId, action)
+      }
       pickers={pickers}
       findRecord={findGmRecord}
       rolls
@@ -102,6 +116,15 @@ function PlayerMessages() {
   const { campaign, conn, last } = usePlayerTable();
   const focusKey = useFocusKey();
   const sharing = useMessagesStore((s) => s.sharing);
+  const giving = useMessagesStore((s) => s.giving);
+  const pairings = useJoinedStore((s) => s.current?.sheets);
+  const { characters } = useLibraryCharacters();
+  /** The Trifold character a PC's items go onto here (ADR 0103), when it has one. */
+  const sheetOf = (as: Speaker): string | undefined => {
+    const id = pairings?.find((p) => p.pcId === as)?.characterId;
+    const character = characters.find((c) => c.id === id);
+    return character?.kind === 'trifold' && character.sheet ? character.id : undefined;
+  };
   const talk = conn.talk;
   // Away from the table, the PCs the player last held still read their conversations.
   const mine = conn.view?.mine ?? last?.view.mine;
@@ -142,6 +165,30 @@ function PlayerMessages() {
       sharing={live ? sharing : null}
       shareTaken={useMessagesStore.getState().shareTaken}
       cancelShare={useMessagesStore.getState().cancelShare}
+      giving={live ? giving : null}
+      givingTaken={useMessagesStore.getState().givingTaken}
+      cancelGiving={useMessagesStore.getState().cancelGiving}
+      {...(live
+        ? {
+            handItem: (
+              conversationId: string,
+              messageId: string,
+              as: Speaker,
+              action: 'take' | 'return',
+            ) => {
+              const characterId = action === 'take' ? sheetOf(as) : undefined;
+              conn.send({
+                type: 'messageItem',
+                as,
+                conversationId,
+                messageId,
+                action,
+                ...(characterId ? { characterId } : {}),
+              });
+            },
+          }
+        : {})}
+      takesToSheet={(as) => !!sheetOf(as)}
       // Through main, which fetches it from the table and keeps a copy (as the map's pictures).
       pictureUrl={(conversationId, m, index) =>
         `${MEDIA_SCHEME}://table/${encodeURIComponent(campaign.campaignId)}${tablePaths.messagePicture(conversationId, m.id, index)}`

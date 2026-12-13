@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IsoDateTime } from './common';
+import { ItemArmor, ItemUses, SheetRef } from './character';
 import { CompendiumRecord } from './compendium';
 
 /**
@@ -12,8 +13,9 @@ import { CompendiumRecord } from './compendium';
  * 2: a message may carry a picture, and then needs no text (ADR 0103, PR 2).
  * 3: or a roll (PR 3).
  * 4: or a compendium record, or a note as a handout (PR 4).
+ * 5: or an item, given and taken (PR 5).
  */
-export const CONVERSATION_SCHEMA_VERSION = 4;
+export const CONVERSATION_SCHEMA_VERSION = 5;
 
 /** The longest a message's text may be. */
 export const MESSAGE_TEXT_MAX = 2000;
@@ -109,12 +111,50 @@ export const MessageHandout = z.object({
 });
 export type MessageHandout = z.infer<typeof MessageHandout>;
 
+/** How many of one item a message can give at once. */
+export const MESSAGE_ITEM_QUANTITY_MAX = 9999;
+
+/**
+ * An item given in a message (ADR 0103): by the GM, from the compendium (`record`) or by name; or
+ * by a player, from their Trifold sheet (`from`, with what the sheet knew of it). It is offered
+ * until someone else in the conversation takes it, or its giver takes it back: the one message
+ * that changes after it is sent. A player's item leaves their sheet only when it is taken.
+ */
+export const MessageItem = z.object({
+  kind: z.literal('item'),
+  name: z.string().min(1).max(120),
+  quantity: z.number().int().min(1).max(MESSAGE_ITEM_QUANTITY_MAX),
+  /** The compendium record it is, as it was when it was given (the GM's, from the compendium). */
+  record: CompendiumRecord.optional(),
+  /** The compendium record a sheet links it to. */
+  ref: SheetRef.optional(),
+  /** What the giver's sheet knew of it, kept on the sheet it goes to. */
+  attunement: z.boolean().optional(),
+  uses: ItemUses.optional(),
+  armor: ItemArmor.optional(),
+  /** The giver's sheet and the item on it, when a player gave it from a Trifold sheet. */
+  from: z
+    .object({ characterId: z.string().min(1).max(64), itemId: z.string().min(1).max(64) })
+    .optional(),
+  state: z.enum(['offered', 'taken', 'returned']).default('offered'),
+  /**
+   * Who took it and when; on a player's Trifold, the character whose sheet it went to. Who took
+   * it back is always its giver, so `returned` keeps only when.
+   */
+  taken: z
+    .object({ by: Speaker, at: IsoDateTime, characterId: z.string().min(1).max(64).optional() })
+    .optional(),
+  returnedAt: IsoDateTime.optional(),
+});
+export type MessageItem = z.infer<typeof MessageItem>;
+
 /** The one thing a message carries beside its text. */
 export const MessageAttachment = z.discriminatedUnion('kind', [
   MessagePicture,
   MessageRoll,
   MessageRecord,
   MessageHandout,
+  MessageItem,
 ]);
 export type MessageAttachment = z.infer<typeof MessageAttachment>;
 
@@ -127,7 +167,7 @@ export const Message = z
     /** The device a player wrote it from, as the GM's device list names it. */
     deviceLabel: z.string().max(60).optional(),
     text: z.string().min(1).max(MESSAGE_TEXT_MAX).optional(),
-    /** One thing a message carries beside its text (ADR 0103): a picture, a roll, a record or a handout. */
+    /** One thing a message carries beside its text (ADR 0103): a picture, a roll, a record, a handout or an item. */
     attachment: MessageAttachment.optional(),
   })
   .refine((m) => m.text !== undefined || m.attachment !== undefined, {
@@ -158,8 +198,11 @@ export const SharedConversation = Conversation.omit({ schemaVersion: true }).ext
 });
 export type SharedConversation = z.infer<typeof SharedConversation>;
 
-/** 2: messages may carry a picture (ADR 0103, PR 2); 3: or a roll (PR 3); 4: a record or a handout (PR 4). */
-export const JOINED_MESSAGES_SCHEMA_VERSION = 4;
+/**
+ * 2: messages may carry a picture (ADR 0103, PR 2); 3: or a roll (PR 3); 4: a record or a
+ * handout (PR 4); 5: an item (PR 5).
+ */
+export const JOINED_MESSAGES_SCHEMA_VERSION = 5;
 
 /**
  * A player's Trifold's copy of its conversations at a GM's table (ADR 0103),
@@ -176,3 +219,18 @@ export const JoinedMessages = z.object({
   list: z.array(SharedConversation).default([]),
 });
 export type JoinedMessages = z.infer<typeof JoinedMessages>;
+
+export const JOINED_HANDOFFS_SCHEMA_VERSION = 1;
+/** The most handoffs a player's Trifold remembers having made; the oldest are let go. */
+export const JOINED_HANDOFFS_MAX = 2000;
+
+/**
+ * What a player's Trifold has done to its own characters' sheets for items given in messages
+ * (ADR 0103), `joined/<campaignId>/handoffs.json`: each item taken onto a sheet (`<message id>:in`)
+ * and each given away from one (`<message id>:out`), so neither is done twice.
+ */
+export const JoinedHandoffs = z.object({
+  schemaVersion: z.literal(JOINED_HANDOFFS_SCHEMA_VERSION),
+  done: z.array(z.string().min(1).max(80)).max(JOINED_HANDOFFS_MAX).default([]),
+});
+export type JoinedHandoffs = z.infer<typeof JoinedHandoffs>;

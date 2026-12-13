@@ -16,7 +16,7 @@ import {
   rollForTable,
   type TableRoll,
 } from '@trifold/rules';
-import type { Conversation, MessageAttachment } from '@trifold/schema';
+import type { Conversation, MessageAttachment, MessageItem } from '@trifold/schema';
 import type { Logger } from '../log';
 import { TalkError, type TalkChange } from '../messages/conversations';
 import type { TalkService } from '../messages/service';
@@ -26,7 +26,12 @@ type TalkMessage = Extract<
   ClientMessage,
   {
     type:
-      'messageSend' | 'messageRead' | 'conversationStart' | 'conversationAdd' | 'messageHistory';
+      | 'messageSend'
+      | 'messageRead'
+      | 'conversationStart'
+      | 'conversationAdd'
+      | 'messageHistory'
+      | 'messageItem';
   }
 >;
 
@@ -124,7 +129,7 @@ export class TableTalk {
       if (!client.deviceId) continue;
       const held = this.host.held(client);
       const member = c.members.some((m) => held.includes(m));
-      if (change.kind === 'message') {
+      if (change.kind === 'message' || change.kind === 'changed') {
         if (member) {
           this.host.send(client, {
             type: 'messageNew',
@@ -147,7 +152,10 @@ export class TableTalk {
     this.host.send(client, { type: 'conversation', conversation: tableConversation(c, held) });
   }
 
-  /** A player's message, read mark, new group, added members or history request. */
+  /**
+   * A player's message, read mark, new group, added members, history request, or an item taken
+   * or taken back.
+   */
   async receive(client: Client, msg: TalkMessage): Promise<void> {
     const talk = this.host.talk;
     const campaignId = this.host.campaignId();
@@ -187,7 +195,9 @@ export class TableTalk {
               return this.host.reject(client, 'That character is not in this conversation.');
             }
           }
-          if ([msg.picture, msg.roll, msg.sharedRoll, msg.record].filter(Boolean).length > 1) {
+          if (
+            [msg.picture, msg.roll, msg.sharedRoll, msg.record, msg.item].filter(Boolean).length > 1
+          ) {
             return this.host.reject(client, 'A message carries one thing beside its text.');
           }
           const by = this.host.party().find((p) => p.id === msg.as)?.name ?? 'Someone';
@@ -208,6 +218,9 @@ export class TableTalk {
           } else if (msg.record) {
             // A record the player can open (ADR 0103), as it is: the message keeps it.
             attachment = messageRecord(msg.record);
+          } else if (msg.item) {
+            // An item from the player's sheet (ADR 0103): offered, whatever the page said.
+            attachment = offeredItem(msg.item);
           } else if (msg.picture) {
             const bytes = Buffer.from(msg.picture.data, 'base64');
             // Checked as a character picture is (ADR 0101): its first bytes must say what it is.
@@ -251,6 +264,17 @@ export class TableTalk {
         case 'conversationAdd':
           await talk.edit(campaignId, msg.conversationId, msg.as, { members: msg.members });
           return;
+        case 'messageItem':
+          if (!this.allowSend(client.deviceId)) return this.slowDown(client);
+          await talk.handItem(
+            campaignId,
+            msg.conversationId,
+            msg.messageId,
+            msg.as,
+            msg.action,
+            msg.action === 'take' ? msg.characterId : undefined,
+          );
+          return;
       }
     } catch (err) {
       if (err instanceof TalkError) return this.host.reject(client, err.message);
@@ -274,4 +298,13 @@ export class TableTalk {
   private slowDown(client: Client): void {
     this.host.reject(client, 'That is a lot of messages at once. Wait a moment and send again.');
   }
+}
+
+/**
+ * An item a player gives, as the table keeps it: offered, with nothing of who took it, and no
+ * record (a player's item names its record by `ref`).
+ */
+function offeredItem(item: MessageItem): MessageItem {
+  const { taken: _taken, returnedAt: _returnedAt, record: _record, ...kept } = item;
+  return { ...kept, state: 'offered' };
 }

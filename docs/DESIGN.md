@@ -539,7 +539,7 @@ None open on 2026-12-12: items 63, 10, 12, 21, 64 and 25 were built (the last as
 
 Built in this order: small, independent items first, then messages. Pictures in notes built the shrinking of a picture on the way in (`fitPicture` in `apps/desktop/src/main/campaign/pictures.ts`), which messages can share; table rolls built the roll's float (`RollFloats` in `apps/desktop/src/renderer/features/dice/`, ADR 0099), from which messages can make their roll card; a player's own token art built the way for a picture to travel from a player to the GM (the `picture` message, the table's checks, and `fitTablePicture` in `apps/desktop/src/playerUi/picture.ts`, ADR 0101), which the phone page uses (ADR 0102) and messages can use.
 
-- **8. Messages** between the GM and the players, in place of private handouts (`PLAYER-MODE.md` schedule item 15; decided by Ian, 2026-12-10):
+- **8. Messages** between the GM and the players, in place of private handouts (`PLAYER-MODE.md` schedule item 15; decided by Ian, 2026-12-10). Built on 2026-12-13 (ADR 0103):
   - **Who:** every conversation includes the GM, with one player or a group (a split party).
   - **Where:** in the side panel of both consoles, and behind its own button on the phone page. Never on the TV, and no pop-ups during combat: an unread badge instead.
   - **What a message can carry:** text; a picture from anyone, shrunk on upload; a compendium record (see below); a campaign note as a read-only handout; an item the receiver can add to their character's inventory, so the GM can give items and players can pass them to each other; and a roll.
@@ -550,7 +550,7 @@ Built in this order: small, independent items first, then messages. Pictures in 
     - **A homebrew record that is not shared:** the inline confirm offers **Share this record and send**, for that one record. A copy of a book's record keeps the warning it already has.
     - **A creature:** sent with its full stat block, inside that message only. It does not join the player's compendium, as ADR 0060 keeps creatures out of shared content. Its book must still be shared, through the same inline confirm.
     - **Players** attach only records they can already open.
-  - **How it is built:** ADR 0103 (conversations belong to PCs, players may start groups too, kept in the campaign's `messages/` and left out of campaign export, a handout is a copy made at send, an item leaves the giver when it is taken), in five PRs: text, pictures, rolls, records and handouts (built), items. L
+  - **How it is built:** ADR 0103 (conversations belong to PCs, players may start groups too, kept in the campaign's `messages/` and left out of campaign export, a handout is a copy made at send, an item leaves the giver when it is taken), in five PRs: text, pictures, rolls, records and handouts, and items, all built. L
 
 **5. The code audit**
 

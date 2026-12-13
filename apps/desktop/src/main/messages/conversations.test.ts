@@ -184,6 +184,54 @@ describe('ConversationStore (ADR 0103)', () => {
     );
   });
 
+  it('keeps an item offered until someone else takes it, or its giver takes it back', async () => {
+    const talk = await open();
+    const group = await talk.start({ from: 'gm', members: ['brannoc', 'wren'] });
+    const id = group.conversation.id;
+    const rope = await talk.send({
+      from: 'brannoc',
+      conversationId: id,
+      text: '',
+      attachment: {
+        kind: 'item',
+        name: 'Rope',
+        quantity: 2,
+        from: { characterId: 'char-b', itemId: 'i1' },
+        state: 'offered',
+      },
+    });
+    const mid = rope.message.id;
+    await expect(talk.handItem(id, mid, 'brannoc', 'take')).rejects.toThrow(/take it back/);
+    await expect(talk.handItem(id, mid, 'wren', 'return')).rejects.toThrow(/Only who gave it/);
+    await expect(talk.handItem(id, mid, 'pip', 'take')).rejects.toThrow(TalkError);
+    await expect(talk.handItem(id, 'gone', 'wren', 'take')).rejects.toThrow(/message is gone/);
+
+    const taken = await talk.handItem(id, mid, 'wren', 'take', 'char-w');
+    expect(taken.message.id).toBe(mid);
+    expect(taken.message.attachment).toMatchObject({
+      kind: 'item',
+      state: 'taken',
+      taken: { by: 'wren', characterId: 'char-w' },
+    });
+    await expect(talk.handItem(id, mid, 'gm', 'take')).rejects.toThrow(/already taken/);
+
+    // Read back as it was left, at the current version.
+    const reread = (await open()).get(id)!;
+    expect(reread.messages.find((m) => m.id === mid)?.attachment).toMatchObject({
+      state: 'taken',
+    });
+
+    const lamp = await talk.send({
+      from: 'gm',
+      conversationId: id,
+      text: 'For the dark',
+      attachment: { kind: 'item', name: 'Lamp', quantity: 1, state: 'offered' },
+    });
+    const back = await talk.handItem(id, lamp.message.id, 'gm', 'return');
+    expect(back.message.attachment).toMatchObject({ state: 'returned' });
+    await expect(talk.handItem(id, lamp.message.id, 'wren', 'take')).rejects.toThrow(/taken back/);
+  });
+
   it('moves a read mark forward only, to a message that is there', async () => {
     const talk = await open();
     const a = await talk.send({ from: 'gm', pcId: 'brannoc', text: 'One' });
