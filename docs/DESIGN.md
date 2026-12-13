@@ -523,7 +523,9 @@ Built from the beta list: the opt-in update check and in-app updates on Windows,
 
 **1. Bugs** (fixed first; this group grows as testers report them)
 
-None open on 2026-12-10: items 68–71 were fixed (ADR 0040, ADR 0046, ADR 0047, ADR 0093).
+Items 68–71 were fixed on 2026-12-10 (ADR 0040, ADR 0046, ADR 0047, ADR 0093).
+
+- **77. Every Library's sample campaign has the same ids.** The sample is built with fixed ids (`sampleId` in `packages/importers/src/sample/buildSample.ts`) and added keeping them, so two GMs on one network both running the sample serve the same campaign id. A player's Trifold that joined one finds either table. Found 2026-12-12, when an installed Trifold joined the smoke test's table. To look into: give the sample new ids when it is added, and what that means for Settings' reset of it. S
 
 **2. The ADR audit**
 
