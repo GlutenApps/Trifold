@@ -694,6 +694,31 @@ export interface SharingOverview {
   homebrewByCampaign: Record<string, number>;
 }
 
+/**
+ * What exporting a source as compendium XML would write (DESIGN.md §6.2, DATA-FORMATS.md §2.15),
+ * read before the save dialog so the panel can warn first.
+ */
+export interface XmlExportPreview {
+  sourceName: string;
+  /** Records the file will hold, by kind. */
+  written: Partial<Record<RecordKind, number>>;
+  /** Records the format has no element for (conditions, rules), by kind. */
+  leftOut: Partial<Record<RecordKind, number>>;
+  /**
+   * Records that are content from outside the SRD, or copies of it (DESIGN.md §8), and the names
+   * of the sources it came from. A copy whose original's source is gone counts, unnamed.
+   */
+  userContent: { records: number; sources: string[] };
+}
+
+/** A written compendium XML file. */
+export interface XmlExportResult {
+  path: string;
+  written: Partial<Record<RecordKind, number>>;
+  /** Records written under a numbered name because another of their kind had theirs. */
+  renamed: number;
+}
+
 /** A source on disk plus whether its records predate the current importer. */
 export interface SourceSummary extends Source {
   /**
@@ -1412,6 +1437,13 @@ export interface TrifoldApi {
      * sources.
      */
     remove(sourceId: string): Promise<void>;
+    /** What exporting a homebrew, imported or SRD source as compendium XML would write. */
+    exportPreview(sourceId: string): Promise<XmlExportPreview>;
+    /**
+     * Asks where to save, then writes the source's records as one compendium XML file
+     * (DATA-FORMATS.md §2.15). Resolves to null when the dialog is cancelled.
+     */
+    exportXml(sourceId: string): Promise<XmlExportResult | null>;
     /** Clears the index and re-reads every source's records from disk. */
     rebuildIndex(): Promise<IndexStats>;
     /** License statements for bundled content, always shown in About. */
@@ -1891,6 +1923,8 @@ export const API_METHODS = {
     'setCampaigns',
     'sharing',
     'remove',
+    'exportPreview',
+    'exportXml',
     'rebuildIndex',
     'attribution',
   ],

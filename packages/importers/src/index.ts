@@ -27,6 +27,7 @@ export function detectXmlKind(head: string): XmlDocumentKind {
 }
 
 export * from './compendium/index';
+export * from './compendium/exportXml';
 export * from './open5e/index';
 export * from './campaign/index';
 export * from './campaign/exportPackage';

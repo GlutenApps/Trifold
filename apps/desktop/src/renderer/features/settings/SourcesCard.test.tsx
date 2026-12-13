@@ -150,6 +150,79 @@ describe('SourcesCard files are housekeeping (ADR 0067)', () => {
   });
 });
 
+describe('SourcesCard export as compendium XML (DATA-FORMATS.md §2.15)', () => {
+  beforeEach(() => {
+    vi.mocked(window.trifold.campaigns.list).mockResolvedValue([]);
+    useAppStore.setState({
+      library: { ok: true, settings: defaultLibrarySettings(), index: { ok: true } } as never,
+    });
+  });
+
+  it('writes the homebrew straight away and says what it wrote and left out', async () => {
+    vi.mocked(window.trifold.sources.list).mockResolvedValue([
+      source('homebrew', 'Homebrew', 'homebrew'),
+    ]);
+    vi.mocked(window.trifold.sources.exportPreview).mockResolvedValueOnce({
+      sourceName: 'Homebrew',
+      written: { monster: 2, spell: 1 },
+      leftOut: { condition: 1 },
+      userContent: { records: 0, sources: [] },
+    });
+    vi.mocked(window.trifold.sources.exportXml).mockResolvedValueOnce({
+      path: 'C:\\Exports\\Homebrew.xml',
+      written: { monster: 2, spell: 1 },
+      renamed: 1,
+    });
+    const user = userEvent.setup();
+    render(<SourcesCard />);
+    await openFiles();
+    await user.click(await screen.findByRole('button', { name: 'Export Homebrew as XML' }));
+    expect(window.trifold.sources.exportXml).toHaveBeenCalledWith('homebrew');
+    expect(await screen.findByTestId('source-exported')).toHaveTextContent(
+      'Exported 2 monsters and 1 spell to C:\\Exports\\Homebrew.xml. 1 condition left out: the XML format has no place for it. 1 record shared a name with another and was numbered.',
+    );
+  });
+
+  it('warns before writing user content, and Cancel writes nothing', async () => {
+    vi.mocked(window.trifold.sources.list).mockResolvedValue([
+      {
+        ...source('x1', 'Gloomwood', 'xml'),
+        bundled: false,
+        license: { attribution: null, nonSrd: true },
+      },
+    ]);
+    const preview = {
+      sourceName: 'Gloomwood',
+      written: { monster: 3 },
+      leftOut: {},
+      userContent: { records: 3, sources: ['Gloomwood'] },
+    };
+    vi.mocked(window.trifold.sources.exportPreview).mockResolvedValue(preview);
+    vi.mocked(window.trifold.sources.exportXml).mockResolvedValue({
+      path: 'D:\\Gloomwood.xml',
+      written: { monster: 3 },
+      renamed: 0,
+    });
+    const user = userEvent.setup();
+    render(<SourcesCard />);
+    await openFiles();
+    await user.click(await screen.findByRole('button', { name: 'Export Gloomwood as XML' }));
+    expect(await screen.findByTestId('export-warning')).toHaveTextContent(
+      '3 records are content you imported from Gloomwood, not the SRD. Share the file only where its licence allows.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('export-warning')).toBeNull();
+    expect(window.trifold.sources.exportXml).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Export Gloomwood as XML' }));
+    await user.click(await screen.findByRole('button', { name: 'Export…' }));
+    expect(window.trifold.sources.exportXml).toHaveBeenCalledWith('x1');
+    expect(await screen.findByTestId('source-exported')).toHaveTextContent(
+      'Exported 3 monsters to D:\\Gloomwood.xml.',
+    );
+  });
+});
+
 describe('importReportLine', () => {
   const report = {
     sourceId: 'src',

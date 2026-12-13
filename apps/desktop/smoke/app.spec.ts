@@ -157,6 +157,19 @@ test('console, Library, import, search, stat block and player window all work en
     await console_.getByRole('tab', { name: /^Files/ }).click();
     const importedRow = console_.getByTestId('source-row').filter({ hasText: 'compendium-sample' });
     await expect(importedRow).toHaveCount(1);
+    // Export as compendium XML (ADR 0098): an imported file is user content, so the row asks
+    // first; the file it writes is the compendium format again.
+    const xmlOut = join(await tempDir('trifold-xml-'), 'out.xml');
+    await app.evaluate(({ dialog }, target) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
+    }, xmlOut);
+    await importedRow.getByRole('button', { name: /^Export .* as XML$/ }).click();
+    await expect(importedRow.getByTestId('export-warning')).toContainText('not the SRD');
+    await importedRow.getByRole('button', { name: 'Export…' }).click();
+    await expect(importedRow.getByTestId('source-exported')).toContainText(`to ${xmlOut}.`);
+    const xml = await readFile(xmlOut, 'utf8');
+    expect(xml).toContain('<compendium version="5" auto_indent="NO">');
+    expect(xml).toContain('<name>Aboleth [5.5e]</name>');
 
     // A manual backup lands in Library/backups (the daily one may already be there).
     // The first-run daily backup (which carries the sample campaign's maps) has to finish first:
