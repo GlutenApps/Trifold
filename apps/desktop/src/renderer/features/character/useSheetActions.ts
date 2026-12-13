@@ -67,7 +67,10 @@ export function useSheetActions({
   const [awayDc, setAwayDc] = useState<number | null>(null);
   // At a table (ADR 0083) the connection leaves it, and the spell 0 HP ended.
   const tableCall = useConcentrationCalls((s) => (characterId ? s.calls[characterId] : undefined));
-  const concDc = awayDc ?? tableCall?.dc ?? null;
+  // The DC is for the concentration there was; ending it or starting another drops it.
+  const concName = sheet?.concentrating?.name;
+  const tableDc = tableCall?.dc !== undefined && tableCall.for === concName ? tableCall.dc : null;
+  const concDc = awayDc ?? tableDc;
   const setConcDc = (dc: number | null) => {
     setAwayDc(dc);
     if (dc === null && characterId) useConcentrationCalls.getState().clear(characterId);
@@ -163,11 +166,17 @@ export function useSheetActions({
           setEvent(null);
         }
       : null;
-  // The DC is for the concentration there was; ending it or starting another drops it.
-  const concName = sheet?.concentrating?.name;
+  // Another character, or another concentration, drops the readout's event and the DC. A DC the
+  // table left is kept for the sheet still concentrating on its spell, so it shows when the sheet
+  // is drawn after damage landed elsewhere (in Edit, or on another PC's tab).
+  useEffect(() => {
+    setEvent(null);
+  }, [characterId]);
   useEffect(() => {
     setAwayDc(null);
-    if (characterId && !useConcentrationCalls.getState().calls[characterId]?.ended)
+    if (!characterId) return;
+    const call = useConcentrationCalls.getState().calls[characterId];
+    if (call && !call.ended && call.for !== concName)
       useConcentrationCalls.getState().clear(characterId);
   }, [concName, characterId]);
   // Concentration the table's damage ended at 0 HP: said once, in the readout.

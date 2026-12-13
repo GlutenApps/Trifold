@@ -484,10 +484,36 @@ describe('playing from the Library (ADR 0090)', () => {
     );
     const held = screen.getByTestId('concentration');
     expect(held).not.toHaveTextContent('DC');
-    act(() => useConcentrationCalls.getState().call('K9', { dc: 12 }));
+    act(() => useConcentrationCalls.getState().call('K9', { dc: 12, for: 'Bless' }));
     expect(held).toHaveTextContent('DC 12');
     await user.click(within(held).getByRole('button', { name: 'Roll Concentration save' }));
     expect(held).not.toHaveTextContent('DC 12');
+    expect(useConcentrationCalls.getState().calls['K9']).toBeUndefined();
+  });
+
+  it('shows a DC the table left before the sheet was drawn, for the spell it was left for', () => {
+    useConcentrationCalls.setState({ calls: {} });
+    useConcentrationCalls.getState().call('K9', { dc: 14, for: 'Bless' });
+    render(
+      <AtTheTable
+        start={{ ...cleric, sheet: { ...cleric.sheet!, concentrating: { name: 'Bless' } } }}
+      />,
+    );
+    expect(screen.getByTestId('concentration')).toHaveTextContent('DC 14');
+  });
+
+  it('drops a DC the table left for a spell the sheet no longer concentrates on', () => {
+    useConcentrationCalls.setState({ calls: {} });
+    useConcentrationCalls.getState().call('K9', { dc: 14, for: 'Bless' });
+    render(
+      <AtTheTable
+        start={{
+          ...cleric,
+          sheet: { ...cleric.sheet!, concentrating: { name: 'Shield of Faith' } },
+        }}
+      />,
+    );
+    expect(screen.getByTestId('concentration')).not.toHaveTextContent('DC');
     expect(useConcentrationCalls.getState().calls['K9']).toBeUndefined();
   });
 

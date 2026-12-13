@@ -64,7 +64,15 @@ const snapshot = (c: Character): Snapshot => ({
 function useEditHistory(id: string, fallback: Character) {
   const change = useCharacterStore((s) => s.change);
   const steps = useRef<{ label: string; before: Snapshot; at: number }[]>([]);
-  const [status, setStatus] = useState<{ undone: boolean; label: string } | null>(null);
+  const [said, setStatus] = useState<{ undone: boolean; label: string; id: string } | null>(null);
+  // Steps belong to the character they were made on: another one starts with none, so Undo can
+  // never write one character's snapshot over another.
+  const stepsFor = useRef(id);
+  if (stepsFor.current !== id) {
+    stepsFor.current = id;
+    steps.current = [];
+  }
+  const status = said?.id === id ? said : null;
   const current = () =>
     useCharacterStore.getState().characters.find((c) => c.id === id) ?? fallback;
 
@@ -78,13 +86,13 @@ function useEditHistory(id: string, fallback: Character) {
       if (steps.current.length > HISTORY) steps.current.shift();
     }
     change(id, patch);
-    setStatus({ undone: false, label });
+    setStatus({ undone: false, label, id });
   };
   const undo = () => {
     const step = steps.current.pop();
     if (!step) return;
     change(id, step.before);
-    setStatus({ undone: true, label: step.label });
+    setStatus({ undone: true, label: step.label, id });
   };
   const next = steps.current[steps.current.length - 1];
   return { apply, undo, current, status, nextUndo: next?.label ?? null };

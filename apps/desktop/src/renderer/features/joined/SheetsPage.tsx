@@ -243,6 +243,7 @@ export function SheetsPage() {
 
       {form && character ? (
         <FormSheet
+          key={`${character.id}:${form.key}`}
           form={form}
           character={character}
           live={view && me ? <LiveStatus creature={me} /> : undefined}
@@ -252,6 +253,7 @@ export function SheetsPage() {
       ) : character ? (
         editing && character.kind === 'trifold' && character.sheet ? (
           <SheetEditor
+            key={character.id}
             character={character}
             picture={<CharacterPicture character={character} size="head" />}
             onDone={() => {
@@ -262,6 +264,7 @@ export function SheetsPage() {
         ) : editing ? (
           <div className="sheets-editing" data-testid="sheet-editing">
             <ExternalEditor
+              key={character.id}
               character={character}
               picture={<CharacterPicture character={character} size="head" />}
               headClass="row character-head"
@@ -274,6 +277,7 @@ export function SheetsPage() {
           </div>
         ) : (
           <SheetView
+            key={character.id}
             character={character}
             picture={<CharacterPicture character={character} size="head" />}
             onEdit={() => setEditing(true)}
