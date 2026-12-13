@@ -1,5 +1,5 @@
 import { spellFactsOf, type SpellFacts } from '@trifold/rules';
-import type { SheetRef, SheetSpell } from '@trifold/schema';
+import type { CharacterEdition, SheetRef, SheetSpell } from '@trifold/schema';
 import { recordFacts, useFactsById } from './recordFacts';
 
 /**
@@ -14,8 +14,8 @@ const cached = recordFacts(
   (record): SpellFacts => spellFactsOf(record.data),
 );
 
-export function spellFacts(ref: SheetRef): Promise<SpellFacts | null> {
-  return cached.read(ref);
+export function spellFacts(ref: SheetRef, edition?: CharacterEdition): Promise<SpellFacts | null> {
+  return cached.read(ref, edition);
 }
 
 /** Forgets what was read, for tests. */
@@ -24,10 +24,14 @@ export function clearSpellFacts(): void {
 }
 
 /** The facts for each linked spell on the sheet, by spell id, as they are read. */
-export function useSpellFacts(spells: readonly SheetSpell[]): ReadonlyMap<string, SpellFacts> {
+export function useSpellFacts(
+  spells: readonly SheetSpell[],
+  edition?: CharacterEdition,
+): ReadonlyMap<string, SpellFacts> {
   return useFactsById(
     spells.filter((s) => s.ref),
     spellFacts,
     true,
+    edition,
   );
 }

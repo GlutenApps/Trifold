@@ -49,6 +49,23 @@ export function isBundledRecordId(recordId: string): boolean {
   return recordId.startsWith(BUNDLED_PREFIX);
 }
 
+/**
+ * The record a character's linked row reads, from every record of its key in the compendium's
+ * order (`findByKey`). The GM's chosen version, homebrew and books come first and stay first,
+ * whatever the edition; only when the first is a bundled SRD record does a character of the
+ * other edition read the SRD record of its own, so a legacy (2014) character's rows show the
+ * SRD 5.1 text and numbers rather than the 2024 ones.
+ */
+export function recordForEdition<T extends Pick<CompendiumRecord, 'sourceId' | 'edition'>>(
+  found: readonly T[],
+  edition: '2014' | '2024' | undefined,
+): T | undefined {
+  const first = found[0];
+  if (!first || !edition || first.edition === edition || !isBundledSource(first.sourceId))
+    return first;
+  return found.find((r) => isBundledSource(r.sourceId) && r.edition === edition) ?? first;
+}
+
 /** What a record id of the DM's own records may hold, so it is safe as a file name. */
 export const RECORD_ID = /^[A-Za-z0-9:_-]+$/;
 

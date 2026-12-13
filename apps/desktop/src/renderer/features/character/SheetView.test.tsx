@@ -558,6 +558,8 @@ describe('equipment (docs/CHARACTER-SHEET.md, items 1 to 5, 20, 21)', () => {
       kind: 'item',
       key: name.toLowerCase(),
       name,
+      sourceId: 'srd-2024',
+      edition: '2024',
       displayName: name,
       data: {
         typeCode: 'G',
@@ -862,6 +864,8 @@ describe('spells at the table (docs/CHARACTER-SHEET.md, items 13 to 15)', () => 
       kind: 'spell',
       key: name.toLowerCase(),
       name,
+      sourceId: 'srd-2024',
+      edition: '2024',
       displayName: name,
       data: {
         level,
@@ -1056,6 +1060,8 @@ describe('a weapon’s properties and mastery on its attack (docs/CHARACTER-SHEE
       kind: 'item',
       key: name.toLowerCase(),
       name,
+      sourceId: 'srd-2024',
+      edition: '2024',
       displayName: name,
       data: {
         typeCode: 'M',

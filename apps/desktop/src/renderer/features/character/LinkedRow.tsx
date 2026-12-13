@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { errorMessage, type CompendiumRecord, type Roll, type SheetRef } from '@trifold/schema';
 import { RecordBody } from '../compendium/RecordDetail';
 import { Icon } from '../shell/icons';
+import { recordForEdition } from '@trifold/rules';
+import { useSheetEdition } from './sheetEdition';
 
 /**
  * A row on the sheet (ADR 0080): a spell, a feature or an item. One with something to read (its
@@ -120,11 +122,12 @@ export function LinkedText({
 }) {
   const [record, setRecord] = useState<CompendiumRecord | null | 'reading'>('reading');
   const [error, setError] = useState<string | null>(null);
+  const edition = useSheetEdition();
   useEffect(() => {
     let live = true;
     window.trifold.compendium
       .findByKey(sheetRef.kind, sheetRef.key)
-      .then((found) => live && setRecord(found[0] ?? null))
+      .then((found) => live && setRecord(recordForEdition(found, edition) ?? null))
       .catch((err: unknown) => {
         if (!live) return;
         setRecord(null);
@@ -133,7 +136,7 @@ export function LinkedText({
     return () => {
       live = false;
     };
-  }, [sheetRef.kind, sheetRef.key]);
+  }, [sheetRef.kind, sheetRef.key, edition]);
 
   if (record === 'reading') return <p className="muted small">Reading…</p>;
   if (!record) {
