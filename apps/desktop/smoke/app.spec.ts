@@ -157,19 +157,8 @@ test('console, Library, import, search, stat block and player window all work en
     await console_.getByRole('tab', { name: /^Files/ }).click();
     const importedRow = console_.getByTestId('source-row').filter({ hasText: 'compendium-sample' });
     await expect(importedRow).toHaveCount(1);
-    // Export as compendium XML (ADR 0098): an imported file is user content, so the row asks
-    // first; the file it writes is the compendium format again.
-    const xmlOut = join(await tempDir('trifold-xml-'), 'out.xml');
-    await app.evaluate(({ dialog }, target) => {
-      dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
-    }, xmlOut);
-    await importedRow.getByRole('button', { name: /^Export .* as XML$/ }).click();
-    await expect(importedRow.getByTestId('export-warning')).toContainText('not the SRD');
-    await importedRow.getByRole('button', { name: 'Export…' }).click();
-    await expect(importedRow.getByTestId('source-exported')).toContainText(`to ${xmlOut}.`);
-    const xml = await readFile(xmlOut, 'utf8');
-    expect(xml).toContain('<compendium version="5" auto_indent="NO">');
-    expect(xml).toContain('<name>Aboleth [5.5e]</name>');
+    // Only the DM's own records export as XML (ADR 0098), never an imported file.
+    await expect(importedRow.getByRole('button', { name: /^Export .* as XML$/ })).toHaveCount(0);
 
     // A manual backup lands in Library/backups (the daily one may already be there).
     // The first-run daily backup (which carries the sample campaign's maps) has to finish first:
@@ -274,6 +263,19 @@ test('console, Library, import, search, stat block and player window all work en
     await console_.getByRole('button', { name: 'Changes from original' }).click();
     await expect(console_.getByTestId('record-diff')).toContainText('Aboleth Elder');
     await expect(console_.getByTestId('record-diff')).toContainText('12');
+    // The homebrew as compendium XML (ADR 0098), through main and the save dialog.
+    const xmlOut = join(await tempDir('trifold-xml-'), 'homebrew.xml');
+    await app.evaluate(({ dialog }, target) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
+    }, xmlOut);
+    const written = (await console_.evaluate("window.trifold.sources.exportXml('homebrew')")) as {
+      path: string;
+    } | null;
+    expect(written?.path).toBe(xmlOut);
+    const xml = await readFile(xmlOut, 'utf8');
+    expect(xml).toContain('<compendium version="5" auto_indent="NO">');
+    expect(xml).toMatch(/<name>Aboleth Elder( \[5\.5e\])?<\/name>/);
+    expect(xml).toContain('Source: Trifold Homebrew');
     await console_.getByRole('button', { name: 'Delete Aboleth Elder' }).click();
     await console_.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(console_.getByRole('heading', { name: 'Aboleth Elder' })).toHaveCount(0);

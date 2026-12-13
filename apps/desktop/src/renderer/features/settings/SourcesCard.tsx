@@ -6,10 +6,7 @@ import type {
   ImportReport,
   SharingOverview,
   SourceSummary,
-  XmlExportPreview,
-  XmlExportResult,
 } from '@trifold/api';
-import { errorMessage } from '@trifold/schema';
 import { sourceOrder } from '@trifold/rules';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCompendiumStore } from '../../stores/compendiumStore';
@@ -18,15 +15,16 @@ import { Icon } from '../shell/icons';
 import { SubTabs } from '../shell/SubTabs';
 import { BooksView } from './BooksView';
 import { DuplicatesView } from './DuplicatesView';
+import { userContentLine, useXmlExport } from './xmlExport';
 import { formatWhen, joinNames, kindCount, plural } from '../../format';
 
 /**
  * The Sources card, shown under Library › Compendium › Sources (DESIGN.md §6.1), with three tabs:
  * Books (ADR 0061), Files and Duplicates (ADR 0063). Files is housekeeping for what was imported
  * (ADR 0067): each source's on switch, record counts, import warnings, Re-parse when the parser
- * has moved on, Export as compendium XML (DATA-FORMATS.md §2.15) and Remove. Rules, sharing and where books show are set on books. Importing runs
- * in main and reports progress over the `importProgress` event (its button is in the page
- * header, ADR 0025).
+ * has moved on, Remove, and on the homebrew Export as compendium XML (ADR 0098). Rules, sharing
+ * and where books show are set on books. Importing runs in main and reports progress over the
+ * `importProgress` event (its button is in the page header, ADR 0025).
  */
 
 /** "14 monsters and 3 spells appear twice in this file…", or null when nothing clashes. */
@@ -75,35 +73,6 @@ export function importReportLine(report: ImportReport): string {
   return `${verb} ${report.name}: ${counted} in ${(report.durationMs / 1000).toFixed(1)} s${diff}${warned}`;
 }
 
-/** "14 monsters and 3 spells", or "no records". */
-function kindsLine(counts: Partial<Record<string, number>>): string {
-  const parts = Object.entries(counts)
-    .filter(([, n]) => (n ?? 0) > 0)
-    .map(([k, n]) => kindCount(k, n ?? 0));
-  return parts.length ? joinNames(parts) : 'no records';
-}
-
-/** What an export wrote, for the line under its row. */
-export function exportedLine(result: XmlExportResult, preview: XmlExportPreview): string {
-  const left = Object.values(preview.leftOut).reduce((sum, n) => sum + (n ?? 0), 0);
-  return [
-    `Exported ${kindsLine(result.written)} to ${result.path}.`,
-    left > 0 &&
-      `${kindsLine(preview.leftOut)} left out: the XML format has no place for ${left === 1 ? 'it' : 'them'}.`,
-    result.renamed > 0 &&
-      `${plural(result.renamed, 'record')} shared a name with another and ${result.renamed === 1 ? 'was' : 'were'} numbered.`,
-  ]
-    .filter(Boolean)
-    .join(' ');
-}
-
-/** The warning before exporting user content (DESIGN.md §8). */
-function userContentLine(preview: XmlExportPreview): string {
-  const { records, sources } = preview.userContent;
-  const from = sources.length ? ` from ${joinNames(sources)}` : '';
-  return `${plural(records, 'record')} ${records === 1 ? 'is' : 'are'} content you imported${from}, not the SRD. Share the file only where its licence allows.`;
-}
-
 function counts(source: SourceSummary): string {
   const entries = Object.entries(source.recordCounts).filter(([, n]) => (n ?? 0) > 0);
   if (entries.length === 0) return 'no records';
@@ -131,32 +100,8 @@ function SourceRow({
   const setCampaigns = useSourcesStore((s) => s.setCampaigns);
   const [showWarnings, setShowWarnings] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  // Export as compendium XML: the preview while its user-content warning waits, then what it wrote.
-  const [exportWarning, setExportWarning] = useState<XmlExportPreview | null>(null);
-  const [exported, setExported] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const writeXml = async (preview: XmlExportPreview) => {
-    setExportWarning(null);
-    setExporting(true);
-    try {
-      const result = await window.trifold.sources.exportXml(source.id);
-      if (result) setExported(exportedLine(result, preview));
-    } catch (err) {
-      useSourcesStore.setState({ error: `Export failed: ${errorMessage(err)}` });
-    } finally {
-      setExporting(false);
-    }
-  };
-  const startExport = async () => {
-    setExported(null);
-    try {
-      const preview = await window.trifold.sources.exportPreview(source.id);
-      if (preview.userContent.records > 0) setExportWarning(preview);
-      else await writeXml(preview);
-    } catch (err) {
-      useSourcesStore.setState({ error: `Export failed: ${errorMessage(err)}` });
-    }
-  };
+  // Export as compendium XML (ADR 0098): the homebrew only, never an imported file or an SRD.
+  const xml = useXmlExport(source.id);
   const clash = clashLine(source);
   // A campaign file's stat blocks start in their campaign only (ADR 0036); the DM can widen it.
   const limited = !source.bundled && source.kind === 'xml' ? limitedLine(source, campaigns) : null;
@@ -197,16 +142,16 @@ function SourceRow({
             onConfirm={() => void remove(source.id)}
             onKeep={() => setConfirmRemove(false)}
           />
-        ) : exportWarning ? (
+        ) : xml.warning ? (
           <InlineConfirm
             name={source.name}
             verb="Export"
-            question="Export user content?"
+            question="Export copies of user content?"
             action="Export…"
             tone="primary"
             keep="Cancel"
-            onConfirm={() => void writeXml(exportWarning)}
-            onKeep={() => setExportWarning(null)}
+            onConfirm={() => void xml.confirm()}
+            onKeep={xml.cancel}
           />
         ) : (
           <span className="row-actions">
@@ -238,16 +183,18 @@ function SourceRow({
                 <Icon name="warning" />
               </button>
             )}
-            <button
-              type="button"
-              className="chrome-btn xs"
-              title="Export as compendium XML, for the other apps"
-              aria-label={`Export ${source.name} as XML`}
-              disabled={exporting}
-              onClick={() => void startExport()}
-            >
-              <Icon name="export" />
-            </button>
+            {source.kind === 'homebrew' && (
+              <button
+                type="button"
+                className="chrome-btn xs"
+                title="Export as compendium XML, for the other apps"
+                aria-label={`Export ${source.name} as XML`}
+                disabled={xml.busy}
+                onClick={() => void xml.start()}
+              >
+                <Icon name="export" />
+              </button>
+            )}
             {!source.bundled && (
               <button
                 type="button"
@@ -291,14 +238,14 @@ function SourceRow({
           </button>
         </p>
       )}
-      {exportWarning && (
+      {xml.warning && (
         <p className="source-clash" data-testid="export-warning">
-          <span>⚠ {userContentLine(exportWarning)}</span>
+          <span>⚠ {userContentLine(xml.warning)}</span>
         </p>
       )}
-      {exported && (
+      {xml.message && (
         <p className="muted small" data-testid="source-exported">
-          {exported}
+          {xml.message}
         </p>
       )}
       {showWarnings && <pre className="source-text warnings">{source.warnings.join('\n')}</pre>}
@@ -410,8 +357,8 @@ export function SourcesCard({
         <>
           <p className="muted small" data-testid="files-hint">
             What you imported, and what ships with Trifold: switch a file on or off, re-parse it,
-            read its import warnings, export it as XML for the other apps, or remove it. Rules,
-            sharing, stars and collections are set on the Books tab.
+            read its import warnings or remove it, and export your homebrew as XML for the other
+            apps. Rules, sharing, stars and collections are set on the Books tab.
           </p>
           <div className="source-list">
             {ranked.map((s) => (

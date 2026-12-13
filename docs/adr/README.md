@@ -63,8 +63,8 @@ Product-level choices that come from `DESIGN.md` itself.
 | [0063](0063-duplicates.md) | Amended | A record in more than one file or book is a duplicate (copies that say the same are reprints); a GM picks one copy per record (Always use this copy, or the Duplicates tab), kept in library.json, which answers first. |
 | [0065](0065-deleting-books.md) | In force | Sources › Books deletes a book, or a selection, from every imported file holding it after a typed DELETE; `deletedBooks` keeps it out of Re-parse; importing the file again restores it; a 2024 mark names one printing. |
 | [0066](0066-book-filter.md) | In force | The compendium's Book filter replaces Source: every book, the SRD, homebrew, campaign and shared content by name, collections, starred and other books; Browse picks a book there; a book covers only imported files. |
-| [0067](0067-files-are-housekeeping.md) | Amended | Sharing with players is by book (`shared.bookKeys`), from the Books tab or the campaign's Shared sources; whole-file shares from before still work; Files keeps only housekeeping and Export as XML (ADR 0098); Edit source is gone. |
-| [0098](0098-compendium-xml-export.md) | In force | Sources › Files exports the homebrew, an imported file or an SRD as one compendium XML file that imports back unchanged; 2024 names get `[5.5e]`; conditions and rules are left out, counted; user content warns first; SRD text carries its attribution. |
+| [0067](0067-files-are-housekeeping.md) | Amended | Sharing with players is by book (`shared.bookKeys`), from the Books tab or the campaign's Shared sources; whole-file shares from before still work; Files keeps only housekeeping and the homebrew's Export as XML (ADR 0098); Edit source is gone. |
+| [0098](0098-compendium-xml-export.md) | In force | Only the DM's own records export as compendium XML: the homebrew (its row on Sources › Files) and a campaign's creatures (the campaign's Export panel), never an imported file or the SRD; the file imports back unchanged; 2024 names get `[5.5e]`; conditions and rules are left out, counted; copies of user content warn first; copies of SRD text carry its attribution. |
 
 ## Console and UI
 

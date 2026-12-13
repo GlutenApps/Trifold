@@ -695,8 +695,8 @@ export interface SharingOverview {
 }
 
 /**
- * What exporting a source as compendium XML would write (DESIGN.md §6.2, DATA-FORMATS.md §2.15),
- * read before the save dialog so the panel can warn first.
+ * What exporting the homebrew or a campaign's creatures as compendium XML would write (DESIGN.md
+ * §6.2, DATA-FORMATS.md §2.15, ADR 0098), read before the save dialog so the panel can warn first.
  */
 export interface XmlExportPreview {
   sourceName: string;
@@ -705,8 +705,8 @@ export interface XmlExportPreview {
   /** Records the format has no element for (conditions, rules), by kind. */
   leftOut: Partial<Record<RecordKind, number>>;
   /**
-   * Records that are content from outside the SRD, or copies of it (DESIGN.md §8), and the names
-   * of the sources it came from. A copy whose original's source is gone counts, unnamed.
+   * Copies of records from sources outside the SRD (DESIGN.md §8), and the names of those
+   * sources. A copy whose original's source is gone counts, unnamed.
    */
   userContent: { records: number; sources: string[] };
 }
@@ -1437,13 +1437,18 @@ export interface TrifoldApi {
      * sources.
      */
     remove(sourceId: string): Promise<void>;
-    /** What exporting a homebrew, imported or SRD source as compendium XML would write. */
+    /**
+     * What exporting the homebrew (`homebrew`) or a campaign's creatures (`campaign:<slug>`) as
+     * compendium XML would write (ADR 0098). Any other source, or a campaign with no creatures of
+     * its own, refuses.
+     */
     exportPreview(sourceId: string): Promise<XmlExportPreview>;
     /**
-     * Asks where to save, then writes the source's records as one compendium XML file
-     * (DATA-FORMATS.md §2.15). Resolves to null when the dialog is cancelled.
+     * Asks where to save, suggesting `name` (or the source's) with `.xml`, then writes the
+     * records as one compendium XML file (DATA-FORMATS.md §2.15). Resolves to null when the
+     * dialog is cancelled.
      */
-    exportXml(sourceId: string): Promise<XmlExportResult | null>;
+    exportXml(sourceId: string, name?: string): Promise<XmlExportResult | null>;
     /** Clears the index and re-reads every source's records from disk. */
     rebuildIndex(): Promise<IndexStats>;
     /** License statements for bundled content, always shown in About. */

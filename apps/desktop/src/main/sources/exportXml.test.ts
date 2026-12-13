@@ -46,6 +46,7 @@ function catalog(records: Record<string, CompendiumRecord[]>): SourceCatalog {
     source('srd-2024', 'SRD 5.2.1', 'srd', false),
     source('x1', 'Gloomwood', 'xml', true),
     source('homebrew', 'Homebrew', 'homebrew', false),
+    source('campaign:silt', 'This campaign', 'campaign', false),
     source('shared:c1', 'Shared', 'shared', false),
   ];
   return {
@@ -60,7 +61,7 @@ afterEach(async () => {
   dir = null;
 });
 
-describe('planXmlExport', () => {
+describe('planXmlExport (ADR 0098)', () => {
   it("counts the homebrew's copies of imported content, named, and of removed sources, unnamed", async () => {
     const plan = await planXmlExport(
       catalog({
@@ -83,30 +84,42 @@ describe('planXmlExport', () => {
     expect(plan.attribution).toBe(SRD_ATTRIBUTION['srd-2024']);
   });
 
-  it('counts every record of an imported file, and none of an SRD', async () => {
-    const records = { x1: [feat('a', 'x1')], 'srd-2024': [feat('b', 'srd-2024')] };
-    const file = await planXmlExport(catalog(records), 'x1');
-    expect(file.preview.userContent).toEqual({ records: 1, sources: ['Gloomwood'] });
-    expect(file.attribution).toBeNull();
-    const srd = await planXmlExport(catalog(records), 'srd-2024');
-    expect(srd.preview.userContent).toEqual({ records: 0, sources: [] });
-    expect(srd.attribution).toBe(SRD_ATTRIBUTION['srd-2024']);
+  it("exports a campaign's own creatures, with no attribution when none copies the SRD", async () => {
+    const plan = await planXmlExport(
+      catalog({ 'campaign:silt': [feat('a', 'campaign:silt')] }),
+      'campaign:silt',
+    );
+    expect(plan.preview.written).toEqual({ feat: 1 });
+    expect(plan.preview.userContent).toEqual({ records: 0, sources: [] });
+    expect(plan.attribution).toBeNull();
   });
 
-  it('refuses what a GM shared and a source that is not there', async () => {
-    await expect(planXmlExport(catalog({}), 'shared:c1')).rejects.toThrow('cannot be exported');
-    await expect(planXmlExport(catalog({}), 'nope')).rejects.toThrow('cannot be exported');
+  it('refuses an imported file, an SRD and shared content, and a campaign with no creatures', async () => {
+    const records = { x1: [feat('a', 'x1')], 'srd-2024': [feat('b', 'srd-2024')] };
+    for (const id of ['x1', 'srd-2024', 'shared:c1', 'nope']) {
+      await expect(planXmlExport(catalog(records), id)).rejects.toThrow(
+        'Only homebrew and campaign creatures can be exported',
+      );
+    }
+    await expect(planXmlExport(catalog({}), 'campaign:empty')).rejects.toThrow(
+      'This campaign has no creatures of its own',
+    );
   });
 
   it('writes the file with the attribution at the top', async () => {
     dir = await mkdtemp(join(tmpdir(), 'trifold-xml-'));
-    const plan = await planXmlExport(catalog({ 'srd-2024': [feat('b', 'srd-2024')] }), 'srd-2024');
+    const plan = await planXmlExport(
+      catalog({ homebrew: [feat('b', 'homebrew', { recordId: 'o', sourceId: 'srd-2024' })] }),
+      'homebrew',
+    );
     const path = join(dir, 'out.xml');
     expect(await writeXmlExport(plan, path)).toEqual({ written: { feat: 1 }, renamed: 0 });
     const xml = await readFile(path, 'utf8');
     expect(xml).toContain(
       '<!-- This work includes material from the System Reference Document 5.2.1',
     );
-    expect(xml).toContain('<feat><name>Feat b [5.5e]</name><text>Some text.</text>');
+    expect(xml).toContain(
+      '<feat><name>Feat b [5.5e]</name><text>Some text.</text><text>Source: Trifold Homebrew</text>',
+    );
   });
 });

@@ -2,14 +2,17 @@ import { writeFile } from 'node:fs/promises';
 import type { XmlExportPreview } from '@trifold/api';
 import { SRD_ATTRIBUTION, writeCompendiumXml } from '@trifold/importers';
 import type { CompendiumRecord, Source } from '@trifold/schema';
+import { isCampaignSource } from '@trifold/rules';
 import type { SourceCatalog } from './catalog';
 
 /**
- * Compendium XML export of one source (DESIGN.md §6.2, DATA-FORMATS.md §2.15): its records in the
- * format the other apps read, with what the DM should know before sharing the file. Records from
- * a source flagged `nonSrd`, or copied from one (`basedOn`), are user content and the panel warns
- * first (DESIGN.md §8); an SRD's text, the source's own or a copy's, takes the SRD's attribution
- * statement into the file, as its licence asks.
+ * Compendium XML export of the DM's own records (DESIGN.md §6.2, DATA-FORMATS.md §2.15, ADR 0098):
+ * the Library's homebrew or a campaign's creatures, in the format the other apps read, with what
+ * the DM should know before sharing the file. An imported file or an SRD is never exported: the
+ * DM has the original, and a copy written from what the import read would carry its gaps as fact.
+ * A copy (`basedOn`) of a record from a source flagged `nonSrd` is user content and the panel warns
+ * first (DESIGN.md §8); a copy of SRD text takes the SRD's attribution statement into the file, as
+ * its licence asks.
  */
 
 export interface XmlExportPlan {
@@ -19,9 +22,9 @@ export interface XmlExportPlan {
   attribution: string | null;
 }
 
-/** The sources the Files tab lists and an export can be asked for. */
+/** The DM's own records: the Library's homebrew and each campaign's creatures. */
 function exportable(source: Source): boolean {
-  return source.kind === 'srd' || source.kind === 'xml' || source.kind === 'homebrew';
+  return source.kind === 'homebrew' || source.kind === 'campaign';
 }
 
 export async function planXmlExport(
@@ -30,7 +33,11 @@ export async function planXmlExport(
 ): Promise<XmlExportPlan> {
   const sources = await catalog.list();
   const source = sources.find((s) => s.id === sourceId);
-  if (!source || !exportable(source)) throw new Error('This source cannot be exported');
+  // A campaign without creatures has no source in the catalog.
+  if (!source && isCampaignSource(sourceId))
+    throw new Error('This campaign has no creatures of its own');
+  if (!source || !exportable(source))
+    throw new Error('Only homebrew and campaign creatures can be exported');
   const records = await catalog.readAllRecords(sourceId);
   const byId = new Map(sources.map((s) => [s.id, s]));
 
@@ -38,7 +45,8 @@ export async function planXmlExport(
   let userRecords = 0;
   const srd = new Set<string>();
   for (const record of records) {
-    const from = record.basedOn ? byId.get(record.basedOn.sourceId) : source;
+    if (!record.basedOn) continue;
+    const from = byId.get(record.basedOn.sourceId);
     if (from?.kind === 'srd') srd.add(from.id);
     // A copy whose original's source is gone can't be checked, so it counts as user content.
     if (!from || from.license.nonSrd) {

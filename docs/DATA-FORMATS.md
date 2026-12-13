@@ -12,7 +12,7 @@ Test fixtures: [`fixtures/compendium-sample.xml`](../fixtures/compendium-sample.
 
 | Format                    | Root                                       | Producer                                                 | Trifold use                                          |
 | ------------------------- | ------------------------------------------ | -------------------------------------------------------- | ---------------------------------------------------- |
-| Compendium XML            | `<compendium version="5" auto_indent="NO">` | Lion's Den apps, other compendium builders               | Import (all kinds); export of any source (§2.15)     |
+| Compendium XML            | `<compendium version="5" auto_indent="NO">` | Lion's Den apps, other compendium builders               | Import (all kinds); export of homebrew (§2.15)       |
 | Campaign XML              | `<data version="5">` wrapping `<campaign>` | Game Master 5e export; Fight Club "GM export"            | Import PCs, NPCs, notes, items, encounters           |
 | Open5e v2 JSON            | REST API                                   | Open5e                                                   | Build-time SRD snapshot                              |
 | Trifold JSON / JSONL      | see §5                                     | Trifold                                                  | The Library on disk                                  |
@@ -217,18 +217,18 @@ Feat: `name`, `prerequisite`, `text`, `modifier`, `proficiency`, `special`, `rol
 
 ### 2.15 Export
 
-Library › Compendium › Sources › Files exports one source, the homebrew, an imported file or an SRD, as one file (ADR 0098; `writeCompendiumXml` in `packages/importers/src/compendium/exportXml.ts`). The file is written so the importer reads it back as the same records:
+Only the DM's own records export (ADR 0098): the Library's homebrew, from its row on Library › Compendium › Sources › Files, and a campaign's own creatures, from the campaign card's Export panel. Each is one file. Imported files and the SRD never export: the DM has the original, and a file written from what the import read would carry its gaps (records and fields skipped with a warning, defaults filled in) as if the original said so. The writer is `writeCompendiumXml` in `packages/importers/src/compendium/exportXml.ts`. The file is written so the importer reads it back as the same records:
 
 - `<?xml version="1.0" encoding="UTF-8"?>`, then `<compendium version="5" auto_indent="NO">` holding one element per record: classes, species (`<race>`), backgrounds, feats, spells, items, then monsters, each kind by name. An equipment pack is a `<container>` of `<item>` entries with their `<quantity>`.
 - Each kind's fields in the order §2.2 to §2.13 list them; an empty field is left out, and `YES` flags only when true. What an import kept as unknown elements (`data.extra`) is written back as it came.
-- A `text` becomes one `<text>` per paragraph. A blank line with whitespace beside it stays inside one element, since the importer trims each element. The citation is a closing `Source: <book> p. <N>` paragraph (§2.9): homebrew's book is `Trifold Homebrew`. A monster's goes at the end of its `<description>`; a species' or a background's at the end of its last trait.
+- A `text` becomes one `<text>` per paragraph. A blank line with whitespace beside it stays inside one element, since the importer trims each element. The citation is a closing `Source: <book> p. <N>` paragraph (§2.9): homebrew's book is `Trifold Homebrew`, and a campaign creature's the campaign's name. A monster's goes at the end of its `<description>`; a species' or a background's at the end of its last trait.
 - A 2024 record whose name lacks `[5.5e]` gets it (§2.10).
 - A monster's proficiency bonus is a `Proficiency Bonus` trait (§2.2); a legendary header names the pool (`Legendary Actions (3/Turn)`, `<recharge>3/TURN</recharge>`) with its text; lair actions are `<legendary category="lair">`. A feature's name gains `(Bonus Action)` or `(Costs N Actions)` when the record says so and the name does not, and uses or a recharge the name does not give are a `<recharge>` code. Attacks are `label|toHit|damage` triples, and roll buttons `label||dice`.
 - A `<modifier>` is written as it was read (`raw`), or as `target ±N`.
 - Names are unique per kind: a second record of a name is written as `<Name> 2`, counted.
 - Conditions and rules have no element and are left out, counted.
-- A file with SRD text, an SRD's own records or homebrew copied from them, starts with that SRD's attribution statement as an XML comment.
-- Before the save dialog, a source with records from a `nonSrd` source, or copies of them (`basedOn`, or a copy whose original's source is gone), asks to confirm, naming the sources (`DESIGN.md` §8).
+- A file with copies of SRD records starts with that SRD's attribution statement as an XML comment.
+- Before the save dialog, an export with copies (`basedOn`) of records from a `nonSrd` source, or copies whose original's source is gone, asks to confirm, naming the sources (`DESIGN.md` §8).
 
 ---
 

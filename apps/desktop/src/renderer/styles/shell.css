@@ -1395,6 +1395,13 @@ body.resizing {
   border-top: 1px solid var(--border);
 }
 
+/* A campaign's creatures as compendium XML (ADR 0098), under the campaign export. */
+.campaign-xml {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
 /* Create campaign: the three ways in, one under the other, inline under the header. */
 .campaign-create {
   max-width: none;

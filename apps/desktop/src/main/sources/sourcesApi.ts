@@ -128,11 +128,11 @@ export function createSourcesApi(
       async exportPreview(sourceId) {
         return (await planXmlExport(ctx.session.require().catalog, sourceId)).preview;
       },
-      async exportXml(sourceId) {
+      async exportXml(sourceId, name) {
         const plan = await planXmlExport(ctx.session.require().catalog, sourceId);
         const result = await dialog.showSaveDialog({
           title: 'Export as compendium XML',
-          defaultPath: `${safeFileName(plan.source.name)}.xml`,
+          defaultPath: `${safeFileName(name || plan.source.name)}.xml`,
           filters: [{ name: 'Compendium XML', extensions: ['xml'] }],
         });
         if (result.canceled || !result.filePath) return null;
