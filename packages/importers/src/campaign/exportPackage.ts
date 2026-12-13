@@ -176,11 +176,12 @@ export function filesOnlyLeftOutPcsUse(all: CampaignParts, kept: CampaignParts):
 /**
  * For Import as a copy: a new id for the campaign and every object in it, replaced wherever the
  * old one appears (links, tokens, fights, adventures), so the copy never points at the original.
+ * `newId` is told the old id, so the new ones can follow from it (the sample campaign's, ADR 0016).
  */
-export function withNewIds(parts: CampaignParts, newId: () => string): CampaignParts {
+export function withNewIds(parts: CampaignParts, newId: (old: string) => string): CampaignParts {
   const ids = new Map<string, string>();
   const claim = (id: string) => {
-    if (!ids.has(id)) ids.set(id, newId());
+    if (!ids.has(id)) ids.set(id, newId(id));
   };
   claim(parts.campaign.id);
   for (const { folder } of CAMPAIGN_ENTITIES) {

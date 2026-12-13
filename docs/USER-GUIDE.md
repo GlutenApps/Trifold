@@ -12,7 +12,7 @@ This guide walks through installing Trifold, each of its tools in the order you 
 
 **Your Library.** On first launch Trifold creates a `Trifold Library` folder in your Documents folder. Everything you make lives there as plain files and pictures, so you can zip it, copy it to another computer, or move it with **Settings › Library › Open another Library…**. The one file you can ignore is `index.sqlite`, the search index, which Trifold builds from everything else and can rebuild at any time.
 
-**The sample campaign.** Every Library starts with *The Lantern at Greyford*, a short adventure for four level-3 characters with notes, NPCs, a ready-made party, encounters, maps and a handout, so you can see how the parts fit together. Open it from **Campaigns** and start with its *Start here* note. Delete it whenever you like; it does not come back on its own. **Settings › Sample campaign** adds it again, or resets it to how it ships (a backup is written first). Its maps are by 2-Minute Tabletop.
+**The sample campaign.** Every Library starts with *The Lantern at Greyford*, a short adventure for four level-3 characters with notes, NPCs, a ready-made party, encounters, maps and a handout, so you can see how the parts fit together. Open it from **Campaigns** and start with its *Start here* note. Delete it whenever you like; it does not come back on its own. **Settings › Sample campaign** adds it again, or resets it to how it ships (a backup is written first). Each Library's copy is its own, so two game masters can run it on one network; a reset keeps it the same campaign for players who joined it. Its maps are by 2-Minute Tabletop.
 
 ## The console at a glance
 

@@ -10,7 +10,7 @@ import { testLogger } from '../test/support';
 import { HomebrewRepository } from '../sources/homebrew';
 import { CampaignPackager } from './campaignPackage';
 import { CampaignRepository } from './repository';
-import { SAMPLE_PACKAGE, SampleCampaign } from './sampleCampaign';
+import { SAMPLE_PACKAGE, SampleCampaign, sampleIds } from './sampleCampaign';
 
 const logger = testLogger();
 
@@ -111,6 +111,47 @@ describe('SampleCampaign', () => {
     expect(await readdir(join(lib.root, 'backups'))).toContain(reset.safety);
   });
 
+  it('gives each Library its own ids, and keeps them when the sample is put back', async () => {
+    const shipped = (await (await library()).packager.inspect(bundled)).manifest!.campaign!.id;
+    const sample = new SampleCampaign(bundled, logger);
+    const one = await library();
+    const two = await library();
+    await sample.seedOnce(one.store, one.packager);
+    await sample.seedOnce(two.store, two.packager);
+    const [a] = await one.campaigns.list();
+    const [b] = await two.campaigns.list();
+    expect(a!.id).not.toBe(shipped);
+    expect(b!.id).not.toBe(a!.id);
+    // The shipped id's time, so this Library knows its copy.
+    expect(a!.id.slice(0, 10)).toBe(shipped.slice(0, 10));
+    expect(await sample.status(one.packager)).toMatchObject({ present: true });
+
+    const before = await one.campaigns.bundleOf(a!.slug);
+    const reset = await sample.add(one.store, one.packager);
+    expect(reset.mode).toBe('replace');
+    expect(reset.campaign.id).toBe(a!.id);
+    const after = await one.campaigns.bundleOf(a!.slug);
+    expect(after.notes.map((n) => n.id).sort()).toEqual(before.notes.map((n) => n.id).sort());
+    expect(await one.campaigns.list()).toHaveLength(1);
+  });
+
+  it('moves a copy added with the shipped ids to ids of its own when it is put back', async () => {
+    const lib = await library();
+    const sample = new SampleCampaign(bundled, logger);
+    await lib.packager.importFrom(bundled, 'new');
+    await sample.seedOnce(lib.store, lib.packager);
+    const [old] = await lib.campaigns.list();
+    expect(await sample.status(lib.packager)).toMatchObject({ present: true });
+
+    const reset = await sample.add(lib.store, lib.packager);
+    expect(reset.mode).toBe('replace');
+    expect(reset.campaign.id).not.toBe(old!.id);
+    expect(reset.campaign.slug).toBe(old!.slug);
+    expect(await lib.campaigns.list()).toHaveLength(1);
+    // Put back again, it keeps those.
+    expect((await sample.add(lib.store, lib.packager)).campaign.id).toBe(reset.campaign.id);
+  });
+
   it('skips a build without the sample and tries again next time', async () => {
     const lib = await library();
     const missing = new SampleCampaign(join(lib.root, 'nowhere.trifold-campaign'), logger);
@@ -152,5 +193,23 @@ describe('SampleCampaign', () => {
       );
       expect(image.length).toBeGreaterThan(100_000);
     }
+  });
+});
+
+describe('sampleIds', () => {
+  const shipped = '01JSHIPPEDCAMPA1GN000000000'.slice(0, 26);
+  const note = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+
+  it('maps the campaign to its id and everything else to a ULID of its own', () => {
+    const mine = sampleIds('01KMYCAMPAIGN0000000000000', shipped);
+    expect(mine(shipped)).toBe('01KMYCAMPAIGN0000000000000');
+    const id = mine(note);
+    expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(id.slice(0, 10)).toBe(note.slice(0, 10));
+    expect(id).not.toBe(note);
+    // The same in every call, and another campaign's are others.
+    expect(sampleIds('01KMYCAMPAIGN0000000000000', shipped)(note)).toBe(id);
+    expect(sampleIds('01KOTHERCAMPA1GN0000000000'.slice(0, 26), shipped)(note)).not.toBe(id);
+    expect(mine('not-a-ulid')).toMatch(/^01K0000000[0-9A-HJKMNP-TV-Z]{16}$/);
   });
 });
