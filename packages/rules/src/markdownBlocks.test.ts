@@ -141,4 +141,56 @@ describe('markdownBlocks (ADR 0103 handouts)', () => {
       p('b'),
     ]);
   });
+
+  it('keeps a hash that is part of a heading’s last word', () => {
+    expect(markdownBlocks('## Notes on C#')).toEqual([
+      { kind: 'heading', level: 2, spans: [{ text: 'Notes on C#' }] },
+    ]);
+    expect(markdownBlocks('# Title #  ')).toEqual([
+      { kind: 'heading', level: 1, spans: [{ text: 'Title' }] },
+    ]);
+  });
+});
+
+/**
+ * Text another person sent (a record in a conversation, ADR 0103) must not hold up the window
+ * that shows it, nor throw: the inputs the 2026-12-13 audit measured, each in well under a
+ * second. Before the fix the heading took 49 s at 8,000 spaces, and deep nesting threw.
+ */
+describe('markdownBlocks on crafted text', () => {
+  const quick = (run: () => unknown) => {
+    const start = Date.now();
+    run();
+    expect(Date.now() - start).toBeLessThan(1500);
+  };
+
+  it('reads a heading full of spaces in linear time', () => {
+    const md = `# x${' '.repeat(200_000)}y`;
+    quick(() => expect(markdownBlocks(md)[0]).toMatchObject({ kind: 'heading', level: 1 }));
+  });
+
+  it('reads lists and quotes nested thousands deep without running out of stack', () => {
+    for (const md of ['- '.repeat(4_000) + 'x', '> '.repeat(7_000) + 'x', '1. '.repeat(3_000)]) {
+      quick(() => expect(markdownBlocks(md).length).toBeGreaterThan(0));
+    }
+  });
+
+  it('keeps a paragraph too long to mark as plain text', () => {
+    for (const text of ['['.repeat(200_000), '_a '.repeat(60_000), '**a '.repeat(60_000)]) {
+      quick(() => expect(markdownBlocks(text)).toEqual([p(text.trim())]));
+    }
+  });
+
+  it('reads many paragraphs, each just short enough to mark, in well under a second', () => {
+    quick(() => markdownBlocks(('!['.repeat(3_950) + '\n\n').repeat(12)));
+    const long = ('['.repeat(7_000) + '\n\n').repeat(40);
+    quick(() => expect(markdownBlocks(long)).toHaveLength(40));
+  });
+
+  it('marks an honest long paragraph as usual', () => {
+    const text = `${'a word '.repeat(1_000)}**end**`;
+    const [block] = markdownBlocks(text);
+    expect(block).toMatchObject({ kind: 'paragraph' });
+    expect((block as { spans: unknown[] }).spans).toContainEqual({ text: 'end', bold: true });
+  });
 });

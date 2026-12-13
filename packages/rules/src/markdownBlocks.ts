@@ -28,7 +28,9 @@ export type MarkdownBlock =
   | { kind: 'table'; head: Span[][]; rows: Span[][][] }
   | { kind: 'picture'; src: string; alt: string };
 
-const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+// Linear on any line: the closing hashes and spaces are taken off with string code
+// (`headingText`), never by a pattern with runs of spaces on both sides of the text.
+const HEADING = /^(#{1,6})\s+(.*)$/;
 const RULE = /^ {0,3}([-*_])(\s*\1){2,}\s*$/;
 const FENCE = /^ {0,3}(```|~~~)/;
 const QUOTE = /^ {0,3}>\s?/;
@@ -39,9 +41,52 @@ const PICTURE_ALONE = /^\s*!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)\
 
 const indentOf = (line: string) => (line.match(/^\s*/)?.[0] ?? '').replace(/\t/g, '    ').length;
 
-/** Reads markdown into blocks. Never throws. */
+/**
+ * Quotes and lists nested deeper than this are read as plain text: what a note or a book holds
+ * is a few levels deep, and reading each level again is what a crafted text would use to run
+ * the reader out of stack.
+ */
+const MAX_DEPTH = 12;
+
+/**
+ * Text longer than this in one paragraph, heading or cell is kept as plain text, unmarked. The
+ * inline patterns cost the square of a text's length when it is full of openers with no
+ * closers; honest paragraphs are far shorter (the longest in either SRD is about 5,400
+ * characters), and a text from someone else must not hold up the window that shows it.
+ */
+const INLINE_MAX = 8_000;
+
+/**
+ * A text longer than this is read with no inline marks at all, so many paragraphs each under
+ * `INLINE_MAX` cannot add up either. A GM's handout is at most 60,000 characters
+ * (HANDOUT_TEXT_MAX), and a book's longest rule far less.
+ */
+const MARKED_MAX = 100_000;
+
+type Inline = (text: string) => Span[];
+const plain: Inline = (text) => (text ? [{ text }] : []);
+
+/**
+ * Reads markdown into blocks. Never throws: a text it cannot read comes back as one paragraph
+ * of its own words.
+ */
 export function markdownBlocks(markdown: string): MarkdownBlock[] {
-  return readBlocks(markdown.replace(/\r\n?/g, '\n').split('\n'));
+  try {
+    const inline: Inline = markdown.length > MARKED_MAX ? plain : (text) => markdownInline(text);
+    return readBlocks(markdown.replace(/\r\n?/g, '\n').split('\n'), 0, inline);
+  } catch {
+    return markdown.trim() ? [{ kind: 'paragraph', spans: [{ text: markdown }] }] : [];
+  }
+}
+
+/** A heading's text without the closing hashes the notes editor may leave after it. */
+function headingText(rest: string): string {
+  const t = rest.trimEnd();
+  let end = t.length;
+  while (end > 0 && t[end - 1] === '#') end--;
+  // Hashes close the heading only when they stand apart from its text (`## Title ##`).
+  if (end === t.length || (end > 0 && !/\s/.test(t[end - 1]!))) return t;
+  return t.slice(0, end).trimEnd();
 }
 
 function startsBlock(line: string, next: string | undefined): boolean {
@@ -55,7 +100,11 @@ function startsBlock(line: string, next: string | undefined): boolean {
   );
 }
 
-function readBlocks(lines: string[]): MarkdownBlock[] {
+function readBlocks(lines: string[], depth: number, inline: Inline): MarkdownBlock[] {
+  if (depth > MAX_DEPTH) {
+    const text = joinLines(lines.filter((l) => l.trim()));
+    return text ? [{ kind: 'paragraph', spans: inline(text) }] : [];
+  }
   const blocks: MarkdownBlock[] = [];
   let i = 0;
   while (i < lines.length) {
@@ -79,7 +128,7 @@ function readBlocks(lines: string[]): MarkdownBlock[] {
       blocks.push({
         kind: 'heading',
         level: heading[1]!.length,
-        spans: markdownInline(heading[2]!),
+        spans: inline(headingText(heading[2]!)),
       });
       i++;
       continue;
@@ -94,18 +143,18 @@ function readBlocks(lines: string[]): MarkdownBlock[] {
       while (i < lines.length && lines[i]!.trim() && QUOTE.test(lines[i]!)) {
         inner.push(lines[i++]!.replace(QUOTE, ''));
       }
-      blocks.push({ kind: 'quote', blocks: readBlocks(inner) });
+      blocks.push({ kind: 'quote', blocks: readBlocks(inner, depth + 1, inline) });
       continue;
     }
     if (ITEM.test(line)) {
-      i = readList(lines, i, blocks);
+      i = readList(lines, i, blocks, depth, inline);
       continue;
     }
     if (TABLE_ROW.test(line) && i + 1 < lines.length && TABLE_RULE.test(lines[i + 1]!)) {
-      const head = cells(line);
+      const head = cells(line, inline);
       const rows: Span[][][] = [];
       i += 2;
-      while (i < lines.length && TABLE_ROW.test(lines[i]!)) rows.push(cells(lines[i++]!));
+      while (i < lines.length && TABLE_ROW.test(lines[i]!)) rows.push(cells(lines[i++]!, inline));
       blocks.push({ kind: 'table', head, rows });
       continue;
     }
@@ -123,7 +172,7 @@ function readBlocks(lines: string[]): MarkdownBlock[] {
     ) {
       text.push(lines[i++]!);
     }
-    blocks.push({ kind: 'paragraph', spans: markdownInline(joinLines(text)) });
+    blocks.push({ kind: 'paragraph', spans: inline(joinLines(text)) });
   }
   return blocks;
 }
@@ -142,7 +191,13 @@ function joinLines(lines: string[]): string {
 }
 
 /** A list from line `i`: its items at one indent, each read again with its own lines. */
-function readList(lines: string[], start: number, out: MarkdownBlock[]): number {
+function readList(
+  lines: string[],
+  start: number,
+  out: MarkdownBlock[],
+  depth: number,
+  inline: Inline,
+): number {
   const first = ITEM.exec(lines[start]!)!;
   const base = indentOf(lines[start]!);
   const ordered = /\d/.test(first[2]!);
@@ -180,7 +235,7 @@ function readList(lines: string[], start: number, out: MarkdownBlock[]): number 
       }
       break;
     }
-    items.push(readBlocks(own));
+    items.push(readBlocks(own, depth + 1, inline));
     if (i < lines.length && !lines[i]!.trim()) {
       const next = lines[i + 1];
       const nm = next !== undefined ? ITEM.exec(next) : null;
@@ -196,11 +251,11 @@ function readList(lines: string[], start: number, out: MarkdownBlock[]): number 
   return i;
 }
 
-function cells(line: string): Span[][] {
+function cells(line: string, inline: Inline): Span[][] {
   let t = line.trim();
   if (t.startsWith('|')) t = t.slice(1);
   if (t.endsWith('|') && !t.endsWith('\\|')) t = t.slice(0, -1);
-  return t.split(/(?<!\\)\|/).map((c) => markdownInline(c.trim().replace(/\\\|/g, '|')));
+  return t.split(/(?<!\\)\|/).map((c) => inline(c.trim().replace(/\\\|/g, '|')));
 }
 
 type Marks = Omit<TextSpan, 'text'>;
@@ -222,6 +277,7 @@ const INLINE = new RegExp(
 
 /** Inline text into spans, marks nested. */
 export function markdownInline(text: string, marks: Marks = {}): Span[] {
+  if (text.length > INLINE_MAX) return text ? [{ text, ...marks }] : [];
   const spans: Span[] = [];
   const push = (t: string) => {
     if (!t) return;
