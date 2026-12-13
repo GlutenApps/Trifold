@@ -3,10 +3,12 @@ import { dialog } from 'electron';
 import type { TrifoldApi } from '@trifold/api';
 import { MESSAGE_PICTURE_FOLDER, MessagePicture, type MessageAttachment } from '@trifold/schema';
 import { importNotePicture, type PictureInput } from './campaign/pictures';
+import { makeHandout } from './messages/handout';
 import { pickedPath } from './dialogs';
 import { TalkError } from './messages/conversations';
 import {
   latestFirst,
+  messageRecord,
   messageRoll,
   rollForTable,
   tableConversation,
@@ -37,11 +39,36 @@ export function createMessagesApi(
         return (await talk.of(campaignId())).history(conversationId, before, TALK_RECENT);
       },
       async send(input) {
-        if ([input.picture, input.roll, input.sharedRoll].filter(Boolean).length > 1) {
+        const carried = [input.picture, input.roll, input.sharedRoll, input.recordId, input.noteId];
+        if (carried.filter(Boolean).length > 1) {
           throw new TalkError('A message carries one thing beside its text.');
         }
         let attachment: MessageAttachment | undefined;
-        if (input.roll) {
+        /** Pictures copied for this message, taken away again if it is not kept. */
+        let copied: string[] = [];
+        const slug = session.requireCampaigns().current;
+        if (input.recordId) {
+          // The record as the Library holds it now: the message keeps it as it is.
+          const record = await session.require().index.get(input.recordId);
+          if (!record) throw new TalkError('That record is gone.');
+          attachment = messageRecord(record);
+        } else if (input.noteId) {
+          const note = (await session.requireCampaigns().notes()).find(
+            (n) => n.id === input.noteId,
+          );
+          if (!note || !slug) throw new TalkError('That note is gone.');
+          const store = session.requireStore();
+          const made = await makeHandout(note, (src) =>
+            importNotePicture(
+              store,
+              slug,
+              { path: store.resolvePath(`campaigns/${slug}/${src}`) },
+              MESSAGE_PICTURE_FOLDER,
+            ),
+          );
+          attachment = made.handout;
+          copied = made.copied;
+        } else if (input.roll) {
           // The GM's machine is the table: a GM's roll is made as a table roll is (ADR 0059).
           const made = rollForTable(input.roll);
           if (!made.ok) throw new TalkError(made.problem);
@@ -53,7 +80,6 @@ export function createMessagesApi(
         } else if (input.picture) {
           // Only a picture `addPicture` put in this campaign's messages/pictures/.
           const picture = MessagePicture.safeParse({ kind: 'picture', ...input.picture });
-          const slug = session.requireCampaigns().current;
           const file =
             picture.success && picture.data.path && slug
               ? session.requireStore().resolvePath(`campaigns/${slug}/${picture.data.path}`)
@@ -63,14 +89,22 @@ export function createMessagesApi(
           }
           attachment = picture.data;
         }
-        const { conversation } = await talk.send(campaignId(), {
-          from: 'gm',
-          text: input.text,
-          ...(attachment ? { attachment } : {}),
-          ...(input.conversationId ? { conversationId: input.conversationId } : {}),
-          ...(input.pcId ? { pcId: input.pcId } : {}),
-        });
-        return tableConversation(conversation);
+        try {
+          const { conversation } = await talk.send(campaignId(), {
+            from: 'gm',
+            text: input.text,
+            ...(attachment ? { attachment } : {}),
+            ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+            ...(input.pcId ? { pcId: input.pcId } : {}),
+          });
+          return tableConversation(conversation);
+        } catch (err) {
+          const store = session.requireStore();
+          for (const path of copied) {
+            await store.removeFile(`campaigns/${slug}/${path}`).catch(() => {});
+          }
+          throw err;
+        }
       },
       async addPicture(input) {
         const slug = session.requireCampaigns().current;

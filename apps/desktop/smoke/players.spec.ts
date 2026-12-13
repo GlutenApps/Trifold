@@ -410,6 +410,30 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
       .click();
     await page.locator('.talk-thread').getByRole('button', { name: 'Send', exact: true }).click();
     await expect(talk.locator('.talk-roll').last()).toContainText('2d4', { timeout: 10_000 });
+    // The GM sends a note as a handout, a copy as it is now, and a compendium record: the phone
+    // reads the handout open and the record when it is opened.
+    const gmThread = page.locator('.talk-thread');
+    await gmThread.getByRole('button', { name: 'Add a handout' }).click();
+    const notePick = gmThread.getByRole('group', { name: 'Add a handout' });
+    await notePick.getByRole('searchbox', { name: 'Find a note' }).fill('Hesper');
+    await notePick.getByRole('button', { name: /Hesper.s letter/ }).click();
+    await gmThread.getByRole('button', { name: 'Send', exact: true }).click();
+    const handout = talk.locator('.talk-handout').last();
+    await expect(handout).toContainText(/Hesper.s letter/, { timeout: 10_000 });
+    await expect(handout).toContainText('Keep it lit. Keep it high.');
+    await gmThread.getByRole('button', { name: 'Add a record' }).click();
+    const recordPick = gmThread.getByRole('group', { name: 'Add a record' });
+    await recordPick.getByRole('searchbox', { name: 'Search the compendium' }).fill('Bless');
+    await recordPick
+      .getByRole('list', { name: 'Records' })
+      .getByRole('button', { name: /^Bless/ })
+      .first()
+      .click();
+    await gmThread.getByRole('button', { name: 'Send', exact: true }).click();
+    const card = talk.locator('.talk-record').last();
+    await expect(card).toContainText('Bless', { timeout: 10_000 });
+    await card.getByRole('button', { name: /Bless/ }).click();
+    await expect(card).toContainText('Enchantment');
     // The conversation is kept in the campaign's messages/ folder. A read mark may still be
     // landing (its temp file beside it), so count the finished files.
     await expect

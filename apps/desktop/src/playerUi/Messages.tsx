@@ -6,12 +6,15 @@ import {
   useState,
   type ClipboardEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import type { ClientMessage, MessagePictureFile } from '@trifold/api';
 import { fitTablePicture } from './picture';
-import type { Message, MessageRoll, Speaker } from '@trifold/schema';
+import type { CompendiumRecord, Message, MessageRoll, Speaker } from '@trifold/schema';
+import { MarkdownText, RecordView, recordKindLine } from './ReadOnly';
 import {
   conversationName,
+  handoutPictureIndex,
   messageSummary,
   latestFirst,
   speakerName,
@@ -23,6 +26,7 @@ import {
   TALK_PICTURE_EDGE,
   type TablePicture,
   type TalkMember,
+  type RecordShareNeed,
 } from '@trifold/rules';
 import { CONVERSATION_TITLE_MAX, MESSAGE_TEXT_MAX } from '@trifold/schema';
 
@@ -47,8 +51,21 @@ export interface MessagesProps {
    * fitted on the device. Null when it cannot be used. Without it, no picture can be added.
    */
   preparePicture?(file: Blob): Promise<PendingPicture | null>;
-  /** Where a message's picture is shown from; none while it cannot be fetched. */
-  pictureUrl(conversationId: string, message: Message): string | undefined;
+  /**
+   * Where a message's picture is shown from, or a handout's `index`-th; none while it cannot be
+   * fetched.
+   */
+  pictureUrl(conversationId: string, message: Message, index?: number): string | undefined;
+  /**
+   * More a message can carry (ADR 0103), each with its own composer button: a compendium record,
+   * a note as a handout. The place draws the picker, which picks what waits to go.
+   */
+  pickers?: readonly AttachPicker[];
+  /**
+   * Opens a record sent in a message in this place's Compendium, when it has the record: null
+   * when it does not, and the card offers nothing.
+   */
+  findRecord?(record: CompendiumRecord): Promise<(() => void) | null>;
   /**
    * Whether the composer has a dice button (ADR 0103): a roll made at the table, on the GM's
    * machine, and shown only in the conversation.
@@ -88,6 +105,27 @@ export interface MessageSend {
   /** An expression the table rolls into the conversation. */
   roll?: string;
   sharedRoll?: RollToShare;
+  /** A compendium record, and what must be shared before it goes (the GM's to do). */
+  record?: PendingRecord;
+  /** One of the GM's notes, sent as a handout. */
+  noteId?: string;
+}
+
+/** A record to send, and what the campaign must share first, when anything (ADR 0103). */
+export interface PendingRecord {
+  record: CompendiumRecord;
+  share?: RecordShareNeed | null;
+}
+
+/** Something picked to go with the next message, from a picker. */
+export type Picked = { record: PendingRecord } | { handout: { noteId: string; title: string } };
+
+/** A composer button that opens a picker for something a message can carry. */
+export interface AttachPicker {
+  kind: 'record' | 'handout';
+  /** The button's name: "Add a record", "Add a handout". */
+  label: string;
+  render(props: { pick(picked: Picked): void; close(): void }): ReactNode;
 }
 
 /**
@@ -118,15 +156,48 @@ export function tableMessageSend(input: MessageSend): ClientMessage {
     ...(input.picture && 'table' in input.picture ? { picture: input.picture.table } : {}),
     ...(input.roll ? { roll: input.roll } : {}),
     ...(shared ? { sharedRoll: shared } : {}),
+    ...(input.record ? { record: input.record.record } : {}),
   };
 }
 
 /** A shared roll as the table takes it: who rolled is the table's to say. */
 const sharedOnly = ({ by: _by, ...roll }: RollToShare): SharedRoll => roll;
 
-/** What waits to go with the next message: a picture, or a roll shared from the roll log. */
-type Pending = PendingPicture | { shared: RollToShare };
+/**
+ * What waits to go with the next message: a picture, a roll shared from the roll log, a record
+ * or a handout.
+ */
+type Pending = PendingPicture | { shared: RollToShare } | Picked;
 const isPicture = (p: Pending | null): p is PendingPicture => !!p && 'preview' in p;
+
+/** What a message sends for what waits to go with it. */
+function carried(p: Pending | null): Partial<MessageSend> {
+  if (!p) return {};
+  if (isPicture(p)) return { picture: p };
+  if ('shared' in p) return { sharedRoll: p.shared };
+  if ('record' in p) return { record: p.record };
+  return { noteId: p.handout.noteId };
+}
+
+/** What waits to go, as its Remove button names it. */
+function pendingName(p: Pending | null): string {
+  if (!p || isPicture(p)) return 'picture';
+  if ('shared' in p) return 'roll';
+  return 'record' in p ? 'record' : 'handout';
+}
+
+/** The line beside what waits to go. */
+function pendingNote(p: Pending | null, share: RecordShareNeed | null): string {
+  if (share?.kind === 'book') {
+    return `${share.name} isn’t shared with your players. Sending shares the book with them.`;
+  }
+  if (share?.kind === 'record') {
+    return 'This record isn’t shared with your players. Sending shares it with them.';
+  }
+  if (p && 'shared' in p) return 'Goes with your message, with where it was rolled.';
+  if (p && 'handout' in p) return 'A copy of the note as it is now goes with your message.';
+  return 'Goes with your message.';
+}
 
 /** What is open: the list, a conversation, a player's first message to the GM, or the form. */
 type Open =
@@ -360,6 +431,7 @@ function Thread(
     props.carry ? { shared: props.carry } : null,
   );
   const [rolling, setRolling] = useState(false);
+  const [picking, setPicking] = useState<AttachPicker['kind'] | null>(null);
   const [dice, setDice] = useState('');
   const [rollProblem, setRollProblem] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -402,6 +474,9 @@ function Thread(
 
   const canSend =
     !props.offline && !preparing && writers.length > 0 && (text.trim().length > 0 || !!pending);
+  /** What the campaign must share before the record waiting goes (the GM's). */
+  const share = pending && 'record' in pending ? (pending.record.share ?? null) : null;
+  const picker = picking ? props.pickers?.find((p) => p.kind === picking) : undefined;
   const submit = () => {
     if (!canSend) return;
     const body = text;
@@ -413,7 +488,7 @@ function Thread(
         ...(c ? { conversationId: c.id } : {}),
         as,
         text: body.trim(),
-        ...(isPicture(sent) ? { picture: sent } : sent ? { sharedRoll: sent.shared } : {}),
+        ...carried(sent),
       }),
     ).catch(() => {
       setText(body);
@@ -545,6 +620,9 @@ function Thread(
             own={writers.includes(m.from)}
             nameOf={nameOf}
             picture={c && m.attachment ? props.pictureUrl(c.id, m) : undefined}
+            handoutPicture={(index) => (c ? props.pictureUrl(c.id, m, index) : undefined)}
+            findRecord={props.findRecord}
+            btn={btn}
           />
         ))}
         {messages.length === 0 && (
@@ -562,20 +640,27 @@ function Thread(
               pending
             />
           )}
-          <span className="muted small">
-            {preparing
-              ? 'Adding the picture…'
-              : (pictureProblem ??
-                (pending && 'shared' in pending
-                  ? 'Goes with your message, with where it was rolled.'
-                  : 'Goes with your message.'))}
+          {pending && 'record' in pending && (
+            <span className="talk-pending-what">
+              <strong>{pending.record.record.displayName}</strong>
+              <span className="muted small">{recordKindLine(pending.record.record)}</span>
+            </span>
+          )}
+          {pending && 'handout' in pending && (
+            <span className="talk-pending-what">
+              <strong>{pending.handout.title}</strong>
+              <span className="muted small">Handout</span>
+            </span>
+          )}
+          <span className={`small${share ? ' talk-share-note' : ' muted'}`}>
+            {preparing ? 'Adding the picture…' : (pictureProblem ?? pendingNote(pending, share))}
           </span>
           {(pending || pictureProblem) && (
             <button
               type="button"
               className={variant === 'phone' ? 'pc-btn ghost' : 'chrome-btn'}
-              aria-label={pending && 'shared' in pending ? 'Remove the roll' : 'Remove the picture'}
-              title={pending && 'shared' in pending ? 'Remove the roll' : 'Remove the picture'}
+              aria-label={`Remove the ${pendingName(pending)}`}
+              title={`Remove the ${pendingName(pending)}`}
               onClick={() => {
                 setPending(null);
                 setPictureProblem(null);
@@ -584,6 +669,18 @@ function Thread(
               <CrossIcon />
             </button>
           )}
+        </div>
+      )}
+      {picker && (
+        <div className="talk-picker">
+          {picker.render({
+            pick: (picked) => {
+              setPending(picked);
+              setPictureProblem(null);
+              setPicking(null);
+            },
+            close: () => setPicking(null),
+          })}
         </div>
       )}
       {rolling && (
@@ -641,6 +738,23 @@ function Thread(
           onKeyDown={onKey}
           onPaste={onPaste}
         />
+        {(props.pickers ?? []).map((p) => (
+          <button
+            key={p.kind}
+            type="button"
+            className={variant === 'phone' ? 'pc-btn' : 'chrome-btn'}
+            aria-label={p.label}
+            title={p.label}
+            aria-pressed={picking === p.kind}
+            disabled={closed}
+            onClick={() => {
+              setRolling(false);
+              setPicking((k) => (k === p.kind ? null : p.kind));
+            }}
+          >
+            {p.kind === 'record' ? <RecordIcon /> : <HandoutIcon />}
+          </button>
+        ))}
         {props.rolls && (
           <button
             type="button"
@@ -649,7 +763,10 @@ function Thread(
             title="Roll dice"
             aria-pressed={rolling}
             disabled={closed}
-            onClick={() => setRolling((r) => !r)}
+            onClick={() => {
+              setPicking(null);
+              setRolling((r) => !r);
+            }}
           >
             <DiceIcon />
           </button>
@@ -682,7 +799,11 @@ function Thread(
           </>
         )}
         <button type="button" className={`${btn} primary`} disabled={!canSend} onClick={submit}>
-          Send
+          {share?.kind === 'book'
+            ? 'Share the book and send'
+            : share?.kind === 'record'
+              ? 'Share this record and send'
+              : 'Send'}
         </button>
       </div>
     </section>
@@ -694,11 +815,17 @@ function MessageItem({
   own,
   nameOf,
   picture,
+  handoutPicture,
+  findRecord,
+  btn,
 }: {
   message: Message;
   own: boolean;
   nameOf(id: string): string;
   picture: string | undefined;
+  handoutPicture(index: number): string | undefined;
+  findRecord: MessagesProps['findRecord'];
+  btn: string;
 }) {
   const [large, setLarge] = useState(false);
   const shown = m.attachment?.kind === 'picture';
@@ -733,6 +860,12 @@ function MessageItem({
         ))}
       {m.text && <span className="talk-msg-text">{m.text}</span>}
       {rolled && <RollCard roll={rolled} sender={speakerName(m.from, nameOf)} />}
+      {m.attachment?.kind === 'record' && (
+        <RecordCard record={m.attachment.record} findRecord={findRecord} btn={btn} />
+      )}
+      {m.attachment?.kind === 'handout' && (
+        <HandoutCard handout={m.attachment} picture={handoutPicture} />
+      )}
     </li>
   );
 }
@@ -775,6 +908,101 @@ function RollCard({
           </span>
         )}
       </span>
+    </div>
+  );
+}
+
+/**
+ * A compendium record in a message (ADR 0103): its name and kind, opening to the whole record as
+ * it was sent, and to it in this place's Compendium when the place has it.
+ */
+function RecordCard({
+  record,
+  findRecord,
+  btn,
+}: {
+  record: CompendiumRecord;
+  findRecord: MessagesProps['findRecord'];
+  btn: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [openHere, setOpenHere] = useState<(() => void) | null>(null);
+  useEffect(() => {
+    if (!open || !findRecord) return;
+    let stale = false;
+    void findRecord(record)
+      .catch(() => null)
+      .then((go) => {
+        if (!stale) setOpenHere(() => go);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [open, findRecord, record]);
+  return (
+    <div className="talk-attached talk-record">
+      <button
+        type="button"
+        className="talk-attached-head"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <strong>{record.displayName}</strong>
+        <span className="muted small">{recordKindLine(record)}</span>
+      </button>
+      {open && (
+        <div className="talk-attached-body">
+          <RecordView record={record} />
+          {openHere && (
+            <button type="button" className={`${btn} small`} onClick={openHere}>
+              Open in Compendium
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One of the GM's notes as a handout (ADR 0103): its title, opening to its text and pictures. */
+function HandoutCard({
+  handout,
+  picture,
+}: {
+  handout: Extract<NonNullable<Message['attachment']>, { kind: 'handout' }>;
+  picture(index: number): string | undefined;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="talk-attached talk-handout">
+      <button
+        type="button"
+        className="talk-attached-head"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="muted small">Handout</span>
+        <strong>{handout.title}</strong>
+      </button>
+      {open && (
+        <div className="talk-attached-body talk-handout-text">
+          <MarkdownText
+            markdown={handout.body}
+            picture={(src) => {
+              const index = handoutPictureIndex(src);
+              const url = index === undefined ? undefined : picture(index);
+              const size = index === undefined ? undefined : handout.pictures[index];
+              return url
+                ? {
+                    url,
+                    ...(size?.width ? { width: size.width } : {}),
+                    ...(size?.height ? { height: size.height } : {}),
+                  }
+                : undefined;
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -1014,6 +1242,44 @@ function DiceIcon() {
     >
       <path d="M12 2.5l8.5 4.9v9.2L12 21.5l-8.5-4.9V7.4z" />
       <path d="M12 2.5v6M3.5 7.4L12 8.5l8.5-1.1M12 8.5l-5 8.6h10z" />
+    </svg>
+  );
+}
+
+function RecordIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5z" />
+      <path d="M5 19.5A2.5 2.5 0 0 0 7.5 22H19v-5" />
+    </svg>
+  );
+}
+
+function HandoutIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M14 3v5h5M9 12h7M9 16h7" />
     </svg>
   );
 }

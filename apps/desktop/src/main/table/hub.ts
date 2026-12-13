@@ -253,7 +253,8 @@ export class TableHub {
       knownToken: (token) => !!this.players?.deviceForToken(token),
       claims: () => this.claimList(),
       viewers: () => [...this.clients].map((c) => c.deviceId),
-      messagePicture: (conversationId, messageId) => this.messagePicture(conversationId, messageId),
+      messagePicture: (conversationId, messageId, index) =>
+        this.messagePicture(conversationId, messageId, index),
       icons: opts.icons,
       session: opts.session,
       webDir: opts.webDir,
@@ -1529,6 +1530,7 @@ export class TableHub {
   private async messagePicture(
     conversationId: string,
     messageId: string,
+    index = 0,
   ): Promise<string | undefined> {
     const talk = this.opts.talk;
     const campaignId = this.state === 'on' ? this.campaignId : null;
@@ -1536,7 +1538,7 @@ export class TableHub {
     if (!talk || !campaignId || !campaigns) return undefined;
     const c = (await talk.of(campaignId)).get(conversationId);
     const message = c?.messages.find((m) => m.id === messageId);
-    const path = message && messagePicturePath(message);
+    const path = message && messagePicturePath(message, index);
     if (!c || !path) return undefined;
     const member = [...this.clients].some((client) =>
       this.heldPcs(client).some((pc) => c.members.includes(pc)),

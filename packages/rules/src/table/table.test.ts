@@ -350,6 +350,7 @@ describe('table picture paths', () => {
     tablePaths.portrait('npc', 'n1', 'c.png'),
     tablePaths.portrait('summon', 'x', 'd.png'),
     tablePaths.messagePicture('01J0CONVERSATION', '01J0MESSAGE'),
+    tablePaths.messagePicture('01J0CONVERSATION', '01J0MESSAGE', 3),
   ];
 
   it('are all paths a player’s Trifold may fetch, with or without the version', () => {
@@ -368,6 +369,18 @@ describe('table picture paths', () => {
     }
     expect(TABLE_PICTURE_ROUTES.map.exec('/map/s1/k-1.jpg')?.slice(1)).toEqual(['s1', 'k-1']);
     expect(TABLE_PICTURE_ROUTES.portrait.exec('/c/pc/p1/portrait')?.slice(1)).toEqual(['pc', 'p1']);
+    // A message's picture, or a handout's n-th (ADR 0103); the first has no number.
+    expect(tablePaths.messagePicture('c', 'm', 0)).toBe('/m/c/m');
+    expect(TABLE_PICTURE_ROUTES.messagePicture.exec('/m/c/m')?.slice(1)).toEqual([
+      'c',
+      'm',
+      undefined,
+    ]);
+    expect(TABLE_PICTURE_ROUTES.messagePicture.exec('/m/c/m/12')?.slice(1)).toEqual([
+      'c',
+      'm',
+      '12',
+    ]);
   });
 
   it('refuse anything else', () => {
@@ -381,6 +394,9 @@ describe('table picture paths', () => {
       '/t/a/b/art',
       'http://x/t/a/art',
       '/t/a/art#x',
+      '/m/c/m/0',
+      '/m/c/m/100',
+      '/m/c/m/x',
     ]) {
       expect(isTablePicturePath(path)).toBe(false);
     }

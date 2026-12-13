@@ -1,3 +1,6 @@
+import type { CampaignSettings, CompendiumRecord } from '@trifold/schema';
+import { HOMEBREW_SOURCE_ID, isBundledSource, isCampaignSource, isSharedSource } from './sourceIds';
+
 /**
  * Books (ADR 0061): the unit a GM manages on Library › Compendium › Sources. A book is named on
  * its records' Source lines (DATA-FORMATS.md §2.9); the same book imported in two files is one
@@ -99,4 +102,37 @@ export function copyKeyOf(record: {
     record.sourceBook ? bookKey(record.sourceBook) : '',
     record.edition,
   );
+}
+
+/**
+ * What must be shared before a record goes to a campaign's players in a message (ADR 0103), or
+ * null when nothing must: a record from a book its book (Share the book and send), a homebrew
+ * record itself (Share this record and send). Bundled SRD content every player has; a homebrew
+ * creature or one of the campaign's own is never shared and goes in the message only. A creature
+ * from a book goes with its stat block in that message only, but its book must still be shared.
+ */
+export type RecordShareNeed = { kind: 'book'; key: string; name: string } | { kind: 'record' };
+
+export function recordShareNeed(
+  record: Pick<CompendiumRecord, 'id' | 'kind' | 'sourceId' | 'sourceBook'>,
+  shared: Pick<
+    CampaignSettings['shared'],
+    'sourceIds' | 'homebrewIds' | 'collectionIds' | 'bookKeys'
+  >,
+  collections: readonly BookCollection[],
+  sourceName?: string,
+): RecordShareNeed | null {
+  const { sourceId } = record;
+  if (isBundledSource(sourceId) || isCampaignSource(sourceId) || isSharedSource(sourceId)) {
+    return null;
+  }
+  if (sourceId === HOMEBREW_SOURCE_ID) {
+    if (record.kind === 'monster' || shared.homebrewIds.includes(record.id)) return null;
+    return { kind: 'record' };
+  }
+  if (shared.sourceIds.includes(sourceId)) return null;
+  const key = record.sourceBook ? bookKey(record.sourceBook) : unnamedBookKey(sourceId);
+  if (shared.bookKeys.includes(key)) return null;
+  if (booksInCollections(collections, shared.collectionIds).includes(key)) return null;
+  return { kind: 'book', key, name: record.sourceBook?.trim() || sourceName || 'its book' };
 }

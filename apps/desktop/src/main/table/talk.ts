@@ -11,6 +11,7 @@ import {
   PICTURE_BYTES,
   PICTURE_TYPES,
   pictureTypeOf,
+  messageRecord,
   messageRoll,
   rollForTable,
   type TableRoll,
@@ -186,7 +187,7 @@ export class TableTalk {
               return this.host.reject(client, 'That character is not in this conversation.');
             }
           }
-          if ([msg.picture, msg.roll, msg.sharedRoll].filter(Boolean).length > 1) {
+          if ([msg.picture, msg.roll, msg.sharedRoll, msg.record].filter(Boolean).length > 1) {
             return this.host.reject(client, 'A message carries one thing beside its text.');
           }
           const by = this.host.party().find((p) => p.id === msg.as)?.name ?? 'Someone';
@@ -204,6 +205,9 @@ export class TableTalk {
             attachment = table
               ? messageRoll(table, 'table')
               : messageRoll({ ...own, by }, 'private');
+          } else if (msg.record) {
+            // A record the player can open (ADR 0103), as it is: the message keeps it.
+            attachment = messageRecord(msg.record);
           } else if (msg.picture) {
             const bytes = Buffer.from(msg.picture.data, 'base64');
             // Checked as a character picture is (ADR 0101): its first bytes must say what it is.

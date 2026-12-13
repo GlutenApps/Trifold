@@ -22,7 +22,9 @@ export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readon
       // A roll is made on the GM's machine (ADR 0103), so the phone rolls in its conversations.
       rolls
       // The table serves it to a page holding one of the conversation's PCs.
-      pictureUrl={(conversationId, m) => tablePaths.messagePicture(conversationId, m.id)}
+      pictureUrl={(conversationId, m, index) =>
+        tablePaths.messagePicture(conversationId, m.id, index)
+      }
       start={({ as, members, title, text }) =>
         conn.send({ type: 'conversationStart', as, members, text, ...(title ? { title } : {}) })
       }

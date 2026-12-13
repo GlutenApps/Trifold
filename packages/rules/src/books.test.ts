@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  recordShareNeed,
   bookKey,
   booksInCollections,
   bookTags,
@@ -60,5 +61,51 @@ describe('collections (ADR 0062)', () => {
   it('lists the books of some collections, ignoring ids that name none', () => {
     expect(booksInCollections(collections, ['K2', 'K3', 'gone'])).toEqual(['b', 'c', 'd']);
     expect(booksInCollections(collections, [])).toEqual([]);
+  });
+});
+
+describe('recordShareNeed (ADR 0103)', () => {
+  const none = { sourceIds: [], homebrewIds: [], collectionIds: [], bookKeys: [] };
+  const rec = (
+    sourceId: string,
+    kind: 'spell' | 'monster' = 'spell',
+    sourceBook?: string,
+  ): { id: string; kind: 'spell' | 'monster'; sourceId: string; sourceBook?: string } => ({
+    id: `${sourceId}:r1`,
+    kind,
+    sourceId,
+    ...(sourceBook ? { sourceBook } : {}),
+  });
+
+  it('asks nothing for what every player has or what is never shared', () => {
+    expect(recordShareNeed(rec('srd-2024'), none, [])).toBeNull();
+    expect(recordShareNeed(rec('campaign:c1', 'monster'), none, [])).toBeNull();
+    expect(recordShareNeed(rec('homebrew', 'monster'), none, [])).toBeNull();
+  });
+
+  it('asks a homebrew record to be shared, unless it is', () => {
+    expect(recordShareNeed(rec('homebrew'), none, [])).toEqual({ kind: 'record' });
+    expect(
+      recordShareNeed(rec('homebrew'), { ...none, homebrewIds: ['homebrew:r1'] }, []),
+    ).toBeNull();
+  });
+
+  it('asks a record’s book to be shared, unless it is, by key, collection or whole file', () => {
+    const fireball = rec('xml-1', 'spell', 'Player’s Book');
+    expect(recordShareNeed(fireball, none, [])).toEqual({
+      kind: 'book',
+      key: 'players book',
+      name: 'Player’s Book',
+    });
+    expect(recordShareNeed(fireball, { ...none, bookKeys: ['players book'] }, [])).toBeNull();
+    const collections = [{ id: 'k1', name: 'Core', bookKeys: ['players book'], campaignIds: [] }];
+    expect(recordShareNeed(fireball, { ...none, collectionIds: ['k1'] }, collections)).toBeNull();
+    expect(recordShareNeed(fireball, { ...none, sourceIds: ['xml-1'] }, [])).toBeNull();
+    // A creature's book too; one naming no book is its file's, called by the file's name.
+    expect(recordShareNeed(rec('xml-2', 'monster'), none, [], 'My file')).toEqual({
+      kind: 'book',
+      key: 'file:xml-2',
+      name: 'My file',
+    });
   });
 });

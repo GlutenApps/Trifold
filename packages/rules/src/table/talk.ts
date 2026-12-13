@@ -1,7 +1,9 @@
 import {
   MESSAGE_ROLL_LABEL_MAX,
+  type CompendiumRecord,
   type Conversation,
   type Message,
+  type MessageRecord,
   type MessageRoll,
   type Speaker,
 } from '@trifold/schema';
@@ -68,25 +70,49 @@ export function tableConversation(c: Conversation, readers?: readonly string[]):
 }
 
 /**
- * A message as a page gets it: a picture's file stays on the GM's Trifold, and the page asks for
- * it by the message (`tablePaths.messagePicture`).
+ * A message as a page gets it: a picture's file, and a handout's, stay on the GM's Trifold, and
+ * the page asks for each by the message (`tablePaths.messagePicture`).
  */
 export function pageMessage(m: Message): Message {
-  if (m.attachment?.kind !== 'picture' || !m.attachment.path) return m;
-  const { path: _path, ...attachment } = m.attachment;
-  return { ...m, attachment };
+  const a = m.attachment;
+  if (a?.kind === 'picture' && a.path) {
+    const { path: _path, ...attachment } = a;
+    return { ...m, attachment };
+  }
+  if (a?.kind === 'handout' && a.pictures.some((p) => p.path)) {
+    return { ...m, attachment: { ...a, pictures: a.pictures.map(({ path: _path, ...p }) => p) } };
+  }
+  return m;
 }
 
-/** Where a message's picture is kept in the campaign, when it carries one there. */
-export function messagePicturePath(m: Message): string | undefined {
-  return m.attachment?.kind === 'picture' ? m.attachment.path : undefined;
+/**
+ * Where a message's picture is kept in the campaign: its picture, or a handout's `index`-th
+ * (`picture:index` in its text).
+ */
+export function messagePicturePath(m: Message, index = 0): string | undefined {
+  const a = m.attachment;
+  if (a?.kind === 'picture') return index === 0 ? a.path : undefined;
+  if (a?.kind === 'handout') return a.pictures[index]?.path;
+  return undefined;
+}
+
+/** How a handout's text names its `index`-th picture. */
+export const handoutPictureRef = (index: number) => `picture:${index}`;
+
+/** The picture a handout's text names by `src`, by its place in the handout; none for others. */
+export function handoutPictureIndex(src: string): number | undefined {
+  const m = /^picture:(\d{1,2})$/.exec(src);
+  return m ? Number(m[1]) : undefined;
 }
 
 /** What a message says in one line: its text, or what it carries. */
 export function messageSummary(m: Message): string {
   if (m.text) return m.text;
-  if (m.attachment?.kind === 'picture') return 'Picture';
-  if (m.attachment?.kind === 'roll') return `Rolled ${m.attachment.total}: ${m.attachment.label}`;
+  const a = m.attachment;
+  if (a?.kind === 'picture') return 'Picture';
+  if (a?.kind === 'roll') return `Rolled ${a.total}: ${a.label}`;
+  if (a?.kind === 'record') return a.record.displayName || a.record.name;
+  if (a?.kind === 'handout') return `Handout: ${a.title}`;
   return '';
 }
 
@@ -120,6 +146,15 @@ export function messageRoll(
     ...(roll.outcome ? { outcome: roll.outcome } : {}),
     made,
   };
+}
+
+/**
+ * A compendium record as a message carries it (ADR 0103): the record as it is, without what
+ * names the sender's own copy it was made from.
+ */
+export function messageRecord(record: CompendiumRecord): MessageRecord {
+  const { basedOn: _basedOn, ...kept } = record;
+  return { kind: 'record', record: kept as CompendiumRecord };
 }
 
 /** The conversations any of `pcIds` is a member of. */

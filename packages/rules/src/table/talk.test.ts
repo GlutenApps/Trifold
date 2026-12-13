@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { CONVERSATION_SCHEMA_VERSION, type Conversation, type Message } from '@trifold/schema';
+import {
+  CONVERSATION_SCHEMA_VERSION,
+  RECORD_SCHEMA_VERSION,
+  type CompendiumRecord,
+  type Conversation,
+  type Message,
+} from '@trifold/schema';
 import {
   applyTalk,
   conversationName,
   conversationsOf,
+  handoutPictureIndex,
+  handoutPictureRef,
   latestFirst,
   markTalkRead,
   mergeMessages,
+  messagePicturePath,
+  messageRecord,
   messageRoll,
   messageSummary,
   messageTextProblem,
@@ -140,6 +150,61 @@ describe('rolls in messages', () => {
     expect(long.total).toBe(2);
     expect(long.made).toBe('private');
     expect(long).not.toHaveProperty('outcome');
+  });
+});
+
+describe('records and handouts in messages', () => {
+  const handout: Message = {
+    id: '7',
+    at: '2026-12-13T10:00:07.000Z',
+    from: 'gm',
+    attachment: {
+      kind: 'handout',
+      title: 'Hesper’s letter',
+      body: '![seal](picture:0) and ![map](picture:1)',
+      pictures: [
+        { path: 'messages/pictures/01J0000000000000000000000A.png', width: 10, height: 20 },
+        { path: 'messages/pictures/01J0000000000000000000000B.jpg' },
+      ],
+    },
+  };
+
+  it('finds a handout’s pictures by their place, and never tells a page where they are', () => {
+    expect(messagePicturePath(handout, 0)).toBe('messages/pictures/01J0000000000000000000000A.png');
+    expect(messagePicturePath(handout, 1)).toBe('messages/pictures/01J0000000000000000000000B.jpg');
+    expect(messagePicturePath(handout, 2)).toBeUndefined();
+    expect(pageMessage(handout).attachment).toEqual({
+      ...handout.attachment,
+      pictures: [{ width: 10, height: 20 }, {}],
+    });
+    expect(messageSummary(handout)).toBe('Handout: Hesper’s letter');
+    expect(handoutPictureRef(3)).toBe('picture:3');
+    expect(handoutPictureIndex('picture:3')).toBe(3);
+    expect(handoutPictureIndex('images/a.png')).toBeUndefined();
+  });
+
+  it('carries a record as it is, without what it was made from', () => {
+    const record = {
+      schemaVersion: RECORD_SCHEMA_VERSION,
+      id: 'homebrew:k1',
+      key: 'wick of sam',
+      name: 'Wick of Sam',
+      displayName: 'Wick of Sam',
+      sourceId: 'homebrew',
+      edition: '2024',
+      tags: [],
+      basedOn: { recordId: 'x', sourceId: 'y' },
+      kind: 'feat',
+      data: { text: 'Light.', rolls: [], modifiers: [], extra: {} },
+    } satisfies CompendiumRecord;
+    const carried = messageRecord(record);
+    expect(carried.kind).toBe('record');
+    expect(carried.record).not.toHaveProperty('basedOn');
+    expect(carried.record.name).toBe('Wick of Sam');
+    const m: Message = { id: '8', at: '2026-12-13T10:00:08.000Z', from: 'gm', attachment: carried };
+    expect(messageSummary(m)).toBe('Wick of Sam');
+    expect(pageMessage(m)).toEqual(m);
+    expect(messagePicturePath(m)).toBeUndefined();
   });
 });
 

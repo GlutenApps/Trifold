@@ -1,5 +1,6 @@
 import { mkdtemp, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
 import { messagePicturePath } from '@trifold/rules';
+import { RECORD_SCHEMA_VERSION } from '@trifold/schema';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -129,7 +130,7 @@ describe('ConversationStore (ADR 0103)', () => {
       'Write something first.',
     );
     const reread = await open();
-    expect(reread.list()[0]!.messages.map(messagePicturePath)).toEqual([
+    expect(reread.list()[0]!.messages.map((m) => messagePicturePath(m))).toEqual([
       attachment.path,
       attachment.path,
     ]);
@@ -149,6 +150,38 @@ describe('ConversationStore (ADR 0103)', () => {
     await talk.send({ from: 'brannoc', pcId: 'brannoc', text: '', attachment });
     const reread = await open();
     expect(reread.list()[0]!.messages[0]!.attachment).toEqual(attachment);
+  });
+
+  it('keeps a record and a handout in messages, and reads them back as they were sent', async () => {
+    const talk = await open();
+    const record = {
+      kind: 'record' as const,
+      record: {
+        schemaVersion: RECORD_SCHEMA_VERSION as typeof RECORD_SCHEMA_VERSION,
+        id: 'srd-2024:alert',
+        key: 'alert',
+        name: 'Alert',
+        displayName: 'Alert',
+        sourceId: 'srd-2024',
+        edition: '2024' as const,
+        tags: [],
+        kind: 'feat' as const,
+        data: { text: 'Always ready.', rolls: [], modifiers: [], extra: {} },
+      },
+    };
+    const handout = {
+      kind: 'handout' as const,
+      title: 'Hesper’s letter',
+      body: '![seal](picture:0)',
+      pictures: [{ path: 'messages/pictures/01J00000000000000000000001.png', width: 4 }],
+    };
+    await talk.send({ from: 'gm', pcId: 'brannoc', text: '', attachment: record });
+    await talk.send({ from: 'gm', pcId: 'brannoc', text: 'Read this', attachment: handout });
+    const kept = (await open()).list()[0]!.messages.map((m) => m.attachment);
+    expect(kept).toEqual([record, handout]);
+    expect(messagePicturePath((await open()).list()[0]!.messages[1]!)).toBe(
+      handout.pictures[0]!.path,
+    );
   });
 
   it('moves a read mark forward only, to a message that is there', async () => {
