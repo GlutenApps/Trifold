@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { NoteEditor } from './NoteEditor';
+import { isCampaignPath, NoteEditor } from './NoteEditor';
 
 describe('NoteEditor', () => {
   it('shows markdown as formatted text', () => {
@@ -73,5 +73,84 @@ describe('NoteEditor', () => {
       />,
     );
     expect(hits()).toHaveLength(0);
+  });
+});
+
+describe('pictures in notes (DESIGN.md §6.3)', () => {
+  const picture = { path: 'images/01MAP.jpg', alt: 'World map', width: 2048, height: 1536 };
+
+  it('reads a campaign path, and nothing with a scheme, absolute or climbing out', () => {
+    expect(isCampaignPath('images/01MAP.jpg')).toBe(true);
+    for (const src of ['', 'https://example.test/a.png', 'data:image/png;base64,AA', '/etc/a.png'])
+      expect(isCampaignPath(src)).toBe(false);
+    expect(isCampaignPath('images/../../secret.png')).toBe(false);
+  });
+
+  it("shows a note's picture from its campaign, and leaves the markdown's path alone", () => {
+    render(
+      <NoteEditor
+        markdown={'Before.\n\n![World map](images/01MAP.jpg)'}
+        onChange={() => undefined}
+        campaignSlug="silt"
+      />,
+    );
+    const img = screen.getByRole('img', { name: 'World map' });
+    expect(img).toHaveAttribute('src', 'trifold-media://library/campaigns/silt/images/01MAP.jpg');
+  });
+
+  it('has no Insert picture outside a campaign, and shows a path as written', () => {
+    render(<NoteEditor markdown={'![Map](images/01MAP.jpg)'} onChange={() => undefined} />);
+    expect(screen.queryByRole('button', { name: 'Insert picture' })).toBeNull();
+    expect(screen.getByRole('img', { name: 'Map' })).toHaveAttribute('src', 'images/01MAP.jpg');
+  });
+
+  it('inserts a picked picture, kept in the markdown by its campaign path', async () => {
+    vi.mocked(window.trifold.notes.addPicture).mockResolvedValueOnce(picture);
+    const onChange = vi.fn();
+    render(<NoteEditor markdown="The realm." onChange={onChange} campaignSlug="silt" autoFocus />);
+    await userEvent.click(screen.getByRole('button', { name: 'Insert picture' }));
+    expect(window.trifold.notes.addPicture).toHaveBeenCalledWith(undefined);
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.stringContaining('![World map](images/01MAP.jpg)'),
+      ),
+    );
+    expect(await screen.findByRole('img', { name: 'World map' })).toHaveAttribute(
+      'src',
+      'trifold-media://library/campaigns/silt/images/01MAP.jpg',
+    );
+  });
+
+  it('adds a pasted picture by its bytes, and says why one could not be read', async () => {
+    vi.mocked(window.trifold.notes.addPicture)
+      .mockResolvedValueOnce(picture)
+      .mockRejectedValueOnce(new Error('That file could not be read as a picture'));
+    const onChange = vi.fn();
+    render(<NoteEditor markdown="" onChange={onChange} campaignSlug="silt" />);
+    const file = {
+      name: 'World map.png',
+      type: 'image/png',
+      arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+    };
+    const paste = () =>
+      fireEvent.paste(screen.getByLabelText('Body'), {
+        clipboardData: { files: [file], getData: () => '', types: ['Files'] },
+      });
+    // The editor reads its note a tick after it mounts; a paste is never quicker than that.
+    await new Promise((r) => setTimeout(r, 0));
+    paste();
+    await waitFor(() =>
+      expect(window.trifold.notes.addPicture).toHaveBeenCalledWith({
+        bytes: new Uint8Array([1, 2, 3]),
+        name: 'World map.png',
+      }),
+    );
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('images/01MAP.jpg')),
+    );
+    paste();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That file could not be read as a picture',
+    );
   });
 });

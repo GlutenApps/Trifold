@@ -136,7 +136,8 @@ export function NotePane({
   backLabel?: string;
   actions?: ReactNode;
 }) {
-  const removeNote = useNotesSource().remove;
+  const source = useNotesSource();
+  const removeNote = source.remove;
   const { draft, update, dirty, flush, removeWith } = useDraft(note);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tagText, setTagText] = useState(draft.tags.join(', '));
@@ -201,6 +202,7 @@ export function NotePane({
         markdown={note.body}
         onChange={(markdown) => update({ body: markdown })}
         highlight={highlight}
+        campaignSlug={source.pictures}
       />
     </div>
   );

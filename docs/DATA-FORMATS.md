@@ -371,7 +371,7 @@ Both folders are virtual sources: the index treats each as one source whose hash
 | `pinnedRolls/<id>.json`               | Rolls pinned from the roll log                                                                  |
 | `sessions/<id>.json`                  | The session log (below)                                                                         |
 | `creatures/<id>.json`                 | The campaign's own creatures (§5.3)                                                             |
-| `images/<id>.<ext>`                   | Scene art as imported (PNG, JPG or WebP), with `images/<id>.display.jpg` beside it: a JPEG copy for the player window, long edge at most 4096 px |
+| `images/<id>.<ext>`                   | Scene art as imported (PNG, JPG or WebP), with `images/<id>.display.jpg` beside it: a JPEG copy for the player window, long edge at most 4096 px. Also a note's pictures, each one file, long edge at most 2048 px (PNG when it has transparency, else JPEG), which the note's markdown names by this path (`![alt](images/<id>.jpg)`) |
 | `tokens/<id>.png`                     | Art for one token, and PC and NPC portraits, fitted inside 512 × 512                            |
 | `players.json`                        | The table server's devices and claims (below)                                                   |
 | `sheet-notices.json`                  | What players changed on their PCs, for the GM to read (below)                                   |

@@ -1,7 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { mergeAttributes } from '@tiptap/core';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { Image } from '@tiptap/extension-image';
+import { Image, type ImageOptions } from '@tiptap/extension-image';
+import { mediaUrl } from '@trifold/api';
+import { errorMessage } from '@trifold/schema';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { Markdown } from '@tiptap/markdown';
@@ -22,21 +25,81 @@ export interface Highlight {
 }
 
 /**
+ * A path inside the campaign folder (`images/<id>.jpg`), as a note's markdown keeps its pictures
+ * (DESIGN.md §6.3): no scheme, not absolute, never climbing out with `..`.
+ */
+export function isCampaignPath(src: string): boolean {
+  return (
+    src !== '' &&
+    !/^[a-z][a-z0-9+.-]*:/i.test(src) &&
+    !src.startsWith('/') &&
+    !src.split('/').includes('..')
+  );
+}
+
+/**
+ * Pictures in a note: the markdown keeps the campaign-relative path, so the note file stays
+ * readable and travels with the campaign; the editor shows it from the campaign folder.
+ */
+const NoteImage = Image.extend<ImageOptions & { campaignSlug: string | null }>({
+  addOptions() {
+    return { ...this.parent!(), campaignSlug: null };
+  },
+  renderHTML({ HTMLAttributes }) {
+    const src = String(HTMLAttributes['src'] ?? '');
+    const slug = this.options.campaignSlug;
+    return [
+      'img',
+      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
+        src: slug && isCampaignPath(src) ? mediaUrl(slug, src) : src,
+      }),
+    ];
+  },
+});
+
+/** The pictures among pasted or dropped files. */
+function pictureFiles(files: FileList | null | undefined): File[] {
+  return Array.from(files ?? []).filter((f) =>
+    ['image/png', 'image/jpeg', 'image/webp'].includes(f.type),
+  );
+}
+
+/**
  * The note body: formatted text in, markdown out (ADR 0010). The toolbar covers what a prep
  * note needs; typing markdown prefixes (`# `, `- `, `1. `, `> `, `[ ] `) still works for anyone
- * with the habit. A search highlight from the notes panel is shown and scrolled into view.
+ * with the habit. A search highlight from the notes panel is shown and scrolled into view. With a
+ * campaign, Insert picture, pasting or dropping a picture copies it into the campaign, shrunk
+ * (`notes.addPicture`), and puts it in the note.
  */
 export function NoteEditor({
   markdown,
   onChange,
   highlight = null,
   autoFocus = false,
+  campaignSlug = null,
 }: {
   markdown: string;
   onChange(markdown: string): void;
   highlight?: Highlight | null;
   autoFocus?: boolean;
+  /** The open campaign the note belongs to: shows its pictures and lets the DM add one. */
+  campaignSlug?: string | null;
 }) {
+  const [pictureBusy, setPictureBusy] = useState(false);
+  const [pictureError, setPictureError] = useState<string | null>(null);
+  // Paste and drop are set up with the editor; they reach the current way to add a picture here.
+  const addPictureRef = useRef<
+    ((input?: { bytes: Uint8Array; name?: string }, at?: number) => Promise<void>) | null
+  >(null);
+  const addFiles = (files: File[], at?: number) => {
+    const add = addPictureRef.current;
+    if (!add) return;
+    void (async () => {
+      for (const file of files) {
+        await add({ bytes: new Uint8Array(await file.arrayBuffer()), name: file.name }, at);
+      }
+    })();
+  };
   // What the editor last handed back (or made of the file on load): opening a note must never
   // write it, and a transaction that leaves the markdown as it was is not a change.
   const known = useRef<string | null>(null);
@@ -49,7 +112,7 @@ export function NoteEditor({
       TableRow,
       TableHeader,
       TableCell,
-      Image,
+      NoteImage.configure({ campaignSlug }),
       Markdown,
       SearchHighlight,
     ],
@@ -58,6 +121,20 @@ export function NoteEditor({
     autofocus: autoFocus ? 'end' : false,
     editorProps: {
       attributes: { class: 'note-body prose', 'aria-label': 'Body', role: 'textbox' },
+      handlePaste: (_view, event) => {
+        const files = pictureFiles(event.clipboardData?.files);
+        if (files.length === 0 || !addPictureRef.current) return false;
+        event.preventDefault();
+        addFiles(files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        const files = pictureFiles(event.dataTransfer?.files);
+        if (moved || files.length === 0 || !addPictureRef.current) return false;
+        event.preventDefault();
+        addFiles(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
+        return true;
+      },
     },
     onCreate: ({ editor: ed }) => {
       known.current = ed.getMarkdown().replace(/\s+$/, '');
@@ -97,6 +174,24 @@ export function NoteEditor({
 
   if (!editor) return null;
   const chain = () => editor.chain().focus();
+
+  addPictureRef.current = campaignSlug
+    ? async (input, at) => {
+        setPictureBusy(true);
+        setPictureError(null);
+        try {
+          const picture = await window.trifold.notes.addPicture(input);
+          if (!picture) return;
+          const image = { type: 'image', attrs: { src: picture.path, alt: picture.alt || null } };
+          if (at === undefined) chain().insertContent(image).run();
+          else chain().insertContentAt(at, image).run();
+        } catch (err) {
+          setPictureError(errorMessage(err));
+        } finally {
+          setPictureBusy(false);
+        }
+      }
+    : null;
 
   const button = (
     label: string,
@@ -173,7 +268,28 @@ export function NoteEditor({
         <span className="toolbar-gap" />
         {button('Quote', active.blockquote, () => chain().toggleBlockquote().run(), 'quote')}
         {button('Divider', false, () => chain().setHorizontalRule().run(), 'rule')}
+        {campaignSlug && (
+          <button
+            type="button"
+            className="chrome-btn xs"
+            aria-label="Insert picture"
+            title="Insert picture: or paste or drop one into the note"
+            disabled={pictureBusy}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => void addPictureRef.current?.()}
+          >
+            <Icon name="image" />
+          </button>
+        )}
       </div>
+      {pictureError && (
+        <div className="banner error" role="alert">
+          <span>{pictureError}</span>
+          <button type="button" className="btn small" onClick={() => setPictureError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
       <EditorContent editor={editor} className="note-editor-body" />
     </div>
   );

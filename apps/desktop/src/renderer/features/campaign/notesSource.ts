@@ -19,6 +19,11 @@ export interface NotesSource {
   quick: readonly Note[];
   /** There are folders to move a note into and a Notes panel to open it in. */
   tree: boolean;
+  /**
+   * The campaign folder a note's pictures live in (DESIGN.md §6.3), by slug: the GM's open
+   * campaign. Null for a player's notes, which have no pictures yet.
+   */
+  pictures: string | null;
   capture(title: string, body: string): Promise<Note | null>;
   save(note: Note): Promise<Note | null>;
   remove(id: string): Promise<void>;
@@ -48,6 +53,7 @@ export function noteExists(id: string): boolean {
 
 export function useNotesSource(): NotesSource {
   const campaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
+  const campaignSlug = useCampaignStore((s) => s.current?.campaign.slug ?? null);
   const campaignNotes = useCampaignStore((s) => s.current?.notes ?? NO_NOTES);
   const captureNote = useCampaignStore((s) => s.captureNote);
   const saveNote = useCampaignStore((s) => s.saveNote);
@@ -62,6 +68,7 @@ export function useNotesSource(): NotesSource {
         notes: joinedNotes,
         quick: joinedNotes,
         tree: false,
+        pictures: null,
         ...joinedActions,
       };
     }
@@ -70,9 +77,19 @@ export function useNotesSource(): NotesSource {
       notes: campaignNotes,
       quick: quickNotesIn(campaignNotes),
       tree: true,
+      pictures: campaignSlug,
       capture: captureNote,
       save: saveNote,
       remove: (id) => removeNote(id),
     };
-  }, [campaignId, campaignNotes, captureNote, saveNote, removeNote, joinedId, joinedNotes]);
+  }, [
+    campaignId,
+    campaignSlug,
+    campaignNotes,
+    captureNote,
+    saveNote,
+    removeNote,
+    joinedId,
+    joinedNotes,
+  ]);
 }
