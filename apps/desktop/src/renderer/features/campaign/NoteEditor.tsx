@@ -26,34 +26,69 @@ export interface Highlight {
 
 /**
  * A path inside the campaign folder (`images/<id>.jpg`), as a note's markdown keeps its pictures
- * (DESIGN.md §6.3): no scheme, not absolute, never climbing out with `..`.
+ * (DESIGN.md §6.3): no scheme, not absolute, never climbing out with `..`, no backslash.
  */
 export function isCampaignPath(src: string): boolean {
   return (
     src !== '' &&
     !/^[a-z][a-z0-9+.-]*:/i.test(src) &&
     !src.startsWith('/') &&
+    !src.includes('\\') &&
     !src.split('/').includes('..')
   );
 }
 
 /**
+ * A picture's address as the note keeps it: a campaign path stays as it is, and this campaign's
+ * own media address (what a copied picture carries to the clipboard) turns back into its path.
+ * Anything else is kept as written, so nothing the GM wrote is lost, but never shown.
+ */
+export function notePictureSrc(src: string | null, campaignSlug: string | null): string | null {
+  if (!src || isCampaignPath(src) || !campaignSlug) return src;
+  const own = mediaUrl(campaignSlug, '');
+  if (!src.startsWith(own)) return src;
+  try {
+    const path = src.slice(own.length).split('/').map(decodeURIComponent).join('/');
+    return isCampaignPath(path) ? path : src;
+  } catch {
+    return src;
+  }
+}
+
+/**
  * Pictures in a note: the markdown keeps the campaign-relative path, so the note file stays
- * readable and travels with the campaign; the editor shows it from the campaign folder.
+ * readable and travels with the campaign; the editor shows it from the campaign folder. Only a
+ * campaign path of the open campaign is ever shown: an address anywhere else (the web, a file on
+ * the computer, a network share), from an imported campaign or a paste, shows as its alt text and
+ * is never fetched (CLAUDE.md, ground rule 1).
  */
 const NoteImage = Image.extend<ImageOptions & { campaignSlug: string | null }>({
   addOptions() {
     return { ...this.parent!(), campaignSlug: null };
   },
-  renderHTML({ HTMLAttributes }) {
-    const src = String(HTMLAttributes['src'] ?? '');
+  addAttributes() {
     const slug = this.options.campaignSlug;
-    return [
-      'img',
-      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
-        src: slug && isCampaignPath(src) ? mediaUrl(slug, src) : src,
-      }),
-    ];
+    return {
+      ...this.parent!(),
+      src: {
+        default: null,
+        parseHTML: (el: HTMLElement) => notePictureSrc(el.getAttribute('src'), slug),
+      },
+    };
+  },
+  parseMarkdown(token, helpers) {
+    return helpers.createNode('image', {
+      src: notePictureSrc(token.href ?? null, this.options.campaignSlug),
+      title: token.title,
+      alt: token.text,
+    });
+  },
+  renderHTML({ HTMLAttributes }) {
+    const { src: raw, ...attrs } = HTMLAttributes as { src?: unknown };
+    const src = typeof raw === 'string' ? raw : '';
+    const slug = this.options.campaignSlug;
+    const shown = slug && isCampaignPath(src) ? { src: mediaUrl(slug, src) } : {};
+    return ['img', mergeAttributes(this.options.HTMLAttributes, attrs, shown)];
   },
 });
 

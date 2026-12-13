@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { isCampaignPath, NoteEditor } from './NoteEditor';
+import { isCampaignPath, NoteEditor, notePictureSrc } from './NoteEditor';
 
 describe('NoteEditor', () => {
   it('shows markdown as formatted text', () => {
@@ -98,10 +98,43 @@ describe('pictures in notes (DESIGN.md §6.3)', () => {
     expect(img).toHaveAttribute('src', 'trifold-media://library/campaigns/silt/images/01MAP.jpg');
   });
 
-  it('has no Insert picture outside a campaign, and shows a path as written', () => {
+  it('has no Insert picture outside a campaign, and shows no picture there', () => {
     render(<NoteEditor markdown={'![Map](images/01MAP.jpg)'} onChange={() => undefined} />);
     expect(screen.queryByRole('button', { name: 'Insert picture' })).toBeNull();
-    expect(screen.getByRole('img', { name: 'Map' })).toHaveAttribute('src', 'images/01MAP.jpg');
+    expect(screen.getByRole('img', { name: 'Map' })).not.toHaveAttribute('src');
+  });
+
+  it('never fetches a picture from the web, the computer or a network share', () => {
+    const addresses = [
+      'https://example.test/a.png',
+      'file:///C:/Users/a.png',
+      'file://host/share/a.png',
+      '//host/share/a.png',
+      '/C:/a.png',
+      '\\\\host\\share\\a.png',
+      'trifold-media://library/campaigns/other/images/01X.jpg',
+    ];
+    const markdown = addresses.map((a, n) => `![Picture ${n}](${a})`).join('\n\n');
+    render(<NoteEditor markdown={markdown} onChange={() => undefined} campaignSlug="silt" />);
+    for (const [n] of addresses.entries())
+      expect(screen.getByRole('img', { name: `Picture ${n}` })).not.toHaveAttribute('src');
+  });
+
+  it('keeps a copied picture by its campaign path, from the clipboard or an older note', async () => {
+    const own = 'trifold-media://library/campaigns/silt/images/01MAP.jpg';
+    expect(notePictureSrc(own, 'silt')).toBe('images/01MAP.jpg');
+    expect(notePictureSrc(own, 'other')).toBe(own);
+    expect(notePictureSrc('https://example.test/a.png', 'silt')).toBe('https://example.test/a.png');
+    const onChange = vi.fn();
+    render(
+      <NoteEditor markdown={`Map:\n\n![Map](${own})`} onChange={onChange} campaignSlug="silt" />,
+    );
+    expect(screen.getByRole('img', { name: 'Map' })).toHaveAttribute('src', own);
+    const user = userEvent.setup();
+    await user.click(screen.getByText('Map:'));
+    await user.keyboard('!');
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.lastCall![0]).toContain('![Map](images/01MAP.jpg)');
   });
 
   it('inserts a picked picture, kept in the markdown by its campaign path', async () => {
