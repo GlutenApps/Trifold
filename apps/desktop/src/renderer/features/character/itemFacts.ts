@@ -1,6 +1,13 @@
 import { useMemo } from 'react';
 import { itemArmor, normalizeKey, weaponProperties } from '@trifold/rules';
-import type { ItemArmor, Sheet, SheetAttack, SheetItem, SheetRef } from '@trifold/schema';
+import type {
+  CharacterEdition,
+  ItemArmor,
+  Sheet,
+  SheetAttack,
+  SheetItem,
+  SheetRef,
+} from '@trifold/schema';
 import { recordFacts, useFactsById } from './recordFacts';
 
 /**
@@ -45,8 +52,8 @@ const cached = recordFacts(
   },
 );
 
-export function itemFacts(ref: SheetRef): Promise<ItemFacts | null> {
-  return cached.read(ref);
+export function itemFacts(ref: SheetRef, edition?: CharacterEdition): Promise<ItemFacts | null> {
+  return cached.read(ref, edition);
 }
 
 /** Forgets what was read, for tests. */
@@ -58,11 +65,15 @@ export function clearItemFacts(): void {
  * Which linked items need attunement, read from their records for those the sheet has not
  * kept it for yet. By item id.
  */
-export function useAttunementNeeded(items: readonly SheetItem[]): ReadonlySet<string> {
+export function useAttunementNeeded(
+  items: readonly SheetItem[],
+  edition?: CharacterEdition,
+): ReadonlySet<string> {
   const facts = useFactsById(
     items.filter((i) => i.ref && i.attunement === undefined),
     itemFacts,
     false,
+    edition,
   );
   return useMemo(
     () => new Set([...facts].filter(([, f]) => f.attunement).map(([id]) => id)),
@@ -76,13 +87,14 @@ export function useAttunementNeeded(items: readonly SheetItem[]): ReadonlySet<st
  */
 export function useAttackWeapons(
   attacks: readonly SheetAttack[],
+  edition?: CharacterEdition,
 ): ReadonlyMap<string, NonNullable<ItemFacts['weapon']>> {
   const rows = attacks.flatMap((a): Array<{ id: string; ref: SheetRef }> => {
     if (a.ref) return a.ref.kind === 'item' ? [{ id: a.id, ref: a.ref }] : [];
     const key = normalizeKey(a.name);
     return key ? [{ id: a.id, ref: { kind: 'item' as const, key, name: a.name } }] : [];
   });
-  const facts = useFactsById(rows, itemFacts, true);
+  const facts = useFactsById(rows, itemFacts, true, edition);
   return useMemo(
     () => new Map([...facts].flatMap(([id, f]) => (f.weapon ? [[id, f.weapon] as const] : []))),
     [facts],
@@ -99,12 +111,13 @@ export async function toggleItem(
   save: (sheet: Sheet) => void,
   id: string,
   field: 'equipped' | 'attuned',
+  edition?: CharacterEdition,
 ): Promise<void> {
   const item = get()?.equipment.find((i) => i.id === id);
   if (!item) return;
   const facts =
     item.ref && (item.armor === undefined || item.attunement === undefined)
-      ? await itemFacts(item.ref)
+      ? await itemFacts(item.ref, edition)
       : null;
   const now = get();
   if (!now) return;

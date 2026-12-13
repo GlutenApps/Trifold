@@ -99,6 +99,28 @@ describe('linked rows on a sheet', () => {
     expect(screen.getByTestId('linked-record')).not.toHaveTextContent('Classes');
   });
 
+  it('reads the SRD 5.1 record of a row for a legacy character, the 2024 one otherwise', async () => {
+    const legacy = {
+      ...fireBolt,
+      id: 'r1-2014',
+      sourceId: 'srd-2014',
+      edition: '2014',
+      data: { ...(fireBolt as { data: object }).data, text: 'You hurl a mote of fire, 2014.' },
+    } as unknown as CompendiumRecord;
+    // The compendium's order puts the SRD 5.2.1 record first.
+    vi.mocked(window.trifold.compendium.findByKey).mockImplementation(async (kind, key) =>
+      kind === 'spell' && key === 'fire bolt' ? [fireBolt, legacy] : [],
+    );
+    const user = userEvent.setup();
+    const { unmount } = render(<SheetView character={{ ...character, edition: '2014' }} />);
+    await user.click(screen.getByText('Fire Bolt'));
+    expect(await screen.findByTestId('linked-record')).toHaveTextContent('2014.');
+    unmount();
+    render(<SheetView character={character} />);
+    await user.click(screen.getByText('Fire Bolt'));
+    expect(await screen.findByTestId('linked-record')).not.toHaveTextContent('2014.');
+  });
+
   it('casts an opened spell only at the levels the character can cast', async () => {
     const cure = {
       ...fireBolt,

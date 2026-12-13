@@ -5,6 +5,7 @@ import { pickedPath, safeFileName } from './dialogs';
 import { ulid } from 'ulid';
 import type { SkippedCharacters, TrifoldApi } from '@trifold/api';
 import { linkSheetRecords, readPdfSheet, type PdfSheetProblem } from '@trifold/importers';
+import { recordForEdition } from '@trifold/rules';
 import {
   CHARACTER_SCHEMA_VERSION,
   Character,
@@ -356,7 +357,8 @@ export function createCharactersApi(
         const index = session.index;
         const { sheet, linked } = index
           ? linkSheetRecords(read.imported.sheet, (kind, key) => {
-              const hit = index.findByKey(kind, key)[0];
+              // A legacy sheet links the SRD 5.1 record of a name, as its rows will read it.
+              const hit = recordForEdition(index.findByKey(kind, key), edition);
               return hit ? { key: hit.key, name: hit.displayName } : null;
             })
           : { sheet: read.imported.sheet, linked: 0 };

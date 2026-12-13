@@ -16,7 +16,7 @@ import {
   type SheetHpChange,
 } from '@trifold/rules';
 import { ulid } from 'ulid';
-import type { Sheet, SheetItem } from '@trifold/schema';
+import type { CharacterEdition, Sheet, SheetItem } from '@trifold/schema';
 import { withoutUndo, type SheetEvent } from './Resources';
 import { hpText } from '../campaign/HpBetweenFights';
 import { rollFromSheet, type SheetRollOptions } from './sheetRolls';
@@ -46,6 +46,7 @@ export type SheetActions = ReturnType<typeof useSheetActions>;
 export function useSheetActions({
   sheet,
   characterId,
+  edition,
   maxHp,
   resources,
   rolls,
@@ -53,6 +54,8 @@ export function useSheetActions({
   sheet: Sheet | undefined;
   /** The character, for what its table left for it (concentration, ADR 0083). */
   characterId?: string;
+  /** The character's edition, for the records its rows read (`recordForEdition`). */
+  edition?: CharacterEdition;
   /** The table's max HP, for a death save and an HP change away from a table. */
   maxHp: number;
   resources: SheetResources | undefined;
@@ -188,9 +191,9 @@ export function useSheetActions({
       undo: now,
     });
   };
-  const needAttune = useAttunementNeeded(sheet?.equipment ?? []);
+  const needAttune = useAttunementNeeded(sheet?.equipment ?? [], edition);
   const toggle = (id: string, field: 'equipped' | 'attuned') =>
-    save && void toggleItem(() => latest.current, save, id, field);
+    save && void toggleItem(() => latest.current, save, id, field, edition);
   /** The add search open in a tab, and the item being changed in place. */
   const [adding, setAdding] = useState<'spell' | 'item' | null>(null);
   // The item being changed keeps the place it had when its editor opened, so typing a new
@@ -297,14 +300,14 @@ export function useSheetActions({
       ),
     });
   };
-  const facts = useSpellFacts(sheet?.spells ?? []);
+  const facts = useSpellFacts(sheet?.spells ?? [], edition);
   /**
    * Casts a spell with a slot of `slotLevel` (0 for a cantrip): the slot is spent, and a
    * concentration spell becomes what the character concentrates on, ending the one before
    * (docs/CHARACTER-SHEET.md, items 13 and 14). The readout says what happened, with Undo.
    */
   const cast = async (spell: Sheet['spells'][number], slotLevel: number) => {
-    const known = spell.ref ? await spellFacts(spell.ref) : null;
+    const known = spell.ref ? await spellFacts(spell.ref, edition) : null;
     const now = latest.current;
     if (!now || !save) return;
     const out = castSpell(now, spell, slotLevel, !!known?.concentration);

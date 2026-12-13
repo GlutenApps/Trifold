@@ -26,6 +26,27 @@ describe('recordFacts', () => {
     expect(findByKey()).toHaveBeenCalledWith('item', 'shield');
   });
 
+  it('reads the SRD record of the character’s edition, and keeps each edition’s apart', async () => {
+    const srd = (edition: '2014' | '2024') =>
+      ({
+        kind: 'item',
+        key: 'shield',
+        displayName: `Shield ${edition}`,
+        sourceId: `srd-${edition}`,
+        edition,
+        data: {},
+      }) as unknown as CompendiumRecord;
+    findByKey().mockResolvedValue([srd('2024'), srd('2014')]);
+    const names = recordFacts(
+      'item',
+      (r) => r.key,
+      (r) => r.displayName,
+    );
+    expect(await names.read(ref('shield', 'Shield'), '2014')).toBe('Shield 2014');
+    expect(await names.read(ref('shield', 'Shield'), '2024')).toBe('Shield 2024');
+    expect(await names.read(ref('shield', 'Shield'))).toBe('Shield 2024');
+  });
+
   it('keeps null for a record that is gone, until cleared', async () => {
     const names = recordFacts(
       'item',

@@ -1018,7 +1018,7 @@ export function EdEquipment({
   const { sheet } = ed;
   const ops = listOps(ed, 'equipment');
   const names = useRename();
-  const needAttune = useAttunementNeeded(sheet.equipment);
+  const needAttune = useAttunementNeeded(sheet.equipment, ed.character.edition);
   const coins = sheet.coins ?? { cp: 0, sp: 0, ep: 0, pp: 0 };
   // An item being changed keeps its group until Done, so typing a place does not move it.
   const placeOf = (i: SheetItem) => itemPlace(i, open);
@@ -1120,6 +1120,7 @@ export function EdEquipment({
                                       ),
                                     item.id,
                                     'equipped',
+                                    ed.character.edition,
                                   )
                                 }
                               />
@@ -1137,6 +1138,7 @@ export function EdEquipment({
                                       ),
                                     item.id,
                                     'attuned',
+                                    ed.character.edition,
                                   )
                                 }
                               />

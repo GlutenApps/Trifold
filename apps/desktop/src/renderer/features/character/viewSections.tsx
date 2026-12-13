@@ -220,7 +220,7 @@ export function ViewActions({ api }: { api: ViewApi }) {
     api;
   // A linked weapon's properties, and its mastery when Weapon Mastery names the weapon
   // (docs/CHARACTER-SHEET.md, item 12).
-  const weapons = useAttackWeapons(sheet?.attacks ?? []);
+  const weapons = useAttackWeapons(sheet?.attacks ?? [], character.edition);
   const mastered = new Set(
     heldOptions(sheet?.features ?? [], { feature: 'Weapon Mastery', of: 'weapon' }).map((w) =>
       normalizeKey(w),
