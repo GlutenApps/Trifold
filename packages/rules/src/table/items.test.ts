@@ -175,12 +175,14 @@ describe('items given in messages', () => {
     const mineGiven = withItemTaken(given(fromSheet, 'brannoc', 'm2'), 'wren', 'x', 'theirs');
     const offered = given(messageItemByName('Lamp', 1)!, 'gm', 'm3');
     const list = [{ messages: [toMine, mineGiven, offered] }];
-    const due = handoffsDue(list, new Set(['mine-a', 'mine-b']), new Set());
+    const pairs = new Map([
+      ['mine-a', 'brannoc'],
+      ['mine-b', 'pip'],
+    ]);
+    const due = handoffsDue(list, pairs, new Set());
     expect(due.map((h) => h.key)).toEqual(['m1:in', 'm2:out']);
-    expect(handoffsDue(list, new Set(['mine-a', 'mine-b']), new Set(['m1:in', 'm2:out']))).toEqual(
-      [],
-    );
-    expect(handoffsDue(list, new Set(['someone-else']), new Set())).toEqual([]);
+    expect(handoffsDue(list, pairs, new Set(['m1:in', 'm2:out']))).toEqual([]);
+    expect(handoffsDue(list, new Map([['someone-else', 'pip']]), new Set())).toEqual([]);
 
     const mine = sheet([{ id: 't', name: 'Torch', quantity: 3 }]);
     expect(sheetAfterHandoff(mine, due[1]!, 'n').equipment).toEqual([
@@ -189,5 +191,30 @@ describe('items given in messages', () => {
     expect(sheetAfterHandoff(sheet([]), due[0]!, 'n').equipment).toEqual([
       { id: 'n', name: 'Rope', quantity: 1 },
     ]);
+  });
+
+  it('acts only on what the PC paired with a character gave or took, whatever ids a page stated', () => {
+    // Wren's player names mine-a's row as where their offer came from, and takes Pip's Rope
+    // naming mine-b: neither was this Library's PC, so its sheets stay as they are.
+    const forgedFrom = withItemTaken(
+      given(
+        messageItemFromSheet({ id: 't', name: 'Torch', quantity: 3 }, 9999, 'mine-a'),
+        'wren',
+        'm1',
+      ),
+      'gm',
+      'x',
+    );
+    const forgedTake = withItemTaken(
+      given(messageItemByName('Rope', 1)!, 'gm', 'm2'),
+      'wren',
+      'x',
+      'mine-b',
+    );
+    const pairs = new Map([
+      ['mine-a', 'brannoc'],
+      ['mine-b', 'pip'],
+    ]);
+    expect(handoffsDue([{ messages: [forgedFrom, forgedTake] }], pairs, new Set())).toEqual([]);
   });
 });
