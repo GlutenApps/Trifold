@@ -433,6 +433,37 @@ describe.skipIf(!LAN)('a player’s change', () => {
     expect((await sam.take('rolled')).roll.by).toBe('Brannoc Hale');
   });
 
+  it('sends a Table roll to every device holding a creature, or only the roller’s while the GM keeps rolls apart', async () => {
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    sam.send({ type: 'roll', expression: '1d20' });
+    expect((await sam.take('rolled')).mine).toBe(true);
+    const heard = await alex.take('rolled');
+    expect(heard.roll.by).toBe('Brannoc Hale');
+    expect(heard.mine).toBe(false);
+    // Players see each other's rolls, off (ADR 0099): saved, and said in each device's view.
+    status = await hub.setRollsShared(false);
+    expect(status.rollsShared).toBe(false);
+    await alex.take('state', (s) => s.rollsPrivate === true);
+    const saved = JSON.parse(
+      await readFile(join(root, 'campaigns', CAMPAIGN, 'players.json'), 'utf8'),
+    ) as { rollsShared: boolean };
+    expect(saved.rollsShared).toBe(false);
+    sam.send({ type: 'roll', expression: '1d4' });
+    expect((await sam.take('rolled')).roll.expression).toBe('1d4');
+    alex.send({ type: 'roll', expression: '1d6' });
+    expect((await alex.take('rolled')).roll.expression).toBe('1d6');
+    // Alex heard Sam's first roll and their own, never Sam's 1d4.
+    const alexHeard = alex.got.flatMap((m) => (m.type === 'rolled' ? [m.roll.expression] : []));
+    expect(alexHeard).toEqual(['1d20', '1d6']);
+    expect(sam.got.flatMap((m) => (m.type === 'rolled' ? [m.roll.expression] : []))).toEqual([
+      '1d20',
+      '1d4',
+    ]);
+  });
+
   it('is refused when the card does not allow it, or the number is out of range', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');

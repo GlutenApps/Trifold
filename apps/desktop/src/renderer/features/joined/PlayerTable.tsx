@@ -125,6 +125,12 @@ export function PlayerTableProvider({
     // `send` is a new function each render and always sends through the same client.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canRollAtTable, client]);
+  // Whether the GM keeps each player's rolls to them (ADR 0099), for the roll log's Table tab.
+  const rollsPrivate = conn.link === 'open' && !!conn.view?.rollsPrivate;
+  useEffect(() => {
+    useTableRollStore.getState().setRollsPrivate(rollsPrivate);
+    return () => useTableRollStore.getState().setRollsPrivate(false);
+  }, [rollsPrivate]);
 
   // What the GM shares arrived, changed or went (ADR 0060): the compendium's list, its source
   // filter and its counts are read again, so the player sees it without doing anything.

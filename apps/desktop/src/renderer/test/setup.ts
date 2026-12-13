@@ -44,6 +44,7 @@ export const TABLE_OFF: TableStatus = {
   approvals: [],
   movement: { all: false, creatures: [] },
   summoning: { mode: 'on', cap: 8 },
+  rollsShared: true,
 };
 
 /** A fully mocked `window.trifold` so renderer tests never touch Electron. */
@@ -249,6 +250,7 @@ export function installBridgeMock(): TrifoldBridge {
       give: vi.fn(async () => TABLE_OFF),
       setMovementLock: vi.fn(async () => TABLE_OFF),
       setSummoning: vi.fn(async () => TABLE_OFF),
+      setRollsShared: vi.fn(async () => TABLE_OFF),
       pickSheet: vi.fn(async () => TABLE_OFF),
       readSheetNotice: vi.fn(async () => TABLE_OFF),
       grantNewPc: vi.fn(async () => TABLE_OFF),

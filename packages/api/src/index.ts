@@ -1026,6 +1026,8 @@ export interface TableStatus {
   }>;
   /** Player summoning: on, on with approval, or off, and the cap per character. */
   summoning: { mode: SummonMode; cap: number };
+  /** Players see each other's table rolls (ADR 0099); off, each sees only their own. */
+  rollsShared: boolean;
   /**
    * What players changed on their PCs (ADR 0093), oldest first, kept until the GM's Got it: each
    * change already applied, and each value both sides changed waiting for the GM's pick.
@@ -1236,6 +1238,8 @@ export interface TrifoldApi {
     ): Promise<TableStatus>;
     /** Player summoning's mode and cap per character. */
     setSummoning(summoning: { mode: SummonMode; cap: number }): Promise<TableStatus>;
+    /** Players see each other's rolls (ADR 0099), or each player sees only their own. */
+    setRollsShared(shared: boolean): Promise<TableStatus>;
     /**
      * A value both the player's sheet and the PC card changed while apart (ADR 0093): the GM picks
      * the sheet's, which is written to the card, or the card's, which the sheet then takes.
@@ -1901,6 +1905,7 @@ export const API_METHODS = {
     'give',
     'setMovementLock',
     'setSummoning',
+    'setRollsShared',
     'pickSheet',
     'readSheetNotice',
     'grantNewPc',

@@ -379,7 +379,7 @@ New messages `roll {expression, label?}` from the player and `rolled {…}` from
 
 Built (ADR 0059): the switch at the top of a player's Dice pop-up, a Table or Private badge beside the strip's pool, `roll {expression}` and `rolled {roll}`, the roll made in the GM's table server by `rollForTable` (`packages/rules/src/table/rolls.ts`), and both roll logs showing it with the source `table` and the character's name. The label is the expression; a player's own label is left for later. Rolls from a stat block in the player's compendium stay private.
 
-Later, not in this plan: a dedicated place in both consoles to show table rolls and a GM-only setting (`DESIGN.md` §10 item 7); rolls from the phone page.
+Built later (ADR 0099): the roll log's **Mine** and **Table** tabs, table rolls rising from the Dice button as floats in both consoles (one per roller, 8 seconds, a click opening the Table tab), and the GM's **Players see each other's rolls** in Player devices, on by default. Off, the table sends `rolled` only to the device that rolled; `rolled` carries `mine` for that device. Rolls from the phone page are `DESIGN.md` §10 item 74.
 
 ---
 

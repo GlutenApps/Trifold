@@ -265,16 +265,20 @@ describe('Table and Private rolls in a player console', () => {
     // Nothing is rolled here: the result is the table's to make.
     expect(entries()).toEqual([]);
 
-    logTableRoll({
-      id: 'table-1',
-      at: 1,
-      by: 'Brannoc',
-      label: 'd20+5 (advantage)',
-      expression: 'd20+5',
-      total: 25,
-      faces: '1d20: 20, 4 → 20',
-      outcome: 'crit',
-    });
+    // The table marks it as this device's own (ADR 0099), so it shows in Mine.
+    logTableRoll(
+      {
+        id: 'table-1',
+        at: 1,
+        by: 'Brannoc',
+        label: 'd20+5 (advantage)',
+        expression: 'd20+5',
+        total: 25,
+        faces: '1d20: 20, 4 → 20',
+        outcome: 'crit',
+      },
+      true,
+    );
     expect(entries()[0]).toMatchObject({
       source: 'table',
       actor: 'Brannoc',

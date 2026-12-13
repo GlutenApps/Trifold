@@ -83,6 +83,7 @@ function PlayerDevicesBody({ status, on }: { status: TableStatus | null; on: boo
     setReclaimMode,
     answer,
     setMovementLock,
+    setRollsShared,
   } = useTableStore();
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -237,6 +238,15 @@ function PlayerDevicesBody({ status, on }: { status: TableStatus | null; on: boo
             </select>
           </label>
           <SummoningSettings status={status!} />
+          <label className="field inline">
+            <input
+              type="checkbox"
+              checked={status!.rollsShared}
+              onChange={(e) => void setRollsShared(e.target.checked)}
+            />
+            Players see each other’s rolls
+            <span className="muted small">You see every roll either way</span>
+          </label>
           <div className="row player-devices-actions">
             <button
               type="button"

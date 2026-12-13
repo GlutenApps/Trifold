@@ -397,6 +397,19 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(sheet.getByTestId('sheet-last-roll')).toContainText(/Stealth check.*1d20\+3/, {
       timeout: 10_000,
     });
+    // It rises from the Dice button on both consoles (ADR 0099), made away from the Dice pop-up;
+    // the GM's opens the pop-up's Table tab on it.
+    await expect(page.getByTestId('roll-float')).toContainText('Stealth check');
+    const gmFloat = gmPage.getByTestId('roll-float');
+    await expect(gmFloat).toContainText('Stealth check', { timeout: 10_000 });
+    await gmFloat.click();
+    const gmTable = gmPage.getByRole('dialog', { name: 'Dice' });
+    await expect(gmTable.getByRole('tab', { name: /^Table/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(gmTable.getByTestId('latest-roll')).toContainText('Stealth check');
+    await gmPage.keyboard.press('Escape');
     await expect
       .poll(
         async () =>
@@ -598,6 +611,8 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .getByRole('button', { name: 'Dice', exact: true })
       .click();
     const gmDice = gmPage.getByRole('dialog', { name: 'Dice' });
+    // The players' rolls are in the Table tab (ADR 0099).
+    await gmDice.getByRole('tab', { name: /^Table/ }).click();
     const theirs = gmDice.getByTestId('latest-roll');
     await expect(theirs).toContainText('Brannoc Hale');
     await expect(theirs).toContainText('2d6+1');

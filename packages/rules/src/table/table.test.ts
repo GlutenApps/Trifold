@@ -126,6 +126,13 @@ describe('viewFor', () => {
     expect(JSON.stringify(viewFor(snap, claims, 'd2', true))).not.toContain('"turn"');
   });
 
+  it('tells a device when the GM keeps each player’s rolls to them', () => {
+    const snap = snapshot([brannocToken(1)]);
+    expect(viewFor(snap, claims, 'd1', true).rollsPrivate).toBeUndefined();
+    expect(viewFor(snap, claims, 'd1', true, { rollsShared: true }).rollsPrivate).toBeUndefined();
+    expect(viewFor(snap, claims, 'd1', true, { rollsShared: false }).rollsPrivate).toBe(true);
+  });
+
   it('tells a device its own PC’s death saves, and nobody else’s', () => {
     const snap = snapshot([brannocToken(1)]);
     snap.creatures[0]!.deathSaves = { successes: 1, failures: 2 };

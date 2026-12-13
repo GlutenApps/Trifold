@@ -263,6 +263,7 @@ export class TableHub {
           : {}),
       })),
       summoning: this.players?.summoning ?? emptyPlayers().summoning,
+      rollsShared: this.players?.rollsShared ?? emptyPlayers().rollsShared,
       ...this.desk.status(),
     };
   }
@@ -986,8 +987,9 @@ export class TableHub {
   /**
    * A Table roll (ADR 0059): a player holding a character asks, the roll is made here on the
    * DM's machine, and the result goes to the DM's roll log and to every device at the table
-   * that holds a creature. It is named for the player's character. Nothing is kept: a device
-   * that connects later sees rolls from then on.
+   * that holds a creature, or only to the device that rolled while the GM keeps players' rolls
+   * apart (ADR 0099). It is named for the player's character. Nothing is kept: a device that
+   * connects later sees rolls from then on.
    */
   private roll(
     client: Client,
@@ -1024,8 +1026,12 @@ export class TableHub {
       ...(what ? { label: `${what}: ${made.roll.label}` } : {}),
     };
     const holding = new Set((this.players?.claims ?? []).map((c) => c.deviceId));
+    const shared = this.players?.rollsShared ?? true;
     for (const c of this.clients) {
-      if (c.deviceId && holding.has(c.deviceId)) this.send(c, { type: 'rolled', roll });
+      if (!c.deviceId || !holding.has(c.deviceId)) continue;
+      const mine = c.deviceId === client.deviceId;
+      // Kept apart, the roll goes to the device that made it and nowhere else at the table.
+      if (mine || shared) this.send(c, { type: 'rolled', roll, mine });
     }
     this.opts.onRoll?.(roll);
     // An initiative roll enters its total, with the same checks as the initiative box.
@@ -1164,6 +1170,19 @@ export class TableHub {
     }
     this.opts.logger.info(`table server: GM gave ${target.kind} ${target.id} to ${deviceId}`);
     this.scheduleBroadcast(0);
+    this.emit();
+    return this.status();
+  }
+
+  /** Players see each other's rolls (ADR 0099), saved in the campaign's players.json. */
+  async setRollsShared(shared: boolean): Promise<TableStatus> {
+    if (this.players) {
+      await this.players.setRollsShared(shared);
+      this.opts.logger.info(
+        `table server: players see each other's rolls ${shared ? 'on' : 'off'}`,
+      );
+      this.scheduleBroadcast(0);
+    }
     this.emit();
     return this.status();
   }
@@ -1359,6 +1378,7 @@ export class TableHub {
         movement: this.players?.movement ?? emptyPlayers().movement,
         dragging: this.drags.active(),
         summoning: this.players?.summoning ?? emptyPlayers().summoning,
+        rollsShared: this.players?.rollsShared ?? true,
       },
     );
     const text = JSON.stringify({ type: 'state', ...view } satisfies ServerMessage);

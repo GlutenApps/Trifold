@@ -51,6 +51,7 @@ export const emptyPlayers = (): PlayersFile => ({
   reclaimMode: 'open',
   movement: { all: false, creatures: [] },
   summoning: { mode: 'on', cap: 8 },
+  rollsShared: true,
 });
 
 /**
@@ -98,6 +99,16 @@ export class PlayersStore {
 
   get summoning(): { mode: 'on' | 'approval' | 'off'; cap: number } {
     return this.data.summoning;
+  }
+
+  get rollsShared(): boolean {
+    return this.data.rollsShared;
+  }
+
+  async setRollsShared(shared: boolean): Promise<void> {
+    if (shared === this.data.rollsShared) return;
+    this.data = { ...this.data, rollsShared: shared };
+    await this.save();
   }
 
   async setSummoning(summoning: { mode: 'on' | 'approval' | 'off'; cap: number }): Promise<void> {

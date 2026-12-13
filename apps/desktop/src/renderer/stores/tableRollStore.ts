@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { TableRoll } from '@trifold/api';
+import { useRollFloatStore } from './rollFloatStore';
 import { useRollLogStore } from './rollLogStore';
 
 /**
@@ -29,15 +30,20 @@ interface TableRollState {
   /** The player's choice; Table until they say otherwise. Session only. */
   mode: TableRollMode;
   send: TableRollSend | null;
+  /** The GM keeps each player's rolls to them (ADR 0099): only this player's own come back. */
+  rollsPrivate: boolean;
   setMode(mode: TableRollMode): void;
   setSend(send: TableRollSend | null): void;
+  setRollsPrivate(rollsPrivate: boolean): void;
 }
 
 export const useTableRollStore = create<TableRollState>((set) => ({
   mode: 'table',
   send: null,
+  rollsPrivate: false,
   setMode: (mode) => set({ mode }),
   setSend: (send) => set({ send }),
+  setRollsPrivate: (rollsPrivate) => set({ rollsPrivate }),
 }));
 
 /** Where the next roll goes: to the table when the player chose that and can, else nowhere. */
@@ -46,9 +52,13 @@ export function tableRollSender(): TableRollSend | null {
   return mode === 'table' ? send : null;
 }
 
-/** A roll made at the table, into this console's roll log, named for who rolled. */
-export function logTableRoll(roll: TableRoll): void {
-  useRollLogStore.getState().add({
+/**
+ * A roll made at the table, into this console's roll log, named for who rolled, and up from the
+ * Dice button as a float unless the Dice pop-up is open (ADR 0099). `mine` is a player's own,
+ * which their Mine tab keeps too. The GM's console hears only players' rolls here.
+ */
+export function logTableRoll(roll: TableRoll, mine = false): void {
+  const entry = useRollLogStore.getState().add({
     kind: 'dice',
     label: roll.label,
     expression: roll.expression,
@@ -57,5 +67,7 @@ export function logTableRoll(roll: TableRoll): void {
     source: 'table',
     actor: roll.by,
     ...(roll.outcome ? { outcome: roll.outcome } : {}),
+    ...(mine ? { mine: true } : {}),
   });
+  useRollFloatStore.getState().arrive(entry);
 }

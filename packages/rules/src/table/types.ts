@@ -403,6 +403,11 @@ export interface ClientView {
   reclaimMode: ReclaimMode;
   /** Summoning: what can be added, whether it may, and how many per character. */
   summoning?: { mode: SummonMode; cap: number; options: SummonOption[] };
+  /**
+   * The GM keeps each player's table rolls to that player and the GM (ADR 0099): this device
+   * hears only its own. Absent, every device holding a creature hears every roll.
+   */
+  rollsPrivate?: boolean;
 }
 
 /** A player's change to one of their creatures. HP and temp HP are changes. */
@@ -452,8 +457,12 @@ export type ServerMessage =
   | { type: 'dragEnded'; tokenId: string; reason: string }
   /** The DM pressed Stop or closed the campaign. */
   | { type: 'closed' }
-  /** A roll made at the table (ADR 0059), sent to every device holding a creature. */
-  | { type: 'rolled'; roll: TableRoll }
+  /**
+   * A roll made at the table (ADR 0059), sent to every device holding a creature, or only to the
+   * device that rolled while the GM keeps players' rolls apart (ADR 0099). `mine` marks it for
+   * the device that rolled; tables older than ADR 0099 leave it out.
+   */
+  | { type: 'rolled'; roll: TableRoll; mine?: boolean }
   /**
    * What the campaign shares with its players changed, or this is what it is now (ADR 0060):
    * a player's Trifold holding a different hash fetches `/shared`. Empty means nothing is shared.
