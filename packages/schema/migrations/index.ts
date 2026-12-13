@@ -9,6 +9,7 @@ import { NOTE_TEMPLATE_SCHEMA_VERSION } from '../src/noteTemplate';
 import { RECORD_SCHEMA_VERSION } from '../src/record';
 import { SOURCE_SCHEMA_VERSION } from '../src/source';
 import { SHEET_NOTICES_SCHEMA_VERSION } from '../src/sync';
+import { CONVERSATION_SCHEMA_VERSION, JOINED_MESSAGES_SCHEMA_VERSION } from '../src/messages';
 
 /**
  * Forward-only migrations for every stored file kind (CLAUDE.md ground rule 6).
@@ -37,6 +38,8 @@ export type FileKind =
   | 'players'
   | 'joined'
   | 'sheetNotices'
+  | 'conversation'
+  | 'joinedMessages'
   | 'character';
 
 export type JsonObject = Record<string, unknown>;
@@ -84,6 +87,8 @@ export const CURRENT_SCHEMA_VERSION: VersionTable = {
   players: CAMPAIGN_SCHEMA_VERSION,
   joined: JOINED_SCHEMA_VERSION,
   sheetNotices: SHEET_NOTICES_SCHEMA_VERSION,
+  conversation: CONVERSATION_SCHEMA_VERSION,
+  joinedMessages: JOINED_MESSAGES_SCHEMA_VERSION,
   character: CHARACTER_SCHEMA_VERSION,
 };
 
@@ -135,6 +140,13 @@ export const MIGRATIONS: MigrationRegistry = {
       // Changes nothing. Settings added at version 5 (recently opened campaigns, source priority,
       // books, collections, settled duplicates, the Library's role, the player's layouts) would
       // be dropped by older builds when they save, so those builds now refuse the file instead.
+      migrate: (doc) => doc,
+    },
+    {
+      from: 6,
+      to: 7,
+      // Changes nothing. Layouts may now name the Messages dock tool (ADR 0103), which an older
+      // build's layout schema does not know, so those builds refuse the file instead.
       migrate: (doc) => doc,
     },
   ],
@@ -210,6 +222,8 @@ export const MIGRATIONS: MigrationRegistry = {
     },
   ],
   sheetNotices: [],
+  conversation: [],
+  joinedMessages: [],
   character: [
     {
       from: 1,

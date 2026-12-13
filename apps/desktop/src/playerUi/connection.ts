@@ -10,6 +10,7 @@ import type {
   TableIntent,
   TableRoll,
 } from '@trifold/api';
+import { applyTalk, isTalkUpdate, markTalkRead, type TalkState } from '@trifold/rules';
 import type { SummonOptions } from './AddCompanion';
 import { syncClock } from './clock';
 
@@ -155,6 +156,14 @@ export interface Connection {
   addsCharacters: boolean;
   /** The table takes a character's picture for its PC (ADR 0101); false for an older table. */
   takesPictures: boolean;
+  /** The table keeps messages (ADR 0103); false for an older table, or before it has said. */
+  messages: boolean;
+  /** This device's conversations (ADR 0103); null until the table or a kept copy has said. */
+  talk: TalkState | null;
+  /** What a player's Trifold kept of its conversations, shown until the table sends its own. */
+  seedTalk(kept: TalkState): void;
+  /** `as` has read a conversation up to `upTo`: shown at once and told to the table. */
+  markRead(conversationId: string, as: string, upTo: string): void;
   send(msg: ClientMessage): void;
 }
 
@@ -183,6 +192,8 @@ export function useConnection(
   const [sheetAnswer, setSheetAnswer] = useState<Connection['sheetAnswer']>(null);
   const [addsCharacters, setAddsCharacters] = useState(false);
   const [takesPictures, setTakesPictures] = useState(false);
+  const [messages, setMessages] = useState(false);
+  const [talk, setTalk] = useState<TalkState | null>(null);
   // What the device held at the last state, to see a creature newly held.
   const held = useRef<ReadonlySet<string>>(new Set());
 
@@ -191,11 +202,21 @@ export function useConnection(
       client.start({
         onLink: setLink,
         onMessage: (msg) => {
+          if (isTalkUpdate(msg)) {
+            // A connection starts with the whole list; until then a kept copy stands.
+            setTalk((t) =>
+              msg.type === 'conversations'
+                ? applyTalk({ party: [], list: [] }, msg)
+                : t && applyTalk(t, msg),
+            );
+            return;
+          }
           switch (msg.type) {
             case 'campaign':
               syncClock(msg.now);
               setAddsCharacters(!!msg.addsCharacters);
               setTakesPictures(!!msg.takesPictures);
+              setMessages(!!msg.messages);
               break;
             case 'token':
               break;
@@ -259,6 +280,13 @@ export function useConnection(
     sheetAnswer,
     addsCharacters,
     takesPictures,
+    messages,
+    talk,
+    seedTalk: (kept) => setTalk((t) => t ?? kept),
+    markRead: (conversationId, as, upTo) => {
+      setTalk((t) => t && markTalkRead(t, conversationId, as, upTo));
+      client.send({ type: 'messageRead', as, conversationId, upTo });
+    },
     send: (msg) => client.send(msg),
   };
 }

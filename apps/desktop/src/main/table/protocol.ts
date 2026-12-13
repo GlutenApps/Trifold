@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { PICTURE_BASE64_LENGTH, TABLE_ROLL_MAX_LENGTH } from '@trifold/rules';
 import type { ClientMessage, TableIntent } from '@trifold/api';
-import { CompendiumRecord, StoredSheetUrl, TableNumbers, type PlayerSheet } from '@trifold/schema';
+import {
+  CONVERSATION_MEMBERS_MAX,
+  CONVERSATION_TITLE_MAX,
+  CompendiumRecord,
+  MESSAGE_TEXT_MAX,
+  StoredSheetUrl,
+  TableNumbers,
+  type PlayerSheet,
+} from '@trifold/schema';
 
 /**
  * What a browser may send the table server (ADR 0043), and how much of it: every message is
@@ -10,6 +18,7 @@ import { CompendiumRecord, StoredSheetUrl, TableNumbers, type PlayerSheet } from
 
 /** Client messages, checked before anything reads them (docs/PLAYER-CONNECTOR.md). */
 const Int = z.number().int().min(-100_000).max(100_000);
+const Id = z.string().min(1).max(64);
 const IntentSchema: z.ZodType<TableIntent> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('hp'), delta: Int }),
   z.object({ kind: z.literal('temp'), delta: Int }),
@@ -174,6 +183,28 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
   }),
   // Send to your GM (ADR 0086): a player's homebrew record, checked as any record is.
   z.object({ type: z.literal('homebrewOffer'), record: CompendiumRecord }),
+  // Messages (ADR 0103): each written as a PC the device holds, which the hub checks.
+  z.object({
+    type: z.literal('messageSend'),
+    as: Id,
+    conversationId: Id.optional(),
+    text: z.string().min(1).max(MESSAGE_TEXT_MAX),
+  }),
+  z.object({ type: z.literal('messageRead'), as: Id, conversationId: Id, upTo: Id }),
+  z.object({
+    type: z.literal('conversationStart'),
+    as: Id,
+    members: z.array(Id).min(1).max(CONVERSATION_MEMBERS_MAX),
+    title: z.string().max(CONVERSATION_TITLE_MAX).optional(),
+    text: z.string().min(1).max(MESSAGE_TEXT_MAX),
+  }),
+  z.object({
+    type: z.literal('conversationAdd'),
+    as: Id,
+    conversationId: Id,
+    members: z.array(Id).min(1).max(CONVERSATION_MEMBERS_MAX),
+  }),
+  z.object({ type: z.literal('messageHistory'), conversationId: Id, before: Id }),
 ]);
 
 /** Messages that may be larger than MESSAGE_BYTES, up to the socket's payload limit. */

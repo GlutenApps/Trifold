@@ -1,0 +1,277 @@
+import { readdir } from 'node:fs/promises';
+import { ulid } from 'ulid';
+import {
+  CONVERSATION_MEMBERS_MAX,
+  CONVERSATION_SCHEMA_VERSION,
+  CONVERSATION_TITLE_MAX,
+  Conversation,
+  MESSAGE_TEXT_MAX,
+  nowIso,
+  type Message,
+  type Speaker,
+} from '@trifold/schema';
+import { messageTextProblem } from '@trifold/rules';
+import type { LibraryStore } from '../library/LibraryStore';
+
+/** A change a player or the GM asked for that cannot be made; its message is for them. */
+export class TalkError extends Error {}
+
+/** What a conversation changed by: a new message, its members or name, or a read mark. */
+export type TalkChange =
+  | { kind: 'message'; conversation: Conversation; message: Message }
+  | { kind: 'conversation'; conversation: Conversation; before: readonly string[] }
+  | { kind: 'read'; conversation: Conversation };
+
+const unique = (ids: readonly string[]) => [...new Set(ids)];
+
+/**
+ * One campaign's conversations (ADR 0103): `campaigns/<slug>/messages/<id>.json`, one file a
+ * conversation, read once and then kept in memory. Every change goes through here, one after
+ * another, and is written through `LibraryStore`'s atomic write before it is handed back. Who may
+ * do what is checked here: the GM may do anything; a PC only in its own conversations.
+ */
+export class ConversationStore {
+  private readonly byId = new Map<string, Conversation>();
+  /** Changes, one at a time, in the order they came. */
+  private queue: Promise<unknown> = Promise.resolve();
+
+  private constructor(
+    private readonly store: LibraryStore,
+    /** `campaigns/<slug>/messages`. */
+    private readonly dir: string,
+  ) {}
+
+  /** Reads every conversation in `dir`; a damaged file is set aside and `warn` told. */
+  static async open(
+    store: LibraryStore,
+    dir: string,
+    warn: (message: string) => void = () => undefined,
+  ): Promise<ConversationStore> {
+    const out = new ConversationStore(store, dir);
+    let names: string[] = [];
+    try {
+      names = await readdir(store.resolvePath(dir));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    }
+    for (const name of names.filter((n) => n.endsWith('.json')).sort()) {
+      const read = await store.readJsonOrSetAside(
+        `${dir}/${name}`,
+        Conversation,
+        'conversation',
+        warn,
+      );
+      if (read && `${read.id}.json` === name) out.byId.set(read.id, read);
+    }
+    return out;
+  }
+
+  list(): Conversation[] {
+    return [...this.byId.values()];
+  }
+
+  get(id: string): Conversation | undefined {
+    return this.byId.get(id);
+  }
+
+  /** A PC's own conversation with the GM, once either side has written. */
+  directOf(pcId: string): Conversation | undefined {
+    return this.list().find((c) => c.kind === 'direct' && c.members[0] === pcId);
+  }
+
+  /**
+   * A message from `from`: to a conversation they are in, or, without `conversationId`, to
+   * `pcId`'s own conversation with the GM, started by this message when it has none yet.
+   */
+  send(input: {
+    from: Speaker;
+    conversationId?: string;
+    pcId?: string;
+    text: string;
+    deviceLabel?: string;
+  }): Promise<{ conversation: Conversation; message: Message; created: boolean }> {
+    return this.run(async () => {
+      const text = checkedText(input.text);
+      let c: Conversation | undefined;
+      let created = false;
+      if (input.conversationId) {
+        c = this.byId.get(input.conversationId);
+        if (!c) throw new TalkError('That conversation is gone.');
+      } else {
+        const pcId = input.pcId ?? (input.from === 'gm' ? undefined : input.from);
+        if (!pcId) throw new TalkError('Say who the message is for.');
+        c = this.directOf(pcId);
+        if (!c) {
+          c = this.fresh('direct', [pcId], input.from);
+          created = true;
+        }
+      }
+      mayWrite(c, input.from);
+      const message: Message = {
+        id: ulid(),
+        at: nowIso(),
+        from: input.from,
+        ...(input.deviceLabel ? { deviceLabel: input.deviceLabel.slice(0, 60) } : {}),
+        text,
+      };
+      const next: Conversation = {
+        ...c,
+        messages: [...c.messages, message],
+        // What you wrote, you have read.
+        read: { ...c.read, [input.from]: message.id },
+      };
+      await this.save(next);
+      return { conversation: next, message, created };
+    });
+  }
+
+  /**
+   * A conversation started by `from` with `members` (PCs). The GM with one PC is that PC's own
+   * conversation; anything else is a group, which a player is always in. With `text`, its first
+   * message.
+   */
+  start(input: {
+    from: Speaker;
+    members: readonly string[];
+    title?: string;
+    text?: string;
+    deviceLabel?: string;
+  }): Promise<{ conversation: Conversation; message: Message | null }> {
+    return this.run(async () => {
+      const members = unique(input.from === 'gm' ? input.members : [input.from, ...input.members]);
+      if (!members.length) throw new TalkError('Choose who the conversation is with.');
+      if (members.length > CONVERSATION_MEMBERS_MAX) {
+        throw new TalkError(
+          `A conversation can have up to ${CONVERSATION_MEMBERS_MAX} characters.`,
+        );
+      }
+      const text = input.text?.trim() ? checkedText(input.text) : null;
+      const direct = members.length === 1;
+      let c: Conversation =
+        (direct ? this.directOf(members[0]!) : undefined) ??
+        this.fresh(direct ? 'direct' : 'group', members, input.from);
+      const title = input.title?.trim().slice(0, CONVERSATION_TITLE_MAX);
+      if (!direct && title) c = { ...c, title };
+      let message: Message | null = null;
+      if (text) {
+        message = {
+          id: ulid(),
+          at: nowIso(),
+          from: input.from,
+          ...(input.deviceLabel ? { deviceLabel: input.deviceLabel.slice(0, 60) } : {}),
+          text,
+        };
+        c = {
+          ...c,
+          messages: [...c.messages, message],
+          read: { ...c.read, [input.from]: message.id },
+        };
+      }
+      await this.save(c);
+      return { conversation: c, message };
+    });
+  }
+
+  /**
+   * A group's name or members changed. The GM may rename it and set its members; the player
+   * who started it may add members.
+   */
+  edit(
+    id: string,
+    by: Speaker,
+    change: { title?: string | null; members?: readonly string[] },
+  ): Promise<{ conversation: Conversation; before: readonly string[] }> {
+    return this.run(async () => {
+      const c = this.byId.get(id);
+      if (!c) throw new TalkError('That conversation is gone.');
+      if (c.kind !== 'group') throw new TalkError('Only a group can change its name or members.');
+      const gm = by === 'gm';
+      if (!gm && (c.startedBy !== by || change.title !== undefined)) {
+        throw new TalkError('Only your GM can change this conversation.');
+      }
+      let next = c;
+      if (change.title !== undefined) {
+        const title = change.title?.trim().slice(0, CONVERSATION_TITLE_MAX);
+        const { title: _old, ...rest } = next;
+        next = title ? { ...rest, title } : rest;
+      }
+      if (change.members) {
+        const members = unique(gm ? change.members : [...c.members, ...change.members]);
+        if (!members.length) throw new TalkError('A conversation needs someone in it.');
+        if (members.length > CONVERSATION_MEMBERS_MAX) {
+          throw new TalkError(
+            `A conversation can have up to ${CONVERSATION_MEMBERS_MAX} characters.`,
+          );
+        }
+        // A member taken out keeps no read mark.
+        const read = Object.fromEntries(
+          Object.entries(next.read).filter(([who]) => who === 'gm' || members.includes(who)),
+        );
+        next = { ...next, members, read };
+      }
+      await this.save(next);
+      return { conversation: next, before: c.members };
+    });
+  }
+
+  /**
+   * `who` has read up to a message. A mark only moves forward, to a message that is there;
+   * anything else changes nothing and gives null.
+   */
+  read(id: string, who: Speaker, upTo: string): Promise<Conversation | null> {
+    return this.run(async () => {
+      const c = this.byId.get(id);
+      if (!c) return null;
+      if (who !== 'gm' && !c.members.includes(who)) return null;
+      if (!c.messages.some((m) => m.id === upTo)) return null;
+      const mark = c.read[who];
+      if (mark && mark >= upTo) return null;
+      const next = { ...c, read: { ...c.read, [who]: upTo } };
+      await this.save(next);
+      return next;
+    });
+  }
+
+  /** Messages before `before`, the latest `count` of them, oldest first. */
+  history(id: string, before: string, count: number): { messages: Message[]; more: boolean } {
+    const older = (this.byId.get(id)?.messages ?? []).filter((m) => m.id < before);
+    const messages = older.slice(-count);
+    return { messages, more: older.length > messages.length };
+  }
+
+  private fresh(kind: Conversation['kind'], members: string[], from: Speaker): Conversation {
+    return {
+      schemaVersion: CONVERSATION_SCHEMA_VERSION,
+      id: ulid(),
+      kind,
+      members,
+      startedBy: from,
+      createdAt: nowIso(),
+      messages: [],
+      read: {},
+    };
+  }
+
+  private async save(c: Conversation): Promise<void> {
+    await this.store.writeJson(`${this.dir}/${c.id}.json`, c);
+    this.byId.set(c.id, c);
+  }
+
+  private run<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+}
+
+function checkedText(text: string): string {
+  const problem = messageTextProblem(text, MESSAGE_TEXT_MAX);
+  if (problem) throw new TalkError(problem);
+  return text.trim();
+}
+
+function mayWrite(c: Conversation, from: Speaker): void {
+  if (from !== 'gm' && !c.members.includes(from)) {
+    throw new TalkError('That conversation isn’t yours.');
+  }
+}

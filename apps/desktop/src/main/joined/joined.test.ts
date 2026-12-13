@@ -257,6 +257,30 @@ describe('JoinedStore', () => {
     ...extra,
   });
 
+  it('keeps the conversations the table last sent, and nothing for a campaign left (ADR 0103)', async () => {
+    expect(await joined.messages('c1')).toBeNull();
+    await expect(joined.saveMessages('c1', { party: [], list: [] })).rejects.toThrow();
+    await joined.join({ campaignId: 'c1', campaignName: 'A', displayName: '', now: T });
+    const talk = {
+      party: [{ id: 'brannoc', name: 'Brannoc' }],
+      list: [
+        {
+          id: 'd1',
+          kind: 'direct' as const,
+          members: ['brannoc'],
+          startedBy: 'gm',
+          createdAt: T.toISOString(),
+          messages: [{ id: '01', at: T.toISOString(), from: 'gm', text: 'Hi' }],
+          more: false,
+          read: { brannoc: '01' },
+        },
+      ],
+    };
+    await joined.saveMessages('c1', talk);
+    expect(await joined.messages('c1')).toEqual({ schemaVersion: 1, ...talk });
+    expect(await readdir(join(root, 'joined', 'c1'))).toContain('messages.json');
+  });
+
   it('keeps what a GM shared as one read-only source in the joined campaign', async () => {
     await joined.join({ campaignId: 'c1', campaignName: 'Greyford', displayName: '', now: T });
     expect(await joined.sharedHash('c1')).toBe('');

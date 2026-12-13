@@ -186,6 +186,7 @@ export function installBridgeMock(): TrifoldBridge {
       ),
       keepSynced: vi.fn(async () => null),
       pictureSent: vi.fn(async () => null),
+      messages: vi.fn(async () => null),
       addNotice: vi.fn(async () => null),
       setNotice: vi.fn(async () => null),
       leaveCharacter: vi.fn(async (campaignId: string) => ({
@@ -256,6 +257,20 @@ export function installBridgeMock(): TrifoldBridge {
       readSheetNotice: vi.fn(async () => TABLE_OFF),
       grantNewPc: vi.fn(async () => TABLE_OFF),
       answerHomebrew: vi.fn(async () => TABLE_OFF),
+    },
+    messages: {
+      list: vi.fn(async () => []),
+      history: vi.fn(async () => ({ messages: [], more: false })),
+      send: vi.fn(async () => {
+        throw new Error('not mocked');
+      }),
+      start: vi.fn(async () => {
+        throw new Error('not mocked');
+      }),
+      edit: vi.fn(async () => {
+        throw new Error('not mocked');
+      }),
+      read: vi.fn(async () => undefined),
     },
     backups: {
       list: vi.fn(async () => []),

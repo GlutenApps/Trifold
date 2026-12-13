@@ -152,6 +152,23 @@ export function PlayerTableProvider({
     [campaignId],
   );
 
+  // The conversations main kept (ADR 0103), shown until the table sends its own.
+  const { seedTalk } = conn;
+  const seed = useRef(seedTalk);
+  seed.current = seedTalk;
+  useEffect(() => {
+    let wanted = true;
+    void window.trifold.joined
+      .messages(campaignId)
+      .then((kept) => {
+        if (wanted && kept) seed.current(kept);
+      })
+      .catch(() => undefined);
+    return () => {
+      wanted = false;
+    };
+  }, [campaignId]);
+
   // A pairing given the PC just held (ADR 0091): My characters and Sheets show it at once.
   useEffect(() => window.trifold.on('joinedChanged', joinedChanged), []);
 

@@ -31,6 +31,8 @@ const versions = {
   joined: 1,
   sheetNotices: 1,
   character: 1,
+  conversation: 1,
+  joinedMessages: 1,
 };
 const registry: MigrationRegistry = {
   appConfig: [],
@@ -59,6 +61,8 @@ const registry: MigrationRegistry = {
   joined: [],
   sheetNotices: [],
   character: [],
+  conversation: [],
+  joinedMessages: [],
 };
 const run = createMigrator(registry, versions);
 
@@ -103,7 +107,7 @@ describe('migrate', () => {
       },
     };
     expect(migrate('library', old)).toEqual({
-      schemaVersion: 6,
+      schemaVersion: 7,
       theme: 'light',
       workspace: { presets: [], seeded: false, consoles: {} },
     });
@@ -139,7 +143,7 @@ describe('migrate', () => {
       },
     };
     expect(migrate('library', old)).toEqual({
-      schemaVersion: 6,
+      schemaVersion: 7,
       workspace: {
         presets: [{ name: 'Mine', layout: kept }],
         seeded: true,
@@ -184,7 +188,7 @@ describe('migrate', () => {
       },
     };
     expect(migrate('library', old)).toEqual({
-      schemaVersion: 6,
+      schemaVersion: 7,
       workspace: {
         presets: [{ name: 'Mine', layout: kept }],
         seeded: true,
@@ -193,15 +197,20 @@ describe('migrate', () => {
     });
   });
 
-  it('brings a version 5 Library forward unchanged but for its version (library 5 → 6)', () => {
+  it('brings a version 5 Library forward unchanged but for its version (library 5 → 7)', () => {
     const old = { schemaVersion: 5, theme: 'light', sourcePriority: ['homebrew'], role: 'player' };
-    expect(migrate('library', old)).toEqual({ ...old, schemaVersion: 6 });
+    expect(migrate('library', old)).toEqual({ ...old, schemaVersion: 7 });
+  });
+
+  it('brings a version 6 Library forward unchanged but for its version (library 6 → 7)', () => {
+    const old = { schemaVersion: 6, theme: 'light', role: 'gm' };
+    expect(migrate('library', old)).toEqual({ ...old, schemaVersion: 7 });
   });
 
   it('refuses a Library from a newer app as newer, not as damaged', () => {
-    const refused = () => migrate('library', { schemaVersion: 7 });
+    const refused = () => migrate('library', { schemaVersion: 8 });
     expect(refused).toThrow(NewerFileError);
-    expect(refused).toThrow(/newer than this app supports \(6\)/);
+    expect(refused).toThrow(/newer than this app supports \(7\)/);
   });
 
   it('brings every version 1 campaign file forward unchanged but for its version (campaign 1 → 2)', () => {

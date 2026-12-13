@@ -28,6 +28,7 @@ import type {
   PlayerSheet,
   SyncBase,
   SyncNotice,
+  Message,
   Session,
   Playlist,
   RecordKind,
@@ -54,6 +55,8 @@ import type {
   TableSummonEvent,
   SummonMode,
   SheetOffer,
+  TableConversation,
+  TalkState,
 } from '@trifold/rules';
 
 export type {
@@ -1368,6 +1371,11 @@ export interface TrifoldApi {
       path: string,
     ): Promise<JoinedSummary | null>;
     /**
+     * The conversations its table last sent (ADR 0103), kept in `joined/<id>/messages.json` to
+     * read while the table is down; null when none were sent yet.
+     */
+    messages(campaignId: string): Promise<TalkState | null>;
+    /**
      * A notice of what the GM changed (ADR 0093), added to the one still unread for the same PC,
      * or kept as a new one. Resolves to the campaign; null when not joined.
      */
@@ -1741,6 +1749,35 @@ export interface TrifoldApi {
     save(session: Session): Promise<Session>;
     remove(sessionId: string): Promise<void>;
   };
+  /**
+   * The open campaign's messages (ADR 0103), one file a conversation under `messages/`, as the
+   * GM writes and reads them. Each change is also sent to the players at the table, and comes
+   * back as the `messages` event. A refusal rejects with a message for the GM.
+   */
+  messages: {
+    /** Every conversation, each with its latest messages. */
+    list(): Promise<TableConversation[]>;
+    /** Older messages of a conversation, before `before`, oldest first. */
+    history(
+      conversationId: string,
+      before: string,
+    ): Promise<{ messages: Message[]; more: boolean }>;
+    /** A message to a conversation, or without one to `pcId`'s own conversation with the GM. */
+    send(input: {
+      conversationId?: string;
+      pcId?: string;
+      text: string;
+    }): Promise<TableConversation>;
+    /** A PC's own conversation (one member) or a group, with an optional first message. */
+    start(input: { members: string[]; title?: string; text?: string }): Promise<TableConversation>;
+    /** A group's name (null takes it off) or members. */
+    edit(
+      conversationId: string,
+      change: { title?: string | null; members?: string[] },
+    ): Promise<TableConversation>;
+    /** The GM has read a conversation up to this message. */
+    read(conversationId: string, upTo: string): Promise<void>;
+  };
   backups: {
     list(): Promise<BackupInfo[]>;
     /** Writes a zip now, regardless of the daily schedule. */
@@ -1943,6 +1980,7 @@ export const API_METHODS = {
     'setArchived',
     'keepSynced',
     'pictureSent',
+    'messages',
     'addNotice',
     'setNotice',
     'booksMissing',
@@ -2018,6 +2056,7 @@ export const API_METHODS = {
   timers: ['save', 'remove', 'move'],
   pinnedRolls: ['save', 'remove'],
   sessions: ['save', 'remove'],
+  messages: ['list', 'history', 'send', 'start', 'edit', 'read'],
   pcs: ['save', 'remove', 'copyFrom'],
   encounters: ['save', 'remove', 'saveState', 'finish'],
   backups: [
@@ -2202,6 +2241,11 @@ export interface TrifoldEvents {
   /** A player's character picture for their PC's portrait (ADR 0101). */
   tablePicture: TablePictureEvent;
   tableLeft: TableLeftEvent;
+  /**
+   * A conversation of the open campaign changed (ADR 0103): a new message (`message`), its
+   * members or name, or a read mark, from the GM or from a player at the table.
+   */
+  messages: { campaignId: string; conversation: TableConversation; message?: Message };
   /** The tables found on the local network, while Join a campaign is searching. */
   joinedTables: FoundTableSummary[];
   /** The open joined campaign's link to its table changed. */
@@ -2244,6 +2288,7 @@ export const EVENT_CHANNELS: { [E in keyof TrifoldEvents]: string } = {
   tableSheetShare: 'trifold:event:table-sheet-share',
   tablePicture: 'trifold:event:table-picture',
   tableLeft: 'trifold:event:table-left',
+  messages: 'trifold:event:messages',
   joinedTables: 'trifold:event:joined-tables',
   joinedLink: 'trifold:event:joined-link',
   joinedMessage: 'trifold:event:joined-message',

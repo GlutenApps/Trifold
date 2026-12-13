@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import type { Conversation, Message } from '@trifold/schema';
+import {
+  applyTalk,
+  conversationName,
+  conversationsOf,
+  latestFirst,
+  markTalkRead,
+  mergeMessages,
+  messageTextProblem,
+  namesText,
+  NO_TALK,
+  TALK_RECENT,
+  tableConversation,
+  unreadFor,
+  unreadTotal,
+  type TableConversation,
+} from './talk';
+
+const msg = (
+  id: string,
+  from: string,
+  at = `2026-12-13T10:00:${id.padStart(2, '0')}.000Z`,
+): Message => ({
+  id,
+  at,
+  from,
+  text: `Message ${id}`,
+});
+
+const stored = (over: Partial<Conversation> = {}): Conversation => ({
+  schemaVersion: 1,
+  id: 'c1',
+  kind: 'direct',
+  members: ['brannoc'],
+  startedBy: 'gm',
+  createdAt: '2026-12-13T09:00:00.000Z',
+  messages: [],
+  read: {},
+  ...over,
+});
+
+const names: Record<string, string> = { brannoc: 'Brannoc', wren: 'Wren', pip: 'Pip' };
+const nameOf = (id: string) => names[id] ?? 'Someone';
+
+describe('tableConversation', () => {
+  it('sends the latest messages only, and the read marks of the readers asked for', () => {
+    const messages = Array.from({ length: TALK_RECENT + 5 }, (_, i) =>
+      msg(String(i).padStart(4, '0'), 'gm'),
+    );
+    const c = stored({ messages, read: { gm: '0001', brannoc: '0002', wren: '0003' } });
+    const sent = tableConversation(c, ['brannoc']);
+    expect(sent.messages).toHaveLength(TALK_RECENT);
+    expect(sent.messages[0]!.id).toBe('0005');
+    expect(sent.more).toBe(true);
+    expect(sent.read).toEqual({ brannoc: '0002' });
+    expect(tableConversation(c).read).toEqual(c.read);
+    expect('schemaVersion' in sent).toBe(false);
+  });
+});
+
+describe('who sees what', () => {
+  it('finds the conversations a device’s PCs are in', () => {
+    const list = [
+      stored({ id: 'a', members: ['brannoc'] }),
+      stored({ id: 'b', kind: 'group', members: ['wren', 'pip'] }),
+    ];
+    expect(conversationsOf(list, ['pip']).map((c) => c.id)).toEqual(['b']);
+    expect(conversationsOf(list, [])).toEqual([]);
+  });
+
+  it('counts unread messages after the reader’s mark, never their own', () => {
+    const c = stored({ messages: [msg('01', 'gm'), msg('02', 'brannoc'), msg('03', 'gm')] });
+    expect(unreadFor(c, 'brannoc')).toBe(2);
+    expect(unreadFor({ ...c, read: { brannoc: '01' } }, 'brannoc')).toBe(1);
+    expect(unreadFor(c, 'gm')).toBe(1);
+    const group = { ...c, id: 'g', members: ['wren', 'brannoc'] };
+    expect(unreadTotal([c, group], ['brannoc'])).toBe(4);
+    expect(unreadTotal([c], ['wren'])).toBe(0);
+  });
+
+  it('names a conversation for its reader', () => {
+    expect(conversationName(stored(), 'gm', nameOf)).toBe('Brannoc');
+    expect(conversationName(stored(), 'brannoc', nameOf)).toBe('Your GM');
+    const group = stored({ kind: 'group', members: ['brannoc', 'wren', 'pip'] });
+    expect(conversationName(group, 'gm', nameOf)).toBe('Brannoc, Wren and Pip');
+    expect(conversationName(group, 'wren', nameOf)).toBe('Brannoc, Pip and the GM');
+    expect(conversationName({ ...group, title: 'Night watch' }, 'wren', nameOf)).toBe(
+      'Night watch',
+    );
+    expect(namesText(['A'])).toBe('A');
+    expect(namesText(['A', 'B'])).toBe('A and B');
+  });
+
+  it('puts the conversation that moved last first', () => {
+    const old = stored({ id: 'old', messages: [msg('01', 'gm')] });
+    const fresh = stored({ id: 'new', createdAt: '2026-12-13T11:00:00.000Z' });
+    expect(latestFirst([old, fresh]).map((c) => c.id)).toEqual(['new', 'old']);
+  });
+
+  it('says why a message cannot be sent', () => {
+    expect(messageTextProblem('   ', 10)).toBe('Write something first.');
+    expect(messageTextProblem('x'.repeat(11), 10)).toMatch(/up to 10/);
+    expect(messageTextProblem(' ok ', 10)).toBeNull();
+  });
+});
+
+describe('applyTalk', () => {
+  const sent = (over: Partial<TableConversation> = {}): TableConversation => ({
+    ...tableConversation(stored()),
+    ...over,
+  });
+
+  it('replaces everything with a whole list', () => {
+    const state = applyTalk(NO_TALK, {
+      type: 'conversations',
+      party: [{ id: 'brannoc', name: 'Brannoc' }],
+      list: [sent()],
+    });
+    expect(state.list).toHaveLength(1);
+    expect(applyTalk(state, { type: 'conversations', party: [], list: [] })).toEqual(NO_TALK);
+  });
+
+  it('adds each message once, in order, and ignores one for a conversation it does not have', () => {
+    let state = applyTalk(NO_TALK, { type: 'conversation', conversation: sent() });
+    state = applyTalk(state, {
+      type: 'messageNew',
+      conversationId: 'c1',
+      message: msg('02', 'gm'),
+    });
+    state = applyTalk(state, {
+      type: 'messageNew',
+      conversationId: 'c1',
+      message: msg('01', 'gm'),
+    });
+    state = applyTalk(state, {
+      type: 'messageNew',
+      conversationId: 'c1',
+      message: msg('02', 'gm'),
+    });
+    expect(state.list[0]!.messages.map((m) => m.id)).toEqual(['01', '02']);
+    expect(
+      applyTalk(state, { type: 'messageNew', conversationId: 'zz', message: msg('03', 'gm') }),
+    ).toEqual(state);
+  });
+
+  it('keeps older messages fetched before when a conversation is sent again', () => {
+    let state = applyTalk(NO_TALK, {
+      type: 'conversation',
+      conversation: sent({ messages: [msg('05', 'gm')], more: true }),
+    });
+    state = applyTalk(state, {
+      type: 'messageHistory',
+      conversationId: 'c1',
+      messages: [msg('03', 'gm'), msg('04', 'gm')],
+      more: false,
+    });
+    expect(state.list[0]!.more).toBe(false);
+    state = applyTalk(state, {
+      type: 'conversation',
+      conversation: sent({ title: 'Renamed', messages: [msg('05', 'gm')], more: true }),
+    });
+    expect(state.list[0]!.messages.map((m) => m.id)).toEqual(['03', '04', '05']);
+    expect(state.list[0]!.more).toBe(false);
+    expect(state.list[0]!.title).toBe('Renamed');
+  });
+
+  it('moves a read mark forward only', () => {
+    const state = applyTalk(NO_TALK, {
+      type: 'conversation',
+      conversation: sent({ read: { brannoc: '05' } }),
+    });
+    expect(markTalkRead(state, 'c1', 'brannoc', '03')).toEqual(state);
+    expect(markTalkRead(state, 'c1', 'brannoc', '07').list[0]!.read).toEqual({ brannoc: '07' });
+    expect(mergeMessages([msg('02', 'gm')], [msg('01', 'gm')]).map((m) => m.id)).toEqual([
+      '01',
+      '02',
+    ]);
+  });
+});

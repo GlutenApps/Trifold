@@ -53,6 +53,10 @@ const conn = (over: Partial<Connection> = {}): Connection => ({
   sheetAnswer: null,
   addsCharacters: true,
   takesPictures: false,
+  messages: false,
+  talk: null,
+  seedTalk: () => undefined,
+  markRead: () => undefined,
   send: vi.fn(),
   ...over,
 });

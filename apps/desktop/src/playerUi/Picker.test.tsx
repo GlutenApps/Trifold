@@ -27,6 +27,10 @@ const connection = (
   sheetAnswer: null,
   addsCharacters: false,
   takesPictures: false,
+  messages: false,
+  talk: null,
+  seedTalk: () => undefined,
+  markRead: () => undefined,
   send,
 });
 

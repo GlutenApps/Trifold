@@ -17,8 +17,16 @@ export type MajorKind = z.infer<typeof MajorKind>;
 /** Minors: the dock's tools, the tall ones. Never on the stage. Dice, Hotkeys and Layouts are
  *  pop-ups from their buttons (ADR 0009) and are not part of a layout. Quick notes joined the
  *  dock in ADR 0018; a layout saved without it gets it as a closed section. */
-/** Also the dock's order, the same in every layout: Scenes, Music, Quick notes, Counters, Timers. */
-export const MINOR_KINDS = ['scenes', 'music', 'quickNotes', 'counters', 'timers'] as const;
+/** Also the dock's order, the same in every layout: Scenes, Music, Quick notes, Counters, Timers,
+ *  Messages (ADR 0103). */
+export const MINOR_KINDS = [
+  'scenes',
+  'music',
+  'quickNotes',
+  'counters',
+  'timers',
+  'messages',
+] as const;
 export const MinorKind = z.enum(MINOR_KINDS);
 export type MinorKind = z.infer<typeof MinorKind>;
 
@@ -180,8 +188,8 @@ export const PLAYER_MAJOR_KINDS = ['table', 'sheets', 'compendium'] as const;
 export const PlayerMajorKind = z.enum(PLAYER_MAJOR_KINDS);
 export type PlayerMajorKind = z.infer<typeof PlayerMajorKind>;
 
-/** Also the player dock's order: My characters, Initiative, Quick notes. */
-export const PLAYER_MINOR_KINDS = ['myCharacters', 'initiative', 'quickNotes'] as const;
+/** Also the player dock's order: My characters, Initiative, Quick notes, Messages (ADR 0103). */
+export const PLAYER_MINOR_KINDS = ['myCharacters', 'initiative', 'quickNotes', 'messages'] as const;
 export const PlayerMinorKind = z.enum(PLAYER_MINOR_KINDS);
 export type PlayerMinorKind = z.infer<typeof PlayerMinorKind>;
 
@@ -247,7 +255,7 @@ export const WorkspaceSettings = z.object({
 export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 
 /** `Library/library.json` — settings for one Library folder. DESIGN.md §4.2. */
-export const LIBRARY_SCHEMA_VERSION = 6;
+export const LIBRARY_SCHEMA_VERSION = 7;
 
 export const LibrarySettings = z.object({
   schemaVersion: z.literal(LIBRARY_SCHEMA_VERSION),

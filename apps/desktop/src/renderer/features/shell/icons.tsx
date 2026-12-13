@@ -111,6 +111,7 @@ export type IconName =
   | 'stopwatch'
   | 'sliders'
   | 'bell'
+  | 'chat'
   | 'bellOff'
   | 'pin';
 
@@ -227,6 +228,7 @@ const PATHS: Record<IconName, string> = {
     'M4 7h8M16 7h4M14 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4 17h3M11 17h9M9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   stopwatch: 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM10 2h4M12 2v3M12 13l3-3M18.5 6.5L20 5',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   bellOff: 'M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l2 2H8M10 20a2 2 0 0 0 4 0M4 4l16 16',
   // A push pin: keeps a roll from the roll log.
   pin: 'M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8',

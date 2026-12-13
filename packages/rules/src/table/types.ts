@@ -1,6 +1,7 @@
 import type { AreaOutline } from '../areaShapes';
 import type { TableRoll } from './rolls';
 import type { TablePicture } from './picture';
+import type { TalkUpdate } from './talk';
 import type { FogShapeLike } from '../fog';
 import type {
   CharacterContent,
@@ -450,6 +451,8 @@ export type ServerMessage =
        * from older tables, which would refuse the message.
        */
       takesPictures?: boolean;
+      /** The table keeps messages (ADR 0103). Absent from older tables, which would refuse them. */
+      messages?: boolean;
     }
   | ({ type: 'state' } & ClientView)
   /** A new device token, sent once right after a first claim. */
@@ -486,7 +489,9 @@ export type ServerMessage =
    * it, or the player's own `leave` was done. `character` is the player's character the card was
    * for, when the card knew it.
    */
-  | { type: 'removed'; creatureId: string; name: string; character?: string };
+  | { type: 'removed'; creatureId: string; name: string; character?: string }
+  /** Messages (ADR 0103): see `TalkUpdate`. */
+  | TalkUpdate;
 
 export type ClientMessage =
   | { type: 'hello'; token?: string }
@@ -574,7 +579,20 @@ export type ClientMessage =
    * Send to your GM (ADR 0086): one of the player's homebrew records, for the GM to read on
    * Shared sources and accept as their own homebrew or decline. Never a creature.
    */
-  | { type: 'homebrewOffer'; record: CompendiumRecord };
+  | { type: 'homebrewOffer'; record: CompendiumRecord }
+  /**
+   * A message (ADR 0103) written as `as`, a PC this device holds: to a conversation it is a
+   * member of, or without `conversationId` to its own conversation with the GM.
+   */
+  | { type: 'messageSend'; as: string; conversationId?: string; text: string }
+  /** `as` has read a conversation up to this message. */
+  | { type: 'messageRead'; as: string; conversationId: string; upTo: string }
+  /** A group started by a player (ADR 0103): `as` and `members`, the GM always in it. */
+  | { type: 'conversationStart'; as: string; members: string[]; title?: string; text: string }
+  /** The player who started a group adds members to it. */
+  | { type: 'conversationAdd'; as: string; conversationId: string; members: string[] }
+  /** Older messages of a conversation, before the one named. */
+  | { type: 'messageHistory'; conversationId: string; before: string };
 
 /** What main hands the console to do about summons. */
 export type TableSummonEvent =

@@ -178,11 +178,16 @@ a connection dot.
 | `leave {creatureId, character}` | A player's Trifold took its character out of the campaign (ADR 0093), at once or at the next connection. From the device holding the PC, or naming the character its card knows: the PC and its companions are let go, the console marks the card as having left (`tableLeft`), and the GM is told (a notice with `event: left`). Always answered with `removed`, so a player's Trifold stops asking whatever became of the card |
 | `sheetShare {creatureId, character}` | A player's Trifold shares its linked character, without its private notes or builder choices, for the PC it holds (ADR 0078); null when unlinked. Only from the device holding that PC; kept on the PC card for the DM to read, never waiting for the DM and changing nothing else |
 | `picture {creatureId, picture: {type, data}}` | A player's Trifold sends its paired character's picture for the PC it holds (ADR 0101), once for each new picture: `type` is `image/png`, `image/jpeg` or `image/webp`, and `data` its bytes in base64, at most 180 KiB, fitted to 512 px. Only from the device holding that PC, and only to a table that said `takesPictures`. The bytes' first bytes must match `type`; main never decodes them. The DM's Trifold writes it to the campaign's `tokens/` and makes it the PC card's portrait, and the DM is told ("New picture"). One every 5 seconds for each PC; a newer one sent sooner waits and replaces any other waiting |
+| `messageSend {as, conversationId?, text}` | A message (ADR 0103), written as `as`, a PC the device holds, to a conversation it is a member of; without `conversationId`, to that PC's own conversation with the GM, started by it if there is none. Text up to 2000 characters; ten messages in ten seconds from one device |
+| `messageRead {as, conversationId, upTo}` | `as` has read the conversation up to that message; a mark only moves forward |
+| `conversationStart {as, members, title?, text}` | A group a player starts: `as` and `members` (the campaign's PCs), the GM always in it, with its first message |
+| `conversationAdd {as, conversationId, members}` | The player who started a group adds members to it |
+| `messageHistory {conversationId, before}` | Older messages of a conversation of a PC the device holds, before the one named |
 | `homebrewOffer {record}` | Send to your GM (ADR 0086): one of a player's Trifold's homebrew records, never a creature, from a known device. Held in memory for the DM (at most 20; the same record sent again replaces the copy waiting) and listed in the status as `homebrewOffers`, to read on Shared sources; `table.answerHomebrew` takes it off. The console saves an accepted one as the DM's homebrew and shares it with the campaign |
 
 | Server sends | Meaning |
 | --- | --- |
-| `campaign` | Which campaign this is, and the DM's clock (for the break timer); also the table's `protocol` and `appVersion` (ADR 0076), which a player's Trifold compares before it says anything, and from ADR 0086 `rules` (`preferredEdition`, `allowLegacy`, `characterContent`), which a player's Trifold keeps in `joined.json` for its builder; from ADR 0093 `addsCharacters: true`, which tells a player's Trifold to bring its characters by itself instead of offering Ask your GM to add; from ADR 0101 `takesPictures: true`, which tells it the table takes a character's picture. The phone page ignores `rules`, `addsCharacters` and `takesPictures`: it is served by the same table, so it always takes pictures (ADR 0102) |
+| `campaign` | Which campaign this is, and the DM's clock (for the break timer); also the table's `protocol` and `appVersion` (ADR 0076), which a player's Trifold compares before it says anything, and from ADR 0086 `rules` (`preferredEdition`, `allowLegacy`, `characterContent`), which a player's Trifold keeps in `joined.json` for its builder; from ADR 0093 `addsCharacters: true`, which tells a player's Trifold to bring its characters by itself instead of offering Ask your GM to add; from ADR 0101 `takesPictures: true`, which tells it the table takes a character's picture; from ADR 0103 `messages: true`, which tells it the table keeps messages (a player's Trifold shows its Messages tool read-only at an older table). The phone page ignores `rules`, `addsCharacters` and `takesPictures`: it is served by the same table, so it always takes pictures (ADR 0102) |
 | `state` | The device's view |
 | `token` | A new device token, once, after a first claim |
 | `error {message}` | A refusal or notice, shown inline |
@@ -193,6 +198,10 @@ a connection dot.
 | `rolled {roll}` | A roll made at the table, to every device holding a creature (ADR 0059). The phone page ignores it |
 | `shared {hash}` | What the campaign shares with its players now (ADR 0060), to every known device. A player's Trifold holding another hash fetches `GET /shared` with its device token as a bearer token. The phone page ignores it |
 | `removed {creatureId, name, character?}` | A PC this device held is out of the campaign (ADR 0093): the answer to its own `leave`, or the GM removed it. The console's snapshot lists cards that left (`left`); main lets go of a claim on one and tells the device once it is connected, so a device away hears it when it comes back. A player's Trifold drops the pairing, and when the GM removed it, moves the character to No campaign and tells the player. The phone page ignores it |
+| `conversations {party, list}` | Messages (ADR 0103): every conversation of the PCs the device holds, each with its latest 200 messages and only those PCs' read marks, and the campaign's PCs by name. Sent when what the device holds changes, the PCs' names included, and when the device loses a conversation |
+| `conversation {conversation}` | A conversation of a PC the device holds was started, renamed, gained members or was read |
+| `messageNew {conversationId, message}` | A new message in a conversation of a PC the device holds. Messages never reach a device that holds none of the conversation's PCs |
+| `messageHistory {conversationId, messages, more}` | The older messages asked for |
 | `sheetAnswer {accepted, creatureId?}` | The device's `sheetOffer` without `base` was taken (ADR 0071, ADR 0093), or its new PC was added, for the PC `creatureId` names (ADR 0091; absent from tables before it). A table from before ADR 0093 also sends it with `accepted: false` for a dismissed update |
 
 Main hands the console five kinds of event: `tableIntent` (a checked edit), token events
@@ -521,6 +530,7 @@ edits from being lost:
 | Summon | Token, `summon` | Owner, device, HP and AC, initiative, expiry, concentration, persistence |
 | Companion list | Campaign settings, `summonable` | Name, type, size, AC and HP cached |
 | Port | App config, `tableServerPort` | Not per campaign: it is part of the players' origin |
+| Messages | `campaigns/<slug>/messages/<id>.json` | One file a conversation (ADR 0103); main's alone, through `TalkService`, which the console and the table both go through |
 
 `players.json` is written only by main, through `LibraryStore`. The console saves whole PC and
 NPC files, so if main also wrote claims into them, one side's save would erase the other's

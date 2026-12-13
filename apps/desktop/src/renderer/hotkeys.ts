@@ -33,6 +33,7 @@ const COMBOS = {
   'quickNotes.save': 'Ctrl+S',
   'timers.open': 'Ctrl+Alt+T',
   'counters.open': 'Ctrl+Alt+C',
+  'messages.open': 'Ctrl+Alt+E',
   'combat.next': 'N',
   'combat.previous': 'P',
   'combat.add': 'A',

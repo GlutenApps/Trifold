@@ -1,0 +1,238 @@
+import type { Conversation, Message, Speaker } from '@trifold/schema';
+
+/**
+ * Messages between the GM and the players (ADR 0103), as both sides see them: what the table
+ * sends of a conversation, whose unread messages are whose, and what a conversation is called.
+ * Pure: the GM's Trifold keeps the conversations, and every page shows them through these.
+ */
+
+/** How many of a conversation's latest messages the table sends; older ones on request. */
+export const TALK_RECENT = 200;
+/** A device may send this many messages in `TALK_WINDOW_MS`. */
+export const TALK_SENDS = 10;
+export const TALK_WINDOW_MS = 10_000;
+
+/** A conversation as the table sends it, with its latest messages only. */
+export interface TableConversation {
+  id: string;
+  kind: 'direct' | 'group';
+  title?: string;
+  members: string[];
+  startedBy: Speaker;
+  createdAt: string;
+  /** The latest `TALK_RECENT`, oldest first. */
+  messages: Message[];
+  /** Whether older messages are kept. */
+  more: boolean;
+  /** The last message read, by `gm` and by member PC: a device gets only its own PCs' marks. */
+  read: Record<string, string>;
+}
+
+/** A PC as a conversation names it. */
+export interface TalkMember {
+  id: string;
+  name: string;
+}
+
+/**
+ * A stored conversation as a page or the console gets it: its latest messages, and the read
+ * marks of `readers` only (all of them when absent).
+ */
+export function tableConversation(c: Conversation, readers?: readonly string[]): TableConversation {
+  const recent = c.messages.slice(-TALK_RECENT);
+  const read = readers
+    ? Object.fromEntries(Object.entries(c.read).filter(([who]) => readers.includes(who)))
+    : { ...c.read };
+  return {
+    id: c.id,
+    kind: c.kind,
+    ...(c.title ? { title: c.title } : {}),
+    members: [...c.members],
+    startedBy: c.startedBy,
+    createdAt: c.createdAt,
+    messages: recent,
+    more: c.messages.length > recent.length,
+    read,
+  };
+}
+
+/** The conversations any of `pcIds` is a member of. */
+export function conversationsOf<C extends { members: readonly string[] }>(
+  list: readonly C[],
+  pcIds: readonly string[],
+): C[] {
+  return list.filter((c) => c.members.some((m) => pcIds.includes(m)));
+}
+
+/** How many messages `reader` has not read: those after their mark that they did not write. */
+export function unreadFor(
+  c: { messages: readonly Message[]; read: Readonly<Record<string, string>> },
+  reader: Speaker,
+): number {
+  const mark = c.read[reader];
+  return c.messages.filter((m) => m.from !== reader && (!mark || m.id > mark)).length;
+}
+
+/** When a conversation last moved: its newest message, or when it was started. */
+export function lastActive(c: { messages: readonly Message[]; createdAt: string }): string {
+  return c.messages.at(-1)?.at ?? c.createdAt;
+}
+
+/** Conversations with the most recent first. */
+export function latestFirst<C extends { messages: readonly Message[]; createdAt: string }>(
+  list: readonly C[],
+): C[] {
+  return [...list].sort((a, b) => lastActive(b).localeCompare(lastActive(a)));
+}
+
+/** Who wrote a message, as a reader sees it. */
+export function speakerName(from: Speaker, nameOf: (pcId: string) => string): string {
+  return from === 'gm' ? 'GM' : nameOf(from);
+}
+
+/** A list of names as a sentence: "Brannoc", "Brannoc and Wren", "Brannoc, Wren and Pip". */
+export function namesText(names: readonly string[]): string {
+  if (names.length < 2) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/**
+ * What a conversation is called for `reader`. The GM sees a PC's own conversation by the PC's
+ * name; its player sees "Your GM". A group is its name, or the other members (and the GM, for a
+ * player) by name.
+ */
+export function conversationName(
+  c: { kind: 'direct' | 'group'; title?: string | undefined; members: readonly string[] },
+  reader: Speaker,
+  nameOf: (pcId: string) => string,
+): string {
+  if (c.kind === 'direct') return reader === 'gm' ? nameOf(c.members[0] ?? '') : 'Your GM';
+  if (c.title) return c.title;
+  const others = c.members.filter((m) => m !== reader).map(nameOf);
+  return namesText(reader === 'gm' ? others : [...others, 'the GM']);
+}
+
+/** Why a message's text cannot be sent, or null: it must have something in it, and fit. */
+export function messageTextProblem(text: string, max: number): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return 'Write something first.';
+  if (trimmed.length > max) return `A message can be up to ${max} characters.`;
+  return null;
+}
+
+/** What a page knows of its conversations: the party, by name, and its conversations. */
+export interface TalkState {
+  party: TalkMember[];
+  list: TableConversation[];
+}
+
+export const NO_TALK: TalkState = { party: [], list: [] };
+
+/** What the table sends a page about its conversations (`ServerMessage`). */
+export type TalkUpdate =
+  /**
+   * Every conversation of the PCs this device holds, with the campaign's PCs a player may add to
+   * a group. Sent when what the device holds changes, and again when it loses a conversation.
+   */
+  | { type: 'conversations'; party: TalkMember[]; list: TableConversation[] }
+  /** A conversation was started or renamed, gained members, or was read. */
+  | { type: 'conversation'; conversation: TableConversation }
+  /** A new message in a conversation of a PC this device holds. */
+  | { type: 'messageNew'; conversationId: string; message: Message }
+  /** Older messages, as asked for with `messageHistory`, oldest first. */
+  | { type: 'messageHistory'; conversationId: string; messages: Message[]; more: boolean };
+
+const TALK_TYPES: ReadonlySet<string> = new Set([
+  'conversations',
+  'conversation',
+  'messageNew',
+  'messageHistory',
+]);
+
+export function isTalkUpdate(msg: { type: string }): msg is TalkUpdate {
+  return TALK_TYPES.has(msg.type);
+}
+
+/** Two runs of messages as one, each once, oldest first. */
+export function mergeMessages(a: readonly Message[], b: readonly Message[]): Message[] {
+  const byId = new Map<string, Message>();
+  for (const m of a) byId.set(m.id, m);
+  for (const m of b) byId.set(m.id, m);
+  return [...byId.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+}
+
+/**
+ * The page's conversations after an update from the table. A conversation sent again keeps the
+ * older messages the page already had; a message it already has is not added twice.
+ */
+export function applyTalk(state: TalkState, update: TalkUpdate): TalkState {
+  switch (update.type) {
+    case 'conversations':
+      return { party: update.party, list: update.list };
+    case 'conversation': {
+      const next = update.conversation;
+      const old = state.list.find((c) => c.id === next.id);
+      if (!old) return { ...state, list: [...state.list, next] };
+      const messages = mergeMessages(old.messages, next.messages);
+      const first = next.messages[0]?.id;
+      // Older messages the page fetched before are still there: whether more are kept is theirs.
+      const more = first !== undefined && messages[0]!.id < first ? old.more : next.more;
+      return {
+        ...state,
+        list: state.list.map((c) => (c.id === next.id ? { ...next, messages, more } : c)),
+      };
+    }
+    case 'messageNew':
+      return {
+        ...state,
+        list: state.list.map((c) =>
+          c.id === update.conversationId
+            ? { ...c, messages: mergeMessages(c.messages, [update.message]) }
+            : c,
+        ),
+      };
+    case 'messageHistory':
+      return {
+        ...state,
+        list: state.list.map((c) =>
+          c.id === update.conversationId
+            ? { ...c, messages: mergeMessages(update.messages, c.messages), more: update.more }
+            : c,
+        ),
+      };
+  }
+}
+
+/** The state with `reader`'s mark moved up to `upTo`, as the page shows it before the table says. */
+export function markTalkRead(
+  state: TalkState,
+  conversationId: string,
+  reader: Speaker,
+  upTo: string,
+): TalkState {
+  return {
+    ...state,
+    list: state.list.map((c) => {
+      if (c.id !== conversationId) return c;
+      const mark = c.read[reader];
+      return mark && mark >= upTo ? c : { ...c, read: { ...c.read, [reader]: upTo } };
+    }),
+  };
+}
+
+/** Every unread message across a page's conversations, for whichever of `readers` is a member. */
+export function unreadTotal(
+  list: readonly {
+    members: readonly string[];
+    messages: readonly Message[];
+    read: Readonly<Record<string, string>>;
+  }[],
+  readers: readonly Speaker[],
+): number {
+  let total = 0;
+  for (const c of list) {
+    const reader = readers.find((r) => r === 'gm' || c.members.includes(r));
+    if (reader) total += unreadFor(c, reader);
+  }
+  return total;
+}

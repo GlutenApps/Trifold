@@ -16,13 +16,15 @@ import { Stepper } from './Stepper';
  * Conditions, Companions and Move, each working on the creature picked in its target chips.
  */
 
-export type Tool = 'health' | 'conditions' | 'companions' | 'move';
+export type Tool = 'health' | 'conditions' | 'companions' | 'move' | 'messages';
 
 export const TOOLS: ReadonlyArray<{ id: Tool; label: string }> = [
   { id: 'health', label: 'Health' },
   { id: 'conditions', label: 'Conditions' },
   { id: 'companions', label: 'Companions' },
   { id: 'move', label: 'Move' },
+  // Messages with the GM (ADR 0103): beside the character's tools, for the PCs held.
+  { id: 'messages', label: 'Messages' },
 ];
 
 /**
@@ -60,6 +62,8 @@ export function ToolIcon({ tool }: { tool: Tool }) {
     companions:
       'M10 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20.5a6.5 6.5 0 0 1 13 0M18.5 2.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z',
     move: 'M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20',
+    // The console's Messages mark (icons.tsx).
+    messages: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   }[tool];
   return (
     <svg
@@ -78,21 +82,27 @@ export function ToolIcon({ tool }: { tool: Tool }) {
   );
 }
 
-/** The four tool buttons. What a tap on the open one does is up to `onPick`. */
+/** The tool buttons. What a tap on the open one does is up to `onPick`. */
 export function ToolTabs({
   open,
   onPick,
   conditionCount,
+  unread = 0,
+  messages = false,
   className,
 }: {
   open: Tool | null;
   onPick(tool: Tool): void;
   conditionCount: number;
+  /** Unread messages, for Messages' badge. */
+  unread?: number;
+  /** Whether Messages is offered: the table keeps them and a PC is held. */
+  messages?: boolean;
   className: string;
 }) {
   return (
     <nav className={className} aria-label="Character tools">
-      {TOOLS.map((t) => (
+      {TOOLS.filter((t) => messages || t.id !== 'messages').map((t) => (
         <button
           key={t.id}
           type="button"
@@ -105,6 +115,11 @@ export function ToolTabs({
             {t.id === 'conditions' && conditionCount > 0 && (
               <span className="pc-badge" aria-label={`${conditionCount} active`}>
                 {conditionCount}
+              </span>
+            )}
+            {t.id === 'messages' && unread > 0 && (
+              <span className="pc-badge talk-badge" aria-label={`${unread} unread`}>
+                {unread > 99 ? '99+' : unread}
               </span>
             )}
           </span>

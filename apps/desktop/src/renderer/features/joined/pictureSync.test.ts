@@ -35,6 +35,10 @@ const conn = (o: Partial<Connection> = {}): Connection =>
     link: 'open',
     view: { mine: [{ kind: 'pc', id: 'p1', name: 'Pip' }] } as unknown as ClientView,
     takesPictures: true,
+    messages: false,
+    talk: null,
+    seedTalk: () => undefined,
+    markRead: () => undefined,
     send: vi.fn(),
     ...o,
   }) as unknown as Connection;

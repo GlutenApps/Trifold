@@ -1,0 +1,609 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { Message, Speaker } from '@trifold/schema';
+import {
+  conversationName,
+  latestFirst,
+  speakerName,
+  unreadFor,
+  type TableConversation,
+  type TalkMember,
+} from '@trifold/rules';
+import { CONVERSATION_TITLE_MAX, MESSAGE_TEXT_MAX } from '@trifold/schema';
+
+/**
+ * Messages (ADR 0103): the conversations one reader sees, a thread with its composer, and a new
+ * conversation's form. The same view in three places: the GM console's dock tool, the player
+ * console's, and the phone page's Messages tool; what it reads and how it sends come from the
+ * place. `readers` is `['gm']` for the GM, else the PCs the device holds, each a member of its
+ * own conversations; a player holding two PCs picks which one writes.
+ */
+export interface MessagesProps {
+  list: readonly TableConversation[];
+  /** The campaign's PCs: names, and who a conversation can be started with. */
+  party: readonly TalkMember[];
+  readers: readonly Speaker[];
+  /** Why nothing can be sent now, or null when it can. */
+  offline: string | null;
+  /** A message to a conversation; without `conversationId`, to `as`'s own conversation with the GM. */
+  send(input: { conversationId?: string; as: Speaker; text: string }): Promise<void> | void;
+  /** A new conversation: the GM with one PC is that PC's own, anything else a group. */
+  start(input: {
+    as: Speaker;
+    members: string[];
+    title: string;
+    text: string;
+  }): Promise<void> | void;
+  /** A group renamed or its members set (GM), or members added (the player who started it). */
+  edit?(conversationId: string, change: { title?: string | null; members?: string[] }): void;
+  read(conversationId: string, as: Speaker, upTo: string): void;
+  more(conversationId: string, before: string): void;
+  error?: string | null;
+  clearError?(): void;
+  variant: 'console' | 'phone';
+  /** Changed to ask for the focus (a hotkey): the open composer, else the list. */
+  focusKey?: number;
+}
+
+/** What is open: the list, a conversation, a player's first message to the GM, or the form. */
+type Open =
+  | { kind: 'list' }
+  | { kind: 'thread'; id: string }
+  | { kind: 'direct'; pcId: string }
+  | { kind: 'new' };
+
+const timeText = (at: string) => {
+  const d = new Date(at);
+  const today = new Date().toDateString() === d.toDateString();
+  return today
+    ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+};
+
+export function Messages(props: MessagesProps) {
+  const { list, party, readers, variant } = props;
+  const gm = readers.includes('gm');
+  const [open, setOpen] = useState<Open>({ kind: 'list' });
+  const names = useMemo(() => new Map(party.map((p) => [p.id, p.name] as const)), [party]);
+  const nameOf = (id: string) => names.get(id) ?? 'Someone';
+  const btn = variant === 'phone' ? 'pc-btn' : 'btn';
+
+  // The reader a conversation is seen as: the GM, or the first held PC in it.
+  const readerIn = (c: { members: readonly string[] }): Speaker | undefined =>
+    gm ? 'gm' : readers.find((r) => c.members.includes(r));
+  const title = (c: TableConversation) => {
+    const reader = readerIn(c) ?? 'gm';
+    const name = conversationName(c, reader, nameOf);
+    // A player holding two PCs has two conversations with the GM.
+    return !gm && c.kind === 'direct' && readers.length > 1 ? `${name} · ${nameOf(reader)}` : name;
+  };
+
+  const sorted = useMemo(() => latestFirst(list), [list]);
+  const thread = open.kind === 'thread' ? list.find((c) => c.id === open.id) : undefined;
+  // A player's first message to the GM starts their conversation: once it is there, it is open.
+  const started =
+    open.kind === 'direct'
+      ? list.find((c) => c.kind === 'direct' && c.members[0] === open.pcId)
+      : undefined;
+  useEffect(() => {
+    if (started) setOpen({ kind: 'thread', id: started.id });
+  }, [started]);
+  // A conversation this reader lost (a PC let go, or taken out of a group) closes.
+  useEffect(() => {
+    if (open.kind === 'thread' && !thread) setOpen({ kind: 'list' });
+  }, [open, thread]);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (props.focusKey && open.kind === 'list') listRef.current?.focus();
+    // Only a new request moves the focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.focusKey]);
+
+  const banner = props.error ? (
+    <div className="banner error talk-error" role="alert">
+      <span>{props.error}</span>
+      {props.clearError && (
+        <button type="button" className={`${btn} small`} onClick={props.clearError}>
+          Dismiss
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  if (open.kind === 'new') {
+    return (
+      <div className={`talk talk-${variant}`}>
+        {banner}
+        <NewConversation {...props} btn={btn} gm={gm} onDone={() => setOpen({ kind: 'list' })} />
+      </div>
+    );
+  }
+
+  if (open.kind === 'thread' || open.kind === 'direct') {
+    const c = thread;
+    const pcId = open.kind === 'direct' ? open.pcId : undefined;
+    const heading = c
+      ? title(c)
+      : readers.length > 1
+        ? `Your GM · ${nameOf(pcId ?? '')}`
+        : 'Your GM';
+    return (
+      <div className={`talk talk-${variant}`}>
+        {banner}
+        <Thread
+          {...props}
+          key={c?.id ?? pcId}
+          conversation={c}
+          directPc={pcId}
+          heading={heading}
+          nameOf={nameOf}
+          btn={btn}
+          gm={gm}
+          onBack={() => setOpen({ kind: 'list' })}
+        />
+      </div>
+    );
+  }
+
+  // A held PC with no conversation with the GM yet still has a row to write to them from.
+  const unstarted = gm
+    ? []
+    : readers.filter((pc) => !list.some((c) => c.kind === 'direct' && c.members[0] === pc));
+  return (
+    <div className={`talk talk-${variant}`}>
+      {banner}
+      <div className="talk-bar">
+        <button
+          type="button"
+          className={`${btn} primary`}
+          onClick={() => setOpen({ kind: 'new' })}
+          disabled={gm ? party.length === 0 : party.length < 2}
+          title={!gm && party.length < 2 ? 'There is nobody else in the party yet' : undefined}
+        >
+          New conversation
+        </button>
+        {props.offline && <span className="muted small talk-offline">{props.offline}</span>}
+      </div>
+      <div className="talk-list" role="list" aria-label="Conversations" tabIndex={-1} ref={listRef}>
+        {unstarted.map((pc) => (
+          <button
+            key={`direct:${pc}`}
+            type="button"
+            role="listitem"
+            className="talk-row"
+            onClick={() => setOpen({ kind: 'direct', pcId: pc })}
+          >
+            <span className="talk-row-name">
+              {readers.length > 1 ? `Your GM · ${nameOf(pc)}` : 'Your GM'}
+            </span>
+            <span className="talk-row-last muted">Write to your GM</span>
+          </button>
+        ))}
+        {sorted.map((c) => {
+          const reader = readerIn(c);
+          const unread = reader ? unreadFor(c, reader) : 0;
+          const last = c.messages.at(-1);
+          return (
+            <button
+              key={c.id}
+              type="button"
+              role="listitem"
+              className={`talk-row${unread ? ' unread' : ''}`}
+              data-conversation={c.id}
+              onClick={() => setOpen({ kind: 'thread', id: c.id })}
+            >
+              <span className="talk-row-name">{title(c)}</span>
+              {unread > 0 && (
+                <span className="talk-count" aria-label={`${unread} unread`}>
+                  {unread}
+                </span>
+              )}
+              <span className="talk-row-last muted">
+                {last ? `${speakerName(last.from, nameOf)}: ${last.text}` : 'No messages yet'}
+              </span>
+              {last && <span className="talk-row-at muted">{timeText(last.at)}</span>}
+            </button>
+          );
+        })}
+        {sorted.length === 0 && unstarted.length === 0 && (
+          <p className="muted talk-empty">
+            {gm
+              ? 'No conversations yet. Start one with a player’s character, or a group.'
+              : 'No conversations yet.'}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Thread(
+  props: MessagesProps & {
+    conversation: TableConversation | undefined;
+    directPc: string | undefined;
+    heading: string;
+    nameOf(id: string): string;
+    btn: string;
+    gm: boolean;
+    onBack(): void;
+  },
+) {
+  const { conversation: c, readers, nameOf, btn, gm, variant } = props;
+  const writers = c
+    ? gm
+      ? (['gm'] as Speaker[])
+      : readers.filter((r) => c.members.includes(r))
+    : props.directPc
+      ? [props.directPc]
+      : [];
+  const [as, setAs] = useState<Speaker>(writers[0] ?? 'gm');
+  const [text, setText] = useState('');
+  const [editing, setEditing] = useState(false);
+  const scroller = useRef<HTMLOListElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const messages = c?.messages ?? [];
+  const lastId = messages.at(-1)?.id;
+
+  // Opening a conversation, and every message while it is open, marks it read.
+  const { read } = props;
+  const readKey = c ? `${c.id}:${lastId}:${JSON.stringify(c.read)}` : '';
+  useEffect(() => {
+    if (!c || !lastId) return;
+    for (const w of writers) {
+      const mark = c.read[w];
+      if (!mark || mark < lastId) read(c.id, w, lastId);
+    }
+    // writers follow from c and readers, which readKey covers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readKey]);
+
+  // The newest message in sight; older ones loaded above keep the place.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [lastId]);
+  useEffect(() => {
+    if (props.focusKey) composer.current?.focus();
+  }, [props.focusKey]);
+
+  const canSend = !props.offline && writers.length > 0 && text.trim().length > 0;
+  const submit = () => {
+    if (!canSend) return;
+    const body = text;
+    setText('');
+    void Promise.resolve(
+      props.send({ ...(c ? { conversationId: c.id } : {}), as, text: body }),
+    ).catch(() => setText(body));
+  };
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // On a computer Enter sends and Shift+Enter starts a line; a phone's Return is a line.
+    if (variant === 'console' && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      submit();
+    }
+  };
+  const mayEdit =
+    !!c && c.kind === 'group' && !!props.edit && (gm || writers.includes(c.startedBy));
+  const memberLine = c
+    ? c.kind === 'group'
+      ? `${c.members.map(nameOf).join(', ')} and the GM`
+      : null
+    : null;
+
+  return (
+    <section className="talk-thread" aria-label={props.heading}>
+      <header className="talk-head">
+        <button
+          type="button"
+          className={variant === 'phone' ? 'pc-btn ghost' : 'chrome-btn'}
+          aria-label="Back to conversations"
+          title="Back to conversations"
+          onClick={props.onBack}
+        >
+          <BackIcon />
+        </button>
+        <span className="talk-title">
+          <strong>{props.heading}</strong>
+          {memberLine && <span className="muted small">{memberLine}</span>}
+        </span>
+        {mayEdit && (
+          <button
+            type="button"
+            className={`${btn} small`}
+            aria-pressed={editing}
+            onClick={() => setEditing((e) => !e)}
+          >
+            {gm ? 'Edit' : 'Add people'}
+          </button>
+        )}
+      </header>
+      {editing && c && props.edit && (
+        <GroupEdit
+          conversation={c}
+          party={props.party}
+          gm={gm}
+          btn={btn}
+          offline={props.offline}
+          onSave={(change) => {
+            props.edit?.(c.id, change);
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      )}
+      <ol className="talk-messages" ref={scroller} aria-label="Messages">
+        {c?.more && messages[0] && (
+          <li className="talk-more">
+            <button
+              type="button"
+              className={`${btn} small`}
+              onClick={() => props.more(c.id, messages[0]!.id)}
+            >
+              Show older messages
+            </button>
+          </li>
+        )}
+        {messages.map((m) => (
+          <MessageItem key={m.id} message={m} own={writers.includes(m.from)} nameOf={nameOf} />
+        ))}
+        {messages.length === 0 && (
+          <li className="muted talk-empty">
+            {gm ? 'Nothing here yet.' : 'Only your GM sees what you write here.'}
+          </li>
+        )}
+      </ol>
+      <div className="talk-compose">
+        {writers.length > 1 && (
+          <label className="talk-as">
+            <span className="muted small">As</span>
+            <select value={as} onChange={(e) => setAs(e.target.value)}>
+              {writers.map((w) => (
+                <option key={w} value={w}>
+                  {nameOf(w)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <textarea
+          ref={composer}
+          className="talk-input"
+          aria-label="Message"
+          placeholder={props.offline ?? 'Write a message'}
+          rows={2}
+          maxLength={MESSAGE_TEXT_MAX}
+          value={text}
+          disabled={!!props.offline || writers.length === 0}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKey}
+        />
+        <button type="button" className={`${btn} primary`} disabled={!canSend} onClick={submit}>
+          Send
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function MessageItem({
+  message: m,
+  own,
+  nameOf,
+}: {
+  message: Message;
+  own: boolean;
+  nameOf(id: string): string;
+}) {
+  return (
+    <li className={`talk-msg${own ? ' own' : ''}${m.from === 'gm' ? ' gm' : ''}`}>
+      <span className="talk-msg-head">
+        <strong>{speakerName(m.from, nameOf)}</strong>
+        <time className="muted" dateTime={m.at}>
+          {timeText(m.at)}
+        </time>
+      </span>
+      <span className="talk-msg-text">{m.text}</span>
+    </li>
+  );
+}
+
+function Picks({
+  party,
+  picked,
+  fixed,
+  onToggle,
+}: {
+  party: readonly TalkMember[];
+  picked: ReadonlySet<string>;
+  /** Members shown ticked that cannot be taken off. */
+  fixed?: ReadonlySet<string>;
+  onToggle(id: string): void;
+}) {
+  return (
+    <fieldset className="talk-picks">
+      <legend className="muted small">With</legend>
+      {party.map((p) => (
+        <label key={p.id} className="talk-pick">
+          <input
+            type="checkbox"
+            checked={picked.has(p.id) || !!fixed?.has(p.id)}
+            disabled={!!fixed?.has(p.id)}
+            onChange={() => onToggle(p.id)}
+          />
+          <span>{p.name}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+const toggled = (set: ReadonlySet<string>, id: string) => {
+  const next = new Set(set);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+};
+
+function NewConversation(props: MessagesProps & { btn: string; gm: boolean; onDone(): void }) {
+  const { party, readers, btn, gm } = props;
+  const [as, setAs] = useState<Speaker>(gm ? 'gm' : (readers[0] ?? 'gm'));
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const choices = gm ? party : party.filter((p) => p.id !== as);
+  const members = [...picked].filter((id) => choices.some((p) => p.id === id));
+  const group = gm ? members.length > 1 : members.length > 0;
+  // A player's group needs its first message to start; the GM may start one empty.
+  const ready = !props.offline && members.length > 0 && (gm || text.trim().length > 0);
+  const submit = () => {
+    if (!ready) return;
+    void Promise.resolve(
+      props.start({ as, members, title: group ? title.trim() : '', text: text.trim() }),
+    ).then(props.onDone, () => undefined);
+  };
+  return (
+    <section className="talk-new" aria-label="New conversation">
+      <header className="talk-head">
+        <button
+          type="button"
+          className={props.variant === 'phone' ? 'pc-btn ghost' : 'chrome-btn'}
+          aria-label="Back to conversations"
+          title="Back to conversations"
+          onClick={props.onDone}
+        >
+          <BackIcon />
+        </button>
+        <strong className="talk-title">New conversation</strong>
+      </header>
+      {!gm && readers.length > 1 && (
+        <label className="talk-as">
+          <span className="muted small">As</span>
+          <select value={as} onChange={(e) => setAs(e.target.value)}>
+            {readers.map((r) => (
+              <option key={r} value={r}>
+                {party.find((p) => p.id === r)?.name ?? 'Someone'}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <Picks party={choices} picked={picked} onToggle={(id) => setPicked((s) => toggled(s, id))} />
+      <p className="muted small">
+        {gm
+          ? group
+            ? 'A group: everyone ticked, and you.'
+            : 'One character: their own conversation with you.'
+          : 'Your GM is in every conversation.'}
+      </p>
+      {group && (
+        <label className="talk-field">
+          <span className="muted small">Name (optional)</span>
+          <input
+            type="text"
+            value={title}
+            maxLength={CONVERSATION_TITLE_MAX}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </label>
+      )}
+      <textarea
+        className="talk-input"
+        aria-label="First message"
+        placeholder={gm ? 'First message (optional)' : 'First message'}
+        rows={3}
+        maxLength={MESSAGE_TEXT_MAX}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="talk-actions">
+        <button type="button" className={btn} onClick={props.onDone}>
+          Cancel
+        </button>
+        <button type="button" className={`${btn} primary`} disabled={!ready} onClick={submit}>
+          Start
+        </button>
+      </div>
+      {props.offline && <p className="muted small">{props.offline}</p>}
+    </section>
+  );
+}
+
+function GroupEdit({
+  conversation: c,
+  party,
+  gm,
+  btn,
+  offline,
+  onSave,
+  onCancel,
+}: {
+  conversation: TableConversation;
+  party: readonly TalkMember[];
+  gm: boolean;
+  btn: string;
+  offline: string | null;
+  onSave(change: { title?: string | null; members?: string[] }): void;
+  onCancel(): void;
+}) {
+  const [title, setTitle] = useState(c.title ?? '');
+  // The GM sets the members; the player who started the group can only add.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(gm ? c.members : []));
+  const fixed = gm ? undefined : new Set(c.members);
+  const members = gm ? [...picked] : [...c.members, ...picked];
+  const save = () =>
+    onSave(gm ? { title: title.trim() || null, members } : { members: [...picked] });
+  return (
+    <div className="talk-edit">
+      {gm && (
+        <label className="talk-field">
+          <span className="muted small">Name</span>
+          <input
+            type="text"
+            value={title}
+            maxLength={CONVERSATION_TITLE_MAX}
+            placeholder="Called by its members’ names"
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </label>
+      )}
+      <Picks
+        party={party}
+        picked={picked}
+        {...(fixed ? { fixed } : {})}
+        onToggle={(id) => setPicked((s) => toggled(s, id))}
+      />
+      <div className="talk-actions">
+        <button type="button" className={btn} onClick={onCancel}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className={`${btn} primary`}
+          disabled={!!offline || members.length === 0 || (!gm && picked.size === 0)}
+          onClick={save}
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The back chevron: drawn here, as this view is shared with the phone page. */
+function BackIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 6l-6 6 6 6" />
+    </svg>
+  );
+}

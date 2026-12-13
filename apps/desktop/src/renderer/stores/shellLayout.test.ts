@@ -138,10 +138,11 @@ describe('dock', () => {
   it('toggles sections and keeps every minor listed once', () => {
     const layout = toggleSection(table, 'music');
     expect(layout.dock.sections.find((s) => s.tool === 'music')?.open).toBe(true);
-    // `table` was saved before Quick notes, Counters and Timers existed: it gains each tool,
-    // closed, once (ADR 0018, ADR 0019, ADR 0021).
+    // `table` was saved before Quick notes, Counters, Timers and Messages existed: it gains each
+    // tool, closed, once (ADR 0018, ADR 0019, ADR 0021, ADR 0103).
     expect(layout.dock.sections.map((s) => s.tool).sort()).toEqual([
       'counters',
+      'messages',
       'music',
       'quickNotes',
       'scenes',
@@ -150,6 +151,7 @@ describe('dock', () => {
     expect(layout.dock.sections.find((s) => s.tool === 'quickNotes')?.open).toBe(false);
     expect(layout.dock.sections.find((s) => s.tool === 'counters')?.open).toBe(false);
     expect(layout.dock.sections.find((s) => s.tool === 'timers')?.open).toBe(false);
+    expect(layout.dock.sections.find((s) => s.tool === 'messages')?.open).toBe(false);
   });
 });
 
@@ -352,7 +354,7 @@ describe('tray (ADR 0023)', () => {
 });
 
 describe('dock order', () => {
-  it('is the same in every layout: Scenes, Music, Quick notes, Counters, Timers', () => {
+  it('is the same in every layout: Scenes, Music, Quick notes, Counters, Timers, Messages', () => {
     const old = normalize({
       ...defaultLayout(),
       dock: {
@@ -371,6 +373,7 @@ describe('dock order', () => {
       { tool: 'quickNotes', open: false },
       { tool: 'counters', open: false },
       { tool: 'timers', open: true },
+      { tool: 'messages', open: false },
     ]);
   });
 });

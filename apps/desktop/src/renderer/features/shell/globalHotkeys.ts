@@ -8,6 +8,7 @@ import { toggleLive } from '../../stores/live';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { useMusicStore } from '../../stores/musicStore';
+import { useMessagesStore } from '../../stores/messagesStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { useSceneStore } from '../../stores/sceneStore';
 import { useCountersStore } from '../../stores/countersStore';
@@ -147,6 +148,15 @@ export function registerGlobalHotkeys(): () => void {
         if (shell().space === 'console' && shell().role === 'gm') {
           useTimersStore.getState().summon();
         }
+      },
+    }),
+    registerHotkey({
+      id: 'messages.open',
+      combo: comboOf('messages.open'),
+      description: 'Messages: open the tool and focus what is open',
+      // Both consoles have Messages (ADR 0103).
+      run: () => {
+        if (shell().space === 'console') useMessagesStore.getState().summon();
       },
     }),
     registerHotkey({

@@ -28,8 +28,11 @@ import {
 import {
   bookKey,
   fitSheetShare,
+  applyTalk,
   HOMEBREW_SOURCE_NAME,
   isTablePicturePath,
+  isTalkUpdate,
+  type TalkState,
   sharedSourceId,
   tableUrl,
   whoMustUpdate,
@@ -154,6 +157,8 @@ const PICTURE_MAX_BYTES = 16 * 1024 * 1024;
 const PICTURE_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 /** The newest view is written to the cache this long after it arrived, not once per message. */
 const VIEW_SAVE_MS = 2000;
+/** The player's conversations are written at most this often (ADR 0103). */
+const TALK_SAVE_MS = 2000;
 const VIEW_FILE = 'last-view.json';
 /** Failed attempts at one address before the next one is tried. */
 const TRIES_PER_ADDRESS = 2;
@@ -254,6 +259,8 @@ interface OpenCampaign {
   sheets: readonly SheetPairing[];
   /** The PCs this connection holds, each with what was sent for it on this connection. */
   held: Map<string, HeldSheet>;
+  /** The conversations the table sent on this connection (ADR 0103); null until it has. */
+  talk: TalkState | null;
 }
 
 /** What a connection sent for one PC it holds (ADR 0078). */
@@ -911,6 +918,7 @@ export class JoinedService {
       token: joined.deviceToken,
       sheets: joined.sheets,
       held: new Map(),
+      talk: null,
     };
     // What the campaign's GM shared last time is here before the table is found.
     this.sharedSync = this.sharedSync
@@ -960,6 +968,7 @@ export class JoinedService {
     this.dropHeld(current);
     current.client?.stop();
     this.flushView();
+    this.flushTalk();
     this.syncDiscovery();
     this.opts.logger.info(`joined: closed campaign ${campaignId}`);
   }
@@ -1039,6 +1048,7 @@ export class JoinedService {
             message: characterId ? { ...message, character: characterId } : message,
           });
         }
+        if (isTalkUpdate(message)) this.rememberTalk(current, message);
         if (message.type === 'state') {
           this.rememberView(current.campaignId, message);
           const pcs = message.mine.filter((c) => c.kind === 'pc');
@@ -1210,6 +1220,40 @@ export class JoinedService {
       this.viewTimer = setTimeout(() => this.flushView(), VIEW_SAVE_MS);
       this.viewTimer.unref?.();
     }
+  }
+
+  // ---------- messages (ADR 0103) ----------
+
+  private talkTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingTalk: { campaignId: string; talk: TalkState } | null = null;
+
+  /** The table's conversations, applied to what this connection has, written soon after. */
+  private rememberTalk(current: OpenCampaign, update: Parameters<typeof applyTalk>[1]): void {
+    // A connection starts with the whole list; anything before it waits for it.
+    if (!current.talk && update.type !== 'conversations') return;
+    current.talk = applyTalk(current.talk ?? { party: [], list: [] }, update);
+    this.pendingTalk = { campaignId: current.campaignId, talk: current.talk };
+    if (!this.talkTimer) {
+      this.talkTimer = setTimeout(() => this.flushTalk(), TALK_SAVE_MS);
+      this.talkTimer.unref?.();
+    }
+  }
+
+  private flushTalk(): void {
+    if (this.talkTimer) clearTimeout(this.talkTimer);
+    this.talkTimer = null;
+    const pending = this.pendingTalk;
+    this.pendingTalk = null;
+    if (!pending) return;
+    this.save('the messages', (store) => store.saveMessages(pending.campaignId, pending.talk));
+  }
+
+  /** The player's conversations in a joined campaign: this connection's, or the last kept. */
+  async messages(campaignId: string): Promise<TalkState | null> {
+    const current = this.current;
+    if (current?.campaignId === campaignId && current.talk) return current.talk;
+    const kept = await this.store().messages(campaignId);
+    return kept ? { party: kept.party, list: kept.list } : null;
   }
 
   private flushView(): void {

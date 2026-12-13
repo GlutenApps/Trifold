@@ -22,6 +22,7 @@ import { useJoinedStore } from '../../stores/joinedStore';
 import { PlayerStrip } from '../joined/PlayerStrip';
 import { PlayerTableProvider } from '../joined/PlayerTable';
 import { installTableSync } from '../players/tableSync';
+import { installMessagesFeed } from '../../stores/messagesStore';
 import { LibraryView } from '../library/LibraryView';
 import { useBackupEvents } from '../settings/useBackupEvents';
 import { useUpdateEvents } from '../settings/Updates';
@@ -57,6 +58,8 @@ export function AppShell() {
   useEffect(() => installSessionLog(), []);
   // The player connector (ADR 0043): keeps main fed while the table server runs.
   useEffect(() => installTableSync(), []);
+  // Messages between the GM and the players (ADR 0103): the badge counts with the tool closed.
+  useEffect(() => installMessagesFeed(), []);
 
   // A modifier combo pressed inside a web tab's page reaches the hotkeys as if typed here
   // (ADR 0011). The page keeps its copy; only combos the console knows do anything.
