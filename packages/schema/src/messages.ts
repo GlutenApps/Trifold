@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IsoDateTime } from './common';
+import { CompendiumRecord } from './compendium';
 
 /**
  * Messages between the GM and the players (ADR 0103): one conversation per file,
@@ -10,8 +11,9 @@ import { IsoDateTime } from './common';
 /**
  * 2: a message may carry a picture, and then needs no text (ADR 0103, PR 2).
  * 3: or a roll (PR 3).
+ * 4: or a compendium record, or a note as a handout (PR 4).
  */
-export const CONVERSATION_SCHEMA_VERSION = 3;
+export const CONVERSATION_SCHEMA_VERSION = 4;
 
 /** The longest a message's text may be. */
 export const MESSAGE_TEXT_MAX = 2000;
@@ -33,12 +35,13 @@ export const MESSAGE_PICTURE_FOLDER = 'messages/pictures';
  * A picture in a message: a file in the campaign's `messages/pictures/`, named by `path` there.
  * A page is never told the path: it asks the table for the message's picture by the message.
  */
+const MessagePicturePath = z
+  .string()
+  .regex(/^messages\/pictures\/[0-9A-HJKMNP-TV-Z]{26}\.(?:png|jpg|webp)$/);
+
 export const MessagePicture = z.object({
   kind: z.literal('picture'),
-  path: z
-    .string()
-    .regex(/^messages\/pictures\/[0-9A-HJKMNP-TV-Z]{26}\.(?:png|jpg|webp)$/)
-    .optional(),
+  path: MessagePicturePath.optional(),
   width: z.number().int().min(1).max(8192).optional(),
   height: z.number().int().min(1).max(8192).optional(),
 });
@@ -68,8 +71,51 @@ export const MessageRoll = z.object({
 });
 export type MessageRoll = z.infer<typeof MessageRoll>;
 
+/**
+ * A compendium record in a message (ADR 0103): the record itself, as it was when it was sent, so
+ * a phone can show it and a later change to the book does not change what was sent.
+ */
+export const MessageRecord = z.object({
+  kind: z.literal('record'),
+  record: CompendiumRecord,
+});
+export type MessageRecord = z.infer<typeof MessageRecord>;
+
+/** The longest a handout's text may be, and how many pictures it may show. */
+export const HANDOUT_TEXT_MAX = 60_000;
+export const HANDOUT_PICTURES_MAX = 20;
+export const HANDOUT_TITLE_MAX = 200;
+
+/**
+ * One of the GM's campaign notes sent as a handout (ADR 0103): a copy made when it was sent, its
+ * title and its text as markdown, read-only. Its pictures are copied beside the conversation's
+ * other pictures, and the text shows the n-th of `pictures` as `picture:n`. A page is told no
+ * path, as for a picture: it asks the table for the message's n-th picture.
+ */
+export const MessageHandout = z.object({
+  kind: z.literal('handout'),
+  title: z.string().min(1).max(HANDOUT_TITLE_MAX),
+  body: z.string().max(HANDOUT_TEXT_MAX),
+  pictures: z
+    .array(
+      z.object({
+        path: MessagePicturePath.optional(),
+        width: z.number().int().min(1).max(8192).optional(),
+        height: z.number().int().min(1).max(8192).optional(),
+      }),
+    )
+    .max(HANDOUT_PICTURES_MAX)
+    .default([]),
+});
+export type MessageHandout = z.infer<typeof MessageHandout>;
+
 /** The one thing a message carries beside its text. */
-export const MessageAttachment = z.discriminatedUnion('kind', [MessagePicture, MessageRoll]);
+export const MessageAttachment = z.discriminatedUnion('kind', [
+  MessagePicture,
+  MessageRoll,
+  MessageRecord,
+  MessageHandout,
+]);
 export type MessageAttachment = z.infer<typeof MessageAttachment>;
 
 export const Message = z
@@ -81,7 +127,7 @@ export const Message = z
     /** The device a player wrote it from, as the GM's device list names it. */
     deviceLabel: z.string().max(60).optional(),
     text: z.string().min(1).max(MESSAGE_TEXT_MAX).optional(),
-    /** One thing a message carries beside its text (ADR 0103): a picture or a roll. */
+    /** One thing a message carries beside its text (ADR 0103): a picture, a roll, a record or a handout. */
     attachment: MessageAttachment.optional(),
   })
   .refine((m) => m.text !== undefined || m.attachment !== undefined, {
@@ -112,8 +158,8 @@ export const SharedConversation = Conversation.omit({ schemaVersion: true }).ext
 });
 export type SharedConversation = z.infer<typeof SharedConversation>;
 
-/** 2: messages may carry a picture (ADR 0103, PR 2); 3: or a roll (PR 3). */
-export const JOINED_MESSAGES_SCHEMA_VERSION = 3;
+/** 2: messages may carry a picture (ADR 0103, PR 2); 3: or a roll (PR 3); 4: a record or a handout (PR 4). */
+export const JOINED_MESSAGES_SCHEMA_VERSION = 4;
 
 /**
  * A player's Trifold's copy of its conversations at a GM's table (ADR 0103),

@@ -2197,3 +2197,214 @@ main.pc-center,
   flex: 1;
   min-width: 0;
 }
+
+/* A record or a handout in a message (ADR 0103): a head that opens to what was sent. */
+.talk-msg:has(.talk-attached) {
+  max-width: 100%;
+}
+
+.talk-attached {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.talk-attached-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.talk-attached-head:hover {
+  background: var(--bg-hover);
+}
+
+.talk-attached-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 10px 8px;
+  overflow-wrap: anywhere;
+}
+
+.talk-attached-body > * {
+  max-width: 100%;
+}
+
+.talk-pending-what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.talk-pending > .talk-pending-what {
+  flex: 0 1 auto;
+}
+
+.talk-share-note {
+  color: var(--warn);
+}
+
+.talk-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  min-height: 0;
+}
+
+/* What a message carries to read: a record as its page lays it out, a note's text. */
+.read-record,
+.talk-handout-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.read-record p,
+.talk-handout-text p,
+.talk-handout-text ul,
+.talk-handout-text ol,
+.talk-handout-text blockquote {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.talk-handout-text ul,
+.talk-handout-text ol {
+  padding-left: 20px;
+}
+
+.talk-handout-text blockquote {
+  padding-left: 10px;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+}
+
+.talk-handout-text .md-heading,
+.read-section h4 {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+
+.talk-handout-text hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.talk-handout-text pre {
+  margin: 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+}
+
+.talk-handout-text img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+.md-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.md-table table,
+.read-abilities {
+  border-collapse: collapse;
+}
+
+.md-table th,
+.md-table td,
+.read-abilities th,
+.read-abilities td {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.read-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.read-facts dt {
+  color: var(--text-muted);
+}
+
+.read-facts dd {
+  margin: 0;
+}
+
+.read-abilities td {
+  font-family: var(--font-mono);
+}
+
+.read-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* A console's picker for a record or a note to send (ADR 0103). */
+.talk-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.talk-pick-wide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.talk-pick-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.talk-pick-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.talk-pick-row:hover,
+.talk-pick-row:focus-visible {
+  background: var(--bg-hover);
+}

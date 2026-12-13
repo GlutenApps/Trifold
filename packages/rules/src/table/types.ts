@@ -593,11 +593,13 @@ export type ClientMessage =
       /**
        * One of these at most (ADR 0103): a picture fitted on the device; `roll`, an expression the
        * table rolls into the conversation, as a table roll is made but shown nowhere else; or
-       * `sharedRoll`, a roll from the device's roll log.
+       * `sharedRoll`, a roll from the device's roll log; or `record`, a compendium record the
+       * player can open, sent as it is.
        */
       picture?: TablePicture & { width?: number; height?: number };
       roll?: string;
       sharedRoll?: SharedRoll;
+      record?: CompendiumRecord;
     }
   /** `as` has read a conversation up to this message. */
   | { type: 'messageRead'; as: string; conversationId: string; upTo: string }

@@ -1489,6 +1489,60 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect((await sam.take('error')).message).toBe('A message carries one thing beside its text.');
   });
 
+  it('carries a record a player sends as it is, and one thing only (ADR 0103)', async () => {
+    const spell = parseCompendiumXml(sampleXml(), {
+      sourceId: 'xml-player',
+      defaultEdition: '2024',
+    }).records.find((r) => r.kind === 'spell')!;
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    sam.send({ type: 'messageSend', as: 'brannoc', text: 'This one?', record: spell });
+    const got = await sam.take('messageNew');
+    expect(got.message.attachment).toEqual({ kind: 'record', record: spell });
+    expect(got.message.text).toBe('This one?');
+    sam.send({ type: 'messageSend', as: 'brannoc', text: '', roll: '1d4', record: spell });
+    expect((await sam.take('error')).message).toBe('A message carries one thing beside its text.');
+  });
+
+  it('serves a handout’s pictures by their place, only while a member is here', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    const dir = join(root, 'campaigns', CAMPAIGN, 'messages', 'pictures');
+    await mkdir(dir, { recursive: true });
+    const first = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+    const second = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 2]);
+    await writeFile(join(dir, '01J00000000000000000000001.png'), first);
+    await writeFile(join(dir, '01J00000000000000000000002.png'), second);
+    await talk.send(CAMPAIGN, {
+      from: 'gm',
+      pcId: 'brannoc',
+      text: '',
+      attachment: {
+        kind: 'handout',
+        title: 'Hesper’s letter',
+        body: '![a](picture:0) ![b](picture:1)',
+        pictures: [
+          { path: 'messages/pictures/01J00000000000000000000001.png' },
+          { path: 'messages/pictures/01J00000000000000000000002.png', width: 4, height: 2 },
+        ],
+      },
+    });
+    const got = await sam.take('messageNew');
+    // The page gets the handout without where its pictures are kept.
+    expect(got.message.attachment).toMatchObject({
+      kind: 'handout',
+      pictures: [{}, { width: 4, height: 2 }],
+    });
+    const url = `/m/${got.conversationId}/${got.message.id}`;
+    expect((await http(port, url)).body).toEqual(first);
+    expect((await http(port, `${url}/1`)).body).toEqual(second);
+    expect((await http(port, `${url}/2`)).status).toBe(404);
+    await hub.release({ kind: 'pc', id: 'brannoc' });
+    await until(async () => expect((await http(port, `${url}/1`)).status).toBe(404));
+  });
+
   it('takes a PC’s conversations from a device that lets it go', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');

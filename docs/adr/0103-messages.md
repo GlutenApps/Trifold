@@ -1,6 +1,6 @@
 # ADR 0103 · Messages between the GM and the players
 
-**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Partly built: DESIGN §10 item 8, in the five PRs below, of which text, pictures and rolls are built.
+**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Partly built: DESIGN §10 item 8, in the five PRs below, of which text, pictures, rolls, records and note handouts are built.
 
 - **Amends:** DESIGN §10 item 8 (built from here), §4.2 (a new campaign folder, `messages/`), ADR 0060 (a shared record can travel in a message), ADR 0059 (a roll can be made into a conversation), ADR 0101 (a player's picture can go in a message as well as to the card); `PLAYER-CONNECTOR.md` (new messages), `DATA-FORMATS.md` (conversation files, `joined/<id>/messages.json`), and the layouts' dock tools (`MinorKind`, `PlayerMinorKind`).
 
@@ -65,7 +65,19 @@ One attachment a message, beside its text.
   - The GM's picker searches what the campaign shares and can widen to its other sources. A record from a book that is not shared gets an inline confirm, **Share the book and send**; a homebrew record gets **Share this record and send**.
   - A creature goes with its full stat block, in that message only. Its book must still be shared.
   - Players attach only records they can open.
+
+  Built in PR 4, with these details:
+  - **The GM's picker** is **Add a record** in the composer: a search of the compendium that lists only what the campaign shares, with **Include books your players don’t have** to widen it. A row from an unshared book or homebrew record says **not shared**, and picking it shows the inline confirm. The sharing is done by the console, through the campaign's settings as the Books tab and Shared sources do, before the message goes; if it fails, nothing is sent.
+  - **A homebrew or campaign creature goes without sharing**: its stat block travels in the message only, as the plan says for creatures, so it needs no confirm. A creature from an imported book still needs its book shared.
+  - **On a card** a record is shown closed, by its name and kind, and opens to its full text; **Open in Compendium** shows on a GM's console and on a player's Trifold that has the same record (by kind and key, the same edition first).
+  - **Phones** read records but attach none. A phone page has no compendium to pick from; a player's Trifold attaches from its own.
 - **A note as a handout**, from the GM: the note's title, text and pictures, read-only. It is a copy made when it is sent (Ian, 2026-12-13): what a player was shown stays what they were shown, and nothing the GM adds to the note later reaches them. Sending the note again sends the new text.
+
+  Built in PR 4, with these details:
+  - **Add a handout** in the GM's composer lists the campaign's notes, newest first, with a search by title.
+  - **The note's pictures are copied** into `messages/pictures/` when it is sent, as a picture in a message is, and the handout's text names them `picture:0`, `picture:1` and so on, fetched by the message and their number. A picture the note names that is not one of the campaign's own (a link to a file elsewhere), or one past the twentieth, shows as its words.
+  - **Limits:** a handout's text is at most 60,000 characters and it carries at most 20 pictures. A longer note is refused with a message rather than cut.
+  - **On a card** a handout is shown open, its title marked **Handout**, with its text drawn read-only from its Markdown; links keep only their text.
 - **An item.** The GM gives one from the compendium (its record) or by name and quantity. On a player's Trifold, a Trifold sheet's holder gets **Add to inventory**, once. An external sheet or a phone shows the item as text, for the player to note.
   - A player gives an item from their sheet's inventory with **Give to…**, to the GM or to a group they share.
   - **It leaves the giver's inventory when the receiver adds it** (Ian, 2026-12-13). Until then the message shows it as offered, and the giver can take it back. That way an item sent to someone who never takes it, or to a phone, is never lost.
@@ -81,7 +93,7 @@ Five PRs, each shippable on its own:
 1. Text conversations end to end: storage, the protocol, the three places they show, and the badges. Built (PR 1).
 2. Pictures. Built (PR 2).
 3. Rolls. Built (PR 3).
-4. Records and note handouts.
+4. Records and note handouts. Built (PR 4).
 5. Items.
 
 ## Consequences

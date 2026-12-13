@@ -29,9 +29,12 @@ export const tablePaths = {
     `/t/${encodeURIComponent(tokenId)}/glyph?v=${shortHash(src)}`,
   portrait: (kind: AnyCreatureKind, id: string, src: string) =>
     `/c/${kind}/${encodeURIComponent(id)}/portrait?v=${shortHash(src)}`,
-  /** A picture in a message (ADR 0103): it never changes, so it needs no version. */
-  messagePicture: (conversationId: string, messageId: string) =>
-    `/m/${encodeURIComponent(conversationId)}/${encodeURIComponent(messageId)}`,
+  /**
+   * A picture in a message (ADR 0103), or a handout's `index`-th: it never changes, so it needs
+   * no version.
+   */
+  messagePicture: (conversationId: string, messageId: string, index = 0) =>
+    `/m/${encodeURIComponent(conversationId)}/${encodeURIComponent(messageId)}${index ? `/${index}` : ''}`,
 };
 
 /**
@@ -43,7 +46,7 @@ const pictureShapes = (segment: string) => ({
   tokenArt: `/t/(${segment})/(art|glyph)`,
   screenImage: `/screen/(${segment})/image`,
   portrait: `/c/(pc|npc|summon)/(${segment})/portrait`,
-  messagePicture: `/m/(${segment})/(${segment})`,
+  messagePicture: `/m/(${segment})/(${segment})(?:/([1-9][0-9]?))?`,
 });
 
 const whole = (pattern: string) => new RegExp(`^${pattern}$`);

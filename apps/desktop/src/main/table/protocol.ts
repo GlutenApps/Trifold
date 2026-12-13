@@ -210,6 +210,8 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
       width: z.number().int().min(1).max(8192).optional(),
       height: z.number().int().min(1).max(8192).optional(),
     }).optional(),
+    // A compendium record the player can open, sent as it is, checked as any record is.
+    record: CompendiumRecord.optional(),
   }),
   z.object({ type: z.literal('messageRead'), as: Id, conversationId: Id, upTo: Id }),
   z.object({

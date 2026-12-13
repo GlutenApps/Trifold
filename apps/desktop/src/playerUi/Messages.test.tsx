@@ -1,7 +1,32 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TableConversation } from '@trifold/rules';
-import { Messages, type MessagesProps } from './Messages';
+import { RECORD_SCHEMA_VERSION, type CompendiumRecord } from '@trifold/schema';
+import { Messages, type AttachPicker, type MessagesProps } from './Messages';
+
+const lantern = {
+  schemaVersion: RECORD_SCHEMA_VERSION,
+  id: 'homebrew:lantern',
+  key: 'greyford lantern',
+  name: 'Greyford Lantern',
+  displayName: 'Greyford Lantern',
+  sourceId: 'homebrew',
+  edition: '2024',
+  tags: [],
+  kind: 'item',
+  data: {
+    typeCode: 'G',
+    magic: true,
+    rarity: 'uncommon',
+    stealthDisadvantage: false,
+    properties: [],
+    text: 'It never goes out.\n\nIts light shows the way home.',
+    rolls: [],
+    modifiers: [],
+    contents: [],
+    extra: {},
+  },
+} satisfies CompendiumRecord;
 
 const party = [
   { id: 'brannoc', name: 'Brannoc' },
@@ -210,6 +235,133 @@ describe('Messages (ADR 0103)', () => {
       as: 'brannoc',
       text: '',
       sharedRoll: sharing,
+    });
+  });
+
+  it('shows a record as a card that opens to it, and to the Compendium when it is there', async () => {
+    const opened = vi.fn();
+    const findRecord = vi.fn(async () => opened);
+    renderMessages({
+      list: [
+        {
+          ...direct,
+          messages: [
+            {
+              id: '03',
+              at: '2026-12-13T09:00:03.000Z',
+              from: 'gm',
+              text: 'Take this',
+              attachment: { kind: 'record', record: lantern },
+            },
+          ],
+        },
+      ],
+      findRecord,
+    });
+    fireEvent.click(screen.getByText('Your GM'));
+    const head = screen.getByRole('button', { name: /Greyford Lantern/ });
+    expect(head.textContent).toContain('Adventuring gear · uncommon · magic');
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('It never goes out.')).toBeNull();
+    fireEvent.click(head);
+    expect(screen.getByText('It never goes out.')).toBeTruthy();
+    expect(screen.getByText('Its light shows the way home.')).toBeTruthy();
+    expect(findRecord).toHaveBeenCalledWith(lantern);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open in Compendium' }));
+    expect(opened).toHaveBeenCalled();
+  });
+
+  it('shows a handout’s text and pictures, read from its markdown', () => {
+    renderMessages({
+      list: [
+        {
+          ...direct,
+          messages: [
+            {
+              id: '04',
+              at: '2026-12-13T09:00:04.000Z',
+              from: 'gm',
+              attachment: {
+                kind: 'handout',
+                title: 'Hesper’s letter',
+                body: '## Dear friend\n\nThe **ferry** lied.\n\n![The seal](picture:0)\n\n![Lost](images/x.png)',
+                pictures: [{ width: 40, height: 20 }],
+              },
+            },
+          ],
+        },
+      ],
+      pictureUrl: (c, m, index) => `/m/${c}/${m.id}${index ? `/${index}` : ''}`,
+    });
+    fireEvent.click(screen.getByText('Your GM'));
+    expect(
+      screen.getByRole('button', { name: /Hesper’s letter/ }).getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(screen.getByRole('heading', { name: 'Dear friend' })).toBeTruthy();
+    expect(screen.getByText('ferry').tagName).toBe('STRONG');
+    const seal = screen.getByRole('img', { name: 'The seal' });
+    expect(seal.getAttribute('src')).toBe('/m/d1/04');
+    expect(seal.getAttribute('width')).toBe('40');
+    // A picture the handout does not carry shows its words.
+    expect(screen.getByText('[Lost]')).toBeTruthy();
+  });
+
+  it('adds a record from a picker, says what sending shares, and sends it', () => {
+    const pickers: AttachPicker[] = [
+      {
+        kind: 'record',
+        label: 'Add a record',
+        render: ({ pick }) => (
+          <button
+            type="button"
+            onClick={() => pick({ record: { record: lantern, share: { kind: 'record' } } })}
+          >
+            Pick the lantern
+          </button>
+        ),
+      },
+      {
+        kind: 'handout',
+        label: 'Add a handout',
+        render: ({ pick }) => (
+          <button
+            type="button"
+            onClick={() => pick({ handout: { noteId: 'n1', title: 'Rumours' } })}
+          >
+            Pick a note
+          </button>
+        ),
+      },
+    ];
+    const props = renderMessages({ readers: ['gm'], pickers });
+    fireEvent.click(screen.getByText('Brannoc'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick the lantern' }));
+    expect(screen.queryByRole('button', { name: 'Pick the lantern' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain(
+      'This record isn’t shared with your players. Sending shares it with them.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Share this record and send' }));
+    expect(props.send).toHaveBeenCalledWith({
+      conversationId: 'd1',
+      as: 'gm',
+      text: '',
+      record: { record: lantern, share: { kind: 'record' } },
+    });
+    // A handout goes by its note.
+    fireEvent.click(screen.getByRole('button', { name: 'Add a handout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a note' }));
+    expect(screen.getByRole('status').textContent).toContain('Rumours');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the handout' }));
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a handout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a note' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(props.send).toHaveBeenLastCalledWith({
+      conversationId: 'd1',
+      as: 'gm',
+      text: '',
+      noteId: 'n1',
     });
   });
 

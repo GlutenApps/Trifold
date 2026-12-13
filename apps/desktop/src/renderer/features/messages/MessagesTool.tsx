@@ -6,6 +6,14 @@ import { useCampaignStore } from '../../stores/campaignStore';
 import { useMessagesStore } from '../../stores/messagesStore';
 import { useShellStore } from '../../stores/shellStore';
 import { linkSentence, usePlayerTable, usePlayerTableIfAny } from '../joined/PlayerTable';
+import {
+  findGmRecord,
+  findPlayerRecord,
+  PLAYER_PICKERS,
+  shareForMessage,
+  useGmPickers,
+} from './Pickers';
+import { errorMessage } from '@trifold/schema';
 import '../../../playerUi/web.css';
 
 /**
@@ -36,6 +44,7 @@ function GmMessages() {
   const slug = useCampaignStore((s) => s.current?.campaign.slug);
   const party = useMemo(() => (pcs ?? []).map((p) => ({ id: p.id, name: p.name })), [pcs]);
   const focusKey = useFocusKey();
+  const pickers = useGmPickers();
   if (!store.campaignId) return <p className="muted">Open a campaign first.</p>;
   return (
     <Messages
@@ -47,15 +56,26 @@ function GmMessages() {
       error={store.error}
       clearError={store.clearError}
       focusKey={focusKey}
-      send={({ conversationId, text, picture, roll, sharedRoll }) =>
-        store.send({
+      send={async ({ conversationId, text, picture, roll, sharedRoll, record, noteId }) => {
+        // Share the book or the homebrew record first, as the Shared sources tab would (ADR 0103).
+        if (record?.share) {
+          await shareForMessage(record.share, record.record).catch((err: unknown) => {
+            useMessagesStore.setState({ error: `Not shared: ${errorMessage(err)}` });
+            throw err;
+          });
+        }
+        await store.send({
           ...(conversationId ? { conversationId } : {}),
           text,
           ...(picture && 'file' in picture ? { picture: picture.file } : {}),
           ...(roll ? { roll } : {}),
           ...(sharedRoll ? { sharedRoll } : {}),
-        })
-      }
+          ...(record ? { recordId: record.record.id } : {}),
+          ...(noteId ? { noteId } : {}),
+        });
+      }}
+      pickers={pickers}
+      findRecord={findGmRecord}
       rolls
       sharing={store.sharing}
       shareTaken={store.shareTaken}
@@ -66,8 +86,8 @@ function GmMessages() {
         const file = await window.trifold.messages.addPicture({ bytes });
         return file && slug ? { file, preview: mediaUrl(slug, file.path) } : null;
       }}
-      pictureUrl={(_id, m) => {
-        const path = messagePicturePath(m);
+      pictureUrl={(_id, m, index) => {
+        const path = messagePicturePath(m, index);
         return slug && path ? mediaUrl(slug, path) : undefined;
       }}
       start={({ members, title, text }) => store.start({ members, title, text })}
@@ -117,12 +137,14 @@ function PlayerMessages() {
       send={(input) => conn.send(tableMessageSend(input))}
       {...(live ? { preparePicture: prepareTablePicture } : {})}
       rolls={!!live}
+      {...(live ? { pickers: PLAYER_PICKERS } : {})}
+      findRecord={findPlayerRecord}
       sharing={live ? sharing : null}
       shareTaken={useMessagesStore.getState().shareTaken}
       cancelShare={useMessagesStore.getState().cancelShare}
       // Through main, which fetches it from the table and keeps a copy (as the map's pictures).
-      pictureUrl={(conversationId, m) =>
-        `${MEDIA_SCHEME}://table/${encodeURIComponent(campaign.campaignId)}${tablePaths.messagePicture(conversationId, m.id)}`
+      pictureUrl={(conversationId, m, index) =>
+        `${MEDIA_SCHEME}://table/${encodeURIComponent(campaign.campaignId)}${tablePaths.messagePicture(conversationId, m.id, index)}`
       }
       start={({ as, members, title, text }) =>
         conn.send({

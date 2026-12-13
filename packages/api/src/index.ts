@@ -1783,12 +1783,17 @@ export interface TrifoldApi {
       text: string;
       /**
        * One of these at most (ADR 0103): a picture `addPicture` made ready; `roll`, an expression
-       * rolled here into the conversation; or `sharedRoll`, a roll from the GM's roll log, named
-       * for `by` (a player's character for their table roll, else the GM).
+       * rolled here into the conversation; `sharedRoll`, a roll from the GM's roll log, named
+       * for `by` (a player's character for their table roll, else the GM); `recordId`, a
+       * compendium record, sent as it is now; or `noteId`, one of the open campaign's notes, sent
+       * as a handout: a copy of its title, text and pictures made now. Sharing a record's book
+       * or a homebrew record first is the console's, through the campaign's settings.
        */
       picture?: MessagePictureFile;
       roll?: string;
       sharedRoll?: SharedRoll & { by?: string };
+      recordId?: string;
+      noteId?: string;
     }): Promise<TableConversation>;
     /**
      * Copies a picture into the open campaign's `messages/pictures/`, shrunk to 2048 px as a

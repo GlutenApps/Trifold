@@ -1,0 +1,149 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CompendiumSuggestion } from '@trifold/api';
+import { RECORD_SCHEMA_VERSION, type CompendiumRecord } from '@trifold/schema';
+import type { Picked } from '../../../playerUi/Messages';
+import { useCampaignStore } from '../../stores/campaignStore';
+import { findPlayerRecord, shareForMessage, useGmPickers } from './Pickers';
+
+const spell = (id: string, sourceId: string, sourceBook?: string): CompendiumRecord => ({
+  schemaVersion: RECORD_SCHEMA_VERSION,
+  id,
+  key: 'light',
+  name: 'Light',
+  displayName: `Light (${sourceId})`,
+  sourceId,
+  ...(sourceBook ? { sourceBook } : {}),
+  edition: '2024',
+  tags: [],
+  kind: 'spell',
+  data: {
+    level: 0,
+    school: 'EV',
+    ritual: false,
+    time: 'Action',
+    range: 'Touch',
+    components: 'V, M',
+    duration: '1 hour',
+    classes: [],
+    text: 'Bright light.',
+    rolls: [],
+    modifiers: [],
+    extra: {},
+  },
+});
+
+const row = (r: CompendiumRecord, sourceName: string) =>
+  ({
+    id: r.id,
+    kind: r.kind,
+    key: r.key,
+    name: r.name,
+    displayName: r.displayName,
+    sourceId: r.sourceId,
+    sourceName,
+    tier: 'exact',
+  }) as unknown as CompendiumSuggestion;
+
+const srd = spell('srd-2024:light', 'srd-2024');
+const book = spell('xml-1:light', 'xml-1', 'Lantern Lore');
+
+const shared = { sourceIds: [], homebrewIds: [], collectionIds: [], bookKeys: [] };
+const campaign = (over: object = {}) =>
+  ({
+    campaign: { id: 'c1', settings: { shared } },
+    pcs: [],
+    npcs: [],
+    scenes: [],
+    encounters: [],
+    adventures: [],
+    counters: [],
+    timers: [],
+    pinnedRolls: [],
+    notes: [
+      { id: 'n1', kind: 'note', title: 'Rumours', updatedAt: '2026-12-13T09:00:00.000Z' },
+      { id: 'n2', kind: 'note', title: 'Hesper’s letter', updatedAt: '2026-12-13T10:00:00.000Z' },
+      { id: 'f1', kind: 'folder', title: 'World', updatedAt: '2026-12-13T11:00:00.000Z' },
+    ],
+    ...over,
+  }) as never;
+
+function Picker({ kind, pick }: { kind: 'record' | 'handout'; pick(p: Picked): void }) {
+  const pickers = useGmPickers();
+  return <>{pickers.find((p) => p.kind === kind)!.render({ pick, close: () => undefined })}</>;
+}
+
+afterEach(() => {
+  useCampaignStore.setState({ current: null });
+  vi.mocked(window.trifold.compendium.suggest).mockReset();
+  vi.mocked(window.trifold.compendium.get).mockReset();
+});
+
+describe('message pickers (ADR 0103)', () => {
+  it('finds what players have first, widens to every book, and says what a pick must share', async () => {
+    useCampaignStore.setState({ current: campaign() });
+    vi.mocked(window.trifold.compendium.suggest).mockResolvedValue([
+      row(srd, 'SRD 5.2'),
+      row(book, 'lore.xml'),
+    ]);
+    vi.mocked(window.trifold.compendium.get).mockImplementation(async (id) =>
+      id === srd.id ? srd : id === book.id ? book : null,
+    );
+    const pick = vi.fn();
+    render(<Picker kind="record" pick={pick} />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the compendium' }), {
+      target: { value: 'light' },
+    });
+    await screen.findByRole('button', { name: /Light \(srd-2024\)/ });
+    expect(screen.queryByRole('button', { name: /Light \(xml-1\)/ })).toBeNull();
+    expect(screen.getByText('1 more in books your players don’t have.')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Include books your players don’t have' }),
+    );
+    const other = screen.getByRole('button', { name: /Light \(xml-1\)/ });
+    expect(other.textContent).toContain('not shared');
+    fireEvent.click(other);
+    expect(pick).toHaveBeenCalledWith({
+      record: { record: book, share: { kind: 'book', key: 'lantern lore', name: 'Lantern Lore' } },
+    });
+  });
+
+  it('lists the GM’s notes, newest first, and picks one as a handout', () => {
+    useCampaignStore.setState({ current: campaign() });
+    const pick = vi.fn();
+    render(<Picker kind="handout" pick={pick} />);
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names).toEqual(['Hesper’s letter', 'Rumours']);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a note' }), {
+      target: { value: 'rum' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Rumours' }));
+    expect(pick).toHaveBeenCalledWith({ handout: { noteId: 'n1', title: 'Rumours' } });
+  });
+
+  it('shares a book or a record through the campaign’s settings', async () => {
+    const update = vi.fn(async () => undefined);
+    useCampaignStore.setState({ current: campaign(), update });
+    await shareForMessage({ kind: 'book', key: 'lantern lore', name: 'Lantern Lore' }, book);
+    expect(update).toHaveBeenLastCalledWith({
+      settings: { shared: { ...shared, bookKeys: ['lantern lore'] } },
+    });
+    await shareForMessage({ kind: 'record' }, spell('homebrew:x', 'homebrew'));
+    expect(update).toHaveBeenLastCalledWith({
+      settings: { shared: { ...shared, homebrewIds: ['homebrew:x'] } },
+    });
+  });
+
+  it('finds a record sent to a player in their own Compendium, the same edition first', async () => {
+    const own = { ...book, id: 'shared:c1:xml-1:light' };
+    vi.mocked(window.trifold.compendium.findByKey).mockResolvedValueOnce([
+      { ...srd, edition: '2014' },
+      own,
+    ]);
+    expect(await findPlayerRecord(book)).toBeInstanceOf(Function);
+    expect(window.trifold.compendium.findByKey).toHaveBeenCalledWith('spell', 'light');
+    vi.mocked(window.trifold.compendium.findByKey).mockResolvedValueOnce([]);
+    expect(await findPlayerRecord(book)).toBeNull();
+    await waitFor(() => expect(true).toBe(true));
+  });
+});

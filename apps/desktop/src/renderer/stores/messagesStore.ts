@@ -21,6 +21,8 @@ interface MessagesState extends Summonable {
     picture?: MessagePictureFile;
     roll?: string;
     sharedRoll?: SharedRoll & { by?: string };
+    recordId?: string;
+    noteId?: string;
   }): Promise<void>;
   /**
    * A roll from the roll log on its way into a conversation (ADR 0103), in either console:
