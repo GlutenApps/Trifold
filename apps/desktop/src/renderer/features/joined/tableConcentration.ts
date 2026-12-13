@@ -42,7 +42,9 @@ export function useTableConcentration(conn: Connection): void {
         change(character.id, { sheet: after.sheet });
         useConcentrationCalls.getState().call(character.id, { ended: after.ended });
       } else {
-        useConcentrationCalls.getState().call(character.id, { dc: after.dc });
+        useConcentrationCalls
+          .getState()
+          .call(character.id, { dc: after.dc, for: character.sheet.concentrating?.name });
       }
     }
   }, [view, current, characters, change]);

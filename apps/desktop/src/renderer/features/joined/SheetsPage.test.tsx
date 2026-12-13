@@ -407,6 +407,33 @@ describe('Two PCs held, each with its own sheet (ADR 0091)', () => {
     expect(await screen.findByTestId('sheet-view')).toHaveTextContent('Wren');
   });
 
+  it('never offers one PC’s Undo on the other’s sheet', async () => {
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([bren, wren]);
+    useJoinedStore.setState({ current: both() });
+    const user = userEvent.setup();
+    mount(<SheetsPage />, view([creature(), ilsa]));
+    await user.click(await screen.findByRole('button', { name: 'Short rest' }));
+    const readout = screen.getByTestId('sheet-last-roll');
+    expect(within(readout).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Ilsa' }));
+    expect(await screen.findByTestId('sheet-view')).toHaveTextContent('Wren');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('starts the editor’s Undo afresh on the other PC’s sheet', async () => {
+    vi.mocked(window.trifold.characters.list).mockResolvedValue([bren, wren]);
+    useJoinedStore.setState({ current: both() });
+    useCharacterStore.setState({ editingSheet: true });
+    const user = userEvent.setup();
+    mount(<SheetsPage />, view([creature(), ilsa]));
+    await user.click(await screen.findByRole('button', { name: 'More Strength' }));
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+    await user.click(screen.getByRole('tab', { name: 'Ilsa' }));
+    await waitFor(() => expect(screen.getByDisplayValue('Wren')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    expect(screen.getByTestId('edit-status')).toHaveTextContent('Changes save as you make them.');
+  });
+
   it('asks for the sheet of the PC that has none, and a pick from another campaign moves it here', async () => {
     const marsh = { campaignId: 'm1', name: 'Marsh' };
     vi.mocked(window.trifold.characters.list).mockResolvedValue([
