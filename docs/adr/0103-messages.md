@@ -40,7 +40,7 @@ This ADR settles how that is built: who a conversation belongs to, where it is k
   `read` keeps the last message each side has read: the GM's, and each member PC's. A phone keeps nothing, so its unread count comes from here. Backups carry these files like the rest of the campaign.
 - **Pictures in messages** are files in the campaign's `messages/pictures/` with Trifold's names, which the message's `attachment` names. Built in PR 2 there rather than in `images/` as first planned: campaign export copies all of `images/`, and export leaves conversations out, so a picture sent privately would otherwise leave in an exported campaign. The unused-picture sweep (ADR 0100) looks only in `images/` and `tokens/`, so it never takes them; they go with their conversation.
 - **A player's Trifold keeps a copy** of the conversations it was sent, in `joined/<campaignId>/messages.json`, so they can be read with the table down, as the map can (ADR 0058). The GM's copy is the record. The player's copy is replaced from it at each connection.
-- **Campaign export leaves them out** (Ian, 2026-12-13), as it leaves out `players.json`. They are between the people at one table, and an exported campaign usually goes to another GM. Backups keep them.
+- **Campaign export leaves them out** (Ian, 2026-12-13), as it leaves out `players.json`. They are between the people at one table, and an exported campaign usually goes to another GM. Backups keep them, and so does importing a campaign over itself with Replace (or putting the sample back as shipped), as it keeps `players.json`.
 
 ### How they travel
 

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { CampaignExportOptions } from '@trifold/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackupService } from '../backups';
@@ -127,7 +127,12 @@ describe('SampleCampaign', () => {
     expect(await sample.status(one.packager)).toMatchObject({ present: true });
 
     const before = await one.campaigns.bundleOf(a!.slug);
+    // Its conversations stay with it (ADR 0103, ADR 0104).
+    const talk = join(one.root, 'campaigns', a!.slug, 'messages', '01JTALK.json');
+    await mkdir(dirname(talk), { recursive: true });
+    await writeFile(talk, '{"talk":1}');
     const reset = await sample.add(one.store, one.packager);
+    expect(await readFile(talk, 'utf8')).toBe('{"talk":1}');
     expect(reset.mode).toBe('replace');
     expect(reset.campaign.id).toBe(a!.id);
     const after = await one.campaigns.bundleOf(a!.slug);

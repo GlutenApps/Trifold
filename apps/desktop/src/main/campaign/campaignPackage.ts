@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, posix } from 'node:path';
 import { ulid } from 'ulid';
@@ -71,6 +71,13 @@ const ROOT = 'campaign';
 const MEDIA = ['images', 'tokens'] as const;
 /** The table server's file in a campaign's folder (ADR 0043). */
 const PLAYERS_FILE = 'players.json';
+/**
+ * What the table and the players wrote in a campaign's folder and no export carries: its
+ * conversations with their pictures (ADR 0103) and what players changed on their PCs (ADR 0093).
+ * A Replace (and putting the sample back as shipped, ADR 0104) leaves them where they are, as it
+ * keeps the players' claims, so the campaign's id still finds them.
+ */
+const KEPT_ON_REPLACE: ReadonlySet<string> = new Set(['messages', 'sheet-notices.json']);
 /** The campaign's own creatures (ADR 0035): exported as files, imported with their ids fixed up. */
 const CREATURES = 'creatures';
 /**
@@ -445,7 +452,13 @@ export class CampaignPackager {
     const { store } = this.deps;
     const { parts, players } = plan;
     const dir = `campaigns/${plan.slug}`;
-    if (plan.replacing) await store.removeDir(dir);
+    if (plan.replacing) {
+      // Everything the package brings is replaced; what only the table wrote stays.
+      const entries = await readdir(store.resolvePath(dir)).catch(() => [] as string[]);
+      for (const name of entries) {
+        if (!KEPT_ON_REPLACE.has(name)) await store.removeDir(`${dir}/${name}`);
+      }
+    }
     for (const sub of CAMPAIGN_LAYOUT) {
       await mkdir(store.resolvePath(`${dir}/${sub}`), { recursive: true });
     }

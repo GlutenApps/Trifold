@@ -12,7 +12,7 @@ The sample campaign is built with fixed ids (`sampleId` in `buildSample.ts`, ADR
 
 - **The sample is added with ids of the Library's own.** Its campaign id is the shipped id's first 10 characters (a ULID's time, fixed in the build) and a random tail. Every other object's id is the shipped one's time and a tail drawn from the campaign id and the shipped id (`sampleIds` in `sampleCampaign.ts`), replaced wherever the campaign names it, as Import as a copy does (`withNewIds`, which now passes the old id).
 - **The app knows its copy by the time.** A campaign whose id starts with the shipped id's time is the Library's sample: one with ids of its own before one with the shipped ids. No real campaign is made in that millisecond, and Import as a copy gives new ids, so a copy of the sample is not taken for it. Nothing new is saved in `library.json`.
-- **Settings › Sample campaign's reset keeps the ids.** Putting the sample back as shipped gives its campaign and every object the same ids again, so players' claims, joined campaigns and pairings still name it, and the table's devices file is kept as a Replace keeps it (ADR 0015).
+- **Settings › Sample campaign's reset keeps the ids.** Putting the sample back as shipped gives its campaign and every object the same ids again, so players' claims, joined campaigns and pairings still name it, and the table's devices file, the conversations and the sheet notices are kept as a Replace keeps them (ADR 0015, ADR 0103).
 - **A copy added before keeps the shipped ids until it is reset.** Reset moves it to ids of its own, in the same folder. Players who had joined it join again, and the GM's devices file names PCs that are gone, which the table ignores.
 
 ## Consequences
