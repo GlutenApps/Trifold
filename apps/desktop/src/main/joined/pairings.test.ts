@@ -136,4 +136,41 @@ describe('pairings (ADR 0091)', () => {
     const moved = pairHeld(sent, [{ id: 'p5', character: 'K1' }], ['p5'], true);
     expect(moved).toEqual([p('p5', 'K1'), p('p2', 'K2')]);
   });
+
+  it('keeps the picture sent when the character waits again and the table gives the same card back (ADR 0101)', () => {
+    const sent = [{ ...p('p1', 'K1'), pictureSent: 'A.png' }, p('p2', 'K2')];
+    // Switch character, then brought back: it waits, remembering the card the picture went to.
+    const waiting = pair(sent, null, 'K1');
+    expect(waiting).toEqual([
+      p('p2', 'K2'),
+      { ...p(null, 'K1'), pictureSent: 'A.png', pictureFor: 'p1' },
+    ]);
+    // Waiting again keeps it.
+    expect(pair(waiting, null, 'K1')).toEqual(waiting);
+    // The same card back: the picture is there already.
+    expect(pairHeld(waiting, [{ id: 'p1', character: 'K1' }], ['p1'], true)).toEqual([
+      p('p2', 'K2'),
+      { ...p('p1', 'K1'), pictureSent: 'A.png' },
+    ]);
+    // A new card: the picture goes again.
+    expect(pairHeld(waiting, [{ id: 'p5', character: 'K1' }], ['p5'], true)).toEqual([
+      p('p2', 'K2'),
+      p('p5', 'K1'),
+    ]);
+    // From an older table, by order, the same.
+    expect(pairHeld(waiting, [{ id: 'p1' }], ['p1'], false)).toEqual([
+      p('p2', 'K2'),
+      { ...p('p1', 'K1'), pictureSent: 'A.png' },
+    ]);
+    expect(pairHeld(waiting, [{ id: 'p6' }], ['p6'], false)).toEqual([
+      p('p2', 'K2'),
+      p('p6', 'K1'),
+    ]);
+    // Paired by hand: with the same card it keeps the picture, with another it starts afresh.
+    expect(pair(waiting, 'p1', 'K1')).toEqual([
+      p('p2', 'K2'),
+      { ...p('p1', 'K1'), pictureSent: 'A.png' },
+    ]);
+    expect(pair(waiting, 'p7', 'K1')).toEqual([p('p2', 'K2'), p('p7', 'K1')]);
+  });
 });

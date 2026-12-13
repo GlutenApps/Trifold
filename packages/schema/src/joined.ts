@@ -47,6 +47,12 @@ export const SheetPairing = z.object({
    * which changes with every new picture. An older build drops it, and the picture goes again.
    */
   pictureSent: z.string().max(200).optional(),
+  /**
+   * On a character waiting for its card again (Switch character, then brought back), the PC the
+   * picture was sent for: when the table gives that card back, the picture is not sent twice.
+   * An older build drops it, and the picture goes again.
+   */
+  pictureFor: z.string().min(1).max(64).optional(),
 });
 export type SheetPairing = z.infer<typeof SheetPairing>;
 

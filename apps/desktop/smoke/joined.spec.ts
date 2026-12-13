@@ -830,6 +830,15 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await page.getByRole('button', { name: 'Library', exact: true }).click();
     await expect(page.getByTestId('player-link')).toHaveText('At the table');
 
+    // Brannoc's picture reached the table once: switching character and bringing him back gave
+    // his card back, which has it already (ADR 0101).
+    const gmLogs = join(gmLibrary, 'logs');
+    let pictures = 0;
+    for (const f of await readdir(gmLogs)) {
+      pictures += (await readFile(join(gmLogs, f), 'utf8')).split('new picture for pc').length - 1;
+    }
+    expect(pictures).toBe(1);
+
     // The GM's Trifold goes away: the player keeps the map and their character as they last
     // saw them, to look at only.
     await gm.close();
