@@ -20,7 +20,8 @@ export function pairingOf(
  * with a null character. The character's pairing with any other PC goes, and so does the PC's
  * with another character; other characters waiting stay (ADR 0093). What was last in step
  * (ADR 0093), and the picture sent for it (ADR 0101), are kept only when the same character stays
- * with the same PC.
+ * with the same PC. A character with a PC set waiting again keeps the picture sent for that PC,
+ * with the PC it went to (`pictureFor`), for when the table gives the same card back.
  */
 export function pair(
   sheets: readonly SheetPairing[],
@@ -36,9 +37,42 @@ export function pair(
       (pcId === null || s.pcId !== pcId) && (characterId === null || s.characterId !== characterId),
   );
   if (characterId === null) return rest;
-  if (before?.characterId !== characterId) return [...rest, { pcId, characterId, synced: null }];
-  const { synced, pictureSent } = before;
-  return [...rest, { pcId, characterId, synced, ...(pictureSent ? { pictureSent } : {}) }];
+  if (before?.characterId === characterId) {
+    const { synced, pictureSent, pictureFor } = before;
+    return [
+      ...rest,
+      {
+        pcId,
+        characterId,
+        synced,
+        ...(pictureSent ? { pictureSent } : {}),
+        ...(pictureFor ? { pictureFor } : {}),
+      },
+    ];
+  }
+  const had = sheets.find((s) => s.characterId === characterId);
+  if (pcId === null && had?.pcId && had.pictureSent) {
+    return [
+      ...rest,
+      { pcId, characterId, synced: null, pictureSent: had.pictureSent, pictureFor: had.pcId },
+    ];
+  }
+  if (pcId !== null && had?.pcId === null) return [...rest, onCard(had, pcId)];
+  return [...rest, { pcId, characterId, synced: null }];
+}
+
+/**
+ * A pairing moved to a PC newly held: it starts afresh, keeping the picture sent only when that
+ * PC is the card it was sent for (`pictureFor`, ADR 0101).
+ */
+function onCard(s: SheetPairing, pcId: string): SheetPairing {
+  const { pictureSent, pictureFor, ...moved } = s;
+  return {
+    ...moved,
+    pcId,
+    synced: null,
+    ...(pictureSent && pictureFor === pcId ? { pictureSent } : {}),
+  };
 }
 
 /** Takes a character's pairing away, whichever PC it is with. */
@@ -99,7 +133,7 @@ export function pairHeld(
     if (!pending) return sheets;
     const free = fresh.find((id) => !pairingOf(sheets, id));
     if (!free) return sheets;
-    return sheets.map((s) => (s === pending ? { ...s, pcId: free } : s));
+    return sheets.map((s) => (s === pending ? onCard(s, free) : s));
   }
   const heldIds = new Set(held.map((pc) => pc.id));
   let next = sheets;
@@ -111,9 +145,9 @@ export function pairHeld(
         s.characterId === pc.character && !s.leaving && (s.pcId === null || !heldIds.has(s.pcId)),
     );
     if (!found) continue;
-    // A new PC has neither the card's values nor the picture the old one had.
-    const { pictureSent: _sent, ...moved } = found;
-    next = next.map((s) => (s === found ? { ...moved, pcId: pc.id, synced: null } : s));
+    // A new PC has neither the card's values nor the picture the old one had; the same card
+    // given back has the picture.
+    next = next.map((s) => (s === found ? onCard(s, pc.id) : s));
   }
   return next;
 }
