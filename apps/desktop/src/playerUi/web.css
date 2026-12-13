@@ -890,6 +890,21 @@ main.pc-center,
   font-weight: 600;
 }
 
+.pc-edit-wrap {
+  display: grid;
+  gap: 6px;
+}
+
+/* Sent, not yet shown back by the table. */
+.pc-edit-row.saving .pc-edit-name {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.pc-edit-failed {
+  color: var(--damage-ink);
+}
+
 .pc-edit {
   display: grid;
   gap: 12px;

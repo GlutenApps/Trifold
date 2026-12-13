@@ -303,6 +303,8 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     // Fitted on the phone and shown before it goes.
     await expect(phone.locator('.pc-edit img')).toHaveAttribute('src', /^data:image\/png;base64,/);
     await phone.getByRole('button', { name: 'Save' }).click();
+    // Saving until the table shows both back, then Saved.
+    await expect(phone.getByTestId('pc-edit-status')).toHaveText('Saved.', { timeout: 15_000 });
     await expect(phone.getByRole('button', { name: 'Brannoc the Bold, open health' })).toBeVisible({
       timeout: 10_000,
     });
