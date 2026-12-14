@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { deriveSheet } from '@trifold/rules';
-import { readClasses, readPdfSheet, readScore, type PdfField } from './readPdfSheet';
+import {
+  PDF_FIELDS_MAX,
+  readClasses,
+  readPdfSheet,
+  readScore,
+  type PdfField,
+} from './readPdfSheet';
 
 /**
  * Import from PDF (ADR 0073; DATA-FORMATS.md §5.8). Fixtures are field lists as main reads them
@@ -598,5 +604,24 @@ describe('the official 2024 sheet', () => {
     ]);
     // "(2 / short rest)" becomes the feature's limited uses (ADR 0074), out of its name.
     expect(s.features[1]!.uses).toEqual({ max: 2, used: 0, reset: 'short' });
+  });
+});
+
+describe('PDFs made to be more than a sheet holds', () => {
+  it('keeps the first hundred attacks, as many as a sheet holds', () => {
+    const attacks = Array.from({ length: 120 }, (_, i) =>
+      text(i === 0 ? 'Wpn Name' : `Wpn Name ${i + 1}`, `Dagger ${i + 1}`),
+    );
+    const { imported } = ok([text('CharacterName', 'Ash'), text('STR', '12'), ...attacks]);
+    expect(imported.sheet.attacks).toHaveLength(100);
+    expect(imported.sheet.attacks.at(-1)!.name).toBe('Dagger 100');
+  });
+
+  it('does not read a PDF with more fields than any sheet has', () => {
+    const many = Array.from({ length: PDF_FIELDS_MAX }, (_, i) => text(`spellName${i}`, 'Light'));
+    expect(readPdfSheet([text('CharacterName', 'Ash'), ...many])).toMatchObject({
+      ok: false,
+      problem: 'unknownLayout',
+    });
   });
 });

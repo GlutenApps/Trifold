@@ -148,6 +148,13 @@ describe('parseCampaignXml (Game Master export shape)', () => {
     ]);
   });
 
+  it('reports at most a thousand warnings, then how many more', () => {
+    const odd = Array.from({ length: 1500 }, (_, i) => `<oddity${i}/>`).join('');
+    const big = parseCampaignXml(`<campaign><name>Busy</name>${odd}</campaign>`, options);
+    expect(big.warnings).toHaveLength(1001);
+    expect(big.warnings.at(-1)).toBe('… and 500 more warnings');
+  });
+
   it('keeps values a campaign can hold, and says what it changed (ground rule 5)', () => {
     const odd = parseCampaignXml(
       `<campaign><name>Odd values</name>
