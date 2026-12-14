@@ -47,27 +47,17 @@ export function kWeighting(sampleRate: number): [Biquad, Biquad] {
   return [shelf, highpass];
 }
 
-function filterInPlace(samples: Float32Array, f: Biquad): void {
-  let x1 = 0;
-  let x2 = 0;
-  let y1 = 0;
-  let y2 = 0;
-  for (let i = 0; i < samples.length; i += 1) {
-    const x0 = samples[i]!;
-    const y0 = f.b0 * x0 + f.b1 * x1 + f.b2 * x2 - f.a1 * y1 - f.a2 * y2;
-    x2 = x1;
-    x1 = x0;
-    y2 = y1;
-    y1 = y0;
-    samples[i] = y0;
-  }
-}
-
 /** Channel weights: L, R, C = 1; Ls, Rs = 1.41 (five-channel order per BS.1770). */
 function weightFor(channel: number, channels: number): number {
   return channels >= 5 && (channel === 3 || channel === 4) ? 1.41 : 1;
 }
 
+/**
+ * Measures in one pass over each channel as decoded, with no copy of it: both filter stages run
+ * sample by sample (each stage's output held at 32-bit, as the channel data is), and the running
+ * sum of squares is noted only where a block starts and ends. Memory beyond the decoded audio is
+ * a few numbers per 100 ms block, where a copy and a prefix array would be 12 bytes a sample.
+ */
 export function integratedLoudness(channels: readonly Float32Array[], sampleRate: number): number {
   if (channels.length === 0 || (channels[0]?.length ?? 0) === 0) return -Infinity;
   const [shelf, highpass] = kWeighting(sampleRate);
@@ -79,18 +69,48 @@ export function integratedLoudness(channels: readonly Float32Array[], sampleRate
   // Mean square per block, summed over weighted channels.
   const blockCount = Math.floor((length - blockLen) / hop) + 1;
   const power = new Float64Array(blockCount);
+  const starts = new Float64Array(blockCount);
+  const ends = new Float64Array(blockCount);
   channels.forEach((source, ch) => {
-    const filtered = new Float32Array(source);
-    filterInPlace(filtered, shelf);
-    filterInPlace(filtered, highpass);
     const weight = weightFor(ch, channels.length);
-    // Prefix sums of squares make each block O(1).
-    const prefix = new Float64Array(length + 1);
-    for (let i = 0; i < length; i += 1) prefix[i + 1] = prefix[i]! + filtered[i]! * filtered[i]!;
-    for (let b = 0; b < blockCount; b += 1) {
-      const start = b * hop;
-      power[b]! += (weight * (prefix[start + blockLen]! - prefix[start]!)) / blockLen;
+    // Stage 1 (shelf) and stage 2 (high pass) state.
+    let sx1 = 0;
+    let sx2 = 0;
+    let sy1 = 0;
+    let sy2 = 0;
+    let hx1 = 0;
+    let hx2 = 0;
+    let hy1 = 0;
+    let hy2 = 0;
+    let sum = 0;
+    let nextStart = 0;
+    let nextEnd = 0;
+    for (let i = 0; i <= length; i += 1) {
+      while (nextStart < blockCount && nextStart * hop === i) starts[nextStart++] = sum;
+      while (nextEnd < blockCount && nextEnd * hop + blockLen === i) ends[nextEnd++] = sum;
+      if (i === length) break;
+      const x0 = source[i]!;
+      const sy0 = shelf.b0 * x0 + shelf.b1 * sx1 + shelf.b2 * sx2 - shelf.a1 * sy1 - shelf.a2 * sy2;
+      sx2 = sx1;
+      sx1 = x0;
+      sy2 = sy1;
+      sy1 = sy0;
+      const h0 = Math.fround(sy0);
+      const hy0 =
+        highpass.b0 * h0 +
+        highpass.b1 * hx1 +
+        highpass.b2 * hx2 -
+        highpass.a1 * hy1 -
+        highpass.a2 * hy2;
+      hx2 = hx1;
+      hx1 = h0;
+      hy2 = hy1;
+      hy1 = hy0;
+      const y = Math.fround(hy0);
+      sum += y * y;
     }
+    for (let b = 0; b < blockCount; b += 1)
+      power[b]! += (weight * (ends[b]! - starts[b]!)) / blockLen;
   });
 
   const toLufs = (p: number) => -0.691 + 10 * Math.log10(p);

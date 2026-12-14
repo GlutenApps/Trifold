@@ -36,6 +36,31 @@ describe('integrated loudness', () => {
     expect(integratedLoudness([tail], 48000)).toBe(-Infinity);
   });
 
+  it('gives the readings it gave before it measured in one pass, to the last digit', () => {
+    // A tone with noise: stereo at 48 kHz, mono at 11.025 kHz (where a 400 ms block is not four
+    // 100 ms hops) and five channels at 44.1 kHz. The numbers are what the copy-and-prefix-sum
+    // version read.
+    const signal = (n: number, sr: number, seed: number) => {
+      const out = new Float32Array(n);
+      let x = seed;
+      for (let i = 0; i < n; i += 1) {
+        x = (x * 1103515245 + 12345) % 2147483648;
+        out[i] = 0.3 * Math.sin((2 * Math.PI * 440 * i) / sr) + 0.2 * (x / 2147483648 - 0.5);
+      }
+      return out;
+    };
+    expect(integratedLoudness([signal(144000, 48000, 1), signal(144000, 48000, 2)], 48000)).toBe(
+      -10.46720395807308,
+    );
+    expect(integratedLoudness([signal(2 * 11025 + 17, 11025, 3)], 11025)).toBe(-13.579264738753304);
+    expect(
+      integratedLoudness(
+        [1, 2, 3, 4, 5].map((seed) => signal(88200, 44100, seed)),
+        44100,
+      ),
+    ).toBe(-5.825517366791995);
+  });
+
   it('derives gains toward −16 LUFS and clamps them', () => {
     expect(gainToTarget(-23)).toBe(7);
     expect(gainToTarget(-10)).toBe(-6);
