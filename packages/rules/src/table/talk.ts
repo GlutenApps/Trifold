@@ -221,13 +221,20 @@ export function conversationsOf<C extends { members: readonly string[] }>(
   return list.filter((c) => c.members.some((m) => pcIds.includes(m)));
 }
 
-/** How many messages `reader` has not read: those after their mark that they did not write. */
+/**
+ * How many messages `reader` has not read: those after their mark that the device did not
+ * write. `own` is every speaker on the device (a player holding two PCs in one group wrote as
+ * either); `reader` alone when not given.
+ */
 export function unreadFor(
   c: { messages: readonly Message[]; read: Readonly<Record<string, string>> },
   reader: Speaker,
+  own: readonly Speaker[] = [reader],
 ): number {
   const mark = c.read[reader];
-  return c.messages.filter((m) => m.from !== reader && (!mark || m.id > mark)).length;
+  return c.messages.filter(
+    (m) => m.from !== reader && !own.includes(m.from) && (!mark || m.id > mark),
+  ).length;
 }
 
 /** When a conversation last moved: its newest message, or when it was started. */
@@ -392,7 +399,7 @@ export function unreadTotal(
   let total = 0;
   for (const c of list) {
     const reader = readers.find((r) => r === 'gm' || c.members.includes(r));
-    if (reader) total += unreadFor(c, reader);
+    if (reader) total += unreadFor(c, reader, readers);
   }
   return total;
 }

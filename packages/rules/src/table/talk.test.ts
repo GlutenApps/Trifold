@@ -265,6 +265,19 @@ describe('who sees what', () => {
     expect(unreadTotal([c], ['wren'])).toBe(0);
   });
 
+  it('never counts as unread what a device wrote as its other PC in a group', () => {
+    const group = stored({
+      id: 'g',
+      kind: 'group',
+      members: ['brannoc', 'wren', 'pip'],
+      messages: [msg('01', 'pip'), msg('02', 'wren')],
+    });
+    // The device holds Brannoc and Wren; its unread is read as Brannoc, the first in the group.
+    expect(unreadTotal([group], ['brannoc', 'wren'])).toBe(1);
+    expect(unreadFor(group, 'brannoc', ['brannoc', 'wren'])).toBe(1);
+    expect(unreadFor(group, 'brannoc')).toBe(2);
+  });
+
   it('names a conversation for its reader', () => {
     expect(conversationName(stored(), 'gm', nameOf)).toBe('Brannoc');
     expect(conversationName(stored(), 'brannoc', nameOf)).toBe('Your GM');
