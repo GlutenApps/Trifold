@@ -77,6 +77,35 @@ describe('roller requests', () => {
     expect(r.total).toBe(20);
     expect(r.d20?.faces).toEqual([3, 18]);
   });
+
+  it('rolls the one d20 twice in a roll with other dice, and reads no adv without exactly one', () => {
+    expect(parseRollRequest('1d20+1d4+5 adv')).toEqual({
+      expression: '1d20+1d4+5',
+      mode: 'advantage',
+    });
+    expect(parseRollRequest('d20+5+2 dis')).toEqual({
+      expression: 'd20+5+2',
+      mode: 'disadvantage',
+    });
+    // Advantage on no d20, or on two, is not something to roll.
+    expect(parseRollRequest('2d6+3 adv')).toBeNull();
+    expect(parseRollRequest('2d20 adv')).toBeNull();
+    expect(parseRollRequest('1d20+1d20 dis')).toBeNull();
+    expect(parseRollRequest('2d20')).toEqual({ expression: '2d20', mode: 'normal' });
+
+    // The d20 comes up 3 and 18, the d4 2.
+    const faces = [(3 - 1) / 20, (18 - 1) / 20, (2 - 1) / 4];
+    let i = 0;
+    const rng = () => faces[i++ % faces.length]!;
+    const adv = rollRequest({ expression: '1d20+1d4+5', mode: 'advantage' }, rng);
+    expect(adv.total).toBe(18 + 2 + 5);
+    expect(adv.expression).toBe('1d20+1d4+5');
+    expect(adv.d20).toMatchObject({ faces: [3, 18], natural: 18, modifier: 7, mode: 'advantage' });
+    i = 0;
+    const dis = rollRequest({ expression: '1d20+1d4+5', mode: 'disadvantage' }, rng);
+    expect(dis.total).toBe(3 + 2 + 5);
+    expect(dis.d20?.natural).toBe(3);
+  });
 });
 
 describe('damage', () => {

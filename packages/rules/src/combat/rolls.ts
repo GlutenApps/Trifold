@@ -4,8 +4,10 @@ import {
   parseDice,
   roll,
   timesDice,
+  type DiceTerm,
   type RollResult,
   type Rng,
+  type Term,
 } from '../dice';
 
 /** d20 tests, attacks and the roller's request syntax (DESIGN.md §6.4, §6.7). */
@@ -96,8 +98,30 @@ export interface RollRequest {
 }
 
 /**
+ * The one d20 a roll with advantage or disadvantage applies to: the expression's only d20, a
+ * single die added at the top level (`1d20+1d4+5`). -1 when it has none, several (`2d20`), or
+ * one inside a group or taken away, which advantage cannot apply to.
+ */
+function d20TermIndex(terms: readonly Term[]): number {
+  let d20s = 0;
+  const count = (list: readonly Term[]) => {
+    for (const t of list) {
+      if (t.kind === 'group') count(t.terms);
+      else if (t.kind === 'dice' && t.sides === 20) d20s += t.count;
+    }
+  };
+  count(terms);
+  if (d20s !== 1) return -1;
+  return terms.findIndex(
+    (t) =>
+      t.kind === 'dice' && t.sides === 20 && t.count === 1 && t.sign === 1 && !t.keep && !t.factor,
+  );
+}
+
+/**
  * Roller input (DESIGN.md §6.7): a dice expression optionally followed by `adv` or `dis`
- * (`d20 adv`, `1d20+5 dis`). A bare modifier such as `+5` means `1d20+5`.
+ * (`d20 adv`, `1d20+5 dis`, `1d20+1d4 adv`). A bare modifier such as `+5` means `1d20+5`.
+ * Advantage or disadvantage needs exactly one d20 in the expression; otherwise nothing is read.
  */
 export function parseRollRequest(input: string): RollRequest | null {
   let text = input.trim();
@@ -109,15 +133,20 @@ export function parseRollRequest(input: string): RollRequest | null {
     text = text.slice(0, m.index).trim();
   }
   if (/^[+-]\s*\d+$/.test(text)) text = `1d20${text.replace(/\s+/g, '')}`;
+  let terms: Term[];
   try {
-    parseDice(text);
+    terms = parseDice(text);
   } catch {
     return null;
   }
+  if (mode !== 'normal' && d20TermIndex(terms) < 0) return null;
   return { expression: text, mode };
 }
 
-/** Rolls a request; advantage/disadvantage applies to the d20 term when the expression is a single d20. */
+/**
+ * Rolls a request. Advantage or disadvantage rolls the expression's one d20 twice and keeps the
+ * higher or lower (`d20` says which faces came up); the other dice and modifiers are added.
+ */
 export function rollRequest(
   request: RollRequest,
   rng: Rng = Math.random,
@@ -140,5 +169,29 @@ export function rollRequest(
       d20,
     };
   }
-  return roll(request.expression, rng);
+  const terms = parseDice(request.expression);
+  const at = request.mode === 'normal' ? -1 : d20TermIndex(terms);
+  if (at < 0) return roll(request.expression, rng);
+  const two: DiceTerm = {
+    kind: 'dice',
+    sign: 1,
+    count: 2,
+    sides: 20,
+    keep: { mode: request.mode === 'advantage' ? 'h' : 'l', n: 1 },
+  };
+  const rolled = roll(formatTerms(terms.map((t, i) => (i === at ? two : t))), rng);
+  const die = rolled.dice.find((d) => d.term.sides === 20)!;
+  const natural = die.kept[0]!;
+  return {
+    expression: request.expression,
+    total: rolled.total,
+    dice: rolled.dice,
+    d20: {
+      faces: die.rolls,
+      natural,
+      modifier: rolled.total - natural,
+      total: rolled.total,
+      mode: request.mode,
+    },
+  };
 }
