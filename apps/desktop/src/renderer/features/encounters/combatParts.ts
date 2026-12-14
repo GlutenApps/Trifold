@@ -53,7 +53,9 @@ export function conditionDuration({
 }): ConditionDuration | undefined {
   switch (kind) {
     case 'rounds':
-      return { kind: 'rounds', remaining: Math.max(1, Number(rounds) || 1) };
+      // Whole numbers, as the fight's file keeps them: a fraction typed (1.5) is not a reason for
+      // every save of the fight to fail.
+      return { kind: 'rounds', remaining: Math.max(1, Math.trunc(Number(rounds)) || 1) };
     case 'untilStartOfTurn':
     case 'untilEndOfTurn':
       return { kind, combatantId: turnOwnerId };
@@ -61,7 +63,7 @@ export function conditionDuration({
       return {
         kind: 'untilSave',
         ability: saveAbility as ConditionDuration extends { ability: infer A } ? A : never,
-        dc: Number(saveDc) || 10,
+        dc: Math.trunc(Number(saveDc)) || 10,
       };
     default:
       return undefined;

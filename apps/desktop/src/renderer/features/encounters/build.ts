@@ -136,7 +136,8 @@ export function combatantFromPc(pc: PCCard, template?: CombatantTemplate): Comba
     concentrating: null,
     counters: [],
     recharges: [],
-    deathSaves: null,
+    // One left at 0 HP by the last fight is down in this one, making death saves.
+    deathSaves: current === 0 ? { successes: 0, failures: 0 } : null,
     dead: false,
     hidden: template?.hidden ?? false,
     held: false,

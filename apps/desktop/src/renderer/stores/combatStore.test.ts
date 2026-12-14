@@ -76,6 +76,71 @@ beforeEach(() => {
   });
 });
 
+describe('a PC down at 0 HP', () => {
+  it('makes death saves again when marked alive at 0 HP', () => {
+    const thora = useCombatStore.getState().state!.combatants[1]!;
+    useCombatStore.setState({
+      state: {
+        ...useCombatStore.getState().state!,
+        combatants: [
+          useCombatStore.getState().state!.combatants[0]!,
+          { ...thora, hp: { ...thora.hp, current: 0 } },
+        ],
+      },
+    });
+    useCombatStore.getState().markDead('thora', true);
+    useCombatStore.getState().markDead('thora', false);
+    expect(useCombatStore.getState().state!.combatants[1]).toMatchObject({
+      dead: false,
+      deathSaves: { successes: 0, failures: 0 },
+    });
+    // A monster marked alive gets no tally.
+    useCombatStore.getState().markDead('wolf', true);
+    useCombatStore.getState().markDead('wolf', false);
+    expect(useCombatStore.getState().state!.combatants[0]!.deathSaves).toBeNull();
+  });
+});
+
+describe('a fighter who leaves', () => {
+  it('takes their prompts, rolled damage and selection along', () => {
+    useCombatStore.setState({
+      selectedId: 'wolf',
+      savePrompts: [
+        {
+          combatantId: 'wolf',
+          conditionId: 'c',
+          conditionName: 'Frightened',
+          ability: 'wis',
+          dc: 13,
+        },
+        {
+          combatantId: 'thora',
+          conditionId: 'd',
+          conditionName: 'Poisoned',
+          ability: 'con',
+          dc: 11,
+        },
+      ],
+      concentrationPrompts: [],
+      pendingDamage: [
+        {
+          id: 'p1',
+          sourceId: 'wolf',
+          sourceName: 'wolf',
+          featureName: 'Bite',
+          label: 'Bite',
+          parts: [],
+        },
+      ],
+    });
+    useCombatStore.getState().remove('wolf');
+    const s = useCombatStore.getState();
+    expect(s.selectedId).toBeNull();
+    expect(s.savePrompts.map((p) => p.combatantId)).toEqual(['thora']);
+    expect(s.pendingDamage).toEqual([]);
+  });
+});
+
 describe('rolled damage queue', () => {
   it('rolls a horde’s damage once for each member standing (ADR 0047)', () => {
     const hurt = combatant('horde', {

@@ -207,6 +207,8 @@ export function ConditionsLane({ c }: { c: Combatant }) {
           {durationKind === 'rounds' && (
             <input
               type="number"
+              step={1}
+              min={1}
               className="narrow"
               aria-label="Rounds"
               value={rounds}
@@ -228,6 +230,7 @@ export function ConditionsLane({ c }: { c: Combatant }) {
               </select>
               <input
                 type="number"
+                step={1}
                 className="narrow"
                 aria-label="Save DC"
                 value={saveDc}

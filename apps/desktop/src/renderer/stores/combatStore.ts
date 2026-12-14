@@ -473,6 +473,21 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
   const find = (id: string): Combatant | undefined =>
     get().state?.combatants.find((c) => c.id === id);
 
+  /**
+   * After fighters leave: the selection, save and concentration prompts and rolled damage that
+   * named them go too, so no banner reads a save "against" nobody.
+   */
+  const forgetLeftFighters = () => {
+    const ids = new Set(get().state?.combatants.map((c) => c.id) ?? []);
+    const { selectedId, savePrompts, concentrationPrompts, pendingDamage } = get();
+    set({
+      selectedId: selectedId && ids.has(selectedId) ? selectedId : null,
+      savePrompts: savePrompts.filter((p) => ids.has(p.combatantId)),
+      concentrationPrompts: concentrationPrompts.filter((p) => ids.has(p.combatantId)),
+      pendingDamage: pendingDamage.filter((p) => ids.has(p.sourceId)),
+    });
+  };
+
   let logPrefix = '';
   const log = (
     kind: LogEntry['kind'],
@@ -677,6 +692,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         savePrompts: [],
         saveCall: null,
         concentrationPrompts: [],
+        // Damage rolled in the fight this one replaces is not this fight's to place.
+        pendingDamage: [],
         error: null,
         finished: null,
       });
@@ -980,7 +997,12 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       patchCombatant(id, (x) => ({
         ...x,
         dead,
-        ...(dead ? { deathSaves: null, concentrating: null } : {}),
+        ...(dead
+          ? { deathSaves: null, concentrating: null }
+          : // A PC marked alive at 0 HP is down, making death saves from a fresh tally.
+            x.ref.kind === 'pc' && x.hp.current === 0 && !x.deathSaves
+            ? { deathSaves: { successes: 0, failures: 0 } }
+            : {}),
       }));
       if (c) log('death', `${c.name} marked ${dead ? 'dead' : 'alive'}`, id);
     },
@@ -1074,6 +1096,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         (template.ref.kind === 'npc' && c.ref.kind === 'npc' && c.ref.npcId === template.ref.npcId);
       if (s.combatants.some(present)) return;
       const built = await buildFor(template);
+      // Added meanwhile by a second call close behind this one: once is enough.
+      if (get().state?.combatants.some(present)) return;
       for (const c of built) {
         insertCombatant(c);
         log('note', `${c.name} joins the fight`, c.id);
@@ -1155,6 +1179,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
 
     removeWhere(test) {
       update((s) => withoutFighters(s, test));
+      forgetLeftFighters();
       const encounter = currentEncounter();
       if (encounter) saveTemplates(encounter.combatants.filter((t) => !test(t.ref)));
     },
@@ -1168,6 +1193,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         if (turnIndex >= combatants.length) turnIndex = combatants.length - 1;
         return { ...s, combatants, turnIndex };
       });
+      forgetLeftFighters();
     },
 
     move(id, direction) {
@@ -1410,7 +1436,9 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
 
     applySaveDamage(amount, type, targets) {
       const call = get().saveCall;
-      if (!call || amount <= 0) return;
+      if (!call) return;
+      // No damage to place: the call is done all the same.
+      if (amount <= 0) return void set({ saveCall: null });
       get().damageTargets(
         targets,
         [{ amount, ...(type ? { type } : {}) }],
