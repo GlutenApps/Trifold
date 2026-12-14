@@ -1334,3 +1334,19 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     },
   };
 });
+
+/**
+ * A fight belongs to its campaign: when another one opens, or none, it is left. Every way the
+ * open campaign changes writes waiting saves first, so the fight's last change is kept; anything
+ * still waiting would be written into the campaign now open, where its encounter is not.
+ */
+export function leaveCampaignFight(): void {
+  if (!useCombatStore.getState().encounterId) return;
+  cancelSave('combat');
+  useCombatStore.getState().leave();
+}
+
+// Only a campaign that was open leaves a fight behind: one opening where none was finds none.
+useCampaignStore.subscribe((s, prev) => {
+  if (prev.current && s.current?.campaign.id !== prev.current.campaign.id) leaveCampaignFight();
+});

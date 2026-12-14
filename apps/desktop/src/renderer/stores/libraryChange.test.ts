@@ -3,8 +3,10 @@ import type { LibraryInfo } from '@trifold/api';
 import { defaultLibrarySettings, type LibrarySettings } from '@trifold/schema';
 import { useAppStore } from './appStore';
 import { useCampaignStore } from './campaignStore';
+import { useCombatStore } from './combatStore';
 import { useJoinedStore } from './joinedStore';
 import { openLibrary, reloadForLibrary } from './libraryChange';
+import { usePresenterStore } from './presenterStore';
 import { discardPendingSaves, flushPendingSaves, scheduleSave } from './pendingSaves';
 import { defaultLayout, STARTER_PRESETS } from './shellLayout';
 import { useShellStore } from './shellStore';
@@ -123,6 +125,20 @@ describe('opening another Library', () => {
       expect(consoles).toEqual({ greyford: theirs });
     }
     expect(shell().consoles).toEqual({ greyford: theirs });
+  });
+
+  it('ends live and leaves the fight: the TV showed the last Library’s campaign', async () => {
+    const closePlayer = vi.fn(async () => undefined);
+    useAppStore.setState({ closePlayer });
+    useCombatStore.setState({ encounterId: 'e1', state: { round: 1 } as never });
+    usePresenterStore.setState((p) => ({
+      state: { ...p.state, live: true, scene: { kind: 'title', id: 's1', title: 'Act one' } },
+    }));
+    vi.mocked(window.trifold.library.open).mockResolvedValue(library('D:\\new', {}));
+    await openLibrary('D:\\new');
+    expect(closePlayer).toHaveBeenCalled();
+    expect(usePresenterStore.getState().state).toMatchObject({ live: false, scene: null });
+    expect(useCombatStore.getState()).toMatchObject({ encounterId: null, state: null });
   });
 
   it('closes a joined campaign’s console too', async () => {

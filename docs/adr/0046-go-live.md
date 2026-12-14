@@ -14,6 +14,7 @@ Checked against the code on 2026-12-10 (ADR 0096):
 - Closing a campaign still asked first while a scene was set or a fight ran, live or not → it asks
   only while the table is live ("The table is live"), and **End live and close** ends live and
   leaves the fight saved with its encounter (`apps/desktop/src/renderer/features/shell/campaignFlow.ts`).
+- The active scene, handout and break screen, the undo history and a loaded fight stayed through a campaign change → they belong to the campaign: when another opens, or none, or the open one is rewritten in place (a Replace import, the sample put back), the fight is left and the TV shows nothing of it; live and the overlay switches stay. **Create campaign** and importing a GM file as new ask first while live, as closing does, and switching Library or restoring a backup ends live (`combatStore.ts`, `presenterStore.ts`, `libraryChange.ts`; checked 2026-12-13).
 
 ## Context
 

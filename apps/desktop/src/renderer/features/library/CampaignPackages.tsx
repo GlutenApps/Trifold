@@ -14,6 +14,7 @@ import { flushPendingSaves } from '../../stores/pendingSaves';
 import { useShellStore } from '../../stores/shellStore';
 import { CharacterContentPicker } from '../campaign/CharacterContentPicker';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { campaignRewritten } from '../shell/campaignFlow';
 import { joinNames, plural } from '../../format';
 import { userContentLine, useXmlExport } from '../settings/xmlExport';
 
@@ -295,9 +296,12 @@ export function useCampaignPackageImport(): {
     try {
       // Nothing waiting to save may land on top of a replaced campaign.
       await flushPendingSaves();
+      const open = useCampaignStore.getState().current?.campaign.id;
       const result = await window.trifold.campaigns.importPackage(file.path, mode, {
         characterContent: content,
       });
+      // The open campaign replaced in place: its fight and what the TV showed are of the old one.
+      if (result.campaign.id === open) campaignRewritten();
       setPicked(null);
       setConfirmReplace(false);
       setMessage(resultText(result));

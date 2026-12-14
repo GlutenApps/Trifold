@@ -52,7 +52,8 @@ export function BookFilter() {
   const sources = useSourcesStore((s) => s.sources);
   const collections = useAppStore((s) => s.library?.settings?.collections ?? EMPTY);
   const campaignId = useCampaignStore((s) => s.current?.campaign.id ?? null);
-  const [books, setBooks] = useState<BookSummary[]>([]);
+  // Null until read: a pick is not judged against a list not yet there.
+  const [books, setBooks] = useState<BookSummary[] | null>(null);
 
   // Read again whenever the sources change: an import, a re-parse, a deletion.
   useEffect(() => {
@@ -70,13 +71,26 @@ export function BookFilter() {
     const keys = campaignBooks(collections, campaignId);
     return keys ? new Set(keys) : null;
   }, [collections, campaignId]);
-  const shown = books.filter((b) => !b.off && (!used || used.has(b.key)));
+  const shown = (books ?? []).filter((b) => !b.off && (!used || used.has(b.key)));
   const starred = shown.filter((b) => b.starred);
   const rest = shown.filter((b) => !b.starred);
   const others = sources.filter((s) => NOT_BOOKS.has(s.kind) && s.enabled);
   const groups = collections.filter(
     (c) => c.bookKeys.length > 0 && (!used || c.bookKeys.some((k) => used.has(k))),
   );
+
+  // A pick this list no longer offers (a source turned off, a book removed, another campaign's
+  // collection) would show as Every book while the list stayed limited: let it go.
+  const offered = new Set<string>([
+    '',
+    ...others.map((s) => `source:${s.id}`),
+    ...groups.map((c) => `collection:${c.id}`),
+    ...shown.map((b) => `book:${b.key}`),
+  ]);
+  const stale = books !== null && sources.length > 0 && !offered.has(pick);
+  useEffect(() => {
+    if (stale) pickBooks('', {});
+  }, [stale, pickBooks]);
 
   return (
     <select

@@ -3,6 +3,7 @@ import { identityOf, type Original } from '../features/compendium/creatureSave';
 import { blankRecord, isOwnRecord } from '../features/compendium/homebrew';
 import type { CompendiumFacets, CompendiumQuery, CompendiumRow } from '@trifold/api';
 import { errorMessage, type CompendiumRecord, type RecordKind } from '@trifold/schema';
+import { useAppStore } from './appStore';
 import { useCampaignStore } from './campaignStore';
 
 /**
@@ -46,6 +47,12 @@ interface CompendiumState {
   pick: BookPick;
   /** Limits the list to what was picked, with the filters it stands for. */
   pickBooks(pick: BookPick, scope: { sourceIds?: string[]; bookKeys?: string[] }): void;
+  /**
+   * Another campaign or Library: the books picked may not be offered there, so the list goes
+   * back to every book. With `library`, the record shown and the editor go too: they were the
+   * last Library's.
+   */
+  forgetPick(library?: boolean): void;
   /** Limits the list to one book (Browse on the Books tab), or lifts the limit with null. */
   browseBook(book: { key: string } | null): void;
   search(): Promise<void>;
@@ -147,6 +154,26 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
       selected: null,
     });
     void get().search();
+  },
+
+  forgetPick(library) {
+    const { pick, filters } = get();
+    const { bookKeys: _books, sourceIds: _sources, ...rest } = filters;
+    set({
+      pick: '',
+      filters: rest,
+      ...(library
+        ? {
+            selected: null,
+            editions: [],
+            history: [],
+            editing: null,
+            editingOwn: false,
+            editingFrom: null,
+          }
+        : {}),
+    });
+    if (pick) void get().search();
   },
 
   browseBook(book) {
@@ -348,3 +375,15 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
     set({ error: null });
   },
 }));
+
+// The Book filter offers the open campaign's books (BookFilter): a pick follows the campaign.
+useCampaignStore.subscribe((s, prev) => {
+  if (s.current?.campaign.id !== prev.current?.campaign.id) {
+    useCompendiumStore.getState().forgetPick();
+  }
+});
+
+// Another Library has its own books and homebrew.
+useAppStore.subscribe((s, prev) => {
+  if (s.library?.path !== prev.library?.path) useCompendiumStore.getState().forgetPick(true);
+});
