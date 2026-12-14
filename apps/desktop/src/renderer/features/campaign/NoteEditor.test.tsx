@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { useCampaignStore } from '../../stores/campaignStore';
 import { isCampaignPath, NoteEditor, notePictureSrc } from './NoteEditor';
 
 describe('NoteEditor', () => {
@@ -185,5 +186,75 @@ describe('pictures in notes (DESIGN.md §6.3)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'That file could not be read as a picture',
     );
+  });
+
+  describe('pasted and dropped pictures (renderer-campaign-compendium#7)', () => {
+    const file = (name: string, type = 'image/png', size = 3) => ({
+      name,
+      type,
+      size,
+      arrayBuffer: vi.fn(async () => new Uint8Array([1, 2, 3]).buffer),
+    });
+    const paste = (...files: ReturnType<typeof file>[]) =>
+      fireEvent.paste(screen.getByLabelText('Body'), {
+        clipboardData: { files, getData: () => '', types: ['Files'] },
+      });
+    const ready = () => new Promise((r) => setTimeout(r, 0));
+
+    it('adds several pictures in the order they were pasted', async () => {
+      vi.mocked(window.trifold.notes.addPicture)
+        .mockResolvedValueOnce({ ...picture, path: 'images/01FIRST.jpg', alt: 'First' })
+        .mockResolvedValueOnce({ ...picture, path: 'images/01SECOND.jpg', alt: 'Second' });
+      const onChange = vi.fn();
+      render(<NoteEditor markdown="" onChange={onChange} campaignSlug="silt" />);
+      await ready();
+      paste(file('First.png'), file('Second.png'));
+      await waitFor(() =>
+        expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('01SECOND')),
+      );
+      const body = onChange.mock.lastCall![0] as string;
+      expect(body.indexOf('01FIRST')).toBeLessThan(body.indexOf('01SECOND'));
+    });
+
+    it('says which pictures it takes when a GIF is pasted, and sends nothing', async () => {
+      render(<NoteEditor markdown="" onChange={vi.fn()} campaignSlug="silt" />);
+      await ready();
+      paste(file('Spin.gif', 'image/gif'));
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Pictures can be PNG, JPG or WebP.',
+      );
+      expect(window.trifold.notes.addPicture).not.toHaveBeenCalled();
+    });
+
+    it('refuses a picture over 64 MB without reading it', async () => {
+      render(<NoteEditor markdown="" onChange={vi.fn()} campaignSlug="silt" />);
+      await ready();
+      const huge = file('Huge.png', 'image/png', 65 * 1024 * 1024);
+      paste(huge);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Huge.png is over 64 MB, too large to add.',
+      );
+      expect(huge.arrayBuffer).not.toHaveBeenCalled();
+      expect(window.trifold.notes.addPicture).not.toHaveBeenCalled();
+    });
+
+    it('says so in the campaign banner when the note closed before its picture was ready', async () => {
+      let arrive!: (p: typeof picture) => void;
+      vi.mocked(window.trifold.notes.addPicture).mockImplementationOnce(
+        () => new Promise((resolve) => (arrive = resolve)),
+      );
+      useCampaignStore.setState({ error: null });
+      const { unmount } = render(<NoteEditor markdown="" onChange={vi.fn()} campaignSlug="silt" />);
+      await ready();
+      paste(file('Map.png'));
+      await waitFor(() => expect(window.trifold.notes.addPicture).toHaveBeenCalled());
+      unmount();
+      arrive(picture);
+      await waitFor(() =>
+        expect(useCampaignStore.getState().error).toBe(
+          'The note was closed before its picture was ready. Open it and add the picture again.',
+        ),
+      );
+    });
   });
 });
