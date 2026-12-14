@@ -25,6 +25,7 @@ import {
 import { nowIso, type Combatant, type NPC, type Scene, type Token } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
+import { useSceneStore } from '../../stores/sceneStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { useIconStore } from '../../stores/iconStore';
 import { useArtStore } from '../../stores/artStore';
@@ -187,11 +188,17 @@ export function MapEditor({
   // Changes land on the scene as it is then, not as it was when an awaited action began.
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
-  const commit = (next: SceneCommit) =>
-    onChange({
-      ...(typeof next === 'function' ? next(sceneRef.current) : next),
+  // This render's `commit` belongs to this scene: an action that awaited (Place encounter, Start
+  // combat, Set art) while the GM stepped to another map lands on the map it began on.
+  const ownId = scene.id;
+  const commit = (next: SceneCommit) => {
+    const change = (latest: Scene): Scene => ({
+      ...(typeof next === 'function' ? next(latest) : next),
       updatedAt: nowIso(),
     });
+    if (sceneRef.current.id !== ownId) useSceneStore.getState().patchScene(ownId, change);
+    else onChange(change(sceneRef.current));
+  };
   const patch = (p: ScenePatch) =>
     commit((latest) => ({ ...latest, ...(typeof p === 'function' ? p(latest) : p) }));
   const patchGrid = (p: Partial<Scene['grid'] & object>) => patch({ grid: { ...grid, ...p } });

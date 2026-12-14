@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,9 +67,12 @@ const blank: Scene = {
 };
 
 let latest: Scene = blank;
+/** Shows another scene in the one editor, as the TV tab's scene picker does. */
+let showScene: (scene: Scene) => void = () => undefined;
 function Harness({ initial = blank }: { initial?: Scene }) {
   const [scene, setScene] = useState(initial);
   latest = scene;
+  showScene = setScene;
   return (
     <MapEditor
       scene={scene}
@@ -1167,6 +1170,32 @@ describe('MapEditor: markers, the delete keys and changes made while a save wait
     finish();
     await waitFor(() => expect(latest.encounterId).toBe('e1'));
     expect(labels()).toEqual(['Wolf', 'Lamplighter', 'Marker', 'Bandit 1', 'Bandit 2']);
+  });
+
+  it('places an encounter on the map it began on, though the GM stepped to another meanwhile', async () => {
+    const finish = holdSaves();
+    const crypt: Scene = { ...blank, id: 's2', title: 'Crypt', tokens: [] };
+    const current = useCampaignStore.getState().current!;
+    const saveScene = vi.fn(async (s: Scene) => s);
+    useCampaignStore.setState({ current: { ...current, scenes: [yard, crypt] }, saveScene });
+    render(<Harness initial={yard} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Place encounter…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Place Bridge ambush' }));
+    act(() => showScene(crypt));
+    finish();
+    await waitFor(() => expect(saveScene).toHaveBeenCalled());
+    expect(latest.id).toBe('s2');
+    expect(latest.tokens).toEqual([]);
+    expect(latest.encounterId).toBeUndefined();
+    const placed = saveScene.mock.calls.at(-1)![0];
+    expect(placed.id).toBe('s1');
+    expect(placed.encounterId).toBe('e1');
+    expect(placed.tokens.map((t) => t.label)).toEqual([
+      'Wolf',
+      'Lamplighter',
+      'Bandit 1',
+      'Bandit 2',
+    ]);
   });
 
   it('keeps a token placed while Start combat is saving', async () => {
