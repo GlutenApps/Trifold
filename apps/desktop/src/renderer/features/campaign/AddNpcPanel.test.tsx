@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -76,6 +76,27 @@ describe('AddNpcPanel', () => {
         expect.objectContaining({ kind: 'monster', npc: 'only' }),
       ),
     );
+  });
+
+  it('makes one NPC for a double click on a creature’s plus', async () => {
+    let done: () => void = () => undefined;
+    const onFromRecord = vi.fn(() => new Promise<void>((r) => (done = r)));
+    render(
+      <AddNpcPanel
+        currentCampaignId="here"
+        mode="compendium"
+        onCopy={vi.fn()}
+        onFromRecord={onFromRecord}
+        onBack={vi.fn()}
+      />,
+    );
+    const plus = await screen.findByRole('button', { name: 'Add Ahmed Noke as an NPC' });
+    fireEvent.click(plus);
+    fireEvent.click(plus);
+    await waitFor(() => expect(plus).toBeDisabled());
+    expect(onFromRecord).toHaveBeenCalledTimes(1);
+    await act(async () => done());
+    expect(plus).toBeEnabled();
   });
 
   it('reads the other campaigns only to list their NPCs', async () => {

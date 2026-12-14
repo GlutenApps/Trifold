@@ -511,13 +511,15 @@ export function CampaignNotes({ notes }: { notes: readonly Note[] }) {
     document.body.classList.add('resizing');
     const move = (ev: PointerEvent) =>
       setTreeWidth(Math.min(TREE_MAX, Math.max(TREE_MIN, ev.clientX - left)));
+    // A cancelled pointer (a switch of window mid-drag, a gesture the system took) ends it too.
+    const ends = ['pointerup', 'pointercancel', 'lostpointercapture'] as const;
     const up = () => {
       target.removeEventListener('pointermove', move);
-      target.removeEventListener('pointerup', up);
+      for (const type of ends) target.removeEventListener(type, up);
       document.body.classList.remove('resizing');
     };
     target.addEventListener('pointermove', move);
-    target.addEventListener('pointerup', up);
+    for (const type of ends) target.addEventListener(type, up);
   };
 
   const highlight: Highlight | null =

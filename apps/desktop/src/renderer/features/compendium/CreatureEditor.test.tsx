@@ -6,7 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { goblinWarrior, sampleRecords } from '../../test/fixtures';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
+import { applyScope } from '../encounters/creatureEdits';
 import { CreatureEditor } from './CreatureEditor';
+
+vi.mock('../encounters/creatureEdits', async (load) => {
+  const real = await load<{ applyScope: (...args: unknown[]) => Promise<void> }>();
+  return { ...real, applyScope: vi.fn(real.applyScope) };
+});
 
 const records = sampleRecords('srd', '2024');
 const goblin = goblinWarrior(records);
@@ -65,6 +71,20 @@ describe('CreatureEditor', () => {
     const written = vi.mocked(window.trifold.homebrew.save).mock.calls[0]![0];
     expect(written.sourceId).toBe('campaign:greyford');
     expect(written.id).toMatch(/^creature:monster:/);
+  });
+
+  it('writes the record once when applying it failed and Confirm is pressed again', async () => {
+    const onSaved = open();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const step = screen.getByLabelText('Save');
+    vi.mocked(applyScope).mockRejectedValueOnce(new Error('The disk is full.'));
+    await userEvent.click(within(step).getByRole('button', { name: 'Confirm' }));
+    await screen.findByText(/The disk is full/);
+    await userEvent.click(within(step).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(window.trifold.homebrew.save).toHaveBeenCalledTimes(1);
+    const calls = vi.mocked(applyScope).mock.calls;
+    expect(calls.at(-1)![3]).toEqual(calls.at(-2)![3]);
   });
 
   it('Back returns to the form, and a taken compendium name blocks Confirm with a free one offered', async () => {

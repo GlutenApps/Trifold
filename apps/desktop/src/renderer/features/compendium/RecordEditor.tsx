@@ -566,8 +566,11 @@ function ClassLevelEditor({
             aria-label={`Level ${level.level} spell slots`}
             placeholder="e.g. 3, 2 (cantrips first)"
             value={slotsText}
-            onChange={(e) => setSlotsText(e.target.value)}
-            onBlur={() => onChange({ ...level, slots: parseSlots(slotsText) })}
+            // Parsed as it is typed, so Enter saves what the box shows (it submits without a blur).
+            onChange={(e) => {
+              setSlotsText(e.target.value);
+              onChange({ ...level, slots: parseSlots(e.target.value) });
+            }}
           />
         </label>
       </div>

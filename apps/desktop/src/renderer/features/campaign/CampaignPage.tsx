@@ -656,15 +656,15 @@ function NpcsTab() {
         mode={view.mode ?? 'campaigns'}
         initialQuery={view.query}
         onBack={() => toList()}
-        onCopy={(campaignId, id) => {
-          void copyNpc(campaignId, id).then((copied) => {
+        onCopy={(campaignId, id) =>
+          copyNpc(campaignId, id).then((copied) => {
             if (copied) toList(copied.id);
-          });
-        }}
+          })
+        }
         onFromRecord={(recordId, query) => {
           // Straight to its form: name, role and notes are what the DM changes first. A stat
           // block copy was made unless the creature was already this campaign's own.
-          void npcFromRecord(recordId).then((made) => {
+          return npcFromRecord(recordId).then((made) => {
             if (!made) return;
             const copied = made.recordRef && made.recordRef.recordId !== recordId;
             setView({
