@@ -973,9 +973,10 @@ export class JoinedService {
     this.opts.logger.info(`joined: closed campaign ${campaignId}`);
   }
 
-  /** A request from the player console to the open campaign's table. */
-  send(campaignId: string, message: ClientMessage): void {
-    if (this.current?.campaignId === campaignId) this.current.client?.send(message);
+  /** A request from the player console to the open campaign's table; whether it went. */
+  send(campaignId: string, message: ClientMessage): boolean {
+    if (this.current?.campaignId !== campaignId) return false;
+    return this.current.client?.send(message) ?? false;
   }
 
   /** Where the open campaign's table may be: what the search found first, then what worked. */

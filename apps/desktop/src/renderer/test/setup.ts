@@ -225,7 +225,7 @@ export function installBridgeMock(): TrifoldBridge {
         claimed: false,
       })),
       close: vi.fn(async () => undefined),
-      send: vi.fn(async () => undefined),
+      send: vi.fn(async () => true),
       choosePack: vi.fn(async () => null),
       openPack: vi.fn(async () => ({
         ok: false as const,

@@ -1426,8 +1426,11 @@ export interface TrifoldApi {
      */
     open(campaignId: string): Promise<JoinedSummary | null>;
     close(campaignId: string): Promise<void>;
-    /** A request to the open campaign's table, the same messages a phone sends. */
-    send(campaignId: string, message: ClientMessage): Promise<void>;
+    /**
+     * A request to the open campaign's table, the same messages a phone sends. False when it did
+     * not go: no link to the table, or not yet greeted.
+     */
+    send(campaignId: string, message: ClientMessage): Promise<boolean>;
     /** Native picker for a `.trifold-players` pack (ADR 0064); read, not opened. Null when cancelled. */
     choosePack(): Promise<PlayerPackInfo | null>;
     /**
