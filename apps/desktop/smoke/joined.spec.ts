@@ -822,7 +822,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .getByRole('button', { name: 'Messages tool', exact: true });
     await expect(gmMessages.getByLabel('1 unread')).toBeVisible({ timeout: 10_000 });
     await gmPage.keyboard.press(`${mod}+Alt+e`);
-    await gmPage.getByRole('list', { name: 'Conversations' }).getByRole('listitem').first().click();
+    await gmPage.getByRole('list', { name: 'Conversations' }).getByRole('button').first().click();
     const gmThread = gmPage.locator('.talk-thread');
     await gmThread.getByRole('button', { name: 'Give an item' }).click();
     await gmThread.getByRole('searchbox', { name: 'Search for an item' }).fill('Lantern oil');
@@ -841,7 +841,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(gear.locator('.sh-gear')).toContainText('×3');
     await gear.getByRole('button', { name: 'Give Lantern oil to…' }).click();
     await expect(page.getByText('pick a conversation')).toBeVisible();
-    await page.getByRole('list', { name: 'Conversations' }).getByRole('listitem').first().click();
+    await page.getByRole('list', { name: 'Conversations' }).getByRole('button').first().click();
     await page.locator('.talk-thread').getByRole('button', { name: 'Send', exact: true }).click();
     const back = gmThread.locator('.talk-item').last();
     await expect(back).toContainText('Lantern oil', { timeout: 10_000 });

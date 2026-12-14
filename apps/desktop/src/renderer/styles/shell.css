@@ -501,10 +501,10 @@ body.resizing {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--accent-contrast);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 16px;
   text-align: center;
@@ -2166,7 +2166,11 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 .menu button[role='menuitem']:hover,
 .menu button[role='menuitem']:focus-visible {
   background: var(--bg-hover);
-  outline: none;
+}
+
+/* The keyboard's item keeps a ring inside the menu, so it differs from the one under the pointer. */
+.menu button[role='menuitem']:focus-visible {
+  outline-offset: -2px;
 }
 
 .menu-sep {
@@ -2848,7 +2852,10 @@ button.chrome-btn:disabled:not(.primary, .tally) {
 .scene-pick-row:hover,
 .scene-pick-row:focus-visible {
   background: var(--bg-hover);
-  outline: none;
+}
+
+.scene-pick-row:focus-visible {
+  outline-offset: -2px;
 }
 
 .scene-pick-row[aria-selected='true'] {
