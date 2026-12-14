@@ -115,9 +115,11 @@ export function ResourcesSection({
   onChange,
   onHeal,
   hpAway,
+  spendOff,
   onSaid,
   dieOf,
   actor,
+  actorId,
 }: {
   /** The sheet as drawn. */
   sheet: Sheet;
@@ -135,12 +137,18 @@ export function ResourcesSection({
    * long rest restores it, with temporary HP, death saves and a level of exhaustion.
    */
   hpAway?: number;
+  /**
+   * Why a hit die cannot be spent here, when its healing could go nowhere: a table holds the
+   * character's HP and this sheet cannot send to it.
+   */
+  spendOff?: string | undefined;
   /** Where to say what a rest or a hit die did. */
   onSaid(event: SheetEvent): void;
   /** Each class's hit die from its definition; without it, the class's name decides. */
   dieOf?: HitDieLookup;
   /** Whose sheet it is, as the roll log names who spent a hit die. */
   actor: string;
+  actorId?: string;
 }) {
   const [confirmLong, setConfirmLong] = useState(false);
   const limited = sheet.features.filter((f) => f.uses);
@@ -172,6 +180,7 @@ export function ResourcesSection({
     const rollDie = (sides: number) =>
       rollOnSheet('Hit die', `1d${sides}${con === 0 ? '' : con > 0 ? `+${con}` : con}`, {
         actor,
+        ...(actorId ? { actorId } : {}),
         atLeast: 1,
       }).dice[0]!.rolls[0]!;
     const out = spendHitDie(now, die, rollDie, dieOf);
@@ -329,11 +338,13 @@ export function ResourcesSection({
               key={p.die}
               type="button"
               className="btn"
-              disabled={p.left === 0}
+              disabled={p.left === 0 || !!spendOff}
               title={
-                p.left === 0
-                  ? `No d${p.die} hit dice left`
-                  : `Roll a d${p.die} plus Constitution${onHeal ? ' and heal at the table' : ''}`
+                spendOff
+                  ? spendOff
+                  : p.left === 0
+                    ? `No d${p.die} hit dice left`
+                    : `Roll a d${p.die} plus Constitution${onHeal ? ' and heal at the table' : ''}`
               }
               onClick={() => spend(p.die)}
             >

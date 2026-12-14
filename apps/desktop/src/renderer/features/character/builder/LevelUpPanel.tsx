@@ -459,6 +459,7 @@ function LevelUpBody({
               setRolled(
                 rollOnSheet(`Hit points, ${option.name} level ${level}`, `1d${option.hitDie}`, {
                   actor: character.name,
+                  actorId: character.id,
                 }).total,
               )
             }

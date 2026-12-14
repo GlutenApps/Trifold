@@ -62,7 +62,8 @@ export const useRollFloatStore = create<RollFloatState>((set, get) => ({
   unseen: 0,
   arrive(entry) {
     if (useShellStore.getState().pop === 'dice') {
-      if (get().logTab !== 'table') set({ unseen: get().unseen + 1 });
+      // A player's own roll is in view in Mine already; only others' wait unseen on Table.
+      if (get().logTab !== 'table' && !entry.mine) set({ unseen: get().unseen + 1 });
       return;
     }
     const by = entry.actor ?? '';

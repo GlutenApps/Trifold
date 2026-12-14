@@ -1,4 +1,4 @@
-import { useRollLogStore } from '../../stores/rollLogStore';
+import { rolledBy, useRollLogStore } from '../../stores/rollLogStore';
 import { Icon } from '../shell/icons';
 import type { SheetEvent } from './Resources';
 
@@ -8,14 +8,16 @@ import type { SheetEvent } from './Resources';
  */
 export function Readout({
   actor,
+  actorId,
   event,
   onUndo,
 }: {
   actor: string;
+  actorId?: string | undefined;
   event: (SheetEvent & { at: number }) | null;
   onUndo: (() => void) | null;
 }) {
-  const last = useRollLogStore((s) => s.entries.find((e) => e.actor === actor) ?? null);
+  const last = useRollLogStore((s) => s.entries.find(rolledBy(actor, actorId)) ?? null);
   const showEvent = !!event && (!last || event.at >= last.at);
   if (showEvent) {
     const full = `${event.label}: ${event.detail}`;

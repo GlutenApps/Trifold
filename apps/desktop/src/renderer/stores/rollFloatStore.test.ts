@@ -72,6 +72,12 @@ describe('table roll floats (ADR 0099)', () => {
     expect(useRollFloatStore.getState().unseen).toBe(0);
   });
 
+  it('does not count a player’s own roll as unseen: Mine shows it', () => {
+    useShellStore.setState({ pop: 'dice' });
+    logTableRoll(roll('Wren Ashby', 9), true);
+    expect(useRollFloatStore.getState().unseen).toBe(0);
+  });
+
   it('opens the Table tab on the roll a float was clicked for', () => {
     logTableRoll(roll('Wren Ashby', 9));
     const [float] = floats();

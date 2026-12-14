@@ -460,6 +460,16 @@ describe('playing from the Library (ADR 0090)', () => {
     ).toBe(true);
   });
 
+  it('offers no hit die while a table holds the HP, and says where to spend one', () => {
+    render(<InTheLibrary heldAt="Greyford" />);
+    const spend = screen.getAllByRole('button', { name: /^Spend a d/ });
+    expect(spend.length).toBeGreaterThan(0);
+    for (const button of spend) {
+      expect(button).toBeDisabled();
+      expect(button.getAttribute('title')).toContain('Sheets tab');
+    }
+  });
+
   it('gives the concentration save’s DC after damage, until it is rolled', async () => {
     const user = userEvent.setup();
     render(
