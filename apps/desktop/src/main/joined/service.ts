@@ -1020,6 +1020,7 @@ export class JoinedService {
       campaignId: current.campaignId,
       ...(current.token ? { token: current.token } : {}),
       ...(this.opts.open ? { open: this.opts.open } : {}),
+      warn: (message) => this.opts.logger.warn(`joined: ${message}`),
       onLink: (link) => {
         if (this.current !== current || current.client !== client) return;
         this.setLink(current, link);
