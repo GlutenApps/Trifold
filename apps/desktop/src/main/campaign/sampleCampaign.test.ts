@@ -77,7 +77,7 @@ describe('SampleCampaign', () => {
     const [added] = await lib.campaigns.list();
     expect(added?.name).toBe('Lantern Sample');
     expect(lib.store.getSettings().sampleCampaign.added).toBe(true);
-    expect(await sample.status(lib.packager)).toEqual({
+    expect(await sample.status(lib.store, lib.packager)).toEqual({
       available: true,
       present: true,
       name: 'Lantern Sample',
@@ -86,7 +86,7 @@ describe('SampleCampaign', () => {
     await lib.campaigns.remove(added!.id);
     await sample.seedOnce(lib.store, lib.packager);
     expect(await lib.campaigns.list()).toEqual([]);
-    expect((await sample.status(lib.packager)).present).toBe(false);
+    expect((await sample.status(lib.store, lib.packager)).present).toBe(false);
 
     // The flag is in library.json, so a reopened Library remembers it too.
     const reopened = await LibraryStore.open(lib.root);
@@ -124,7 +124,7 @@ describe('SampleCampaign', () => {
     expect(b!.id).not.toBe(a!.id);
     // The shipped id's time, so this Library knows its copy.
     expect(a!.id.slice(0, 10)).toBe(shipped.slice(0, 10));
-    expect(await sample.status(one.packager)).toMatchObject({ present: true });
+    expect(await sample.status(one.store, one.packager)).toMatchObject({ present: true });
 
     const before = await one.campaigns.bundleOf(a!.slug);
     // Its conversations stay with it (ADR 0103, ADR 0104).
@@ -146,7 +146,7 @@ describe('SampleCampaign', () => {
     await lib.packager.importFrom(bundled, 'new');
     await sample.seedOnce(lib.store, lib.packager);
     const [old] = await lib.campaigns.list();
-    expect(await sample.status(lib.packager)).toMatchObject({ present: true });
+    expect(await sample.status(lib.store, lib.packager)).toMatchObject({ present: true });
 
     const reset = await sample.add(lib.store, lib.packager);
     expect(reset.mode).toBe('replace');
@@ -157,13 +157,81 @@ describe('SampleCampaign', () => {
     expect((await sample.add(lib.store, lib.packager)).campaign.id).toBe(reset.campaign.id);
   });
 
+  /** A Library with its own copy and another Library's copy imported beside it. */
+  async function withForeignCopy(sample: SampleCampaign) {
+    const lib = await library();
+    const other = await library();
+    await sample.seedOnce(lib.store, lib.packager);
+    await sample.seedOnce(other.store, other.packager);
+    const [own] = await lib.campaigns.list();
+    const [theirs] = await other.campaigns.list();
+    const file = join(await tempDir('trifold-foreign-'), 'theirs.trifold-campaign');
+    await other.packager.exportTo(
+      theirs!.id,
+      CampaignExportOptions.parse({ state: 'fresh' }),
+      file,
+    );
+    await lib.packager.importFrom(file, 'new');
+    expect((await lib.campaigns.list()).map((c) => c.id).sort()).toEqual(
+      [own!.id, theirs!.id].sort(),
+    );
+    return { lib, own: own!, theirs: theirs! };
+  }
+
+  /** Puts a campaign first in the list, as opening it last does. */
+  async function openLast(lib: Library, campaignId: string): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await lib.campaigns.open(campaignId);
+    await lib.campaigns.touch();
+  }
+
+  it.each(['own', 'theirs'] as const)(
+    "puts back this Library's own copy, not another Library's (%s opened last)",
+    async (last) => {
+      const sample = new SampleCampaign(bundled, logger);
+      const { lib, own, theirs } = await withForeignCopy(sample);
+      await openLast(lib, last === 'own' ? own.id : theirs.id);
+      expect(lib.store.getSettings().sampleCampaign.campaignId).toBe(own.id);
+
+      const reset = await sample.add(lib.store, lib.packager);
+      expect(reset.mode).toBe('replace');
+      expect(reset.campaign.id).toBe(own.id);
+      expect((await lib.campaigns.list()).map((c) => c.id).sort()).toEqual(
+        [own.id, theirs.id].sort(),
+      );
+    },
+  );
+
+  it('refuses to guess when several campaigns could be the sample and none is recorded', async () => {
+    const sample = new SampleCampaign(bundled, logger);
+    const { lib } = await withForeignCopy(sample);
+    // As a Library whose copy was added before library.json named it.
+    await lib.store.updateSettings({ sampleCampaign: { added: true } });
+    expect(await sample.status(lib.store, lib.packager)).toMatchObject({ present: true });
+    await expect(sample.add(lib.store, lib.packager)).rejects.toThrow(
+      'More than one campaign could be the sample',
+    );
+    expect(await lib.campaigns.list()).toHaveLength(2);
+  });
+
+  it('adds a new copy when the recorded one was deleted, leaving the other alone', async () => {
+    const sample = new SampleCampaign(bundled, logger);
+    const { lib, own, theirs } = await withForeignCopy(sample);
+    await lib.campaigns.remove(own.id);
+    expect((await sample.status(lib.store, lib.packager)).present).toBe(false);
+    const added = await sample.add(lib.store, lib.packager);
+    expect(added.mode).toBe('new');
+    expect(added.campaign.id).not.toBe(theirs.id);
+    expect(lib.store.getSettings().sampleCampaign.campaignId).toBe(added.campaign.id);
+  });
+
   it('skips a build without the sample and tries again next time', async () => {
     const lib = await library();
     const missing = new SampleCampaign(join(lib.root, 'nowhere.trifold-campaign'), logger);
     await missing.seedOnce(lib.store, lib.packager);
     expect(await lib.campaigns.list()).toEqual([]);
     expect(lib.store.getSettings().sampleCampaign.added).toBe(false);
-    expect(await missing.status(lib.packager)).toEqual({
+    expect(await missing.status(lib.store, lib.packager)).toEqual({
       available: false,
       present: false,
       name: null,

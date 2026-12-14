@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { ulid } from 'ulid';
 import type {
   CampaignPackageInfo,
+  CampaignSummary,
   CampaignPackageResult,
   SampleCampaignStatus,
 } from '@trifold/api';
@@ -37,28 +38,50 @@ export class SampleCampaign {
     return existsSync(this.path);
   }
 
-  async status(packager: CampaignPackager): Promise<SampleCampaignStatus> {
+  async status(store: LibraryStore, packager: CampaignPackager): Promise<SampleCampaignStatus> {
     if (!this.available) return { available: false, present: false, name: null };
     const info = await packager.inspect(this.path);
     return {
       available: info.problem === null,
-      present: (await this.ours(packager, info)) !== null,
+      present: (await this.candidates(store, packager, info)).length > 0,
       name: info.manifest?.campaign?.name ?? null,
     };
   }
 
   /**
-   * This Library's copy of the sample: a campaign whose id has the shipped one's time, its own
-   * ids before one with the ids it shipped with.
+   * The campaigns that may be this Library's copy of the sample: the one `library.json` names,
+   * or, when it names none (a copy added before it did, or by an older build), every campaign
+   * whose id has the shipped one's time. Another Library's copy imported here has that time too.
+   */
+  private async candidates(
+    store: LibraryStore,
+    packager: CampaignPackager,
+    info: CampaignPackageInfo,
+  ): Promise<CampaignSummary[]> {
+    const shipped = info.manifest?.campaign?.id;
+    if (!shipped) return info.existing ? [info.existing] : [];
+    const all = await packager.campaigns();
+    const recorded = store.getSettings().sampleCampaign.campaignId;
+    if (recorded) return all.filter((c) => c.id === recorded);
+    return all.filter((c) => sameTime(c.id, shipped));
+  }
+
+  /**
+   * This Library's copy of the sample, or null when it has none. Refuses when several campaigns
+   * may be it and nothing says which, rather than put back the wrong one.
    */
   private async ours(
+    store: LibraryStore,
     packager: CampaignPackager,
     info: CampaignPackageInfo,
   ): Promise<CampaignPackageInfo['existing']> {
-    const shipped = info.manifest?.campaign?.id;
-    if (!shipped) return info.existing;
-    const copies = (await packager.campaigns()).filter((c) => sameTime(c.id, shipped));
-    return copies.find((c) => c.id !== shipped) ?? copies[0] ?? null;
+    const copies = await this.candidates(store, packager, info);
+    if (copies.length > 1) {
+      throw new Error(
+        `More than one campaign could be the sample (${copies.map((c) => `"${c.name}"`).join(', ')}), so none was replaced. Delete the ones that are not this Library's sample, then try again.`,
+      );
+    }
+    return copies[0] ?? null;
   }
 
   /**
@@ -79,7 +102,9 @@ export class SampleCampaign {
       ids: sampleIds(campaignId, shipped),
       existing,
     });
-    await store.updateSettings({ sampleCampaign: { added: true } });
+    await store.updateSettings({
+      sampleCampaign: { added: true, campaignId: result.campaign.id },
+    });
     return result;
   }
 
@@ -96,11 +121,14 @@ export class SampleCampaign {
     try {
       const info = await packager.inspect(this.path);
       if (info.problem) throw new Error(info.problem);
-      // A Library that already has it (imported by hand) just gets the flag.
-      const existing = await this.ours(packager, info);
-      if (existing) await store.updateSettings({ sampleCampaign: { added: true } });
-      else await this.place(store, packager, info, null);
-      this.logger.info(`sample campaign ${existing ? 'already present' : 'added'}`);
+      // A Library that already has it (imported by hand) just gets the flag, and the copy's id
+      // when only one campaign can be it.
+      const copies = await this.candidates(store, packager, info);
+      if (copies.length > 0) {
+        const campaignId = copies.length === 1 ? copies[0]!.id : undefined;
+        await store.updateSettings({ sampleCampaign: { added: true, campaignId } });
+      } else await this.place(store, packager, info, null);
+      this.logger.info(`sample campaign ${copies.length > 0 ? 'already present' : 'added'}`);
     } catch (err) {
       this.logger.error(`sample campaign not added: ${errorMessage(err)}`);
     }
@@ -114,7 +142,7 @@ export class SampleCampaign {
     if (!this.available) throw new Error('This build of Trifold has no sample campaign');
     const info = await packager.inspect(this.path);
     if (info.problem) throw new Error(info.problem);
-    return this.place(store, packager, info, await this.ours(packager, info));
+    return this.place(store, packager, info, await this.ours(store, packager, info));
   }
 }
 
