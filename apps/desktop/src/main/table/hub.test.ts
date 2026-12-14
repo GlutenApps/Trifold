@@ -26,6 +26,9 @@ import {
   type TableSummonEvent,
   type TableToken,
   messagePicturePath,
+  messagesBytes,
+  TALK_RECORD_BYTES,
+  TALK_SEND_BYTES,
 } from '@trifold/rules';
 import type { AppConfigStore } from '../appConfig';
 import type { IconResources } from '../icons';
@@ -1503,6 +1506,50 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect(got.message.text).toBe('This one?');
     sam.send({ type: 'messageSend', as: 'brannoc', text: '', roll: '1d4', record: spell });
     expect((await sam.take('error')).message).toBe('A message carries one thing beside its text.');
+  });
+
+  it('holds a player’s record, and what a page is sent at once, to a size (ADR 0103)', async () => {
+    const spell = parseCompendiumXml(sampleXml(), {
+      sourceId: 'xml-player',
+      defaultEdition: '2024',
+    }).records.find((r) => r.kind === 'spell')!;
+    const long = (n: number) =>
+      ({ ...spell, data: { ...spell.data, text: 'x'.repeat(n) } }) as typeof spell;
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    sam.send({ type: 'messageSend', as: 'brannoc', text: 'Big', record: long(TALK_RECORD_BYTES) });
+    expect((await sam.take('error')).message).toBe(
+      'That record is too large to send in a message.',
+    );
+    // The GM's records add up past what a player's Trifold takes in one message, across two
+    // conversations: a page is sent the latest that fit, and asks for the rest.
+    const group = await talk.start(CAMPAIGN, { from: 'gm', members: ['brannoc', 'wren'] });
+    for (const to of [{ pcId: 'brannoc' }, { conversationId: group.id }]) {
+      for (let i = 0; i < 4; i += 1) {
+        await talk.send(CAMPAIGN, {
+          from: 'gm',
+          text: `Page ${i}`,
+          attachment: { kind: 'record', record: long(700 * 1024) },
+          ...to,
+        });
+      }
+    }
+    const pip = await phone();
+    await pip.join('brannoc', 'Pip');
+    const { list } = await pip.take('conversations');
+    expect(list).toHaveLength(2);
+    expect(messagesBytes(list.flatMap((c) => c.messages))).toBeLessThanOrEqual(TALK_SEND_BYTES);
+    // The latest conversation whole; the other's latest that fit, and the word that there is more.
+    expect(list.map((c) => [c.messages.length, c.more])).toEqual([
+      [4, false],
+      [1, true],
+    ]);
+    // History goes on from the oldest a page has.
+    const first = list[1]!;
+    pip.send({ type: 'messageHistory', conversationId: first.id, before: first.messages[0]!.id });
+    const older = await pip.take('messageHistory');
+    expect(older.messages.length).toBeGreaterThan(0);
   });
 
   it('offers a player’s item until another member takes it, and tells both (ADR 0103)', async () => {
