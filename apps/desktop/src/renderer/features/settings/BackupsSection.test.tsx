@@ -185,8 +185,19 @@ describe('BackupsSection', () => {
     vi.mocked(window.trifold.backups.openFolder).mockRejectedValueOnce(new Error('Access denied'));
     render(<BackupsSection />);
     await userEvent.click(screen.getByRole('button', { name: 'Open backups folder' }));
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Could not open the backups folder: Access denied',
-    );
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not open the backups folder: Access denied');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows a failed restore as an error banner, not a status line', async () => {
+    vi.mocked(window.trifold.backups.chooseFile).mockResolvedValue(PICKED);
+    vi.mocked(window.trifold.backups.restoreFile).mockRejectedValueOnce(new Error('Disk full'));
+    render(<BackupsSection />);
+    await userEvent.click(screen.getByRole('button', { name: 'Restore from file…' }));
+    await screen.findByTestId('backup-file-picked');
+    await userEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Disk full');
   });
 });

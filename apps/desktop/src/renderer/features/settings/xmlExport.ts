@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { XmlExportPreview, XmlExportResult } from '@trifold/api';
-import { errorMessage } from '@trifold/schema';
 import { joinNames, kindCount, plural } from '../../format';
+import { done, failed, type Result } from '../shell/ResultMessage';
 
 /**
  * Export as compendium XML (DATA-FORMATS.md §2.15, ADR 0098), shared by the Homebrew row on
@@ -43,26 +43,27 @@ export interface XmlExport {
   /** The preview while its user-content warning waits for Export… or Cancel. */
   warning: XmlExportPreview | null;
   /** What the last export wrote, or why it failed. */
-  message: string | null;
+  message: Result | null;
   busy: boolean;
   start(): Promise<void>;
   confirm(): Promise<void>;
   cancel(): void;
+  dismiss(): void;
 }
 
 /** `name` is what the save dialog suggests, without `.xml`. */
 export function useXmlExport(sourceId: string, name?: string): XmlExport {
   const [warning, setWarning] = useState<XmlExportPreview | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const write = async (preview: XmlExportPreview) => {
     setWarning(null);
     setBusy(true);
     try {
       const result = await window.trifold.sources.exportXml(sourceId, name);
-      if (result) setMessage(exportedLine(result, preview));
+      if (result) setMessage(done(exportedLine(result, preview)));
     } catch (err) {
-      setMessage(`Export failed: ${errorMessage(err)}`);
+      setMessage(failed(err, 'Export failed: '));
     } finally {
       setBusy(false);
     }
@@ -78,7 +79,7 @@ export function useXmlExport(sourceId: string, name?: string): XmlExport {
         if (preview.userContent.records > 0) setWarning(preview);
         else await write(preview);
       } catch (err) {
-        setMessage(`Export failed: ${errorMessage(err)}`);
+        setMessage(failed(err, 'Export failed: '));
       }
     },
     async confirm() {
@@ -86,6 +87,9 @@ export function useXmlExport(sourceId: string, name?: string): XmlExport {
     },
     cancel() {
       setWarning(null);
+    },
+    dismiss() {
+      setMessage(null);
     },
   };
 }
