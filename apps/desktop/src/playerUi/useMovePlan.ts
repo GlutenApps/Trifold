@@ -92,6 +92,16 @@ export function useMovePlan({
       setHolding(null);
     }
   }, [view.map, plan]);
+  // A token the map no longer shows (another scene, removed) or this device may no longer move
+  // drops its plan, and the table's hold on it lapses: nothing is left asking to hold it.
+  useEffect(() => {
+    if (!holding || plan?.sending) return;
+    const shown = view.map?.tokens.some((x) => x.id === holding);
+    if (!shown || !movable.has(holding)) {
+      setPlan(null);
+      setHolding(null);
+    }
+  }, [view.map, movable, holding, plan]);
   // A sent move that the map never shows (lost on the way) never leaves the token stuck.
   useEffect(() => {
     if (!plan?.sending) return;
