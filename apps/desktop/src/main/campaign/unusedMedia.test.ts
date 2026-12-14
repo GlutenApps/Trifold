@@ -96,6 +96,27 @@ describe('sweepUnusedMedia (ADR 0100)', () => {
     expect((await sweepUnusedMedia(store, SLUG, NOW)).removed).toEqual([]);
   });
 
+  it('removes a message picture no conversation names: one added and never sent (main-runtime#11)', async () => {
+    const sent = `messages/pictures/${id(1)}.png`;
+    const handout = `messages/pictures/${id(2)}.jpg`;
+    await picture(sent);
+    await picture(handout);
+    await picture(`messages/pictures/${id(3)}.png`, OLD, 40);
+    // Added to the composer a minute ago: perhaps about to be sent.
+    await picture(`messages/pictures/${id(4)}.png`, NOW - 60_000);
+    await store.writeJson(`campaigns/${SLUG}/messages/01JFCONVERSATION0000000000.json`, {
+      messages: [
+        { attachment: { kind: 'picture', path: sent } },
+        { attachment: { kind: 'handout', pictures: [handout] } },
+      ],
+    });
+    const result = await sweepUnusedMedia(store, SLUG, NOW);
+    expect(result.removed).toEqual([`messages/pictures/${id(3)}.png`]);
+    expect(await left('messages/pictures')).toEqual(
+      [`${id(1)}.png`, `${id(2)}.jpg`, `${id(4)}.png`].sort(),
+    );
+  });
+
   it('does nothing for a campaign without picture folders', async () => {
     await store.writeJson(`campaigns/${SLUG}/campaign.json`, {});
     expect(await sweepUnusedMedia(store, SLUG, NOW)).toEqual({ removed: [], bytes: 0 });
