@@ -54,6 +54,37 @@ describe('tree rows', () => {
     expect(ancestorsOf(items, items[5]!).map((i) => i.id)).toEqual(['act1', 'later']);
   });
 
+  it('shows items a damaged file left out of the walk at the root, with what is under them', () => {
+    const damaged = [
+      ...items,
+      // Two folders that name each other as parent, and a note in one of them.
+      item('loopA', 3, 'loopB', true),
+      item('loopB', 4, 'loopA', true),
+      item('inLoop', 0, 'loopA'),
+      // A folder whose parent is gone, with a note in it.
+      item('lost', 5, 'gone', true),
+      item('inLost', 0, 'lost'),
+    ];
+    const rows = flattenTree(damaged, isFolder).map((r) => `${r.item.id}:${r.depth}`);
+    expect(rows).toEqual([
+      'intro:0',
+      'act1:0',
+      'gate:1',
+      'hall:1',
+      'later:1',
+      'rumours:2',
+      'end:0',
+      'loopB:0',
+      'loopA:1',
+      'inLoop:2',
+      'lost:0',
+      'inLost:1',
+    ]);
+    // Every item is on one row once.
+    expect(new Set(rows).size).toBe(damaged.length);
+    expect(descendantsOf(damaged, 'loopA').map((i) => i.id)).toEqual(['inLoop', 'loopB']);
+  });
+
   it('never lets a folder go inside itself or its contents', () => {
     expect(canPlaceUnder(items, 'act1', 'act1')).toBe(false);
     expect(canPlaceUnder(items, 'act1', 'later')).toBe(false);

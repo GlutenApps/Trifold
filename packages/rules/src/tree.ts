@@ -30,25 +30,45 @@ export function childrenOf<T extends TreeItem>(items: readonly T[], parentId: st
 }
 
 /**
- * Depth-first rows for rendering. Orphans (missing parent) are shown at the root. Folders in
- * `collapsed` keep their rows out of the list.
+ * Depth-first rows for rendering. Folders in `collapsed` keep their rows out of the list. An
+ * item the walk from the root never reaches is shown at the root with what is under it: an
+ * orphan (missing parent), or items in a parent cycle from a damaged or hand-edited file, which
+ * would otherwise be on no row.
  */
 export function flattenTree<T extends TreeItem>(
   items: readonly T[],
   isFolder: IsFolder<T>,
   collapsed: ReadonlySet<string> = new Set(),
 ): TreeRow<T>[] {
-  const ids = new Set(items.map((s) => s.id));
   const rows: TreeRow<T>[] = [];
-  const walk = (parentId: string | null, depth: number) => {
+  const placed = new Set<string>();
+  const walk = (parentId: string, depth: number, showing: boolean) => {
     for (const item of childrenOf(items, parentId)) {
-      rows.push({ item, depth });
-      if (isFolder(item) && !collapsed.has(item.id)) walk(item.id, depth + 1);
+      if (placed.has(item.id)) continue;
+      placed.add(item.id);
+      if (showing) rows.push({ item, depth });
+      if (isFolder(item)) walk(item.id, depth + 1, showing && !collapsed.has(item.id));
     }
   };
-  walk(null, 0);
+  const top = (item: T) => {
+    placed.add(item.id);
+    rows.push({ item, depth: 0 });
+    if (isFolder(item)) walk(item.id, 1, !collapsed.has(item.id));
+  };
+  for (const item of childrenOf(items, null)) if (!placed.has(item.id)) top(item);
+  // What is left goes in from the highest of its parents not yet on a row.
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const highest = (item: T): T => {
+    const seen = new Set([item.id]);
+    for (let at = item; ;) {
+      const up = at.parentId ? byId.get(at.parentId) : undefined;
+      if (!up || seen.has(up.id) || placed.has(up.id)) return at;
+      seen.add(up.id);
+      at = up;
+    }
+  };
   for (const item of sorted(items)) {
-    if (item.parentId && !ids.has(item.parentId)) rows.push({ item, depth: 0 });
+    while (!placed.has(item.id)) top(highest(item));
   }
   return rows;
 }
@@ -124,8 +144,12 @@ export function liftChildren<T extends TreeItem>(items: readonly T[], id: string
 /** Every item under `id`, depth-first: the contents of a folder. */
 export function descendantsOf<T extends TreeItem>(items: readonly T[], id: string): T[] {
   const out: T[] = [];
+  // A parent cycle (a damaged file) ends the walk rather than the stack.
+  const seen = new Set<string>([id]);
   const walk = (parentId: string) => {
     for (const child of childrenOf(items, parentId)) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
       out.push(child);
       walk(child.id);
     }
