@@ -507,6 +507,57 @@ describe('previous turn', () => {
   });
 });
 
+describe('concentration after damage', () => {
+  beforeEach(() => {
+    useCombatStore.setState({
+      state: {
+        ...useCombatStore.getState().state!,
+        combatants: [
+          combatant('mage', {
+            concentrating: { on: 'Fly', since: 1 },
+            hp: { current: 60, max: 60, temp: 0 },
+          }),
+          combatant('cleric', {
+            concentrating: { on: 'Bless', since: 1 },
+            hp: { current: 60, max: 60, temp: 0 },
+          }),
+        ],
+      },
+      concentrationPrompts: [],
+    });
+  });
+  const prompts = () => useCombatStore.getState().concentrationPrompts;
+
+  it('asks one save at half the whole hit, not its last part', () => {
+    useCombatStore.getState().damageTargets(
+      [{ id: 'mage', share: 'full' }],
+      [
+        { amount: 30, type: 'fire' },
+        { amount: 9, type: 'slashing' },
+      ],
+    );
+    expect(prompts()).toEqual([{ combatantId: 'mage', name: 'mage', dc: 19 }]);
+  });
+
+  it('asks each concentrator a hit reaches, and none of one it drops', () => {
+    useCombatStore.getState().damageTargets(
+      [
+        { id: 'mage', share: 'full' },
+        { id: 'cleric', share: 'half' },
+      ],
+      [{ amount: 40, type: 'fire' }],
+    );
+    expect(prompts().map((p) => [p.combatantId, p.dc])).toEqual([
+      ['mage', 20],
+      ['cleric', 10],
+    ]);
+    useCombatStore.getState().damage('mage', 30);
+    expect(prompts().map((p) => p.combatantId)).toEqual(['cleric']);
+    useCombatStore.getState().dismissConcentration('cleric');
+    expect(prompts()).toEqual([]);
+  });
+});
+
 describe('adding to a running fight', () => {
   beforeEach(() => {
     useCampaignStore.setState({

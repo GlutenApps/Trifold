@@ -150,6 +150,8 @@ describe('damage', () => {
     expect(grantTempHp({ current: 3, max: 20, temp: 8 }, 5).temp).toBe(8);
     expect(concentrationDc(7)).toBe(10);
     expect(concentrationDc(31)).toBe(15);
+    expect(concentrationDc(90)).toBe(30);
+    expect(concentrationDc(90, '2014')).toBe(45);
   });
 
   it('applies one signed change: damage through temp HP, healing to the maximum', () => {

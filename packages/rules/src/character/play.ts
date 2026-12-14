@@ -92,8 +92,7 @@ export function changeSheetHp(
       next = rest;
       result.sheet = next;
     } else if (change === 'damage' && n > 0) {
-      const dc = concentrationDc(n);
-      result.concentrationDc = edition === '2024' ? Math.min(30, dc) : dc;
+      result.concentrationDc = concentrationDc(n, edition);
     }
   }
   return result;
@@ -130,8 +129,7 @@ export function concentrationAfterHit(
     const { concentrating, ...rest } = sheet;
     return { ended: concentrating.name, sheet: rest };
   }
-  const dc = concentrationDc(hit.damage);
-  return { dc: edition === '2024' ? Math.min(30, dc) : dc };
+  return { dc: concentrationDc(hit.damage, edition) };
 }
 
 /** The character's conditions as the sheet keeps them. */
