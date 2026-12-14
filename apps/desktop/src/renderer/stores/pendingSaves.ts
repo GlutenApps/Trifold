@@ -8,7 +8,8 @@
  */
 type Run = () => unknown;
 
-const pending = new Map<unknown, { timer: number; run: Run }>();
+/** A held save has no timer: only a flush runs it. */
+const pending = new Map<unknown, { timer: number | undefined; run: Run }>();
 
 export function scheduleSave(key: unknown, run: Run, delayMs: number): void {
   cancelSave(key);
@@ -17,6 +18,15 @@ export function scheduleSave(key: unknown, run: Run, delayMs: number): void {
     void run();
   }, delayMs);
   pending.set(key, { timer, run });
+}
+
+/**
+ * Keeps a save that failed for the next flush, with no timer: closing the app, a backup, a
+ * Library switch or the store's own flush try it again. Scheduling the slot again replaces it.
+ */
+export function holdSave(key: unknown, run: Run): void {
+  cancelSave(key);
+  pending.set(key, { timer: undefined, run });
 }
 
 /** Drops a waiting save without running it. */

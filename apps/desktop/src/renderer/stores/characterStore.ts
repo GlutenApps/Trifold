@@ -10,7 +10,14 @@ import {
   type CharacterEdition,
   type Sheet,
 } from '@trifold/schema';
-import { cancelSave, characterSlot, flushSave, hasPendingSave, scheduleSave } from './pendingSaves';
+import {
+  cancelSave,
+  characterSlot,
+  flushSave,
+  hasPendingSave,
+  holdSave,
+  scheduleSave,
+} from './pendingSaves';
 
 /**
  * The player's characters (ADR 0068) as the renderer holds them: the list from main, the one
@@ -20,8 +27,13 @@ import { cancelSave, characterSlot, flushSave, hasPendingSave, scheduleSave } fr
  */
 
 const SAVE_DELAY_MS = 400;
-/** Characters whose last write failed: the next flush tries again, no timer does. */
+/**
+ * Characters whose last write failed, so a write that lands can clear the banner. The failed
+ * write itself is held in `pendingSaves`: the next flush of any kind tries again, no timer does.
+ */
 const unsaved = new Set<string>();
+/** Characters with a write on its way to main. */
+const writing = new Set<string>();
 
 /** A new character as it is before anything is filled in. */
 function draftCharacter(
@@ -112,6 +124,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
   const write = async (id: string) => {
     const character = get().characters.find((c) => c.id === id);
     if (!character) return;
+    writing.add(id);
     try {
       const saved = await window.trifold.characters.save(character);
       // A write that failed before has now landed: its banner no longer holds.
@@ -125,7 +138,11 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
       }));
     } catch (err) {
       unsaved.add(id);
+      // Unless a newer change is already waiting, keep this one for the next flush.
+      if (!hasPendingSave(characterSlot(id))) holdSave(characterSlot(id), () => write(id));
       set({ error: `${character.name} was not saved: ${errorMessage(err)}` });
+    } finally {
+      writing.delete(id);
     }
   };
 
@@ -191,7 +208,23 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
           window.trifold.characters.list(),
           window.trifold.characters.skipped(),
         ]);
-        set({ characters, skipped, loaded: true });
+        set((s) => {
+          // A character changed here whose write is waiting, held or on its way is newer than
+          // the file just read: keep it. Characters from another Library are not in the list.
+          const mine = new Map(s.characters.map((c) => [c.id, c]));
+          const kept = characters.map((c) => {
+            const held = hasPendingSave(characterSlot(c.id)) || writing.has(c.id);
+            return (held && mine.get(c.id)) || c;
+          });
+          // A failed write of a character not listed (another Library's) has nowhere to go.
+          const listed = new Set(characters.map((c) => c.id));
+          for (const id of [...unsaved]) {
+            if (listed.has(id)) continue;
+            unsaved.delete(id);
+            cancelSave(characterSlot(id));
+          }
+          return { characters: kept, skipped, loaded: true };
+        });
       } catch (err) {
         set({ error: errorMessage(err), loaded: true });
       }
@@ -220,8 +253,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => {
     },
 
     async flush(id) {
-      if (hasPendingSave(characterSlot(id))) await flushSave(characterSlot(id));
-      else if (unsaved.has(id)) await write(id);
+      await flushSave(characterSlot(id));
     },
 
     makeTrifold(id) {
