@@ -49,7 +49,8 @@ jobs:
           fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm fetch:content
-      - run: pnpm check:content
+      # Against the committed manifests too: a short answer from the API fails the release.
+      - run: node scripts/check-content.mjs --against HEAD
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build -- --publish never

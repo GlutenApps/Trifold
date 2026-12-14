@@ -2,6 +2,14 @@
 // ADR 0006). `pnpm fetch:content` writes the SRD snapshot and the game-icons set into resources/;
 // only the manifests are committed, so a clean clone can build a silently content-less installer.
 // This runs as `prebuild` in apps/desktop and in the release workflow.
+//
+// `--against <git ref>` (the release workflow passes HEAD) also compares what was just fetched
+// with the manifests committed at that ref: the fetch rewrites them, so on its own the hash
+// check only compares a file with the manifest written seconds before it. A document or kind
+// with fewer records than committed (an API answering a short or empty list that day), or icons
+// from another commit or fewer of them, fails the build. Hashes and fetch times are not
+// compared: a harmless upstream text fix would otherwise block every release.
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -64,10 +72,62 @@ if (!existsSync(join(resources, 'sample', 'greyford.trifold-campaign'))) {
   problems.push('resources/sample/greyford.trifold-campaign is missing (run `pnpm build:sample`)');
 }
 
+const againstAt = process.argv.indexOf('--against');
+const against = againstAt === -1 ? null : process.argv[againstAt + 1];
+if (againstAt !== -1 && !against) problems.push('--against needs a git ref, such as HEAD');
+/** A committed manifest at `against`, or null (with a problem noted) when git cannot give it. */
+function committed(path) {
+  const shown = spawnSync('git', ['show', `${against}:${path}`], { cwd: root, encoding: 'utf8' });
+  if (shown.status !== 0) {
+    problems.push(`${path} could not be read at ${against}: ${shown.stderr.trim()}`);
+    return null;
+  }
+  return JSON.parse(shown.stdout);
+}
+if (against) {
+  const before = committed('resources/srd-manifest.json');
+  const now = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null;
+  for (const doc of before?.documents ?? []) {
+    const fetched = now?.documents?.find((d) => d.key === doc.key);
+    if (!fetched) {
+      problems.push(`${doc.key} was not fetched (committed at ${against})`);
+      continue;
+    }
+    for (const [kind, count] of Object.entries(doc.counts ?? {})) {
+      const got = fetched.counts?.[kind] ?? 0;
+      if (got < count) {
+        problems.push(
+          `${doc.key} has ${got} ${kind} records; ${count} are committed at ${against}`,
+        );
+      } else if (got > count) {
+        console.log(`check-content: ${doc.key} has ${got} ${kind} records, ${count} committed`);
+      }
+    }
+  }
+  const iconsBefore = committed('resources/icons/manifest.json');
+  const iconsNow = existsSync(iconManifestPath)
+    ? JSON.parse(readFileSync(iconManifestPath, 'utf8'))
+    : null;
+  if (iconsBefore && iconsNow) {
+    if (iconsNow.commit !== iconsBefore.commit) {
+      problems.push(
+        `the icons came from ${iconsNow.commit}; ${iconsBefore.commit} is committed at ${against}`,
+      );
+    }
+    if ((iconsNow.icons ?? 0) < (iconsBefore.icons ?? 0)) {
+      problems.push(`${iconsNow.icons} icons were fetched; ${iconsBefore.icons} are committed`);
+    }
+  }
+}
+
 if (problems.length) {
   console.error('check-content: the build would ship without bundled content:');
   for (const p of problems) console.error(`  - ${p}`);
-  console.error('Run `pnpm fetch:content` (needs network) and build again.');
+  console.error(
+    against
+      ? 'Run `pnpm fetch:content` again later if the API answered short; to take changed content on purpose, run it with -- --update and commit the manifests.'
+      : 'Run `pnpm fetch:content` (needs network) and build again.',
+  );
   process.exit(1);
 }
 console.log('check-content: SRD snapshot, icon set and sample campaign present');

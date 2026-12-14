@@ -30,12 +30,33 @@ function run(cmd: string, args: string[], cwd?: string): void {
   if (result.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed (${result.status})`);
 }
 
+/**
+ * The commit the committed manifest names: a fetch takes the same icons, so a release ships what
+ * was reviewed. `--update` (`pnpm fetch:content -- --update`) takes the repo's latest instead,
+ * to commit the new manifest after a look.
+ */
+function pinnedCommit(): string | null {
+  if (process.argv.includes('--update')) return null;
+  const path = join(ICONS_DIR, 'manifest.json');
+  if (!existsSync(path)) return null;
+  const commit = (JSON.parse(readFileSync(path, 'utf8')) as { commit?: string }).commit;
+  return commit && /^[0-9a-f]{40}$/.test(commit) ? commit : null;
+}
+
 function main(): void {
   const work = mkdtempSync(join(tmpdir(), 'game-icons-'));
   try {
-    console.log(`cloning ${REPO}`);
-    run('git', ['clone', '--depth', '1', '--quiet', REPO, join(work, 'icons')]);
     const repo = join(work, 'icons');
+    const pinned = pinnedCommit();
+    if (pinned) {
+      console.log(`fetching ${REPO} at ${pinned.slice(0, 8)} (the committed manifest's)`);
+      run('git', ['init', '--quiet', repo]);
+      run('git', ['fetch', '--depth', '1', '--quiet', REPO, pinned], repo);
+      run('git', ['checkout', '--quiet', 'FETCH_HEAD'], repo);
+    } else {
+      console.log(`cloning ${REPO}`);
+      run('git', ['clone', '--depth', '1', '--quiet', REPO, repo]);
+    }
     const commit = spawnSync('git', ['rev-parse', 'HEAD'], {
       cwd: repo,
       encoding: 'utf8',

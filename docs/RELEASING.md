@@ -32,7 +32,7 @@ git tag vX.Y.Z
 git push origin main vX.Y.Z
 ```
 
-On each of the three runners, `.github/workflows/release.yml` installs, fetches the SRD and icons (this step must succeed, so a release can never ship without content), checks them, runs the type checks and tests, and builds. On Windows it then signs the exes (a placeholder until SignPath is live, see Code signing) and runs `scripts/update-manifest.mjs`, which writes `latest.yml` from the final installer and signs it with the update key. The Windows build stops at the start if the `TRIFOLD_UPDATE_SIGNING_KEY` secret is missing. When all three finish, it creates a **draft** release on GitHub with every installer attached.
+On each of the three runners, `.github/workflows/release.yml` installs, fetches the SRD and icons (this step must succeed, so a release can never ship without content), checks them against the manifests committed at the tag, runs the type checks and tests, and builds. On Windows it then signs the exes (a placeholder until SignPath is live, see Code signing) and runs `scripts/update-manifest.mjs`, which writes `latest.yml` from the final installer and signs it with the update key. The Windows build stops at the start if the `TRIFOLD_UPDATE_SIGNING_KEY` secret is missing. When all three finish, it creates a **draft** release on GitHub with every installer attached.
 
 Then, on the draft:
 
@@ -41,7 +41,7 @@ Then, on the draft:
 - Tick **Set as a pre-release** for a test build (and tag it `vX.Y.Z-beta.N`).
 - Publish.
 
-The content fetch needs the Open5e API and the game-icons repository to be reachable. If either is down, the build fails rather than shipping an empty app; try again later.
+The content fetch needs the Open5e API and the game-icons repository to be reachable. If either is down, the build fails rather than shipping an empty app; try again later. The check after it (`node scripts/check-content.mjs --against HEAD`) also fails when any SRD kind has fewer records than `resources/srd-manifest.json` records at the tag, so a short or empty answer from the API fails the release too. More records than committed is allowed, and the log says so. The icons are fetched at the commit `resources/icons/manifest.json` names. To take newer content on purpose, run `pnpm fetch:content -- --update` on your machine, look at what changed, and commit both manifests before tagging.
 
 ## How updates reach people
 

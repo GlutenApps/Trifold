@@ -15,6 +15,8 @@ const steps = [
 
 for (const [label, script] of steps) {
   console.log(`== ${label}`);
-  const result = spawnSync(process.execPath, ['--import', 'tsx', script!], { stdio: 'inherit' });
+  // Flags such as --update go to each step.
+  const args = ['--import', 'tsx', script!, ...process.argv.slice(2)];
+  const result = spawnSync(process.execPath, args, { stdio: 'inherit' });
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
