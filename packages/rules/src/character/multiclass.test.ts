@@ -70,6 +70,18 @@ describe('multiclassing (ADR 0085 item 6)', () => {
     expect(classPrerequisite(cls('lamplighter', ''))).toBeNull();
   });
 
+  it('takes no other rule’s two-column table with a 13 in it for the prerequisites', () => {
+    const xpByCr = [
+      '| Challenge Rating | XP     |',
+      '|------------------|--------|',
+      '| 14               | 11,500 |',
+      '| 15               | 13,000 |',
+    ].join('\n');
+    const objects = ['| Size  | AC |', '|-------|----|', '| Steel | 13 |'].join('\n');
+    expect(prerequisitesFromRule(xpByCr).size).toBe(0);
+    expect(prerequisitesFromRule(objects).size).toBe(0);
+  });
+
   it('names what a character lacks, for the new class and its current ones', () => {
     const fighter = cls('fighter', 'Strength or Dexterity');
     const wizard = cls('wizard', 'Intelligence');

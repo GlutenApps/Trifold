@@ -18,7 +18,9 @@ import { classSlots, spellSlots, type ClassOption } from './definitions';
 
 /**
  * The SRD 5.1's Multiclassing Prerequisites table, by class key: "Fighter" → "Strength 13 or
- * Dexterity 13". Empty when the text has no such table.
+ * Dexterity 13". Empty when the text has no such table. A row counts only when its score names
+ * an ability, so another rule's two-column table with a 13 in it (Experience Points by
+ * Challenge Rating's "13,000") is not taken for it.
  */
 export function prerequisitesFromRule(text: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -28,6 +30,7 @@ export function prerequisitesFromRule(text: string): Map<string, string> {
       .map((c) => c.trim())
       .filter(Boolean);
     if (cells.length !== 2 || !/\b13\b/.test(cells[1]!)) continue;
+    if (!abilitiesInText(cells[1]!, true).length) continue;
     out.set(normalizeKey(cells[0]!), cells[1]!);
   }
   return out;

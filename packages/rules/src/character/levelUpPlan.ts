@@ -294,12 +294,17 @@ export function levelUpHitPoints(c: {
 /**
  * New spells at a level: the class table's counts now, less what the sheet already has, and the
  * spells of the class's list the sheet does not have yet that those counts leave room for. With
- * `byList` (several classes, or a new one), the spells this class has are those on its list
- * (ADR 0085 item 6); otherwise every spell on the sheet counts.
+ * `byList` (several classes, or a new one), the spells this class has are its own (ADR 0085
+ * item 6): those that name it, and of those that name no class on the sheet, the ones on its list
+ * when it is the `home` class (`homeCastingClass`), the class the sheet's untagged spells were
+ * learned as. Without a `home`, every spell on its list counts. Otherwise every spell on the
+ * sheet counts.
  */
 export function levelUpSpells<S extends Pick<SpellRecord, 'key' | 'data'>>(c: {
-  sheet: Pick<Sheet, 'spells' | 'abilities'>;
+  sheet: Pick<Sheet, 'spells' | 'abilities' | 'classes'>;
   cls: ClassOption;
+  /** The class the sheet's spells that name none belong to; see `homeCastingClass`. */
+  home?: string | null;
   /** The class's level after this one. */
   level: number;
   edition: CharacterEdition;
@@ -315,8 +320,13 @@ export function levelUpSpells<S extends Pick<SpellRecord, 'key' | 'data'>>(c: {
   const now = legacyCounts
     ? { cantrips: legacyCounts.cantrips, prepared: legacyCounts.spellbook || legacyCounts.spells }
     : spellCounts(cls, level);
+  const same = (a: string, b: string) => normalizeKey(a) === normalizeKey(b);
   const mine = c.byList
     ? sheet.spells.filter((s) => {
+        // A spell learned as a class on the sheet is that class's, whatever lists it is on.
+        const named = s.class?.trim();
+        if (named && sheet.classes.some((r) => same(r.name, named))) return same(named, cls.name);
+        if (c.home && !same(c.home, cls.name)) return false;
         const r = c.spells.find((x) => x.key === s.ref?.key);
         return !!r && spellOnClassList(r, cls.name);
       })

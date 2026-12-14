@@ -133,8 +133,6 @@ interface CombatStoreState {
   saveCall: SaveCallView | null;
   concentrationPrompt: { combatantId: string; name: string; dc: number } | null;
   pendingDamage: PendingDamage[];
-  /** XP total of enemy templates, for the encounter result. */
-  enemyXp: number;
   error: string | null;
   /** The fight that just ended, shown once in the Encounters tab until dismissed. */
   finished: { encounterId: string; result: EncounterResult } | null;
@@ -272,6 +270,14 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       250,
     );
   };
+
+  /**
+   * The fight as it was before the last Next turn, kept in memory for one step so Previous turn
+   * can undo it whole. Used only while the fight is still the one that Next left: any other change
+   * makes a new state object, and Previous then only steps the turn back.
+   */
+  let lastNext: { before: CombatState; after: CombatState | null; prompts: SavePrompt[] } | null =
+    null;
 
   const update = (fn: (state: CombatState) => CombatState) => {
     const state = get().state;
@@ -489,8 +495,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     return records;
   };
 
-  const enemyXpOf = (encounter: Encounter) =>
-    encounter.combatants
+  const enemyXpOf = (encounter: Encounter | null) =>
+    (encounter?.combatants ?? [])
       .filter((t) => t.role === 'enemy')
       .reduce((sum, t) => sum + templateXp(t), 0);
 
@@ -504,7 +510,6 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     saveCall: null,
     concentrationPrompt: null,
     pendingDamage: [],
-    enemyXp: 0,
     error: null,
     finished: null,
 
@@ -551,7 +556,6 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         savePrompts: [],
         saveCall: null,
         concentrationPrompt: null,
-        enemyXp: enemyXpOf(encounter),
         error: null,
         finished: null,
       });
@@ -584,7 +588,6 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         savePrompts: [],
         saveCall: null,
         concentrationPrompt: null,
-        enemyXp: enemyXpOf(encounter),
         error: null,
         finished: null,
       });
@@ -609,6 +612,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     },
 
     leave() {
+      lastNext = null;
       set({
         encounterId: null,
         state: null,
@@ -681,10 +685,23 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       persist();
       for (const e of result.events)
         log(e.kind === 'turn' ? 'turn' : 'condition', e.text, e.combatantId || undefined);
+      lastNext = { before: s, after: get().state, prompts: result.savePrompts };
     },
 
     previous() {
-      update((s) => ({ ...s, ...rewindTurn(s) }));
+      const undo = lastNext;
+      lastNext = null;
+      // The save prompts the last Next raised go with it: Next raises them again.
+      if (undo?.prompts.length)
+        set({ savePrompts: get().savePrompts.filter((p) => !undo.prompts.includes(p)) });
+      if (undo && get().state === undo.after) {
+        // Nothing has changed since that Next: put the fight back as it was, so the turn it
+        // started (round counters, turn counters, recharge rolls) runs once when Next comes again.
+        set({ state: undo.before });
+        persist();
+      } else {
+        update((s) => ({ ...s, ...rewindTurn(s) }));
+      }
       const s = get().state;
       const active = s?.combatants[s.turnIndex];
       if (active) set({ selectedId: active.id });
@@ -1317,7 +1334,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     },
 
     async end() {
-      const { encounterId, state, enemyXp } = get();
+      const { encounterId, state } = get();
       if (!encounterId || !state) return null;
       // Notes typed a moment ago land before the result, never after it (ADR 0015).
       await flushSave(COMBAT_NOTES_SLOT);
@@ -1328,7 +1345,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       const result: EncounterResult = {
         endedAt: nowIso(),
         rounds: state.round,
-        xpEarned: enemyXp,
+        // From the encounter as it stands, so enemies added during the fight count too.
+        xpEarned: enemyXpOf(currentEncounter()),
         casualties,
         log: state.log,
       };
