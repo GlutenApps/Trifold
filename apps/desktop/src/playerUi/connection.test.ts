@@ -101,6 +101,70 @@ describe('useConnection', () => {
     expect(result.current.waiting).toBeNull();
   });
 
+  describe('sendMessage', () => {
+    const say = { type: 'messageSend', as: 'p1', text: 'Is the bridge safe?' } as const;
+    const settled = (p: Promise<void>) =>
+      p.then(
+        () => 'sent',
+        (err: Error) => `failed: ${err.message}`,
+      );
+    const table = (confirmsSends: boolean) => {
+      const fake = fakeClient();
+      const hook = renderHook(() => useConnection(fake.client));
+      fake.link('open');
+      fake.message({
+        type: 'campaign',
+        campaignId: 'c1',
+        campaignName: 'Greyford',
+        now: Date.now(),
+        confirmsSends,
+      });
+      return { fake, conn: () => hook.result.current };
+    };
+    const lastId = (fake: ReturnType<typeof fakeClient>) =>
+      (fake.sent.at(-1) as { clientId?: string }).clientId;
+
+    it('settles when the table keeps it, by its name', async () => {
+      const { fake, conn } = table(true);
+      const sent = settled(conn().sendMessage(say));
+      const id = lastId(fake);
+      expect(id).toEqual(expect.any(String));
+      fake.message({ type: 'messageSent', clientId: id! });
+      expect(await sent).toBe('sent');
+    });
+
+    it('fails when the table refuses it by name, and only that one', async () => {
+      const { fake, conn } = table(true);
+      const first = settled(conn().sendMessage(say));
+      const firstId = lastId(fake);
+      const second = settled(conn().sendMessage(say));
+      fake.message({
+        type: 'error',
+        message: 'Your message was not kept. Try again.',
+        clientId: firstId,
+      });
+      // Another refusal, of something else, does not touch the second send.
+      fake.message({ type: 'error', message: 'Movement locked by the GM.' });
+      fake.message({ type: 'messageSent', clientId: lastId(fake)! });
+      expect(await first).toBe('failed: Your message was not kept. Try again.');
+      expect(await second).toBe('sent');
+    });
+
+    it('fails when the link drops before the answer, or is down when it is sent', async () => {
+      const { fake, conn } = table(true);
+      const sent = settled(conn().sendMessage(say));
+      fake.link('reconnecting');
+      expect(await sent).toBe('failed: The link to the table dropped.');
+      expect(await settled(conn().sendMessage(say))).toBe('failed: Not connected to the table.');
+    });
+
+    it('settles at once, naming nothing, with an older table', async () => {
+      const { fake, conn } = table(false);
+      expect(await settled(conn().sendMessage(say))).toBe('sent');
+      expect(fake.sent.at(-1)).toEqual(say);
+    });
+  });
+
   it('stops waiting on Cancel, which the table does not answer', () => {
     const fake = fakeClient();
     const { result } = renderHook(() => useConnection(fake.client));

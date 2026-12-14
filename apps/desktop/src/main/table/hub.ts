@@ -224,7 +224,7 @@ export class TableHub {
       characterOf: (pcId) =>
         this.snapshot?.creatures.find((c) => c.id === pcId && c.kind === 'pc')?.character,
       send: (client, msg) => this.send(client, msg),
-      reject: (client, message) => this.reject(client, message),
+      reject: (client, message, clientId) => this.reject(client, message, clientId),
       labelOf: (client) => this.labelOf(client),
       pictures: {
         keep: async (bytes, ext) => {
@@ -754,7 +754,7 @@ export class TableHub {
         // And a character's picture becomes its PC's portrait (ADR 0101).
         takesPictures: true,
         // And keeps messages between the GM and the players (ADR 0103).
-        ...(this.opts.talk ? { messages: true } : {}),
+        ...(this.opts.talk ? { messages: true, confirmsSends: true } : {}),
       });
     }
     this.emit();
@@ -1486,9 +1486,9 @@ export class TableHub {
     this.emit();
   }
 
-  private reject(client: Client, message: string): void {
+  private reject(client: Client, message: string, clientId?: string): void {
     this.opts.logger.info(`table server: rejected (${message})`);
-    this.send(client, { type: 'error', message });
+    this.send(client, { type: 'error', message, ...(clientId ? { clientId } : {}) });
   }
 
   private send(client: Client, msg: ServerMessage): void {

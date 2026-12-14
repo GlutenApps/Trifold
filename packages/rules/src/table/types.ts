@@ -454,11 +454,20 @@ export type ServerMessage =
       takesPictures?: boolean;
       /** The table keeps messages (ADR 0103). Absent from older tables, which would refuse them. */
       messages?: boolean;
+      /**
+       * The table answers a `messageSend` that carries a `clientId` with `messageSent` once the
+       * message is kept, or names the id in its `error`. Absent from older tables, which answer
+       * a refusal only.
+       */
+      confirmsSends?: boolean;
     }
   | ({ type: 'state' } & ClientView)
   /** A new device token, sent once right after a first claim. */
   | { type: 'token'; token: string; campaignId: string }
-  | { type: 'error'; message: string }
+  /** A refusal; `clientId` names the message it refuses, when it was one that carried one. */
+  | { type: 'error'; message: string; clientId?: string }
+  /** The message the page sent with this `clientId` is kept (`confirmsSends`). */
+  | { type: 'messageSent'; clientId: string }
   /** Approval mode: the DM has been asked. */
   | { type: 'waiting'; creatureName: string }
   /** Switch character released these; Undo takes them back for a few seconds. */
@@ -589,6 +598,8 @@ export type ClientMessage =
       type: 'messageSend';
       as: string;
       conversationId?: string;
+      /** The page's own name for this send, which the table's answer gives back. */
+      clientId?: string;
       /** Empty only beside a picture or a roll. */
       text: string;
       /**

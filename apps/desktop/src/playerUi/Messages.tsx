@@ -191,8 +191,15 @@ export async function prepareTablePicture(file: Blob): Promise<PendingPicture | 
   return fitted ? { table: fitted, preview: `data:${fitted.type};base64,${fitted.data}` } : null;
 }
 
+/** A message that did not go, put back before what was typed after it. */
+function joinText(unsent: string, typed: string): string {
+  return typed.trim() ? `${unsent}\n${typed}` : unsent;
+}
+
 /** A message from a player's device, with what it carries. */
-export function tableMessageSend(input: MessageSend): ClientMessage {
+export function tableMessageSend(
+  input: MessageSend,
+): Extract<ClientMessage, { type: 'messageSend' }> {
   const shared = input.sharedRoll ? sharedOnly(input.sharedRoll) : undefined;
   return {
     type: 'messageSend',
@@ -578,8 +585,9 @@ function Thread(
         ...carried(sent),
       }),
     ).catch(() => {
-      setText(body);
-      setPending(sent);
+      // Not sent: the text comes back, before anything typed since, and what it carried too.
+      setText((now) => joinText(body, now));
+      setPending((now) => now ?? sent);
     });
   };
   // A roll made at the table into this conversation, with what is written as its caption.
@@ -598,7 +606,7 @@ function Thread(
         text: body.trim(),
         roll: expression,
       }),
-    ).catch(() => setText(body));
+    ).catch(() => setText((now) => joinText(body, now)));
   };
   const { preparePicture } = props;
   const addPicture = (file: Blob) => {

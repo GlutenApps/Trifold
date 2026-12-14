@@ -46,6 +46,7 @@ function setup(onBegin?: (tokenId: string) => void) {
     seedTalk: () => undefined,
     markRead: () => undefined,
     send: (m) => void sent.push(m),
+    sendMessage: async () => undefined,
   });
   const hook = renderHook(
     (p: { view: ClientView; conn: Connection }) =>

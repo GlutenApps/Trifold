@@ -204,6 +204,8 @@ function wellFormed(msg: ServerMessage): boolean {
       );
     case 'shared':
       return typeof m['hash'] === 'string';
+    case 'messageSent':
+      return typeof m['clientId'] === 'string';
     default:
       return true;
   }

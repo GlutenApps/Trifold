@@ -51,7 +51,8 @@ export interface TableTalkHost {
   /** The player's character a PC's card is for (ADR 0093), when the card has learned it. */
   characterOf(pcId: string): string | undefined;
   send(client: Client, msg: ServerMessage): void;
-  reject(client: Client, message: string): void;
+  /** Refuses what the page sent; `clientId` names a message that carried one. */
+  reject(client: Client, message: string, clientId?: string): void;
   labelOf(client: Client): string;
   /**
    * Keeps a picture's bytes in the campaign's `messages/pictures/` and gives back the path the
@@ -188,12 +189,14 @@ export class TableTalk {
       });
       return;
     }
-    if (!held.includes(msg.as))
-      return this.host.reject(client, 'You no longer hold that character.');
+    // A message the page named (`confirmsSends`): its answer, kept or refused, names it back.
+    const sentAs = msg.type === 'messageSend' ? msg.clientId : undefined;
+    const reject = (message: string) => this.host.reject(client, message, sentAs);
+    if (!held.includes(msg.as)) return reject('You no longer hold that character.');
     if ('members' in msg) {
       const party = new Set(this.host.party().map((p) => p.id));
       if (!msg.members.every((m) => party.has(m))) {
-        return this.host.reject(client, 'That character is not in this campaign.');
+        return reject('That character is not in this campaign.');
       }
     }
     try {
@@ -201,25 +204,25 @@ export class TableTalk {
         case 'messageRead':
           return await talk.read(campaignId, msg.conversationId, msg.as, msg.upTo);
         case 'messageSend': {
-          if (!this.allowSend(client.deviceId)) return this.slowDown(client);
+          if (!this.allowSend(client.deviceId)) return this.slowDown(client, sentAs);
           if (msg.conversationId) {
             const c = (await talk.of(campaignId)).get(msg.conversationId);
-            if (!c) return this.host.reject(client, 'That conversation is gone.');
+            if (!c) return reject('That conversation is gone.');
             if (!c.members.includes(msg.as)) {
-              return this.host.reject(client, 'That character is not in this conversation.');
+              return reject('That character is not in this conversation.');
             }
           }
           if (
             [msg.picture, msg.roll, msg.sharedRoll, msg.record, msg.item].filter(Boolean).length > 1
           ) {
-            return this.host.reject(client, 'A message carries one thing beside its text.');
+            return reject('A message carries one thing beside its text.');
           }
           const by = this.host.party().find((p) => p.id === msg.as)?.name ?? 'Someone';
           let attachment: MessageAttachment | undefined;
           if (msg.roll) {
             // Made here, as a table roll is (ADR 0059), and shown only in the conversation.
             const made = rollForTable(msg.roll);
-            if (!made.ok) return this.host.reject(client, made.problem);
+            if (!made.ok) return reject(made.problem);
             attachment = messageRoll({ ...made.roll, by }, 'table');
           } else if (msg.sharedRoll) {
             // A table roll this device made is shared as the table made it; anything else is the
@@ -233,7 +236,7 @@ export class TableTalk {
             // A record the player can open (ADR 0103), as it is: the message keeps it, and every
             // page in the conversation is sent it again, so it is held to a size.
             if (utf8Bytes(JSON.stringify(msg.record)) > TALK_RECORD_BYTES) {
-              return this.host.reject(client, 'That record is too large to send in a message.');
+              return reject('That record is too large to send in a message.');
             }
             attachment = messageRecord(msg.record);
           } else if (msg.item) {
@@ -244,7 +247,7 @@ export class TableTalk {
             const bytes = Buffer.from(msg.picture.data, 'base64');
             // Checked as a character picture is (ADR 0101): its first bytes must say what it is.
             if (bytes.length > PICTURE_BYTES || pictureTypeOf(bytes) !== msg.picture.type) {
-              return this.host.reject(client, 'That picture can’t be used.');
+              return reject('That picture can’t be used.');
             }
             const path = await this.host.pictures.keep(bytes, PICTURE_TYPES[msg.picture.type]);
             attachment = {
@@ -262,6 +265,7 @@ export class TableTalk {
               deviceLabel: this.host.labelOf(client),
               ...(msg.conversationId ? { conversationId: msg.conversationId } : { pcId: msg.as }),
             });
+            if (sentAs) this.host.send(client, { type: 'messageSent', clientId: sentAs });
           } catch (err) {
             if (attachment?.kind === 'picture' && attachment.path) {
               await this.host.pictures.forget(attachment.path).catch(() => {});
@@ -271,7 +275,7 @@ export class TableTalk {
           return;
         }
         case 'conversationStart':
-          if (!this.allowSend(client.deviceId)) return this.slowDown(client);
+          if (!this.allowSend(client.deviceId)) return this.slowDown(client, sentAs);
           await talk.start(campaignId, {
             from: msg.as,
             members: msg.members,
@@ -284,7 +288,7 @@ export class TableTalk {
           await talk.edit(campaignId, msg.conversationId, msg.as, { members: msg.members });
           return;
         case 'messageItem':
-          if (!this.allowSend(client.deviceId)) return this.slowDown(client);
+          if (!this.allowSend(client.deviceId)) return this.slowDown(client, sentAs);
           await talk.handItem(
             campaignId,
             msg.conversationId,
@@ -296,9 +300,9 @@ export class TableTalk {
           return;
       }
     } catch (err) {
-      if (err instanceof TalkError) return this.host.reject(client, err.message);
+      if (err instanceof TalkError) return reject(err.message);
       this.host.logger.warn(`table server: a message was not kept (${String(err)})`);
-      this.host.reject(client, 'Your message was not kept. Try again.');
+      reject('Your message was not kept. Try again.');
     }
   }
 
@@ -324,8 +328,12 @@ export class TableTalk {
     return true;
   }
 
-  private slowDown(client: Client): void {
-    this.host.reject(client, 'That is a lot of messages at once. Wait a moment and send again.');
+  private slowDown(client: Client, clientId?: string): void {
+    this.host.reject(
+      client,
+      'That is a lot of messages at once. Wait a moment and send again.',
+      clientId,
+    );
   }
 }
 

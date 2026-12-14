@@ -192,6 +192,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     type: z.literal('messageSend'),
     as: Id,
     conversationId: Id.optional(),
+    clientId: z.string().min(1).max(64).optional(),
     // Empty only beside a picture or a roll; the hub's store says so otherwise.
     text: z.string().max(MESSAGE_TEXT_MAX),
     // A roll the table makes into the conversation, or one shared from the device's roll log.
