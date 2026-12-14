@@ -20,6 +20,20 @@ describe('campaignStore errors', () => {
     expect(store().error).toBeNull();
   });
 
+  it('shows what main has open after a failed import, and its message', async () => {
+    const open = {
+      campaign: { id: 'c1', slug: 'c1', name: 'Before' },
+    } as unknown as CampaignBundle;
+    useCampaignStore.setState({ current: open });
+    vi.mocked(window.trifold.campaigns.importXml).mockRejectedValueOnce(new Error('disk full'));
+    // Main could not put back the campaign open before.
+    vi.mocked(window.trifold.campaigns.current).mockResolvedValueOnce(null);
+    await store().importXml('new', undefined, 'C:/files/one-shot.xml');
+    expect(store().error).toBe('disk full');
+    expect(store().current).toBeNull();
+    expect(store().importing).toBe(false);
+  });
+
   it('takes a failed load’s message down when the next load works', async () => {
     vi.mocked(window.trifold.campaigns.list).mockRejectedValueOnce(new Error('no Library'));
     await store().load();

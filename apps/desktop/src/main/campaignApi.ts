@@ -235,7 +235,7 @@ export function createCampaignApi(
         return copy.campaign;
       },
       async sample() {
-        return session.sample.status(packager());
+        return session.sample.status(session.require().store, packager());
       },
       async addSample() {
         const added = await session.sample.add(session.require().store, packager());

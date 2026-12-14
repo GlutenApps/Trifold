@@ -28,6 +28,7 @@ function fakeIndex() {
       }
       return n;
     }),
+    removeSource: vi.fn(),
     findByKey: vi.fn((kind: RecordKind, key: string) =>
       records.filter((r) => r.kind === kind && r.key === key),
     ),
@@ -185,6 +186,32 @@ describe('importCampaignXml', () => {
     });
     expect(report.warnings).toContain('PC "Thora" was not imported: refused');
     expect((await campaigns.bundle()).pcs.map((p) => p.name)).toEqual(['Zed']);
+  });
+
+  it('takes a failed import as new away again and reopens the campaign open before', async () => {
+    const existing = await campaigns.create('Existing');
+    // Fails after the campaign and its stat-block source are made.
+    vi.mocked(index.applyBookSettings).mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+    await expect(
+      importCampaignXml({ store, sources, index, campaigns, logger }, FIXTURE, 'new'),
+    ).rejects.toThrow('disk full');
+    expect((await campaigns.list()).map((c) => c.name)).toEqual(['Existing']);
+    expect(campaigns.currentId).toBe(existing.campaign.id);
+    expect(await sources.list()).toEqual([]);
+    expect(index.removeSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves no campaign open after a failed import as new when none was', async () => {
+    vi.mocked(index.applyBookSettings).mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+    await expect(
+      importCampaignXml({ store, sources, index, campaigns, logger }, FIXTURE, 'new'),
+    ).rejects.toThrow('disk full');
+    expect(await campaigns.list()).toEqual([]);
+    expect(campaigns.currentId).toBeNull();
   });
 
   it('rejects a compendium file', async () => {

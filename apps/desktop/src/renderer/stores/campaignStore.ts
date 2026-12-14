@@ -220,16 +220,22 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
       await guard(async () => {
         // Saves still waiting belong to the campaign open now; write them before it changes.
         await flushPendingSaves();
-        const report = await window.trifold.campaigns.importXml(
-          path,
-          mode,
-          characterContent ? { characterContent } : undefined,
-        );
-        const [campaigns, current] = await Promise.all([
-          window.trifold.campaigns.list(),
-          window.trifold.campaigns.current(),
-        ]);
-        set({ lastImport: report, campaigns, current });
+        try {
+          const report = await window.trifold.campaigns.importXml(
+            path,
+            mode,
+            characterContent ? { characterContent } : undefined,
+          );
+          set({ lastImport: report });
+        } finally {
+          // Succeeded or not, show what main has open: a failed import as new puts back the
+          // campaign open before, or none when even that failed.
+          const reread = await Promise.all([
+            window.trifold.campaigns.list(),
+            window.trifold.campaigns.current(),
+          ]).catch(() => null);
+          if (reread) set({ campaigns: reread[0], current: reread[1] });
+        }
       });
       set({ importing: false });
     },
