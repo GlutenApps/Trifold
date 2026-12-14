@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ClientView, CreatureView, TableIntent } from '@trifold/api';
 import { removeCompanion, sendIntent, sendSummon, type Connection } from '../playerUi/connection';
 import { AddCompanion } from '../playerUi/AddCompanion';
@@ -52,6 +53,20 @@ export function Playing({
   const [target, setTarget] = useState(creatureKey(me));
   const [fullScreen, setFullScreen] = useState(false);
   const [adding, setAdding] = useState(false);
+  // The open tool is drawn once, into this node, which each layout's tool panel takes in. Turning
+  // the phone moves the node, not the tool, so a half-written message, the open conversation and
+  // the Edit form survive it; drawn under each layout's own parent, they would start again.
+  const [toolHolder] = useState(() => {
+    const holder = document.createElement('div');
+    holder.className = 'pc-tool-holder';
+    return holder;
+  });
+  const holdTool = useCallback(
+    (panel: HTMLElement | null) => {
+      if (panel && toolHolder.parentNode !== panel) panel.appendChild(toolHolder);
+    },
+    [toolHolder],
+  );
   useEffect(() => {
     if (tool !== 'companions') setAdding(false);
   }, [tool]);
@@ -289,9 +304,7 @@ export function Playing({
           <>
             {tool === 'move' ? (
               // Move sits under the map, never over it, so it can't cover the token being moved.
-              <section className="pc-movestrip" aria-label="Move">
-                {toolBody}
-              </section>
+              <section className="pc-movestrip" aria-label="Move" ref={holdTool} />
             ) : (
               <Summary creature={me} variant="strip" onClick={() => setTool('health')} />
             )}
@@ -307,6 +320,7 @@ export function Playing({
                   className={`pc-sheet${tool === 'messages' ? ' talk-sheet' : ''}`}
                   role="dialog"
                   aria-label={toolTitle}
+                  ref={holdTool}
                 >
                   <div className="pc-sheet-head">
                     <span className="pc-sheet-title">{toolTitle}</span>
@@ -330,7 +344,6 @@ export function Playing({
                       </svg>
                     </button>
                   </div>
-                  {toolBody}
                 </section>
               </>
             )}
@@ -340,11 +353,7 @@ export function Playing({
 
         {layout === 'phoneLandscape' && (
           <aside className="pc-railwrap">
-            {tool && (
-              <section className="pc-panel-tool" aria-label={toolTitle}>
-                {toolBody}
-              </section>
-            )}
+            {tool && <section className="pc-panel-tool" aria-label={toolTitle} ref={holdTool} />}
             <div className="pc-rail">
               <div className="pc-rail-hp" aria-label={`${me.name}: ${me.hp?.current ?? '—'} HP`}>
                 <strong>{me.hp?.current ?? '—'}</strong>
@@ -363,11 +372,10 @@ export function Playing({
               <Summary creature={me} variant="card" />
               <ToolTabs className="pc-sidetabs" open={tool} onPick={pick} {...tabs} />
             </div>
-            <section className="pc-side-tool" aria-label={toolTitle}>
-              {toolBody}
-            </section>
+            <section className="pc-side-tool" aria-label={toolTitle} ref={holdTool} />
           </aside>
         )}
+        {createPortal(toolBody, toolHolder)}
       </main>
     </OnlineContext.Provider>
   );
