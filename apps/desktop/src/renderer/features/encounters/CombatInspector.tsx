@@ -76,10 +76,12 @@ function EncounterNotes({ open, onToggle }: { open: boolean; onToggle(): void })
     if (!hasPendingSave(COMBAT_NOTES_SLOT)) setDraft(saved);
   }, [saved]);
 
-  // Collapsing or leaving the tracker lets a waiting edit land; ending the fight writes it first.
+  // Back and End combat write a waiting edit first; any other way out lets it land on the
+  // encounter it was typed for, never on a fight loaded since.
   const edit = (text: string) => {
     setDraft(text);
-    scheduleSave(COMBAT_NOTES_SLOT, () => setNotes(text), BUILDER_AUTOSAVE_MS);
+    const id = encounterId ?? undefined;
+    scheduleSave(COMBAT_NOTES_SLOT, () => setNotes(text, id), BUILDER_AUTOSAVE_MS);
   };
 
   return (

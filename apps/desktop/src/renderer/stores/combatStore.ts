@@ -203,8 +203,12 @@ interface CombatStoreState {
    * it on the encounter; a PC or NPC already fighting is left alone.
    */
   addToFight(template: CombatantTemplate): Promise<void>;
-  /** Edits the running encounter's DM notes, saved with the live state; resolves when written. */
-  setNotes(notes: string): Promise<void>;
+  /**
+   * Edits an encounter's DM notes; resolves when written. The running one's are saved with the
+   * live state. `encounterId` (the running one by default) keeps a save that lands after Back
+   * on the encounter it was typed for.
+   */
+  setNotes(notes: string, encounterId?: string): Promise<void>;
   /** Turns a creature into a named NPC whose HP carries between fights. */
   trackAsNpc(id: string): Promise<NPC | null>;
   /**
@@ -713,6 +717,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     async pause() {
       const { encounterId } = get();
       if (!encounterId) return true;
+      // Notes typed a moment ago land with this fight, as end() writes them (ADR 0015).
+      await flushSave(COMBAT_NOTES_SLOT);
       // The settle timer would write the same state; written now, awaited, so the list is current.
       try {
         const { saved } = await writeLatest(encounterId);
@@ -1080,10 +1086,20 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       if (tokens.length) applyLinks(autoLink(get().state?.combatants ?? [], tokens));
     },
 
-    async setNotes(notes) {
-      const encounter = currentEncounter();
+    async setNotes(notes, encounterId = get().encounterId ?? undefined) {
+      if (encounterId === get().encounterId) {
+        const encounter = currentEncounter();
+        if (!encounter || encounter.notes === notes) return;
+        await saveEncounterEdit({ notes });
+        return;
+      }
+      // The fight was left before the save ran: write the encounter as it was stored.
+      const campaign = useCampaignStore.getState();
+      const encounter = campaign.current?.encounters.find((e) => e.id === encounterId);
       if (!encounter || encounter.notes === notes) return;
-      await saveEncounterEdit({ notes });
+      const next = { ...encounter, notes, updatedAt: nowIso() };
+      campaign.putEncounter(next);
+      await campaign.saveEncounter(next);
     },
 
     async trackAsNpc(id) {
