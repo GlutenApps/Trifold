@@ -8,7 +8,8 @@ export interface DamageProfile {
 
 export interface DamageMultiplier {
   multiplier: 0 | 0.5 | 1 | 2;
-  reason: 'immune' | 'resistant' | 'vulnerable' | 'normal';
+  /** Resistant and vulnerable both: halved, then doubled (an odd amount loses one). */
+  reason: 'immune' | 'resistant' | 'vulnerable' | 'resistant and vulnerable' | 'normal';
   /** The matching list entry carried a qualifier (e.g. "from nonmagical attacks"); the DM decides. */
   qualified: boolean;
   entry?: string;
@@ -23,7 +24,10 @@ function matches(entry: string, type: string): { hit: boolean; qualified: boolea
   return { hit, qualified };
 }
 
-/** Immunity wins over vulnerability, which wins over resistance. No type → normal damage. */
+/**
+ * Immunity wins; resistance and vulnerability to one type both apply, resistance first, so they
+ * come to about normal damage (see `damageAfter`). No type → normal damage.
+ */
 export function damageMultiplier(
   type: string | undefined,
   profile: DamageProfile,
@@ -40,6 +44,14 @@ export function damageMultiplier(
   if (immune)
     return { multiplier: 0, reason: 'immune', qualified: immune.qualified, entry: immune.entry };
   const vulnerable = find(profile.vulnerabilities);
+  const resistant = find(profile.resistances);
+  if (vulnerable && resistant)
+    return {
+      multiplier: 1,
+      reason: 'resistant and vulnerable',
+      qualified: vulnerable.qualified || resistant.qualified,
+      entry: `${resistant.entry}; ${vulnerable.entry}`,
+    };
   if (vulnerable)
     return {
       multiplier: 2,
@@ -47,7 +59,6 @@ export function damageMultiplier(
       qualified: vulnerable.qualified,
       entry: vulnerable.entry,
     };
-  const resistant = find(profile.resistances);
   if (resistant)
     return {
       multiplier: 0.5,
@@ -56,6 +67,13 @@ export function damageMultiplier(
       entry: resistant.entry,
     };
   return { multiplier: 1, reason: 'normal', qualified: false };
+}
+
+/** `amount` after a type's multiplier, rounded down: halved first, then doubled, for both. */
+export function damageAfter(amount: number, m: DamageMultiplier): number {
+  const whole = Math.max(0, Math.floor(amount));
+  if (m.reason === 'resistant and vulnerable') return Math.floor(whole / 2) * 2;
+  return Math.floor(whole * m.multiplier);
 }
 
 export interface HitPoints {

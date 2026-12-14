@@ -10,6 +10,7 @@ import {
   combatantFor,
   compareInitiative,
   concentrationDc,
+  damageAfter,
   damageMultiplier,
   grantTempHp,
   hpUnderMax,
@@ -130,6 +131,21 @@ describe('damage', () => {
     expect(damageMultiplier('poison', profile)).toMatchObject({ multiplier: 0 });
     expect(damageMultiplier('radiant', profile)).toMatchObject({ multiplier: 1 });
     expect(damageMultiplier(undefined, profile)).toMatchObject({ multiplier: 1 });
+  });
+
+  it('applies resistance, then vulnerability, to a type a creature has in both lists', () => {
+    const both = { ...profile, resistances: ['fire'] };
+    const m = damageMultiplier('fire', both);
+    expect(m).toMatchObject({ multiplier: 1, reason: 'resistant and vulnerable' });
+    expect(damageAfter(20, m)).toBe(20);
+    // Halved first: an odd amount loses one.
+    expect(damageAfter(21, m)).toBe(20);
+    expect(damageAfter(21, damageMultiplier('fire', profile))).toBe(42);
+    expect(damageAfter(21, damageMultiplier('cold', profile))).toBe(10);
+    // Immunity still wins.
+    expect(damageMultiplier('fire', { ...both, immunities: ['fire'] })).toMatchObject({
+      multiplier: 0,
+    });
   });
 
   it('absorbs with temp HP first and reports massive damage', () => {

@@ -15,6 +15,7 @@ import {
   applyHealing,
   compareInitiative,
   concentrationDc,
+  damageAfter,
   damageMultiplier,
   grantTempHp,
   multiattackReferences,
@@ -553,7 +554,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     // A horde takes one hit as felling at most three members, and an area effect as each member
     // caught taking it (ADR 0052), after its resistances.
     let hordeNote = '';
-    let outcome = applyDamage(c.hp, amount, mult.multiplier);
+    let outcome = applyDamage(c.hp, damageAfter(amount, mult));
     if (c.horde) {
       const taken = hordeDamageTaken(outcome.adjusted, caught, c.horde, c.hp.current);
       if (caught > 1) hordeNote = `, ${caught} members caught`;
