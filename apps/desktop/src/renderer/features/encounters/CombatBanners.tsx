@@ -8,7 +8,7 @@ import { useCombatStore } from '../../stores/combatStore';
 export function CombatBanners({ state }: { state: CombatState }) {
   const missing = useCombatStore((s) => s.missing);
   const savePrompts = useCombatStore((s) => s.savePrompts);
-  const concentration = useCombatStore((s) => s.concentrationPrompt);
+  const concentration = useCombatStore((s) => s.concentrationPrompts);
   const error = useCombatStore((s) => s.error);
   const store = useCombatStore();
   return (
@@ -26,29 +26,34 @@ export function CombatBanners({ state }: { state: CombatState }) {
           Records not found (cached values used): {missing.join(', ')}
         </div>
       )}
-      {concentration && (
-        <div className="banner warn" role="alert">
+      {concentration.map((p) => (
+        <div key={p.combatantId} className="banner warn" role="alert">
           <span>
-            {concentration.name} must make a DC {concentration.dc} Constitution save to keep
-            concentrating.
+            {p.name} must make a DC {p.dc} Constitution save to keep concentrating.
           </span>
           <span className="row">
             <button
               type="button"
               className="btn"
+              aria-label={`${p.name} failed, drop it`}
               onClick={() => {
-                store.setConcentration(concentration.combatantId, null);
-                store.dismissConcentration();
+                store.setConcentration(p.combatantId, null);
+                store.dismissConcentration(p.combatantId);
               }}
             >
               Failed, drop it
             </button>
-            <button type="button" className="btn" onClick={() => store.dismissConcentration()}>
+            <button
+              type="button"
+              className="btn"
+              aria-label={`${p.name} kept it`}
+              onClick={() => store.dismissConcentration(p.combatantId)}
+            >
               Kept it
             </button>
           </span>
         </div>
-      )}
+      ))}
       {savePrompts.map((p, i) => (
         <div key={`${p.combatantId}-${p.conditionId}`} className="banner warn" role="alert">
           <span>

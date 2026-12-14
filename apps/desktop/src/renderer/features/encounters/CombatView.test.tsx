@@ -63,7 +63,7 @@ beforeEach(() => {
     pendingDamage: [],
     saveCall: null,
     savePrompts: [],
-    concentrationPrompt: null,
+    concentrationPrompts: [],
     missing: [],
     error: null,
   });

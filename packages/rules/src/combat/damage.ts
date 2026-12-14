@@ -131,7 +131,11 @@ export function grantTempHp(hp: HitPoints, amount: number): HitPoints {
   return { ...hp, temp: Math.max(hp.temp, Math.max(0, amount)) };
 }
 
-/** DC 10 or half the damage taken, whichever is higher (2024 rules). */
-export function concentrationDc(damage: number): number {
-  return Math.max(10, Math.floor(damage / 2));
+/**
+ * DC 10 or half the damage taken, whichever is higher; the 2024 rules cap it at 30. One hit is one
+ * save, so `damage` is the whole hit, all its parts.
+ */
+export function concentrationDc(damage: number, edition: '2014' | '2024' = '2024'): number {
+  const dc = Math.max(10, Math.floor(damage / 2));
+  return edition === '2024' ? Math.min(30, dc) : dc;
 }

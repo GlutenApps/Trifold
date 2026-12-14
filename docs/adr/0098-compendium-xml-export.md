@@ -16,7 +16,7 @@ A first version exported any source on Sources › Files, imported files and the
 - **A round trip:** the file is written so Trifold's importer reads it back as the same records. Fields go in the order §2 lists them. What an import kept as unknown elements goes back as it came. The name or a `<recharge>` code says what the name did not: uses, recharge, bonus actions and legendary costs.
 - **Editions in the name:** a 2024 record whose name lacks `[5.5e]` gets it, as the other apps mark 2024 records.
 - **Left out, counted:** conditions and rules have no element in the format. The line after an export says how many were left out. It also says how many records were numbered because another of their kind had the same name.
-- **The warning:** before the save dialog, the export asks "Export copies of user content?" when any record is a copy (`basedOn`) of a record from a source flagged `nonSrd`. A copy whose original's source has been removed counts too. The line names the sources and says to share the file only where their licence allows.
+- **The warning:** before the save dialog, the export asks "Export copies of user content?" when any record is a copy (`basedOn`) of a record from a source flagged `nonSrd`. A copy whose original's source has been removed counts too. A copy of a homebrew or campaign record is followed back through those copies to the record its text came from; a link that is gone counts as user content. The line names the sources and says to share the file only where their licence allows.
 - **SRD attribution:** a file holding copies of SRD records starts with that SRD's attribution statement, word for word, as an XML comment.
 
 ## Consequences

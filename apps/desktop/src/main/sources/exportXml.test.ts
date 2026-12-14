@@ -94,6 +94,46 @@ describe('planXmlExport (ADR 0098)', () => {
     expect(plan.attribution).toBeNull();
   });
 
+  it('follows a copy of a copy back to the record its text came from', async () => {
+    const homebrew = [
+      feat('h1', 'homebrew', { recordId: 'o1', sourceId: 'srd-2024' }),
+      feat('h2', 'homebrew', { recordId: 'o2', sourceId: 'x1' }),
+      feat('h3', 'homebrew', { recordId: 'h2', sourceId: 'homebrew' }),
+      feat('mine', 'homebrew'),
+    ];
+    const plan = await planXmlExport(
+      catalog({
+        homebrew,
+        'campaign:silt': [
+          // An NPC's own stat block from a homebrew copy of an SRD record.
+          feat('c1', 'campaign:silt', { recordId: 'h1', sourceId: 'homebrew' }),
+          // From a homebrew copy of an imported record, two copies deep.
+          feat('c2', 'campaign:silt', { recordId: 'h3', sourceId: 'homebrew' }),
+          // From the DM's own homebrew: nothing to say.
+          feat('c3', 'campaign:silt', { recordId: 'mine', sourceId: 'homebrew' }),
+          // From a homebrew record since deleted: can't be checked.
+          feat('c4', 'campaign:silt', { recordId: 'deleted', sourceId: 'homebrew' }),
+        ],
+      }),
+      'campaign:silt',
+    );
+    expect(plan.preview.userContent).toEqual({ records: 2, sources: ['Gloomwood'] });
+    expect(plan.attribution).toBe(SRD_ATTRIBUTION['srd-2024']);
+  });
+
+  it('stops on a loop in hand-edited files', async () => {
+    const plan = await planXmlExport(
+      catalog({
+        homebrew: [
+          feat('a', 'homebrew', { recordId: 'b', sourceId: 'homebrew' }),
+          feat('b', 'homebrew', { recordId: 'a', sourceId: 'homebrew' }),
+        ],
+      }),
+      'homebrew',
+    );
+    expect(plan.preview.userContent).toEqual({ records: 2, sources: [] });
+  });
+
   it('refuses an imported file, an SRD and shared content, and a campaign with no creatures', async () => {
     const records = { x1: [feat('a', 'x1')], 'srd-2024': [feat('b', 'srd-2024')] };
     for (const id of ['x1', 'srd-2024', 'shared:c1', 'nope']) {

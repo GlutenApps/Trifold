@@ -228,7 +228,7 @@ Only the DM's own records export (ADR 0098): the Library's homebrew, from its ro
 - Names are unique per kind: a second record of a name is written as `<Name> 2`, counted.
 - Conditions and rules have no element and are left out, counted.
 - A file with copies of SRD records starts with that SRD's attribution statement as an XML comment.
-- Before the save dialog, an export with copies (`basedOn`) of records from a `nonSrd` source, or copies whose original's source is gone, asks to confirm, naming the sources (`DESIGN.md` §8).
+- Before the save dialog, an export with copies (`basedOn`) of records from a `nonSrd` source, or copies whose original's source is gone, asks to confirm (a copy of a homebrew or campaign record is followed back to the record its text came from, and one whose link is gone counts as user content), naming the sources (`DESIGN.md` §8).
 
 ---
 
@@ -349,7 +349,7 @@ One record per line, in file order (`DESIGN.md` §5.1): `schemaVersion`, `id`, `
 
 ### 5.3 `homebrew/<id>.json`
 
-One record per file, with `sourceId = "homebrew"` and `sourceBook = "Trifold Homebrew"`. Ids are `homebrew:<kind>:<ulid>`; the file name is the id with each `:` replaced by `_`. A record copied from another carries `basedOn: { recordId, sourceId }`. A monster changed with the CR scaler carries `data.scaled: { "fromCr": "1/4", "toCr": "3" }`: the CR it was first written at and the CR it is now.
+One record per file, with `sourceId = "homebrew"` and `sourceBook = "Trifold Homebrew"`. Ids are `homebrew:<kind>:<ulid>`; the file name is the id with each `:` replaced by `_`. A record copied from another carries `basedOn: { recordId, sourceId }`: the record its text came from, so a copy of the DM's own copy (homebrew or a campaign's creature) takes that copy's `basedOn`. A monster changed with the CR scaler carries `data.scaled: { "fromCr": "1/4", "toCr": "3" }`: the CR it was first written at and the CR it is now.
 
 A campaign's own creatures use the same shape in `campaigns/<slug>/creatures/<id>.json`: `sourceId = "campaign:<slug>"` (a file copied in from another campaign takes its folder's source id when read), ids `creature:<kind>:<ulid>`, and `basedOn` when made from another record. The folder is one virtual source of kind `campaign` to the index, shown as "This campaign" only while that campaign is open and never grouped by key with Library records.
 

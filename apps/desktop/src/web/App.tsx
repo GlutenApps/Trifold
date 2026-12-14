@@ -27,6 +27,7 @@ export function App() {
       className="pc-btn ghost pc-switch"
       aria-label="Switch character"
       title="Switch character"
+      disabled={conn.link !== 'open'}
       onClick={() => conn.send({ type: 'switch' })}
     >
       Switch
