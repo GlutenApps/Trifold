@@ -131,8 +131,6 @@ interface CombatStoreState {
   saveCall: SaveCallView | null;
   concentrationPrompt: { combatantId: string; name: string; dc: number } | null;
   pendingDamage: PendingDamage[];
-  /** XP total of enemy templates, for the encounter result. */
-  enemyXp: number;
   error: string | null;
   /** The fight that just ended, shown once in the Encounters tab until dismissed. */
   finished: { encounterId: string; result: EncounterResult } | null;
@@ -487,8 +485,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     return records;
   };
 
-  const enemyXpOf = (encounter: Encounter) =>
-    encounter.combatants
+  const enemyXpOf = (encounter: Encounter | null) =>
+    (encounter?.combatants ?? [])
       .filter((t) => t.role === 'enemy')
       .reduce((sum, t) => sum + templateXp(t), 0);
 
@@ -502,7 +500,6 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     saveCall: null,
     concentrationPrompt: null,
     pendingDamage: [],
-    enemyXp: 0,
     error: null,
     finished: null,
 
@@ -549,7 +546,6 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         savePrompts: [],
         saveCall: null,
         concentrationPrompt: null,
-        enemyXp: enemyXpOf(encounter),
         error: null,
         finished: null,
       });
@@ -582,7 +578,6 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         savePrompts: [],
         saveCall: null,
         concentrationPrompt: null,
-        enemyXp: enemyXpOf(encounter),
         error: null,
         finished: null,
       });
@@ -1300,7 +1295,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     },
 
     async end() {
-      const { encounterId, state, enemyXp } = get();
+      const { encounterId, state } = get();
       if (!encounterId || !state) return null;
       // Notes typed a moment ago land before the result, never after it (ADR 0015).
       await flushSave(COMBAT_NOTES_SLOT);
@@ -1311,7 +1306,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       const result: EncounterResult = {
         endedAt: nowIso(),
         rounds: state.round,
-        xpEarned: enemyXp,
+        // From the encounter as it stands, so enemies added during the fight count too.
+        xpEarned: enemyXpOf(currentEncounter()),
         casualties,
         log: state.log,
       };
