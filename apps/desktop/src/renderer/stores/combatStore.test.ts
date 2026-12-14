@@ -507,6 +507,57 @@ describe('previous turn', () => {
   });
 });
 
+describe('concentration after damage', () => {
+  beforeEach(() => {
+    useCombatStore.setState({
+      state: {
+        ...useCombatStore.getState().state!,
+        combatants: [
+          combatant('mage', {
+            concentrating: { on: 'Fly', since: 1 },
+            hp: { current: 60, max: 60, temp: 0 },
+          }),
+          combatant('cleric', {
+            concentrating: { on: 'Bless', since: 1 },
+            hp: { current: 60, max: 60, temp: 0 },
+          }),
+        ],
+      },
+      concentrationPrompts: [],
+    });
+  });
+  const prompts = () => useCombatStore.getState().concentrationPrompts;
+
+  it('asks one save at half the whole hit, not its last part', () => {
+    useCombatStore.getState().damageTargets(
+      [{ id: 'mage', share: 'full' }],
+      [
+        { amount: 30, type: 'fire' },
+        { amount: 9, type: 'slashing' },
+      ],
+    );
+    expect(prompts()).toEqual([{ combatantId: 'mage', name: 'mage', dc: 19 }]);
+  });
+
+  it('asks each concentrator a hit reaches, and none of one it drops', () => {
+    useCombatStore.getState().damageTargets(
+      [
+        { id: 'mage', share: 'full' },
+        { id: 'cleric', share: 'half' },
+      ],
+      [{ amount: 40, type: 'fire' }],
+    );
+    expect(prompts().map((p) => [p.combatantId, p.dc])).toEqual([
+      ['mage', 20],
+      ['cleric', 10],
+    ]);
+    useCombatStore.getState().damage('mage', 30);
+    expect(prompts().map((p) => p.combatantId)).toEqual(['cleric']);
+    useCombatStore.getState().dismissConcentration('cleric');
+    expect(prompts()).toEqual([]);
+  });
+});
+
 describe('death saves', () => {
   const down = (deathSaves: Combatant['deathSaves']) =>
     useCombatStore.setState({
@@ -541,6 +592,32 @@ describe('death saves', () => {
     useCombatStore.getState().damage('thora', 4, 'slashing');
     useCombatStore.getState().damage('thora', 4, 'slashing');
     expect(thora()).toMatchObject({ dead: true, deathSaves: null });
+  });
+
+  it('counts one failure for a hit of two damage types, and none for the hit that dropped them', () => {
+    down({ successes: 0, failures: 0 });
+    useCombatStore.getState().damageTargets(
+      [{ id: 'thora', share: 'full' }],
+      [
+        { amount: 4, type: 'fire' },
+        { amount: 3, type: 'slashing' },
+      ],
+    );
+    expect(thora().deathSaves).toEqual({ successes: 0, failures: 1 });
+    useCombatStore.setState({
+      state: {
+        ...useCombatStore.getState().state!,
+        combatants: [{ ...thora(), hp: { current: 5, max: 20, temp: 0 }, deathSaves: null }],
+      },
+    });
+    useCombatStore.getState().damageTargets(
+      [{ id: 'thora', share: 'full' }],
+      [
+        { amount: 6, type: 'fire' },
+        { amount: 3, type: 'slashing' },
+      ],
+    );
+    expect(thora().deathSaves).toEqual({ successes: 0, failures: 0 });
   });
 });
 
