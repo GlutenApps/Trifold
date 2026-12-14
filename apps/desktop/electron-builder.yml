@@ -10,6 +10,10 @@ directories:
 files:
   - out/**/*
   - package.json
+  # The licence collector's lists (build-machine paths) stay out; the notices travel once, under
+  # resources/licenses below.
+  - '!out/.licenses/**'
+  - '!out/THIRD_PARTY_NOTICES.txt'
   # better-sqlite3 ships its C sources in the npm package; only the prebuilt binary is needed.
   - '!node_modules/better-sqlite3/{deps,src}/**'
 asarUnpack:

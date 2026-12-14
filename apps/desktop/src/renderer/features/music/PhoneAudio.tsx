@@ -183,7 +183,7 @@ function MacGuide() {
 }
 
 /**
- * "Phone audio" (ADR 0007): make this computer the phone's speaker, so Spotify, a soundscape
+ * "Phone audio" (ADR 0007): make this computer the phone's speaker, so a music app, a soundscape
  * app or anything else on the phone plays through the table speakers while the phone stays the
  * remote. On Windows the receiver is Trifold's own; on macOS the OS does it through AirPlay.
  */

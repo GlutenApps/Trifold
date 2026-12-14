@@ -9,7 +9,7 @@ mixer (DESIGN §10 item 55).
 
 ## Context
 
-The DM wants to play music from the phone's own apps (Spotify, a soundscape app, anything)
+The DM wants to play music from the phone's own apps (a music app, a soundscape app, anything)
 and hear it through the laptop, which drives the table speakers. The phone is the remote;
 Trifold need not control that music at all.
 
