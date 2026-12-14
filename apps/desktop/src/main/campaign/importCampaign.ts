@@ -114,6 +114,55 @@ export async function importCampaignXml(
   filePath: string,
   mode: 'new' | 'merge',
 ): Promise<CampaignImportReport> {
+  const before = ctx.campaigns.currentId;
+  const made: Made = {};
+  try {
+    return await importInto(ctx, filePath, mode, made);
+  } catch (err) {
+    if (made.campaignId) await undoNew(ctx, made.campaignId, made.sourceId, before);
+    throw err;
+  }
+}
+
+/** What an import as new has made so far: what a failed one takes away again. */
+interface Made {
+  campaignId?: string;
+  sourceId?: string;
+}
+
+/**
+ * A failed import as new leaves nothing behind: the half-made campaign and its stat-block source
+ * go, and the campaign open before is opened again, so main and the console, which never left
+ * it, agree. Each step is tried on its own and logged; the import's own error is what is shown.
+ */
+async function undoNew(
+  ctx: CampaignImportContext,
+  campaignId: string,
+  sourceId: string | undefined,
+  before: string | null,
+): Promise<void> {
+  const step = async (what: string, run: () => unknown): Promise<void> => {
+    try {
+      await run();
+    } catch (err) {
+      ctx.logger.warn(`campaign import: could not ${what}: ${errorMessage(err)}`);
+    }
+  };
+  if (sourceId) {
+    await step('unindex its stat blocks', () => ctx.index.removeSource(sourceId));
+    await step('remove its stat blocks', () => ctx.sources.remove(sourceId));
+  }
+  await step('remove the half-made campaign', () => ctx.campaigns.remove(campaignId));
+  if (before) await step('reopen the campaign open before', () => ctx.campaigns.open(before));
+  ctx.logger.info(`campaign import failed; the half-made campaign ${campaignId} was removed`);
+}
+
+async function importInto(
+  ctx: CampaignImportContext,
+  filePath: string,
+  mode: 'new' | 'merge',
+  made: Made,
+): Promise<CampaignImportReport> {
   const xml = await readFile(filePath, 'utf8');
   const fileName = basename(filePath, extname(filePath));
   const statBlockSourceId = ulid();
@@ -129,7 +178,7 @@ export async function importCampaignXml(
   const warnings = [...parsed.warnings];
   const name = parsed.name ?? fileName;
 
-  if (mode === 'new') await ctx.campaigns.create(name);
+  if (mode === 'new') made.campaignId = (await ctx.campaigns.create(name)).campaign.id;
   else if (!ctx.campaigns.current) {
     throw new Error('Open a campaign first, or import as a new campaign');
   }
@@ -155,6 +204,7 @@ export async function importCampaignXml(
       recordCounts: counts,
       warnings: [],
     };
+    if (mode === 'new') made.sourceId = statBlockSourceId;
     await ctx.sources.writeRecords(statBlockSourceId, parsed.statBlocks);
     await ctx.sources.write(source);
     ctx.index.replaceSource(source, parsed.statBlocks);
