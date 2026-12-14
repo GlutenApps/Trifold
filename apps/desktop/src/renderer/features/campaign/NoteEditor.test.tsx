@@ -220,9 +220,7 @@ describe('pictures in notes (DESIGN.md §6.3)', () => {
       render(<NoteEditor markdown="" onChange={vi.fn()} campaignSlug="silt" />);
       await ready();
       paste(file('Spin.gif', 'image/gif'));
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Pictures can be PNG, JPG or WebP.',
-      );
+      expect(await screen.findByRole('alert')).toHaveTextContent('Pictures can be PNG or JPG.');
       expect(window.trifold.notes.addPicture).not.toHaveBeenCalled();
     });
 

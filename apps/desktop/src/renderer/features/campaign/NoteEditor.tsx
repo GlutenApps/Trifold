@@ -94,10 +94,11 @@ const NoteImage = Image.extend<ImageOptions & { campaignSlug: string | null }>({
   },
 });
 
-const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+// Main decodes them with nativeImage, which reads PNG and JPEG only.
+const PICTURE_TYPES = ['image/png', 'image/jpeg'];
 /** A picture larger than this is not read at all: it would only be shrunk to 2048 px. */
 const PICTURE_MAX_BYTES = 64 * 1024 * 1024;
-const PICTURE_TYPES_SENTENCE = 'Pictures can be PNG, JPG or WebP.';
+const PICTURE_TYPES_SENTENCE = 'Pictures can be PNG or JPG.';
 
 /** Among pasted or dropped files: the pictures a note takes, and pictures of another kind. */
 function pictureFiles(files: FileList | null | undefined): { pictures: File[]; others: File[] } {

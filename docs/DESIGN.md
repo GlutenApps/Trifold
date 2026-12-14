@@ -315,7 +315,7 @@ The presenter is two pieces: **Scenes**, the scene list in the dock, and the **V
 - *Blank grid:* a generated backdrop (parchment, stone or dark) with a grid and tokens, for improvised combat.
 - Any scene can have DM notes, linked music (a playlist or a single track) and a linked encounter.
 
-**Images.** Import copies the file into `campaigns/<slug>/images/`, stores its size, and makes a display-size version (long edge ≤ 4096 px, JPEG, `<id>.display.jpg`) for the player window. PNG, JPG and WebP are supported.
+**Images.** Import copies the file into `campaigns/<slug>/images/`, stores its size, and makes a display-size version (long edge ≤ 4096 px, JPEG, `<id>.display.jpg`) for the player window. PNG and JPG are supported (Electron's `nativeImage`, which makes the display copy, reads no WebP).
 
 **Grid.** Square cells, 5 ft each. Per-scene `cellPx`, `offsetX/Y`, color, opacity and `showToPlayers`. Alignment by typed numbers, or a two-click tool (click opposite corners of one cell) that works out the cell size and offset. Tokens snap to the grid; hold Alt to place freely. Hex grids are **(not built, §10 item 50)**.
 

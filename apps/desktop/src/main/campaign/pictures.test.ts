@@ -82,7 +82,7 @@ describe('pictures in notes (DESIGN.md §6.3)', () => {
     const s = store();
     const picture = await importNotePicture(s, 'silt', {
       bytes: new Uint8Array([1]),
-      name: 'Token [old].webp',
+      name: 'Token [old].png',
     });
     expect(picture).toMatchObject({ alt: 'Token old', width: 300, height: 400 });
     expect(picture.path).toMatch(/\.png$/);
@@ -95,7 +95,7 @@ describe('pictures in notes (DESIGN.md §6.3)', () => {
       importNotePicture(store(), 'silt', { bytes: new Uint8Array([0]) }),
     ).rejects.toThrow('That file could not be read as a picture');
     await expect(importNotePicture(store(), 'silt', { path: 'notes.pdf' })).rejects.toThrow(
-      'Supported pictures are PNG, JPG and WebP',
+      'Supported pictures are PNG and JPG',
     );
     expect(made).toHaveLength(1);
   });

@@ -13,7 +13,9 @@ import type { LibraryStore } from '../library/LibraryStore';
 /** Long edge of a note's picture: room for a world map on a large screen, not the print scan. */
 export const NOTE_PICTURE_LONG_EDGE = 2048;
 
-const READABLE = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+// Not WebP: Electron's nativeImage reads PNG and JPEG only (tried on Electron 42: a WebP comes
+// back empty), and these pictures are decoded in main.
+const READABLE = new Set(['.png', '.jpg', '.jpeg']);
 
 /** True when any pixel is not fully opaque (a BGRA bitmap's every fourth byte). */
 export function hasTransparency(bitmap: Uint8Array): boolean {
@@ -68,7 +70,7 @@ export async function importNotePicture(
   let name: string | undefined;
   if ('path' in input) {
     if (!READABLE.has(extname(input.path).toLowerCase())) {
-      throw new Error('Supported pictures are PNG, JPG and WebP');
+      throw new Error('Supported pictures are PNG and JPG');
     }
     image = nativeImage.createFromPath(input.path);
     name = basename(input.path);
