@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { CompendiumRecord } from '@trifold/schema';
 import { markdownBlocks, recordSheet, type MarkdownBlock, type Span } from '@trifold/rules';
 
@@ -115,11 +115,16 @@ function Picture({
   picture?: PictureFor | undefined;
 }) {
   const found = picture?.(src);
-  if (!found) return <span className="muted">{alt ? `[${alt}]` : '[Picture]'}</span>;
+  // One the table could not give shows its words, as one with no address does.
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  if (!found || brokenUrl === found.url) {
+    return <span className="muted">{alt ? `[${alt}]` : '[Picture]'}</span>;
+  }
   return (
     <img
       src={found.url}
       alt={alt}
+      onError={() => setBrokenUrl(found.url)}
       {...(found.width && found.height ? { width: found.width, height: found.height } : {})}
     />
   );

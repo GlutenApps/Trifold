@@ -139,6 +139,10 @@ describe('Messages (ADR 0103)', () => {
     fireEvent.click(screen.getByText('Your GM'));
     const img = screen.getByRole('img', { name: 'Picture from GM' });
     expect(img.getAttribute('src')).toBe('/m/d1/03');
+    // One the table cannot give (swept from the campaign) says so instead of a broken image.
+    fireEvent.error(img);
+    expect(screen.queryByRole('img', { name: 'Picture from GM' })).toBeNull();
+    expect(screen.getByText('Picture not available')).toBeTruthy();
     const file = new File([new Uint8Array([1])], 'map.png', { type: 'image/png' });
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
     await screen.findByRole('img', { name: 'Picture to send' });
@@ -319,6 +323,10 @@ describe('Messages (ADR 0103)', () => {
     expect(seal.getAttribute('width')).toBe('40');
     // A picture the handout does not carry shows its words.
     expect(screen.getByText('[Lost]')).toBeTruthy();
+    // So does one the table cannot give.
+    fireEvent.error(seal);
+    expect(screen.queryByRole('img', { name: 'The seal' })).toBeNull();
+    expect(screen.getByText('[The seal]')).toBeTruthy();
   });
 
   it('adds a record from a picker, says what sending shares, and sends it', () => {

@@ -990,7 +990,10 @@ function MessageItem({
   items: ItemHands | undefined;
 }) {
   const [large, setLarge] = useState(false);
+  // A picture the table could not give (swept from the campaign, say) says so instead.
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const shown = m.attachment?.kind === 'picture';
+  const broken = !!picture && brokenSrc === picture;
   const rolled = m.attachment?.kind === 'roll' ? m.attachment : undefined;
   return (
     <li className={`talk-msg${own ? ' own' : ''}${m.from === 'gm' ? ' gm' : ''}`}>
@@ -1001,7 +1004,7 @@ function MessageItem({
         </time>
       </span>
       {shown &&
-        (picture ? (
+        (picture && !broken ? (
           <button
             type="button"
             className={`talk-pic${large ? ' large' : ''}`}
@@ -1012,13 +1015,16 @@ function MessageItem({
             <img
               src={picture}
               alt={`Picture from ${speakerName(m.from, nameOf)}`}
+              onError={() => setBrokenSrc(picture)}
               {...(m.attachment?.kind === 'picture' && m.attachment.width && m.attachment.height
                 ? { width: m.attachment.width, height: m.attachment.height }
                 : {})}
             />
           </button>
         ) : (
-          <span className="muted small talk-pic-missing">Picture (shown at the table)</span>
+          <span className="muted small talk-pic-missing">
+            {broken ? 'Picture not available' : 'Picture (shown at the table)'}
+          </span>
         ))}
       {m.text && <span className="talk-msg-text">{m.text}</span>}
       {rolled && <RollCard roll={rolled} sender={speakerName(m.from, nameOf)} />}
