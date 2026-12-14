@@ -89,6 +89,12 @@ describe('ConversationStore (ADR 0103)', () => {
     await expect(talk.edit(conversation.id, 'brannoc', { title: 'Mine' })).rejects.toThrow(
       'Only your GM can change this conversation.',
     );
+    // A starter the GM took out cannot add themself (or anyone) back.
+    await talk.edit(conversation.id, 'gm', { members: ['wren', 'pip'] });
+    await expect(talk.edit(conversation.id, 'brannoc', { members: ['brannoc'] })).rejects.toThrow(
+      'That conversation isn’t yours.',
+    );
+    expect(talk.get(conversation.id)?.members).toEqual(['wren', 'pip']);
   });
 
   it('lets the GM rename a group and take members out, with their read marks', async () => {

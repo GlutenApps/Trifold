@@ -25,7 +25,7 @@ This ADR settles how that is built: who a conversation belongs to, where it is k
 - **Each PC has one conversation with the GM**, made the first time either side writes. It is called by the PC's name on the GM's side and "Your GM" on the player's.
 - **Groups.** The GM or a player starts one from **New conversation**, choosing PCs and optionally naming it ("The rooftop"). The GM is always in it, and sees it even when a player started it (Ian, 2026-12-13). Without a name it is called by its members' names.
   - A player can choose any PC on the campaign's party list. Their own PC is always a member.
-  - The GM can add and remove members later; the player who started it can add members.
+  - The GM can add and remove members later; the player who started it can add members while they are still in it.
   - A member who is removed keeps nothing on their device and gets nothing new.
 - **A PC that leaves the campaign** (ADR 0093) keeps its place in the conversation's history. Its conversations stay readable to the GM, and come back with the card.
 

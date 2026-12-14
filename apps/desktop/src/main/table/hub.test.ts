@@ -1328,6 +1328,18 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
       members: ['brannoc'],
     });
     expect((await alex.take('error')).message).toBe('Only your GM can change this conversation.');
+    // The GM takes its starter out; the starter cannot add themself back.
+    await talk.edit(CAMPAIGN, group.conversation.id, 'gm', { members: ['wren'] });
+    sam.send({
+      type: 'conversationAdd',
+      as: 'brannoc',
+      conversationId: group.conversation.id,
+      members: ['brannoc'],
+    });
+    expect((await sam.take('error')).message).toBe('That conversation isn’t yours.');
+    expect(
+      (await talk.list(CAMPAIGN)).find((c) => c.id === group.conversation.id)?.members,
+    ).toEqual(['wren']);
     // Members are the campaign's PCs.
     sam.send({ type: 'conversationStart', as: 'brannoc', members: ['nobody'], text: 'Hi' });
     expect((await sam.take('error')).message).toBe('That character is not in this campaign.');
