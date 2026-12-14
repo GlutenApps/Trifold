@@ -241,6 +241,7 @@ export const useTimersStore = create<TimersState>((set, get) => {
       const changed = moveOrdered(list(), id, index);
       if (!changed.length) return;
       const byId = new Map(changed.map((t) => [t.id, t]));
+      const before = list();
       put(
         owner,
         list().map((t) => byId.get(t.id) ?? t),
@@ -248,6 +249,8 @@ export const useTimersStore = create<TimersState>((set, get) => {
       try {
         put(owner, await window.trifold.timers.move(id, index));
       } catch (err) {
+        // The order goes back to the files'.
+        put(owner, before);
         fail(err);
       }
     },
