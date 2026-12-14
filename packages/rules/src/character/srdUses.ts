@@ -249,16 +249,34 @@ function usesFrom(
 /**
  * Sets each feature's limited uses to a level's, by the feature's name, keeping those spent (at
  * most the new maximum). Used by the builders at 1st level and by Level up at each level.
+ *
+ * With several classes (`owner`, rules-character#3) the row is this class's own, or one no class
+ * claims (typed by hand); never another class's, whose count stays its own (2024). Under 2014 a
+ * feature two classes give is one shared row, and its uses are the larger of their counts.
  */
-export function applyUses(features: Sheet['features'], uses: readonly LimitedUse[]): void {
+export function applyUses(
+  features: Sheet['features'],
+  uses: readonly LimitedUse[],
+  owner?: {
+    mine(from: string | undefined): boolean;
+    others(from: string | undefined): boolean;
+    shared: boolean;
+  },
+): void {
   for (const use of uses) {
     const key = normalizeKey(use.name);
-    const i = features.findIndex((f) => normalizeKey(f.name) === key);
-    if (i < 0) continue;
+    const rows = features.flatMap((f, i) => (normalizeKey(f.name) === key ? [i] : []));
+    const i = owner
+      ? (rows.find((r) => owner.mine(features[r]!.from)) ??
+        rows.find((r) => !owner.others(features[r]!.from)) ??
+        (owner.shared ? rows[0] : undefined))
+      : rows[0];
+    if (i === undefined) continue;
     const f = features[i]!;
+    const max = owner?.shared ? Math.max(use.max, f.uses?.max ?? 0) : use.max;
     features[i] = {
       ...f,
-      uses: { max: use.max, used: Math.min(f.uses?.used ?? 0, use.max), reset: use.reset },
+      uses: { max, used: Math.min(f.uses?.used ?? 0, max), reset: use.reset },
     };
   }
 }

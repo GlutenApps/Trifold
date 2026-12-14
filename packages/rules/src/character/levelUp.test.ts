@@ -1034,6 +1034,151 @@ describe('max HP from the hit point log (ADR 0085 item 4c)', () => {
   });
 });
 
+describe('a feature two classes give (rules-character#3)', () => {
+  const ref = (key: string, name: string) => ({ kind: 'class' as const, key, name });
+  const steps = (level: number, table: [number, number][]) =>
+    table.filter(([from]) => level >= from).at(-1)?.[1] ?? 0;
+  const cleric: ClassOption = {
+    ...wizard,
+    key: 'cleric',
+    name: 'Cleric',
+    hitDie: 8,
+    features: (level) =>
+      ({
+        1: [{ name: 'Spellcasting', text: 'You cast cleric spells.' }],
+        2: [{ name: 'Channel Divinity', text: 'You can use this class’s Channel Divinity twice.' }],
+      })[level] ?? [],
+    uses: (level) =>
+      level >= 2
+        ? [
+            {
+              name: 'Channel Divinity',
+              max: steps(level, [
+                [2, 2],
+                [6, 3],
+              ]),
+              reset: 'long',
+            },
+          ]
+        : [],
+  };
+  const paladin: ClassOption = {
+    ...fighter,
+    key: 'paladin',
+    name: 'Paladin',
+    casterType: 'HALF',
+    features: (level) =>
+      ({
+        1: [{ name: 'Spellcasting', text: 'You cast paladin spells.' }],
+        3: [{ name: 'Channel Divinity', text: 'Divine Sense, and this class’s two uses.' }],
+        5: [{ name: 'Extra Attack', text: 'You attack twice.' }],
+      })[level] ?? [],
+    uses: (level) => (level >= 3 ? [{ name: 'Channel Divinity', max: 2, reset: 'long' }] : []),
+  };
+  const clericPaladin = (clericLevel: number, paladinLevel: number) =>
+    Sheet.parse({
+      classes: [
+        { name: 'Cleric', level: clericLevel },
+        { name: 'Paladin', level: paladinLevel },
+      ],
+      abilities: { str: 15, dex: 10, con: 14, int: 8, wis: 15, cha: 13 },
+      maxHp: 50,
+      features: [
+        { id: 's', name: 'Spellcasting', from: 'Cleric 1', text: 'You cast cleric spells.' },
+        {
+          id: 'cd',
+          name: 'Channel Divinity',
+          from: 'Cleric 2',
+          text: 'You can use this class’s Channel Divinity twice.',
+          uses: { max: 3, used: 1, reset: 'long' },
+        },
+        { id: 'ps', name: 'Spellcasting', from: 'Paladin 1', text: 'You cast paladin spells.' },
+      ],
+    });
+  const levelPaladin = (edition: '2014' | '2024', sheet: Sheet) =>
+    levelUpSheet({
+      sheet,
+      build: {
+        ...build,
+        edition,
+        class: ref('cleric', 'Cleric'),
+        classes: [{ class: ref('paladin', 'Paladin') }],
+        hitPoints: Array(sheet.classes.reduce((n, c) => n + c.level, 0)).fill(6),
+      },
+      cls: paladin,
+      classRef: ref('paladin', 'Paladin'),
+      hitPoints: 6,
+      definitions: { classes: [cleric, paladin] },
+    }).sheet;
+  const rows = (s: Sheet, name: string) =>
+    s.features.filter((f) => f.name === name).map((f) => [f.from, f.uses?.max, f.uses?.used]);
+
+  it('2024: each class has its own Channel Divinity row and uses', () => {
+    const out = levelPaladin('2024', clericPaladin(6, 2));
+    expect(rows(out, 'Channel Divinity')).toEqual([
+      ['Cleric 2', 3, 1],
+      ['Paladin 3', 2, 0],
+    ]);
+    // The next Cleric level leaves the Paladin's alone.
+    const next = levelUpSheet({
+      sheet: { ...out, classes: [{ ...out.classes[0]!, level: 6 }, out.classes[1]!] },
+      build: { ...build, class: ref('cleric', 'Cleric'), hitPoints: Array(9).fill(6) },
+      cls: cleric,
+      classRef: ref('cleric', 'Cleric'),
+      hitPoints: 6,
+      definitions: { classes: [cleric, paladin] },
+    }).sheet;
+    expect(rows(next, 'Channel Divinity')).toEqual([
+      ['Cleric 2', 3, 1],
+      ['Paladin 3', 2, 0],
+    ]);
+  });
+
+  it('2014: one shared row, at the larger count, never lowered by the other class', () => {
+    const out = levelPaladin('2014', clericPaladin(6, 2));
+    expect(rows(out, 'Channel Divinity')).toEqual([['Cleric 2', 3, 1]]);
+  });
+
+  it('adds a second class’s Spellcasting, but never a second Extra Attack', () => {
+    const sheet = clericPaladin(6, 4);
+    const withAttack = {
+      ...sheet,
+      features: [
+        ...sheet.features,
+        { id: 'ea', name: 'Extra Attack', from: 'Fighter 5', text: 'You attack twice.' },
+      ],
+      classes: [...sheet.classes, { name: 'Fighter', level: 5, subclass: '' }],
+    } as Sheet;
+    for (const edition of ['2014', '2024'] as const) {
+      const out = levelPaladin(edition, withAttack);
+      expect(rows(out, 'Extra Attack')).toHaveLength(1);
+      expect(out.features.filter((f) => f.name === 'Spellcasting').map((f) => f.from)).toEqual([
+        'Cleric 1',
+        'Paladin 1',
+      ]);
+    }
+    // A first Wizard level adds the Wizard's Spellcasting beside the Cleric's.
+    const wizardCaster: ClassOption = {
+      ...wizard,
+      features: (level) =>
+        level === 1 ? [{ name: 'Spellcasting', text: 'You cast wizard spells.' }] : [],
+    };
+    const out = levelUpSheet({
+      sheet: clericPaladin(6, 2),
+      build: { ...build, class: ref('cleric', 'Cleric'), hitPoints: Array(8).fill(6) },
+      cls: wizardCaster,
+      classRef: ref('wizard', 'Wizard'),
+      hitPoints: 4,
+      definitions: { classes: [cleric, paladin, wizardCaster] },
+    }).sheet;
+    expect(out.features.filter((f) => f.name === 'Spellcasting').map((f) => f.from)).toEqual([
+      'Cleric 1',
+      'Paladin 1',
+      'Wizard 1',
+    ]);
+  });
+});
+
 describe('replacing picks at Level up (BUILDER.md)', () => {
   it('replaces one option of a feature at each level, the first given', () => {
     const option = (name: string) => ({ name, text: `${name}.` });

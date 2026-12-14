@@ -481,6 +481,71 @@ export function featureIsNew(
   return before.size > 0 && same.length <= before.size;
 }
 
+/** Features a character never has twice (the SRDs' multiclassing rules): Extra Attack, and those that give another way to work out Armor Class. */
+const ONCE_ONLY = new Set(
+  ['Extra Attack', 'Unarmored Defense', 'Draconic Resilience'].map(normalizeKey),
+);
+
+/**
+ * Whose a sheet row is, by its `from` ("Cleric 2", "Life Domain 3"): the class being levelled
+ * (or its subclass), another of the character's classes, or neither (typed by hand, read from a
+ * PDF), for Level up's features and limited uses with several classes (rules-character#3).
+ */
+export interface RowOwner {
+  mine(from: string | undefined): boolean;
+  others(from: string | undefined): boolean;
+  /**
+   * 2014 rules with several classes: a feature two classes give is one row whose uses are the
+   * larger count (SRD 5.1, Channel Divinity). Under 2024 each class's is its own row.
+   */
+  shared: boolean;
+}
+
+export function rowOwner(
+  classes: readonly { name: string; subclass?: string }[],
+  levelled: { name: string; subclass?: string },
+  edition: '2014' | '2024',
+): RowOwner {
+  const names = (c: { name: string; subclass?: string }) =>
+    [c.name, c.subclass ?? ''].map((n) => n.trim()).filter(Boolean);
+  const own = names(levelled);
+  const ownKeys = new Set(own.map(normalizeKey));
+  const other = classes
+    .filter((c) => !ownKeys.has(normalizeKey(c.name)))
+    .flatMap(names)
+    .filter((n) => !ownKeys.has(normalizeKey(n)));
+  const gives = (list: readonly string[], from: string | undefined) => {
+    const f = (from ?? '').trim();
+    return list.some((n) =>
+      new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+\\d+$`, 'i').test(f),
+    );
+  };
+  return {
+    mine: (from) => gives(own, from),
+    others: (from) => gives(other, from),
+    shared: edition === '2014' && other.length > 0,
+  };
+}
+
+/**
+ * The sheet's rows as the class being levelled sees them: under 2024 a row another class gave is
+ * that class's, so this class adds its own row of the name (Channel Divinity, Spellcasting);
+ * under 2014 so is each one but a feature with limited uses, which the classes share. Extra
+ * Attack and the Armor Class features are never added twice.
+ */
+export function rowsForClass<T extends { name: string; from?: string }>(
+  listed: readonly T[],
+  owner: RowOwner,
+  usesNames: readonly string[] = [],
+): T[] {
+  const shared = new Set(usesNames.map(normalizeKey));
+  return listed.filter((row) => {
+    if (!owner.others(row.from)) return true;
+    const key = normalizeKey(row.name);
+    return ONCE_ONLY.has(key) || (owner.shared && shared.has(key));
+  });
+}
+
 /** What a class or subclass gives below a level, for `featureIsNew`. */
 export function featuresBelow(
   features: (level: number) => readonly { name: string; text: string }[],
@@ -512,10 +577,20 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   const abilities = improvedAbilities(c.sheet.abilities, imp);
 
   const features = [...c.sheet.features];
+  const edition = c.build.edition === '2014' ? '2014' : '2024';
+  const owner = rowOwner(
+    c.sheet.classes,
+    { name: c.cls.name, subclass: c.subclass?.option.name },
+    edition,
+  );
+  const usesNames = [
+    ...(c.cls.uses?.(level, abilities) ?? []),
+    ...(c.subclass?.option.uses?.(level, abilities) ?? []),
+  ].map((u) => u.name);
   const fresh = (
     f: { name: string; text: string },
     from: (level: number) => readonly { name: string; text: string }[],
-  ) => featureIsNew(features, f, featuresBelow(from, level));
+  ) => featureIsNew(rowsForClass(features, owner, usesNames), f, featuresBelow(from, level));
   for (const f of c.cls.features(level)) {
     if (isChoiceFeature(f.name) || !fresh(f, c.cls.features)) continue;
     features.push(featureRow(f.name, `${c.cls.name} ${level}`, f.text, c.newId));
@@ -550,13 +625,12 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
     swappedPicks = out.picks;
   }
   // Limited uses at the new level, from a book that writes them (ADR 0085).
-  applyUses(features, c.cls.uses?.(level, abilities) ?? []);
-  if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? []);
+  applyUses(features, c.cls.uses?.(level, abilities) ?? [], owner);
+  if (c.subclass) applyUses(features, c.subclass.option.uses?.(level, abilities) ?? [], owner);
 
   const { slotsOnShortRest: _rest, pactSlots: _pact, ...before } = c.sheet;
   // Several casting classes: each keeps the ability it casts with, and the level's new spells
   // name their class (ADR 0085 item 6).
-  const edition = c.build.edition === '2014' ? '2014' : '2024';
   const casting = withClassAbilities(classes, (r, i) => {
     const cls = i === levelled ? c.cls : findClass(r, { classes: c.definitions?.classes ?? [] });
     return cls ? (castingAbilityOf(cls, edition) ?? null) : null;
