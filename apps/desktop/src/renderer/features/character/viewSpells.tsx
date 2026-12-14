@@ -19,6 +19,7 @@ import { spellColumnSplit } from './spellColumns';
 import { PrepareButton } from './rowActions';
 import { OffNum, RollNum, Section, SetNum, type Roll } from './sheetParts';
 import { AddButton, type ViewApi } from './viewSections';
+import { listFull } from './editorParts';
 
 /**
  * Casting at each level, inside an opened spell (ADR 0089): one line per slot level the sheet
@@ -258,7 +259,7 @@ export function ViewSpells({
         </>
       }
     >
-      {adding === 'spell' && (
+      {adding === 'spell' && !listFull(sheet, 'spells') && (
         <AddPanel kind="spell" onAdd={addSpell} onClose={() => setAdding(null)} />
       )}
       {sheet.spells.length === 0 && <p className="muted small">No spells on this sheet yet.</p>}

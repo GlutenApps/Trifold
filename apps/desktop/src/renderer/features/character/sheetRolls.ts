@@ -23,6 +23,8 @@ import { tableRollSender, type TableRollExtra } from '../../stores/tableRollStor
 export interface SheetRollOptions {
   /** Who rolled, as the roll log names them. */
   actor: string;
+  /** The character's id, which finds its rolls again after a rename. */
+  actorId?: string;
   mode: RollMode;
   /** An initiative roll: whose initiative, at the table. */
   initiative?: TableRollExtra['initiative'];
@@ -76,6 +78,7 @@ export function rollFromSheet(
     faces: facesText(result),
     source: 'pool',
     actor: o.actor,
+    ...(o.actorId ? { actorId: o.actorId } : {}),
     ...(outcome ? { outcome } : {}),
   });
   o.onInitiative?.(result.total);
@@ -91,7 +94,7 @@ export function rollFromSheet(
 export function rollOnSheet(
   label: string,
   expression: string,
-  o: { actor: string; atLeast?: number },
+  o: { actor: string; actorId?: string; atLeast?: number },
 ): RollResult {
   const result = roll(expression);
   useRollLogStore.getState().add({
@@ -102,6 +105,7 @@ export function rollOnSheet(
     faces: facesText(result),
     source: 'pool',
     actor: o.actor,
+    ...(o.actorId ? { actorId: o.actorId } : {}),
   });
   return result;
 }

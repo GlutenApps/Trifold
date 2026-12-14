@@ -169,12 +169,18 @@ export const SheetAttack = z.object({
 });
 export type SheetAttack = z.infer<typeof SheetAttack>;
 
+/** How many rows a sheet's lists hold; the editor's Add stops at these. */
+export const SHEET_LIST_MAX = { attacks: 100, features: 300, spells: 500, equipment: 500 } as const;
+/** The longest a feature's text and a character's notes may be; their boxes stop there. */
+export const FEATURE_TEXT_MAX = 20_000;
+export const CHARACTER_NOTES_MAX = 50_000;
+
 export const SheetFeature = z.object({
   id: Id,
   name: z.string().max(120).default(''),
   /** Where it comes from, as the player writes it: Fighter 2, Elf, Alert. */
   from: z.string().max(80).default(''),
-  text: z.string().max(20_000).default(''),
+  text: z.string().max(FEATURE_TEXT_MAX).default(''),
   ref: SheetRef.optional(),
   /** Limited uses (ADR 0074): how many, how many are spent, and the rest that brings them back. */
   uses: z
@@ -390,10 +396,10 @@ export const Sheet = z.object({
     .optional(),
   /** HP, conditions and death saves in play (ADR 0090). */
   status: SheetStatus.optional(),
-  attacks: z.array(SheetAttack).max(100).default([]),
-  features: z.array(SheetFeature).max(300).default([]),
-  spells: z.array(SheetSpell).max(500).default([]),
-  equipment: z.array(SheetItem).max(500).default([]),
+  attacks: z.array(SheetAttack).max(SHEET_LIST_MAX.attacks).default([]),
+  features: z.array(SheetFeature).max(SHEET_LIST_MAX.features).default([]),
+  spells: z.array(SheetSpell).max(SHEET_LIST_MAX.spells).default([]),
+  equipment: z.array(SheetItem).max(SHEET_LIST_MAX.equipment).default([]),
   /**
    * Gold pieces (docs/BUILDER.md: an equipment option's gold goes here). A sheet made before
    * `coins` kept every coin here, as gold.
@@ -561,7 +567,7 @@ export const Character = z.object({
   numbers: TableNumbers.prefault({}),
   /** A Trifold character's sheet; absent on an External one. */
   sheet: Sheet.optional(),
-  notes: z.string().max(50_000).default(''),
+  notes: z.string().max(CHARACTER_NOTES_MAX).default(''),
   /** What the guided builder chose (docs/BUILDER.md); absent on a character made by hand. */
   build: CharacterBuild.optional(),
   /**

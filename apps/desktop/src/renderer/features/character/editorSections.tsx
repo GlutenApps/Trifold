@@ -36,6 +36,8 @@ import {
   type SheetStory,
   type Skill,
   SHEET_STORY_KEYS,
+  CHARACTER_NOTES_MAX,
+  FEATURE_TEXT_MAX,
 } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { NumField, signed } from './fields';
@@ -49,6 +51,7 @@ import { AddPanel, ItemEditor, Unlinked, type Added } from './SheetEdit';
 import {
   AddBar,
   AddButton,
+  listFull,
   Chip,
   Diamond,
   EditPanel,
@@ -407,9 +410,16 @@ export function EdAttacks({
   return (
     <EdSection
       title="Attacks"
-      meta={<AddButton label="Add an attack" open={adding} onClick={() => setAdding(!adding)} />}
+      meta={
+        <AddButton
+          label="Add an attack"
+          open={adding}
+          full={listFull(ed.sheet, 'attacks')}
+          onClick={() => setAdding(!adding)}
+        />
+      }
     >
-      {adding && (
+      {adding && !listFull(ed.sheet, 'attacks') && (
         <AddBar
           label="Add an attack"
           placeholder="Name: Longsword, Fire Bolt"
@@ -682,9 +692,18 @@ export function EdSpells({
       </EdSection>
       <EdSection
         title="Spells"
-        meta={<AddButton label="Add a spell" open={adding} onClick={() => setAdding(!adding)} />}
+        meta={
+          <AddButton
+            label="Add a spell"
+            open={adding}
+            full={listFull(ed.sheet, 'spells')}
+            onClick={() => setAdding(!adding)}
+          />
+        }
       >
-        {adding && <AddPanel kind="spell" onAdd={addSpell} onClose={() => setAdding(false)} />}
+        {adding && !listFull(ed.sheet, 'spells') && (
+          <AddPanel kind="spell" onAdd={addSpell} onClose={() => setAdding(false)} />
+        )}
         {(() => {
           // Laid out as on the sheet: the levels fill two columns in order (spellColumnSplit),
           // prepared spells first and tinted.
@@ -854,9 +873,16 @@ export function EdFeatures({ ed }: { ed: EditApi }) {
   return (
     <EdSection
       title="Features and traits"
-      meta={<AddButton label="Add a feature" open={adding} onClick={() => setAdding(!adding)} />}
+      meta={
+        <AddButton
+          label="Add a feature"
+          open={adding}
+          full={listFull(ed.sheet, 'features')}
+          onClick={() => setAdding(!adding)}
+        />
+      }
     >
-      {adding && (
+      {adding && !listFull(ed.sheet, 'features') && (
         <AddBar
           label="Add a feature"
           placeholder="Name: Second Wind, Darkvision"
@@ -988,6 +1014,7 @@ export function EdFeatures({ ed }: { ed: EditApi }) {
                       <textarea
                         aria-label={`${name} text`}
                         rows={3}
+                        maxLength={FEATURE_TEXT_MAX}
                         value={f.text}
                         onChange={(e) =>
                           ops.patch(f.id, { text: e.target.value }, `changed ${name}’s text`)
@@ -1066,14 +1093,21 @@ export function EdEquipment({
         title="Items"
         meta={
           <>
-            <AddButton label="Add an item" open={adding} onClick={() => setAdding(!adding)} />
+            <AddButton
+              label="Add an item"
+              open={adding}
+              full={listFull(sheet, 'equipment')}
+              onClick={() => setAdding(!adding)}
+            />
             {sheet.equipment.some((i) => i.attunement || i.attuned || needAttune.has(i.id)) && (
               <AttunedCount attuned={attuned} />
             )}
           </>
         }
       >
-        {adding && <AddPanel kind="item" onAdd={addItem} onClose={() => setAdding(false)} />}
+        {adding && !listFull(sheet, 'equipment') && (
+          <AddPanel kind="item" onAdd={addItem} onClose={() => setAdding(false)} />
+        )}
         {places.map((place) => {
           const items = sheet.equipment.filter((i) => placeOf(i) === place);
           if (place && items.length === 0) return null;
@@ -1212,6 +1246,7 @@ export function EdCharacter({ ed }: { ed: EditApi }) {
           className="ed-notes"
           aria-label="Notes"
           rows={8}
+          maxLength={CHARACTER_NOTES_MAX}
           value={ed.character.notes}
           onChange={(e) => ed.setCharacter({ notes: e.target.value }, 'changed the notes')}
         />

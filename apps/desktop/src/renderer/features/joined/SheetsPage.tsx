@@ -310,6 +310,7 @@ export function SheetsPage() {
             // Rolling (ADR 0075): an initiative roll while the fight waits for it is entered there.
             rolls={{
               actor: me?.name ?? character.name,
+              actorId: character.id,
               // Named for this PC at the table, when the player holds more than one (ADR 0091).
               ...(view && me ? { as: { creatureKind: me.kind, creatureId: me.id } } : {}),
               ...(view && me?.needsInitiative

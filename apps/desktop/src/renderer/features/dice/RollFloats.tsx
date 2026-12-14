@@ -24,7 +24,7 @@ export function RollFloats() {
   const heldRef = useRef(held);
   heldRef.current = held;
   const [place, setPlace] = useState<CSSProperties | null>(null);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useState({ text: '', n: 0 });
   const announced = useRef(new Set<string>());
   const any = floats.length > 0;
 
@@ -70,7 +70,8 @@ export function RollFloats() {
   useEffect(() => {
     const fresh = floats.filter((f) => !announced.current.has(f.entryId));
     for (const f of fresh) announced.current.add(f.entryId);
-    if (fresh.length) setSaid(fresh.map(spoken).join('. '));
+    // A new node each time, so a roll that reads the same as the last is said again.
+    if (fresh.length) setSaid((was) => ({ text: fresh.map(spoken).join('. '), n: was.n + 1 }));
     if (!any) announced.current.clear();
     const rollers = new Set(floats.map((f) => f.by));
     if ([...heldRef.current].some((by) => !rollers.has(by))) {
@@ -89,7 +90,7 @@ export function RollFloats() {
   return (
     <>
       <div className="sr-only" aria-live="polite" data-testid="roll-float-said">
-        {said}
+        {said.text && <span key={said.n}>{said.text}</span>}
       </div>
       {any && place && (
         <div className="roll-floats" style={place} aria-hidden="true" data-testid="roll-floats">

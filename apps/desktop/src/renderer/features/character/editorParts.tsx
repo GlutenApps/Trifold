@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Derived } from '@trifold/rules';
+import { SHEET_LIST_MAX, type Sheet } from '@trifold/schema';
 import { Icon } from '../shell/icons';
 import { NumField, signed } from './fields';
 
@@ -208,21 +209,42 @@ export function Chip({
 }
 
 /** A section's Add button (the bone primary, at the compact size), in its header. */
+const LIST_NAMES = {
+  attacks: 'attacks',
+  features: 'features',
+  spells: 'spells',
+  equipment: 'items',
+};
+
+/** Why a sheet's list takes no more rows, or undefined while it has room. */
+export function listFull<K extends keyof typeof SHEET_LIST_MAX>(
+  sheet: Pick<Sheet, K>,
+  key: K,
+): string | undefined {
+  const max = SHEET_LIST_MAX[key];
+  return sheet[key].length >= max ? `A sheet holds at most ${max} ${LIST_NAMES[key]}.` : undefined;
+}
+
 export function AddButton({
   label,
   open,
   onClick,
+  full,
 }: {
   label: string;
   open: boolean;
   onClick(): void;
+  /** Why nothing more can be added (the list is at its most), shown on the disabled button. */
+  full?: string | undefined;
 }) {
   return (
     <button
       type="button"
       // While its bar is open the button steps back, so only the bar's Add is bone.
-      className={`btn small${open ? '' : ' primary'}`}
-      aria-expanded={open}
+      className={`btn small${open && !full ? '' : ' primary'}`}
+      aria-expanded={open && !full}
+      disabled={!!full}
+      title={full}
       onClick={onClick}
     >
       <Icon name="plus" />
