@@ -3,6 +3,7 @@ import type { Combatant, Encounter, Feature, Scene, Token } from '@trifold/schem
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCampaignStore } from './campaignStore';
 import { useCombatStore } from './combatStore';
+import { COMBAT_NOTES_SLOT, scheduleSave } from './pendingSaves';
 import { useSceneStore } from './sceneStore';
 
 function combatant(id: string, extra: Partial<Combatant> = {}): Combatant {
@@ -781,6 +782,30 @@ describe('pausing fights (ADR 0022)', () => {
     expect(useCombatStore.getState().encounterId).toBe('other');
     const encounters = useCampaignStore.getState().current!.encounters;
     expect(encounters.find((e) => e.id === 'enc')?.state?.round).toBe(1);
+  });
+
+  it('writes notes typed a moment before Back with the fight (renderer-encounters-combat#7)', async () => {
+    scheduleSave(
+      COMBAT_NOTES_SLOT,
+      () => useCombatStore.getState().setNotes('Last words', 'enc'),
+      400,
+    );
+    expect(await useCombatStore.getState().pause()).toBe(true);
+    expect(window.trifold.encounters.save).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'enc', notes: 'Last words' }),
+    );
+    expect(vi.mocked(window.trifold.encounters.save).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(window.trifold.encounters.saveState).mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('writes a notes save that runs after the fight was left to its own encounter', async () => {
+    useCombatStore.getState().leave();
+    await useCombatStore.getState().begin(waiting('other', 'Crypt'), []);
+    await useCombatStore.getState().setNotes('Typed for the bridge', 'enc');
+    const encounters = useCampaignStore.getState().current!.encounters;
+    expect(encounters.find((e) => e.id === 'enc')?.notes).toBe('Typed for the bridge');
+    expect(encounters.find((e) => e.id === 'other')?.notes).toBe('');
   });
 
   it('keeps the fight loaded when the save fails', async () => {
