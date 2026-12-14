@@ -114,6 +114,21 @@ describe('keeping a paired sheet in step with its PC card (ADR 0093)', () => {
     expect(again.change).not.toHaveBeenCalled();
   });
 
+  it('takes the same card values once in a round that also sends the sheet’s', () => {
+    // The card changed its AC while the sheet changed its level: one round takes and sends.
+    const character = pip();
+    const mine = sheetSyncValues(character);
+    const before = { ...mine, numbers: { ...mine.numbers, level: 2 } };
+    const taken = new Map<string, string>();
+    const card = { ...before, numbers: { ...before.numbers, ac: 15 } };
+    const synced = { sheet: before, card: before };
+    const first = round({ character, card, synced, taken });
+    expect(first.send).toHaveBeenCalledOnce();
+    const again = round({ character, card, synced, taken });
+    expect(first.change).toHaveBeenCalledOnce();
+    expect(again.change).not.toHaveBeenCalled();
+  });
+
   /**
    * Rounds as the hook runs them on one connection: the store takes each change, each round
    * reads the base the last one left, and what was taken or sent is remembered across them.

@@ -232,7 +232,9 @@ export function syncRound(o: {
     const key = JSON.stringify({ offer, base });
     if (o.sent.get(pc.id) !== key) {
       o.sent.set(pc.id, key);
-      o.taken?.delete(pc.id);
+      // A take earlier in this round keeps its key: the sheet may hold that value differently,
+      // and taking it again every round would never end.
+      if (!took) o.taken?.delete(pc.id);
       sentNow = true;
       // The character goes with it, so the card learns which one it is for.
       o.send({ type: 'sheetOffer', creatureId: pc.id, offer, base, character: character.id });
