@@ -249,9 +249,16 @@ const CORE_FIELDS = [
 /** Values blank templates ship that mean nothing was filled in. */
 const PLACEHOLDER = /^(--|—|–|-|\.|n\/a)$/i;
 
+/**
+ * More fields than any character sheet has (the 2024 sheet has under a thousand): a PDF made to
+ * be read slowly, whose spell boxes would be matched against each other, is not read.
+ */
+export const PDF_FIELDS_MAX = 5_000;
+
 export function readPdfSheet(pdfFields: readonly PdfField[]): PdfSheetResult {
   const warnings: string[] = [];
   if (pdfFields.length === 0) return { ok: false, problem: 'noFields', warnings };
+  if (pdfFields.length > PDF_FIELDS_MAX) return { ok: false, problem: 'unknownLayout', warnings };
   // The official 2024 sheet's generic names, translated into the ones read below.
   const is2024 = isSheet2024(new Set(pdfFields.map((f) => fieldKey(f.name))));
   const page = pageOf(is2024 ? fromSheet2024(pdfFields) : pdfFields);
@@ -513,6 +520,8 @@ function readAttacks({ byKey, text }: PdfPage, sheet: Sheet): void {
     .map((m) => Number(m[1] ?? 1))
     .sort((a, b) => a - b);
   for (const n of attackRows) {
+    // As many as a sheet holds (100): more and the save would be refused.
+    if (sheet.attacks.length >= 100) break;
     const nameText = text(n === 1 ? 'wpn name' : `wpn name ${n}`);
     if (!nameText) continue;
     const hitText = text(`wpn${n} atkbonus`);

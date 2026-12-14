@@ -182,8 +182,8 @@ export function RecordView({ record }: { record: CompendiumRecord }) {
       ) : (
         sheet.text.map((p, i) => <p key={i}>{p}</p>)
       )}
-      {sheet.sections.map((s) => (
-        <section key={s.heading} className="read-section">
+      {sheet.sections.map((s, i) => (
+        <section key={i} className="read-section">
           <h4>{s.heading}</h4>
           {s.intro && <p>{s.intro}</p>}
           {s.entries.map((e, i) => (
@@ -220,7 +220,17 @@ function Facts({ facts }: { facts: { label: string; value: string }[] }) {
   );
 }
 
-/** What a record is, in a line: its kind as the record sheet names it. */
+const kindLines = new WeakMap<CompendiumRecord, string>();
+
+/**
+ * What a record is, in a line: its kind as the record sheet names it. Worked out once per record,
+ * as a thread's cards ask on every render.
+ */
 export function recordKindLine(record: CompendiumRecord): string {
-  return recordSheet(record).kind;
+  let line = kindLines.get(record);
+  if (line === undefined) {
+    line = recordSheet(record).kind;
+    kindLines.set(record, line);
+  }
+  return line;
 }

@@ -182,15 +182,37 @@ export function recordSheet(record: CompendiumRecord): RecordSheet {
           ...fact('Starting wealth', d.wealth),
           ...fact('Spellcasting', d.spellAbility),
         ],
-        sections: d.levels
-          .filter((l) => l.features.length > 0)
-          .map((l) => ({
-            heading: `Level ${l.level}${l.scoreImprovement ? ' · ability score improvement' : ''}`,
-            entries: l.features.map((f) => ({ name: f.name, text: paragraphs(f.text) })),
-          })),
+        sections: classSections(d.levels),
       };
     }
   }
+}
+
+/**
+ * One section per level, in level order: an imported class has several entries for one level
+ * (each autolevel), which read as one heading with all their features.
+ */
+function classSections(
+  levels: readonly {
+    level: number;
+    scoreImprovement?: boolean | undefined;
+    features: readonly { name: string; text: string }[];
+  }[],
+): RecordSection[] {
+  const byLevel = new Map<number, { asi: boolean; features: { name: string; text: string }[] }>();
+  for (const l of levels) {
+    const at = byLevel.get(l.level) ?? { asi: false, features: [] };
+    at.asi ||= !!l.scoreImprovement;
+    at.features.push(...l.features);
+    byLevel.set(l.level, at);
+  }
+  return [...byLevel]
+    .filter(([, l]) => l.features.length > 0)
+    .sort(([a], [b]) => a - b)
+    .map(([level, l]) => ({
+      heading: `Level ${level}${l.asi ? ' · ability score improvement' : ''}`,
+      entries: l.features.map((f) => ({ name: f.name, text: paragraphs(f.text) })),
+    }));
 }
 
 function traitSection(

@@ -254,8 +254,8 @@ const ENCOUNTER_META = new Set([
  * `options.statBlockSourceId` and are deduplicated by kind and key; what could not be read
  * becomes a warning, and the root element is reported so main can refuse a non-campaign file.
  */
-/** As the compendium importer caps its own. */
-const MAX_STAT_BLOCK_WARNINGS = 1000;
+/** As the compendium importer caps its own: past it, a count of the rest. */
+const MAX_WARNINGS = 1000;
 
 function createCampaignParser(options: CampaignImportOptions) {
   const warnings: string[] = [];
@@ -275,13 +275,20 @@ function createCampaignParser(options: CampaignImportOptions) {
     rootElement: null,
   };
 
-  // A stat block repeated for each combatant (DATA-FORMATS.md §3.1) says what it lacks once,
-  // and a file full of them cannot fill the report.
+  // Every warning goes through one capped sink, so a file with an unknown element in every
+  // entry gives a report that can be read: the first thousand, then how many more.
+  let overflow = 0;
+  const warn = (message: string): void => {
+    if (warnings.length < MAX_WARNINGS) warnings.push(message);
+    else overflow += 1;
+  };
+  // A stat block repeated for each combatant (DATA-FORMATS.md §3.1) says what it lacks once.
   const warned = new Set<string>();
   const warnOnce = (message: string): void => {
-    if (warned.has(message) || warned.size >= MAX_STAT_BLOCK_WARNINGS) return;
-    warned.add(message);
-    warnings.push(message);
+    if (warned.has(message)) return;
+    // Past the cap only a count is kept, so the set of messages seen need not grow either.
+    if (warned.size < MAX_WARNINGS) warned.add(message);
+    warn(message);
   };
 
   const ctxFor = (label: string): NormalizeContext => ({
@@ -296,9 +303,7 @@ function createCampaignParser(options: CampaignImportOptions) {
     if (!record) return undefined;
     const parsed = CompendiumRecord.safeParse(record);
     if (!parsed.success) {
-      warnings.push(
-        `${label}: inline record skipped (${parsed.error.issues[0]?.message ?? 'invalid'})`,
-      );
+      warn(`${label}: inline record skipped (${parsed.error.issues[0]?.message ?? 'invalid'})`);
       return undefined;
     }
     const dedupe = `${parsed.data.kind}:${parsed.data.key}`;
@@ -334,12 +339,12 @@ function createCampaignParser(options: CampaignImportOptions) {
     const cname =
       firstText(inner, 'name') ?? label ?? (inner.children.length === 0 ? inner.text.trim() : '');
     if (!cname && !uid) {
-      warnings.push(`encounter "${encounterName}": <${child.name}> without a name or uid ignored`);
+      warn(`encounter "${encounterName}": <${child.name}> without a name or uid ignored`);
       return null;
     }
     const count = parseIntOrUndefined(firstText(inner, 'count', 'quantity', 'qty', 'number')) ?? 1;
     if (count > MAX_QUANTITY) {
-      warnings.push(
+      warn(
         `encounter "${encounterName}": ${count} of "${cname || uid}" kept as ${MAX_QUANTITY}, the most a row holds`,
       );
     }
@@ -361,7 +366,7 @@ function createCampaignParser(options: CampaignImportOptions) {
     if (hp !== undefined) combatant.hp = hp;
     if (maxHp !== undefined && maxHp >= 1) combatant.maxHp = maxHp;
     else if (maxHp !== undefined) {
-      warnings.push(`encounter "${encounterName}": max HP ${maxHp} of "${cname || uid}" ignored`);
+      warn(`encounter "${encounterName}": max HP ${maxHp} of "${cname || uid}" ignored`);
     }
     if (hasStatBlock(inner) && innerKind !== 'pc') {
       const key = statBlockFrom(inner, `encounter "${encounterName}" / ${cname}`);
@@ -387,7 +392,7 @@ function createCampaignParser(options: CampaignImportOptions) {
       const kind = lower(child.name);
       if (ENCOUNTER_META.has(kind) || kind === 'note') continue;
       if (!COMBATANT_ELEMENTS.has(kind)) {
-        warnings.push(`encounter "${name}": unknown element <${child.name}> ignored`);
+        warn(`encounter "${name}": unknown element <${child.name}> ignored`);
         continue;
       }
       const combatant = importCombatant(child, name);
@@ -431,10 +436,10 @@ function createCampaignParser(options: CampaignImportOptions) {
       if (['name', 'text', 'description', 'summary', 'note', 'encounter', 'uid'].includes(kind)) {
         continue;
       }
-      if (kind === 'pc') result.pcs.push(importPc(child, (m) => warnings.push(m)));
+      if (kind === 'pc') result.pcs.push(importPc(child, (m) => warn(m)));
       else if (kind === 'npc') result.npcs.push(importNpc(child));
       else if (kind === 'item') result.items.push(importItem(child));
-      else warnings.push(`adventure "${adventure.name}": unknown element <${child.name}> ignored`);
+      else warn(`adventure "${adventure.name}": unknown element <${child.name}> ignored`);
     }
     return adventure;
   };
@@ -448,7 +453,7 @@ function createCampaignParser(options: CampaignImportOptions) {
         result.adventures.push(importAdventure(node));
         break;
       case 'pc':
-        result.pcs.push(importPc(node, (m) => warnings.push(m)));
+        result.pcs.push(importPc(node, (m) => warn(m)));
         break;
       case 'npc':
         result.npcs.push(importNpc(node));
@@ -478,7 +483,7 @@ function createCampaignParser(options: CampaignImportOptions) {
       case 'expanded':
         break;
       default:
-        warnings.push(`unknown element <${node.name}> ignored`);
+        warn(`unknown element <${node.name}> ignored`);
     }
   };
 
@@ -486,7 +491,7 @@ function createCampaignParser(options: CampaignImportOptions) {
     onRoot: (name) => {
       result.rootElement = name;
       if (!['campaign', 'data'].includes(lower(name))) {
-        warnings.push(`root element is <${name}>, expected <data> or <campaign>`);
+        warn(`root element is <${name}>, expected <data> or <campaign>`);
       }
     },
     onRecord: (node) => {
@@ -494,13 +499,14 @@ function createCampaignParser(options: CampaignImportOptions) {
       if (lower(node.name) === 'campaign') node.children.forEach(handle);
       else handle(node);
     },
-    onWarning: (m) => warnings.push(m),
+    onWarning: (m) => warn(m),
   });
 
   return {
     write: (chunk: string) => stream.write(chunk),
     end: (): CampaignImport => {
       stream.end();
+      if (overflow > 0) warnings.push(`… and ${overflow} more warnings`);
       return result;
     },
   };

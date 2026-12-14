@@ -223,6 +223,37 @@ describe('recordSheet (ADR 0103: a record sent in a message)', () => {
     ]);
   });
 
+  it('reads an imported class’s several entries for one level under one heading', () => {
+    const entry = (level: number, name: string, asi = false) => ({
+      level,
+      scoreImprovement: asi,
+      features: [{ name, text: `${name}.`, optional: false }],
+      counters: [],
+    });
+    const warden = recordSheet(
+      CompendiumRecord.parse({
+        ...header('class', 'Warden'),
+        data: {
+          hd: 10,
+          levels: [
+            entry(3, 'Oath'),
+            entry(1, 'Watch'),
+            entry(3, 'Lantern'),
+            entry(4, 'Ability Score Improvement', true),
+            entry(3, 'Ward'),
+          ],
+          extra: {},
+        },
+      }),
+    );
+    expect(warden.sections.map((s) => s.heading)).toEqual([
+      'Level 1',
+      'Level 3',
+      'Level 4 · ability score improvement',
+    ]);
+    expect(warden.sections[1]!.entries.map((e) => e.name)).toEqual(['Oath', 'Lantern', 'Ward']);
+  });
+
   it('splits text into paragraphs at blank lines', () => {
     expect(paragraphs('One\r\nline two\n\n\nThree  ')).toEqual(['One\nline two', 'Three']);
     expect(paragraphs(undefined)).toEqual([]);
