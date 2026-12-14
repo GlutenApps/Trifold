@@ -560,11 +560,19 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(tamsinRow).toBeVisible({ timeout: 15_000 });
     await expect(leftList).toHaveCount(0);
     // Then Sam takes her out: the card waits under Left the campaign, and the GM is told.
-    await page.getByRole('button', { name: 'Remove Tamsin from this campaign' }).click();
-    await page
-      .getByRole('group', { name: 'Remove Tamsin?' })
-      .getByRole('button', { name: 'Remove', exact: true })
-      .click();
+    // The row can draw again just after she is added back (the table's answer landing), which
+    // closes the confirm under the click: ask again until Remove is pressed, never twice once
+    // her row is gone.
+    await expect(async () => {
+      if ((await tamsinRow.count()) === 0) return;
+      const confirm = page.getByRole('group', { name: 'Remove Tamsin?' });
+      if (!(await confirm.isVisible())) {
+        await page
+          .getByRole('button', { name: 'Remove Tamsin from this campaign' })
+          .click({ timeout: 5_000 });
+      }
+      await confirm.getByRole('button', { name: 'Remove', exact: true }).click({ timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(tamsinRow).toHaveCount(0, { timeout: 15_000 });
     await expect(leftList).toContainText('TamsinTaken out by their player');
     await gmPage.keyboard.press(`${gmMod}+t`);
