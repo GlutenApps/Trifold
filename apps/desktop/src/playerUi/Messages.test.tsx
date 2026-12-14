@@ -219,6 +219,9 @@ describe('Messages (ADR 0103)', () => {
       target: { value: 'Sneaking ' },
     });
     fireEvent.submit(dice);
+    // Enter twice is one roll.
+    fireEvent.submit(dice);
+    expect(props.send).toHaveBeenCalledTimes(1);
     expect(props.send).toHaveBeenCalledWith({
       conversationId: 'd1',
       as: 'brannoc',
@@ -435,7 +438,7 @@ describe('Messages (ADR 0103)', () => {
     expect(handItem).toHaveBeenCalledWith('g1', '06', 'brannoc', 'return');
   });
 
-  it('lets a phone take an item to write down, and shows who took one', () => {
+  it('lets a phone take an item to write down, and shows who took one', async () => {
     const items: TableConversation = {
       ...direct,
       messages: [
@@ -465,6 +468,10 @@ describe('Messages (ADR 0103)', () => {
     const [rope, lamp] = [...document.querySelectorAll('.talk-item')] as HTMLElement[];
     expect(rope!.textContent).toContain('Write it on your sheet.');
     fireEvent.click(within(rope!).getByRole('button', { name: 'Take' }));
+    // A second tap before the table answers is not a second take.
+    await act(async () => undefined);
+    fireEvent.click(within(rope!).getByRole('button', { name: 'Take' }));
+    expect(handItem).toHaveBeenCalledTimes(1);
     expect(handItem).toHaveBeenCalledWith('d1', '05', 'brannoc', 'take');
     expect(lamp!.textContent).toContain('You took it');
     expect(within(lamp!).queryByRole('button')).toBeNull();
@@ -664,6 +671,23 @@ describe('Messages (ADR 0103)', () => {
       title: '',
       text: 'Plan?',
     });
+  });
+
+  it('starts one conversation for a double click on Start', () => {
+    let done: () => void = () => undefined;
+    const start = vi.fn(() => new Promise<void>((r) => (done = r)));
+    renderMessages({ start: start as MessagesProps['start'] });
+    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Wren' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'First message' }), {
+      target: { value: 'Plan?' },
+    });
+    const button = screen.getByRole('button', { name: 'Start' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    act(() => done());
   });
 
   it('shows the GM every conversation by its PCs, and keeps the composer shut while offline', () => {
