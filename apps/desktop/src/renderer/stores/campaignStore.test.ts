@@ -195,3 +195,32 @@ describe('campaignStore after a campaign switch', () => {
     expect(store().current!.notes.map((n) => n.id)).toEqual(['t1', 't2']);
   });
 });
+
+describe('campaignStore: one create or duplicate at a time (renderer-shell#11)', () => {
+  it('makes one campaign when Create is pressed twice before the first is made', async () => {
+    let made!: () => void;
+    vi.mocked(window.trifold.campaigns.create).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          made = () => resolve({ campaign: { id: 'c9', name: 'Twice' } } as CampaignBundle);
+        }),
+    );
+    const first = useCampaignStore.getState().create('Twice');
+    const second = useCampaignStore.getState().create('Twice');
+    await vi.waitFor(() => expect(window.trifold.campaigns.create).toHaveBeenCalledTimes(1));
+    made();
+    await Promise.all([first, second]);
+    expect(window.trifold.campaigns.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('duplicates once when Duplicate is clicked twice, and again once the first is done', async () => {
+    vi.mocked(window.trifold.campaigns.duplicate).mockResolvedValue({ id: 'copy' } as never);
+    await Promise.all([
+      useCampaignStore.getState().duplicate('c1'),
+      useCampaignStore.getState().duplicate('c1'),
+    ]);
+    expect(window.trifold.campaigns.duplicate).toHaveBeenCalledTimes(1);
+    await useCampaignStore.getState().duplicate('c1');
+    expect(window.trifold.campaigns.duplicate).toHaveBeenCalledTimes(2);
+  });
+});
