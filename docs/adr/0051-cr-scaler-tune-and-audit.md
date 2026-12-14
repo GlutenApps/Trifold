@@ -33,7 +33,9 @@ The scaler of ADR 0038 and ADR 0048 was within one CR step 54% of the time:
 4. **Attacks follow the new CR, in quick scale too.** A typical monster makes 1 attack below
    CR 3, 2 from CR 3 to 10, and 3 from CR 11 up. Scaling up adds attacks to reach that
    number, and scaling down removes them. The damage per round is shared across the attacks.
-   This replaces ADR 0048 point 5 and the old step of 4 CR.
+   This replaces ADR 0048 point 5 and the old step of 4 CR. A Multiattack that names more than one kind
+   of attack ("one Bite attack and one Claw attack") is counted in full and keeps its attacks,
+   with a note: which kind would change is the GM's call (2026-12 audit, rules-core#2).
 5. **Legendary actions follow the CR.**
    - **Scaling below CR 10** takes away legendary actions and Legendary Resistance.
    - **Scaling up past CR 10** adds legendary actions to a monster without them: 3 uses a

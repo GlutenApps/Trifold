@@ -3,6 +3,7 @@ import {
   balancePlan,
   CR_BASELINE,
   multiattackCount,
+  multiattackOf,
   planFor,
   scaleCr,
   scaleDamageRoll,
@@ -207,6 +208,57 @@ describe('scaleCr', () => {
     expect(kept.legendary.actions[0]!.name).toBe('Pounce');
     expect(kept.traits).toHaveLength(1);
     expect(multiattackCount('The raider makes Two Spear attacks.')).toBe(2);
+  });
+
+  it('counts every kind of attack a Multiattack names, and a total given first once', () => {
+    const of = multiattackOf;
+    expect(of('The raider makes two Spear attacks.')).toEqual({ count: 2, mixed: false });
+    expect(of('The bear makes one Bite attack and one Claw attack.')).toEqual({
+      count: 2,
+      mixed: true,
+    });
+    expect(of('The beast makes two Claw attacks and one Bite attack.')).toEqual({
+      count: 3,
+      mixed: true,
+    });
+    expect(of('The beast makes three attacks: one with its Bite and two with its Claws.')).toEqual({
+      count: 3,
+      mixed: true,
+    });
+    expect(of('The guard makes two attacks, using Spear or Sling in any combination.')).toEqual({
+      count: 2,
+      mixed: false,
+    });
+    expect(of('The guard makes two Spear attacks or two Sling attacks.')).toEqual({
+      count: 2,
+      mixed: false,
+    });
+    expect(
+      of('The mage makes three Arcane Burst attacks. It can replace one attack with a spell.'),
+    ).toEqual({ count: 3, mixed: false });
+    expect(of('The drake roars. It then makes two Rend attacks.')).toEqual({
+      count: 2,
+      mixed: false,
+    });
+    expect(of('The drake attacks.')).toBeNull();
+  });
+
+  it('leaves a Multiattack of several kinds as it is, and says so', () => {
+    const bear: ScalableMonster = {
+      ...raider(),
+      actions: [
+        feature('Multiattack', 'The bear makes one Bite attack and one Claw attack.'),
+        feature('Bite', 'Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Piercing damage.'),
+        feature('Claw', 'Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Slashing damage.'),
+      ],
+    };
+    const r = scaleCr(bear, '12', ALL, 'Bear');
+    expect(r.offers.attacks).toBeNull();
+    expect(r.monster.actions[0]!.text).toBe('The bear makes one Bite attack and one Claw attack.');
+    expect(r.lines.some((l) => l.part === 'attacks')).toBe(false);
+    expect(r.notes.join(' ')).toMatch(
+      /Multiattack names more than one kind of attack, so it stays at two attacks/,
+    );
   });
 
   it('adds legendary actions and an area attack going past CR 10, within the damage budget', () => {
