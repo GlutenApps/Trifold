@@ -57,6 +57,24 @@ export function spellAbility(
 }
 
 /**
+ * The class a spell that names none belongs to on a sheet with several classes: the casting class
+ * that casts with the sheet's own ability, else the first that casts (as `preparedCounts`
+ * counts them). `abilityOf` gives a row's ability from its class when the row has none. Null
+ * when no class on the sheet casts.
+ */
+export function homeCastingClass(
+  sheet: Pick<Sheet, 'classes' | 'spellcastingAbility'>,
+  abilityOf: (row: Sheet['classes'][number]) => Ability | null,
+): string | null {
+  const casters = sheet.classes
+    .filter((r) => r.name.trim() && r.level >= 1)
+    .map((r) => ({ name: r.name.trim(), ability: r.spellcastingAbility ?? abilityOf(r) }))
+    .filter((r) => r.ability);
+  const home = casters.find((r) => r.ability === sheet.spellcastingAbility) ?? casters[0];
+  return home?.name ?? null;
+}
+
+/**
  * The class rows with their casting abilities set, for a sheet that now casts from more than one
  * class (Level up's new class, ADR 0085 item 6): each row whose class casts gets the ability
  * `abilityOf` gives it, keeping one already set; a sheet with fewer than two casting classes is

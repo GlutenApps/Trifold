@@ -469,6 +469,80 @@ describe('levelUpSpells', () => {
     expect(mine.more.prepared).toBe(4);
   });
 
+  it('leaves a new class the spells another class learned, though their lists overlap', () => {
+    const both = (key: string, level: number) => ({
+      key,
+      data: { level, classes: ['Sorcerer', 'Wizard'] },
+    });
+    const shared = [
+      both('fire bolt', 0),
+      both('light', 0),
+      both('shield', 1),
+      both('sleep', 1),
+    ] as unknown as Array<Pick<SpellRecord, 'key' | 'data'>>;
+    const sorcerer = Sheet.parse({
+      classes: [{ name: 'Sorcerer', level: 5 }],
+      abilities,
+      spellcastingAbility: 'cha',
+      spells: ['fire bolt', 'shield'].map((key, i) => ({
+        id: `s${i}`,
+        name: key,
+        level: key === 'shield' ? 1 : 0,
+        ref: { kind: 'spell', key, name: key },
+      })),
+    });
+    const fresh = levelUpSpells({
+      sheet: { ...sorcerer, spells: [] },
+      cls: wizard,
+      level: 1,
+      edition: '2024',
+      spells: shared,
+      byList: true,
+    });
+    // The Sorcerer's untagged spells are the Sorcerer's: the Wizard has none yet.
+    const out = levelUpSpells({
+      sheet: sorcerer,
+      cls: wizard,
+      level: 1,
+      edition: '2024',
+      spells: shared,
+      byList: true,
+      home: 'Sorcerer',
+    });
+    expect(out.more).toEqual(fresh.more);
+    expect(out.more.cantrips).toBeGreaterThan(0);
+    // A spell learned as the Wizard counts for it, and one learned as the Sorcerer does not.
+    const tagged = Sheet.parse({
+      ...sorcerer,
+      classes: [...sorcerer.classes, { name: 'Wizard', level: 1 }],
+      spells: [
+        { ...sorcerer.spells[0]!, class: 'Wizard' },
+        { ...sorcerer.spells[1]!, class: 'Sorcerer' },
+      ],
+    });
+    const next = levelUpSpells({
+      sheet: tagged,
+      cls: wizard,
+      level: 2,
+      edition: '2024',
+      spells: shared,
+      byList: true,
+      home: 'Sorcerer',
+    });
+    const none = levelUpSpells({
+      sheet: { ...tagged, spells: [] },
+      cls: wizard,
+      level: 2,
+      edition: '2024',
+      spells: shared,
+      byList: true,
+    });
+    expect(next.more).toEqual({
+      cantrips: none.more.cantrips - 1,
+      prepared: none.more.prepared,
+    });
+  });
+
   it('reads a 2014 class’s table: cantrips known, and spells by its casting score', () => {
     const old: ClassOption = {
       ...wizard,

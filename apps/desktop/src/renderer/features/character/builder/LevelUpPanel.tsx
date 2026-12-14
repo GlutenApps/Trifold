@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import {
   ABILITY_NAMES,
+  castingAbilityOf,
   chosenImprovement,
   currentLog,
   featAbilityChoice,
+  findClass,
+  homeCastingClass,
   levelUpBlocked,
   levelUpClasses,
   levelUpFeats,
@@ -249,6 +252,11 @@ function LevelUpBody({
     edition: legacy ? '2014' : '2024',
     spells: lists.spells,
     byList: named.length > 1 || !row,
+    // The class the sheet's spells that name none were learned as.
+    home: homeCastingClass(sheet, (r) => {
+      const cls = findClass(r, definitions);
+      return cls ? (castingAbilityOf(cls, legacy ? '2014' : '2024') ?? null) : null;
+    }),
   });
   // The same test Level up applies (`featureIsNew`): a feature the sheet lists is not added
   // again, unless the class gives the name once more at this level with other text.
