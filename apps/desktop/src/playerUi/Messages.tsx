@@ -351,7 +351,7 @@ export function Messages(props: MessagesProps) {
     if (open.kind === 'thread' && !thread) setOpen({ kind: 'list' });
   }, [open, thread]);
 
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (props.focusKey && open.kind === 'list') listRef.current?.focus();
     // Only a new request moves the focus.
@@ -456,57 +456,59 @@ export function Messages(props: MessagesProps) {
           )}
         </div>
       )}
-      <div className="talk-list" role="list" aria-label="Conversations" tabIndex={-1} ref={listRef}>
+      <ul className="talk-list" aria-label="Conversations" tabIndex={-1} ref={listRef}>
         {unstarted.map((pc) => (
-          <button
-            key={`direct:${pc}`}
-            type="button"
-            role="listitem"
-            className="talk-row"
-            onClick={() => pick({ kind: 'direct', pcId: pc })}
-          >
-            <span className="talk-row-name">
-              {readers.length > 1 ? `Your GM · ${nameOf(pc)}` : 'Your GM'}
-            </span>
-            <span className="talk-row-last muted">Write to your GM</span>
-          </button>
+          <li key={`direct:${pc}`}>
+            <button
+              type="button"
+              className="talk-row"
+              onClick={() => pick({ kind: 'direct', pcId: pc })}
+            >
+              <span className="talk-row-name">
+                {readers.length > 1 ? `Your GM · ${nameOf(pc)}` : 'Your GM'}
+              </span>
+              <span className="talk-row-last muted">Write to your GM</span>
+            </button>
+          </li>
         ))}
         {rows.map((c) => {
           const reader = readerIn(c);
           const unread = reader ? unreadFor(c, reader, readers) : 0;
           const last = c.messages.at(-1);
           return (
-            <button
-              key={c.id}
-              type="button"
-              role="listitem"
-              className={`talk-row${unread ? ' unread' : ''}`}
-              data-conversation={c.id}
-              onClick={() => pick({ kind: 'thread', id: c.id })}
-            >
-              <span className="talk-row-name">{title(c)}</span>
-              {unread > 0 && (
-                <span className="talk-count" aria-label={`${unread} unread`}>
-                  {unread}
+            <li key={c.id}>
+              <button
+                type="button"
+                className={`talk-row${unread ? ' unread' : ''}`}
+                data-conversation={c.id}
+                // The count is in the name, so a screen reader says "Wren, 2 unread".
+                aria-label={unread > 0 ? `${title(c)}, ${unread} unread` : undefined}
+                onClick={() => pick({ kind: 'thread', id: c.id })}
+              >
+                <span className="talk-row-name">{title(c)}</span>
+                {unread > 0 && (
+                  <span className="talk-count" aria-hidden="true">
+                    {unread}
+                  </span>
+                )}
+                <span className="talk-row-last muted">
+                  {last
+                    ? `${speakerName(last.from, nameOf)}: ${messageSummary(last)}`
+                    : 'No messages yet'}
                 </span>
-              )}
-              <span className="talk-row-last muted">
-                {last
-                  ? `${speakerName(last.from, nameOf)}: ${messageSummary(last)}`
-                  : 'No messages yet'}
-              </span>
-              {last && <span className="talk-row-at muted">{timeText(last.at)}</span>}
-            </button>
+                {last && <span className="talk-row-at muted">{timeText(last.at)}</span>}
+              </button>
+            </li>
           );
         })}
         {rows.length === 0 && unstarted.length === 0 && (
-          <p className="muted talk-empty">
+          <li className="muted talk-empty">
             {gm
               ? 'No conversations yet. Start one with a player’s character, or a group.'
               : 'No conversations yet.'}
-          </p>
+          </li>
         )}
-      </div>
+      </ul>
     </div>
   );
 }

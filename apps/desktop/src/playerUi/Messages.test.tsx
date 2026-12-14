@@ -87,7 +87,7 @@ describe('Messages (ADR 0103)', () => {
       'Your GM',
       'Wren and the GM',
     ]);
-    expect(within(rows[0]!).getByLabelText('2 unread')).toBeTruthy();
+    expect(within(rows[0]!).getByRole('button')).toHaveAccessibleName('Your GM, 2 unread');
   });
 
   it('opens a thread, marks it read, and sends from the composer', () => {

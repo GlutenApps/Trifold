@@ -527,4 +527,23 @@ describe('AppShell', () => {
     expect(usePresenterStore.getState().state.timer).toMatchObject({ status: 'paused' });
     act(() => useTimersStore.getState().reset('B'));
   });
+
+  it('loads creature art for a Library, not again on each settings write', async () => {
+    const list = vi.fn(async () => []);
+    window.trifold.art.list = list;
+    render(<AppShell />);
+    await waitFor(() => expect(useAppStore.getState().library?.ok).toBe(true));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+    // A settings write (the layout, a few seconds after a tab moves) replaces the object only.
+    const library = useAppStore.getState().library!;
+    act(() =>
+      useAppStore.setState({ library: { ...library, settings: { ...library.settings! } } }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(list).toHaveBeenCalledTimes(1);
+    act(() => useAppStore.setState({ library: { ...library, path: 'D:\\Other Library' } }));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  });
 });

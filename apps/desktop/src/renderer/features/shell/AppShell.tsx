@@ -84,9 +84,15 @@ export function AppShell() {
   // Layouts and each campaign's console belong to the Library; a Library switch loads its own.
   useEffect(() => {
     if (library?.ok) hydrate(library.path, library.settings?.workspace);
-    // Creature art is the Library's (ADR 0033); a new Library brings its own.
-    if (library?.ok) void useArtStore.getState().load();
   }, [library, hydrate]);
+
+  // Creature art is the Library's (ADR 0033); a new Library brings its own. Only a Library
+  // change loads it again: a settings write (the layout, every few seconds) does not.
+  const libraryOk = !!library?.ok;
+  const libraryPath = library?.path;
+  useEffect(() => {
+    if (libraryOk && libraryPath) void useArtStore.getState().load();
+  }, [libraryOk, libraryPath]);
 
   // The console exists only while a campaign is open (ADR 0004, one campaign at a time).
   useEffect(
