@@ -435,6 +435,33 @@ describe('CampaignNotes', () => {
       expect(titles()).not.toContain('Gate');
     });
 
+    it('writes only what this pane changed, over what another pane saved since', async () => {
+      tagGate();
+      // The same note, edited and saved in another pane (Quick notes docked) meanwhile.
+      act(() => {
+        const current = useCampaignStore.getState().current!;
+        useCampaignStore.setState({
+          current: {
+            ...current,
+            notes: current.notes.map((n) =>
+              n.id === 'gate' ? { ...n, title: 'Gate house', body: 'Written over there.' } : n,
+            ),
+          },
+        });
+      });
+      await wait(600);
+      expect(savesOfGate()).toEqual([
+        [
+          expect.objectContaining({
+            id: 'gate',
+            tags: ['keep'],
+            title: 'Gate house',
+            body: 'Written over there.',
+          }),
+        ],
+      ]);
+    });
+
     it('still writes it when the delete fails', async () => {
       vi.mocked(window.trifold.notes.remove).mockRejectedValue(new Error('disk full'));
       const pane = tagGate();
