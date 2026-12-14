@@ -13,20 +13,24 @@ import {
   handoutPictureIndex,
   handoutPictureRef,
   latestFirst,
+  latestWithin,
   markTalkRead,
   mergeMessages,
   messagePicturePath,
   messageRecord,
   messageRoll,
   messageSummary,
+  messagesBytes,
   messageTextProblem,
   namesText,
   NO_TALK,
   pageMessage,
   TALK_RECENT,
+  TALK_SEND_BYTES,
   tableConversation,
   unreadFor,
   unreadTotal,
+  utf8Bytes,
   type TableConversation,
 } from './talk';
 
@@ -69,6 +73,39 @@ describe('tableConversation', () => {
     expect(sent.read).toEqual({ brannoc: '0002' });
     expect(tableConversation(c).read).toEqual(c.read);
     expect('schemaVersion' in sent).toBe(false);
+  });
+
+  it('keeps a page’s messages within the bytes the table sends at once; the console gets them all', () => {
+    // Twelve messages of about 512 KB: 6 MB, more than one message to a player's Trifold holds.
+    const big = 'x'.repeat(512 * 1024);
+    const messages = Array.from({ length: 12 }, (_, i) => ({
+      ...msg(String(i).padStart(2, '0'), 'gm'),
+      text: big,
+    }));
+    const sent = tableConversation(stored({ messages }), ['brannoc']);
+    expect(messagesBytes(sent.messages)).toBeLessThanOrEqual(TALK_SEND_BYTES);
+    expect(sent.messages.at(-1)!.id).toBe('11');
+    expect(sent.messages.length).toBe(7);
+    expect(sent.more).toBe(true);
+    expect(tableConversation(stored({ messages })).messages).toHaveLength(12);
+    expect(tableConversation(stored({ messages }), ['brannoc'], 0).messages).toEqual([]);
+  });
+});
+
+describe('latestWithin', () => {
+  it('keeps the latest that fit, oldest first, and the latest alone when asked to', () => {
+    const three = [msg('1', 'gm'), msg('2', 'gm'), msg('3', 'gm')];
+    const one = utf8Bytes(JSON.stringify(three[2]));
+    expect(latestWithin(three, one * 2).map((m) => m.id)).toEqual(['2', '3']);
+    expect(latestWithin(three, 0)).toEqual([]);
+    expect(latestWithin(three, 0, true).map((m) => m.id)).toEqual(['3']);
+  });
+
+  it('counts UTF-8 bytes', () => {
+    expect(utf8Bytes('a')).toBe(1);
+    expect(utf8Bytes('é')).toBe(2);
+    expect(utf8Bytes('’')).toBe(3);
+    expect(utf8Bytes('🐉')).toBe(4);
   });
 });
 

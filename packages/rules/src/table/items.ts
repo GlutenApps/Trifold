@@ -70,6 +70,27 @@ export function messageItemFromSheet(
   };
 }
 
+/**
+ * How many of a sheet row are on offer still: given in messages from it and not yet taken or
+ * taken back. The row keeps them until they are taken, so they are not to be given again.
+ */
+export function itemOnOffer(
+  list: readonly { messages: readonly Message[] }[],
+  characterId: string,
+  itemId: string,
+): number {
+  let n = 0;
+  for (const c of list) {
+    for (const m of c.messages) {
+      const item = itemOf(m);
+      if (item?.state === 'offered' && item.from?.characterId === characterId) {
+        if (item.from.itemId === itemId) n += item.quantity;
+      }
+    }
+  }
+  return n;
+}
+
 /** The item a message gives, or none. */
 export function itemOf(m: Message): MessageItem | undefined {
   return m.attachment?.kind === 'item' ? m.attachment : undefined;
@@ -199,12 +220,15 @@ export interface Handoff {
 }
 
 /**
- * The handoffs still to make on this Library's characters (`mine`, by id): each taken item that
- * went to one of them, and each taken item one of them gave, that `done` does not list.
+ * The handoffs still to make on this Library's characters (`mine`: character id → the PC it is
+ * the sheet for here): each taken item that went to one of them, and each taken item one of them
+ * gave, that `done` does not list. A table only passes on the character ids a page states, so an
+ * item counts only when the PC that gave it (out), or took it (in), is the one paired with that
+ * character here: no one else's message can add to or take from this Library's sheets.
  */
 export function handoffsDue(
   list: readonly { messages: readonly Message[] }[],
-  mine: ReadonlySet<string>,
+  mine: ReadonlyMap<string, string>,
   done: ReadonlySet<string>,
 ): Handoff[] {
   const due: Handoff[] = [];
@@ -213,11 +237,11 @@ export function handoffsDue(
       const item = itemOf(m);
       if (!item || item.state !== 'taken') continue;
       const to = item.taken?.characterId;
-      if (to && mine.has(to) && !done.has(`${m.id}:in`)) {
+      if (to && mine.get(to) === item.taken?.by && !done.has(`${m.id}:in`)) {
         due.push({ key: `${m.id}:in`, direction: 'in', characterId: to, messageId: m.id, item });
       }
       const from = item.from?.characterId;
-      if (from && mine.has(from) && !done.has(`${m.id}:out`)) {
+      if (from && mine.get(from) === m.from && !done.has(`${m.id}:out`)) {
         due.push({
           key: `${m.id}:out`,
           direction: 'out',
