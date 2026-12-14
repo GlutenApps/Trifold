@@ -4,8 +4,10 @@ import { useAppStore } from './appStore';
 import { useCampaignStore } from './campaignStore';
 import { useCharacterStore } from './characterStore';
 import { useJoinedStore } from './joinedStore';
+import { endLive } from './live';
 import { useMusicStore } from './musicStore';
 import { useNoteTemplateStore } from './noteTemplateStore';
+import { usePresenterStore } from './presenterStore';
 import { cancelSave, flushPendingSaves } from './pendingSaves';
 import { usePhoneAudioStore } from './phoneAudioStore';
 import { SHELL_SLOT, useShellStore } from './shellStore';
@@ -24,10 +26,13 @@ import { useSourcesStore } from './sourcesStore';
  * loaded console, or the last Library's console would be written into this one's settings.
  */
 export async function reloadForLibrary(library: LibraryInfo): Promise<void> {
+  // The TV and phones were showing the last Library's campaign: the table is no longer live.
+  if (usePresenterStore.getState().state.live) await endLive();
   useShellStore.getState().rehydrate(library.ok ? library.path : null, library.settings?.workspace);
   useJoinedStore.setState({ current: null, notes: [], pins: [], sharedRecords: 0 });
   // Close the campaign here before asking main: if main still has it open (a restore that was
   // refused before it touched anything), loading it below opens its console again in step.
+  // The fight and what the TV showed go with it (combatStore, presenterStore).
   useCampaignStore.setState({ current: null });
   await Promise.all([
     useCampaignStore.getState().load(),

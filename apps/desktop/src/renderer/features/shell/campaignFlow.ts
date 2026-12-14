@@ -1,5 +1,5 @@
 import { useCampaignStore } from '../../stores/campaignStore';
-import { useCombatStore } from '../../stores/combatStore';
+import { leaveCampaignFight, useCombatStore } from '../../stores/combatStore';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { endLive } from '../../stores/live';
 import { usePresenterStore } from '../../stores/presenterStore';
@@ -82,6 +82,24 @@ export function switchCampaign(campaignId: string, then?: () => void): void {
     await useCampaignStore.getState().open(campaignId);
     if (useCampaignStore.getState().current?.campaign.id === campaignId) then?.();
   });
+}
+
+/**
+ * Makes a campaign and opens it (Create campaign, or a GM file imported as new): the open one is
+ * left as switching leaves it, asking first while the table is live.
+ */
+export function newCampaign(make: () => Promise<void>): void {
+  guarded(make);
+}
+
+/**
+ * The open campaign was rewritten in place (a Replace import, the sample put back as it ships):
+ * its id is the same, so nothing that watches for another campaign notices. The fight on the
+ * tracker and what the TV shows are of the campaign as it was, and go.
+ */
+export function campaignRewritten(): void {
+  leaveCampaignFight();
+  usePresenterStore.getState().forgetCampaign();
 }
 
 /**

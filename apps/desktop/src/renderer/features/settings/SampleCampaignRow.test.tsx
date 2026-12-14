@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignPackageResult } from '@trifold/api';
 import { defaultLibrarySettings } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
+import { useCampaignStore } from '../../stores/campaignStore';
+import { useCombatStore } from '../../stores/combatStore';
 import { SampleCampaignRow } from './SampleCampaignRow';
 
 const NAME = 'The Lantern at Greyford';
@@ -63,6 +65,37 @@ describe('SampleCampaignRow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(window.trifold.campaigns.addSample).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(/is back as it ships/)).toBeInTheDocument();
+  });
+
+  it('leaves the fight of the open sample when it is put back as it ships', async () => {
+    vi.mocked(window.trifold.campaigns.sample).mockResolvedValue({
+      available: true,
+      present: true,
+      name: NAME,
+    });
+    vi.mocked(window.trifold.campaigns.addSample).mockResolvedValueOnce(result('replace'));
+    const open = () =>
+      ({
+        campaign: { id: 'C1', slug: 'the-lantern-at-greyford', settings: {} },
+        notes: [],
+        pcs: [],
+        npcs: [],
+        scenes: [],
+        encounters: [],
+      }) as never;
+    // The same campaign before and after: only its files changed.
+    useCampaignStore.setState({ current: open() });
+    vi.mocked(window.trifold.campaigns.current).mockResolvedValue(open());
+    useCombatStore.setState({ encounterId: 'e1', state: { round: 1 } as never });
+    render(<SampleCampaignRow />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset the sample campaign' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(await screen.findByText(/is back as it ships/)).toBeInTheDocument();
+    // The fight was of the sample before the reset: its next save would write over the reset.
+    expect(useCombatStore.getState().encounterId).toBeNull();
+    expect(useCampaignStore.getState().current?.campaign.id).toBe('C1');
+    useCampaignStore.setState({ current: null });
+    vi.mocked(window.trifold.campaigns.current).mockReset();
   });
 
   it('shows a failed add as an error banner until it is dismissed', async () => {
