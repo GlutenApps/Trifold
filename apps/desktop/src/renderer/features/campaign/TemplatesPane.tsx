@@ -3,6 +3,7 @@ import type { NoteTemplate } from '@trifold/schema';
 import { blankTemplate, useNoteTemplateStore } from '../../stores/noteTemplateStore';
 import { Icon } from '../shell/icons';
 import { useAutosavedDraft } from './autosave';
+import { SaveStatus } from './SaveStatus';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { NoteEditor } from './NoteEditor';
 
@@ -27,7 +28,7 @@ function TemplateEditor({ template }: { template: NoteTemplate }) {
   const [name, setName] = useState(template.name);
   const [confirm, setConfirm] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
-  const { dirty, update, flush, removeWith } = useAutosavedDraft<
+  const { dirty, failed, update, flush, removeWith } = useAutosavedDraft<
     NoteTemplate,
     Partial<Pick<NoteTemplate, 'name' | 'body'>>
   >({
@@ -62,11 +63,9 @@ function TemplateEditor({ template }: { template: NoteTemplate }) {
             setName(e.target.value);
             update({ name: e.target.value });
           }}
-          onBlur={flush}
+          onBlur={() => void flush()}
         />
-        <span className="muted small note-status" aria-live="polite">
-          {dirty ? 'Unsaved' : 'Saved'}
-        </span>
+        <SaveStatus dirty={dirty} failed={failed} />
         {confirm ? (
           <InlineConfirm
             name={template.name}
@@ -91,6 +90,24 @@ function TemplateEditor({ template }: { template: NoteTemplate }) {
         onChange={(markdown) => update({ body: markdown })}
       />
     </>
+  );
+}
+
+/**
+ * A template that failed to load, save or delete (a full disk, a synced folder holding the file,
+ * a template from a newer Trifold), shown where templates are used until dismissed.
+ */
+export function TemplateErrorBanner() {
+  const error = useNoteTemplateStore((s) => s.error);
+  const clearError = useNoteTemplateStore((s) => s.clearError);
+  if (!error) return null;
+  return (
+    <div className="banner error wraps" role="alert" data-testid="template-error">
+      <span>Templates: {error}</span>
+      <button type="button" className="btn small" onClick={clearError}>
+        Dismiss
+      </button>
+    </div>
   );
 }
 
@@ -140,6 +157,7 @@ export function TemplatesPane({
           <Icon name="plus" />
         </button>
       </div>
+      <TemplateErrorBanner />
       {templates.length === 0 ? (
         <p className="muted">No templates. Add one, or save an open note as a template.</p>
       ) : (

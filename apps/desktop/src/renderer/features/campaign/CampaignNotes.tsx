@@ -8,12 +8,13 @@ import { blankTemplate, useNoteTemplateStore } from '../../stores/noteTemplateSt
 import { useTreeDnd } from '../../treeDnd';
 import { Icon } from '../shell/icons';
 import { useAutosavedDraft } from './autosave';
+import { SaveStatus } from './SaveStatus';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { hk } from '../../platform';
 import { useMenuAnchor } from '../shell/useDismiss';
 import { NoteEditor, type Highlight } from './NoteEditor';
 import { noteExists, useNotesSource } from './notesSource';
-import { TemplatesPane } from './TemplatesPane';
+import { TemplateErrorBanner, TemplatesPane } from './TemplatesPane';
 import { plural } from '../../format';
 
 /**
@@ -99,6 +100,7 @@ function useDraft(note: Note) {
     draft,
     update,
     dirty: autosave.dirty,
+    failed: autosave.failed,
     flush: autosave.flush,
     removeWith: autosave.removeWith,
   };
@@ -138,7 +140,7 @@ export function NotePane({
 }) {
   const source = useNotesSource();
   const removeNote = source.remove;
-  const { draft, update, dirty, flush, removeWith } = useDraft(note);
+  const { draft, update, dirty, failed, flush, removeWith } = useDraft(note);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tagText, setTagText] = useState(draft.tags.join(', '));
   const titleRef = useRef<HTMLInputElement>(null);
@@ -159,11 +161,9 @@ export function NotePane({
           aria-label="Title"
           value={draft.title}
           onChange={(e) => update({ title: e.target.value })}
-          onBlur={flush}
+          onBlur={() => void flush()}
         />
-        <span className="muted small note-status" aria-live="polite">
-          {dirty ? 'Unsaved' : 'Saved'}
-        </span>
+        <SaveStatus dirty={dirty} failed={failed} />
         {actions}
         {confirmDelete ? (
           <InlineConfirm
@@ -194,7 +194,7 @@ export function NotePane({
               setTagText(e.target.value);
               update({ tags: parseTags(e.target.value) });
             }}
-            onBlur={flush}
+            onBlur={() => void flush()}
           />
         </label>
       </div>
@@ -218,7 +218,7 @@ function FolderPane({
   onBack(): void;
 }) {
   const removeNote = useCampaignStore((s) => s.removeNote);
-  const { draft, update, dirty, flush, removeWith } = useDraft(folder);
+  const { draft, update, dirty, failed, flush, removeWith } = useDraft(folder);
   const remove = (contents: 'lift' | 'delete') =>
     void removeWith(() => removeNote(folder.id, contents));
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -242,11 +242,9 @@ function FolderPane({
           aria-label="Folder name"
           value={draft.title}
           onChange={(e) => update({ title: e.target.value })}
-          onBlur={flush}
+          onBlur={() => void flush()}
         />
-        <span className="muted small note-status" aria-live="polite">
-          {dirty ? 'Unsaved' : 'Saved'}
-        </span>
+        <SaveStatus dirty={dirty} failed={failed} />
       </div>
       <p className="muted small">
         {summary || 'Empty folder'}. Drag notes onto the folder to put them inside.
@@ -516,6 +514,7 @@ export function CampaignNotes({ notes }: { notes: readonly Note[] }) {
       style={{ '--notes-tree': `${treeWidth}px` } as CSSProperties}
     >
       <div className="notes-tree-pane">
+        {!managing && <TemplateErrorBanner />}
         <div className="row notes-toolbar">
           <input
             type="search"
