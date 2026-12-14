@@ -242,6 +242,9 @@ function resultText(r: CampaignPackageResult): string {
       : null,
     r.artAdded ? `${plural(r.artAdded, 'creature picture')} added` : null,
     r.unresolved ? `${plural(r.unresolved, 'record')} this Library does not have` : null,
+    r.skipped
+      ? `${plural(r.skipped, 'file')} in the export left out: damaged, or saved by a newer Trifold`
+      : null,
     r.safety ? `a backup was written first (${r.safety})` : null,
   ];
   return parts.filter(Boolean).join(' · ');

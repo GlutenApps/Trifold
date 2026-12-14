@@ -21,6 +21,7 @@ const result = (mode: CampaignPackageResult['mode']): CampaignPackageResult => (
   homebrewKept: 0,
   artAdded: 0,
   unresolved: 0,
+  skipped: 0,
   safety: mode === 'replace' ? '2026-11-07-preRestore.zip' : null,
 });
 

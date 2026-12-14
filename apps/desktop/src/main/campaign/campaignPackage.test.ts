@@ -519,6 +519,18 @@ describe('CampaignPackager', () => {
     expect((await b.homebrew.get(wolf.id))?.displayName).toBe('Our own wolf');
   });
 
+  it('keeps a homebrew file this Library cannot read, newer or damaged, rather than write over it (main-data#10)', async () => {
+    const file = join(out, 'keep.trifold-campaign');
+    await a.packager.exportTo(campaignId, options(), file);
+    const path = join(b.root, 'homebrew', `${wolf.id.replace(/:/g, '_')}.json`);
+    await mkdir(join(b.root, 'homebrew'), { recursive: true });
+    const newer = JSON.stringify({ ...wolf, schemaVersion: 99, displayName: 'From a newer build' });
+    await writeFile(path, newer);
+    const result = await b.packager.importFrom(file, 'new');
+    expect(result).toMatchObject({ homebrewAdded: 0, homebrewKept: 1 });
+    expect(await readFile(path, 'utf8')).toBe(newer);
+  });
+
   it('skips an entity whose id is not a plain id, so a file cannot name a path', async () => {
     const good = join(out, 'keep.trifold-campaign');
     await a.packager.exportTo(campaignId, options(), good);
@@ -538,6 +550,8 @@ describe('CampaignPackager', () => {
     expect(await readFile(join(b.root, 'library.json'), 'utf8')).toBe(settings);
     const bundle = await b.campaigns.bundleOf(result.campaign.slug);
     expect(bundle.encounters.map((e) => e.name)).toEqual(['Bridge ambush']);
+    // What was left out is counted in the result, which the import's message shows.
+    expect(result.skipped).toBe(1);
     expect(logger.warn).toHaveBeenCalledWith(
       'campaign import: campaign/encounters/extra.json skipped: its id is not a plain id',
     );
@@ -602,7 +616,7 @@ describe('readPackage', () => {
       createdAt: now,
       updatedAt: now,
     });
-    const { parts } = readPackage(
+    const { parts, skipped } = readPackage(
       new Map([
         ['campaign/campaign.json', json(campaign)],
         ['campaign/counters/a.json', json(counter('K1'))],
@@ -612,6 +626,7 @@ describe('readPackage', () => {
       warn,
     );
     expect(parts.counters.map((c) => c.id)).toEqual(['K1']);
+    expect(skipped).toBe(2);
     expect(warn.mock.calls.map(([m]) => m)).toEqual([
       'campaign import: campaign/counters/b.json skipped: its id is not a plain id',
       expect.stringMatching(/^campaign import: campaign\/counters\/c\.json skipped: /),

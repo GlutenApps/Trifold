@@ -366,7 +366,8 @@ export class CampaignPackager {
     const plan = await this.planTarget(contents, mode, existing, opts);
     const dir = `campaigns/${plan.slug}`;
     await this.writeCampaign(plan, files);
-    const { homebrewAdded, homebrewKept } = await this.addHomebrew(files);
+    const { homebrewAdded, homebrewKept, homebrewSkipped } = await this.addHomebrew(files);
+    const skipped = contents.skipped + homebrewSkipped;
     const artAdded = await this.addArt(files);
     await this.applyLayout(files, plan.slug);
     const unresolved = await this.countUnresolved(plan.parts);
@@ -383,6 +384,7 @@ export class CampaignPackager {
       homebrewKept,
       artAdded,
       unresolved,
+      skipped,
       safety: plan.safety,
     };
   }
@@ -502,24 +504,32 @@ export class CampaignPackager {
   /** The export's homebrew, added where this Library lacks it; the DM's own copies are kept. */
   private async addHomebrew(
     files: ReadonlyMap<string, Buffer>,
-  ): Promise<{ homebrewAdded: number; homebrewKept: number }> {
+  ): Promise<{ homebrewAdded: number; homebrewKept: number; homebrewSkipped: number }> {
     let homebrewAdded = 0;
     let homebrewKept = 0;
+    let homebrewSkipped = 0;
     for (const name of files.keys()) {
       if (!name.startsWith('homebrew/') || !name.endsWith('.json')) continue;
-      const record = parseEntry(files, name, CompendiumRecord, 'record', (message) =>
-        this.deps.logger.warn(message),
-      );
+      const record = parseEntry(files, name, CompendiumRecord, 'record', (message) => {
+        homebrewSkipped += 1;
+        this.deps.logger.warn(message);
+      });
       if (!record || record.sourceId !== HOMEBREW_SOURCE_ID || !RECORD_ID.test(record.id)) continue;
       const mine = await this.deps.homebrew.get(record.id);
       if (mine) {
         if (JSON.stringify(mine) !== JSON.stringify(record)) homebrewKept += 1;
         continue;
       }
-      await this.deps.store.writeJson(`homebrew/${homebrewFile(record.id)}`, record);
+      const path = `homebrew/${homebrewFile(record.id)}`;
+      // There but not read: a newer Trifold's or a damaged file, kept as the DM's own.
+      if (await present(this.deps.store.resolvePath(path))) {
+        homebrewKept += 1;
+        continue;
+      }
+      await this.deps.store.writeJson(path, record);
       homebrewAdded += 1;
     }
-    return { homebrewAdded, homebrewKept };
+    return { homebrewAdded, homebrewKept, homebrewSkipped };
   }
 
   /** Creature art (ADR 0033): added where this Library has none; its own art is kept. */
@@ -578,6 +588,18 @@ export class CampaignPackager {
 interface PackageContents {
   parts: CampaignParts;
   creatures: CompendiumRecord[];
+  /** Entries left out because they did not read: damaged, or from a newer Trifold. */
+  skipped: number;
+}
+
+/** True when there is a file or folder at `path`. */
+async function present(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Where and what an import writes (`CampaignPackager.planTarget`). */
@@ -618,8 +640,13 @@ function parseEntry<T>(
  */
 export function readPackage(
   files: ReadonlyMap<string, Buffer>,
-  warn: (message: string) => void,
+  warnOne: (message: string) => void,
 ): PackageContents {
+  let skipped = 0;
+  const warn = (message: string) => {
+    skipped += 1;
+    warnOne(message);
+  };
   const campaign = parseEntry(files, `${ROOT}/campaign.json`, Campaign, 'campaign', warn);
   if (!campaign) throw new Error('The campaign file in this export could not be read');
   const group = <T extends { id: string }>(
@@ -654,7 +681,7 @@ export function readPackage(
     const record = parseEntry(files, name, CompendiumRecord, 'record', warn);
     if (record && RECORD_ID.test(record.id)) creatures.push(record);
   }
-  return { parts, creatures };
+  return { parts, creatures, skipped };
 }
 
 /** Every string in `value` that is a key of `map` replaced by its value, at any depth. */

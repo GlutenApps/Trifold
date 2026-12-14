@@ -969,6 +969,8 @@ export interface CampaignPackageResult {
   artAdded: number;
   /** Records the campaign refers to that this Library does not have. */
   unresolved: number;
+  /** Files in the export left out because they did not read: damaged, or from a newer Trifold. */
+  skipped: number;
   /** The backup written before a Replace. */
   safety: string | null;
 }

@@ -89,6 +89,17 @@ describe('CharactersRepository (ADR 0068)', () => {
     expect(await readFile(join(folder, 'C2.json'), 'utf8')).toBe(newer);
   });
 
+  it('refuses to save over a file a newer Trifold wrote, and leaves it as it is (main-data#10)', async () => {
+    const folder = join(dir, 'Library', 'characters');
+    await repo.save(aria());
+    const newer = JSON.stringify({ ...aria(), schemaVersion: CHARACTER_SCHEMA_VERSION + 1 });
+    await writeFile(join(folder, 'C1.json'), newer);
+    await expect(repo.save(aria({ notes: 'From the older build' }))).rejects.toThrow(
+      'C1.json was saved by a newer version of Trifold',
+    );
+    expect(await readFile(join(folder, 'C1.json'), 'utf8')).toBe(newer);
+  });
+
   it('gets one character by id, and null for one missing, unreadable, misfiled or badly named', async () => {
     await repo.save(aria());
     const folder = join(dir, 'Library', 'characters');

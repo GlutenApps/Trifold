@@ -134,6 +134,7 @@ describe('Import campaign (ADR 0015)', () => {
       homebrewKept: 0,
       artAdded: 2,
       unresolved: 23,
+      skipped: 2,
       safety: null,
     });
     render(<CampaignsPage />);
@@ -152,7 +153,7 @@ describe('Import campaign (ADR 0015)', () => {
       ),
     );
     expect(await screen.findByTestId('campaign-package-result')).toHaveTextContent(
-      'Imported Sunken Keep · 3 homebrew records added · 2 creature pictures added · 23 records this Library does not have',
+      'Imported Sunken Keep · 3 homebrew records added · 2 creature pictures added · 23 records this Library does not have · 2 files in the export left out: damaged, or saved by a newer Trifold',
     );
   });
 
@@ -180,6 +181,7 @@ describe('Import campaign (ADR 0015)', () => {
       homebrewKept: 1,
       artAdded: 0,
       unresolved: 0,
+      skipped: 0,
       safety: '2026-11-07-120000-pre-restore.zip',
     });
     render(<CampaignsPage />);
@@ -260,6 +262,7 @@ describe('Player Character Content on import (ADR 0086)', () => {
       homebrewKept: 0,
       artAdded: 0,
       unresolved: 0,
+      skipped: 0,
       safety: null,
     });
     render(<CampaignsPage />);
