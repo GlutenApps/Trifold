@@ -13,8 +13,8 @@ import { reloadForLibrary } from '../../stores/libraryChange';
 import { flushPendingSaves } from '../../stores/pendingSaves';
 import { Icon } from '../shell/icons';
 import { formatWhen, plural } from '../../format';
+import { done, failed, ResultMessage, type Result } from '../shell/ResultMessage';
 import { SettingRow, SettingsSection } from './SettingsLayout';
-import { errorMessage } from '@trifold/schema';
 
 /**
  * The Backups section of Library › Settings (DESIGN.md §4.2 and §10 M1 item 8, ADR 0015): the
@@ -196,7 +196,7 @@ export function BackupsSection() {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [picked, setPicked] = useState<BackupFileInfo | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Result | null>(null);
   const [interrupted, setInterrupted] = useState<InterruptedRestore[]>([]);
   const [asking, setAsking] = useState<{ id: string; what: 'restore' | 'delete' } | null>(null);
   const settings = library?.settings?.backups ?? null;
@@ -234,7 +234,7 @@ export function BackupsSection() {
     try {
       await work();
     } catch (err) {
-      setMessage(errorMessage(err));
+      setMessage(failed(err));
     } finally {
       setBusy(null);
     }
@@ -244,7 +244,7 @@ export function BackupsSection() {
     run('create', async () => {
       await flushPendingSaves();
       const info = await window.trifold.backups.create();
-      setMessage(info ? `Wrote ${info.name}` : 'A backup is already running');
+      setMessage(done(info ? `Wrote ${info.name}` : 'A backup is already running'));
       await refresh();
     });
 
@@ -275,8 +275,11 @@ export function BackupsSection() {
     await reloadLibrary();
     setMessage(
       info.ok
-        ? `Restored ${label}. A copy of the previous state was saved first.`
-        : `Restored, but the Library could not be reopened: ${info.error ?? 'unknown'}`,
+        ? done(`Restored ${label}. A copy of the previous state was saved first.`)
+        : {
+            text: `Restored, but the Library could not be reopened: ${info.error ?? 'unknown'}`,
+            failed: true,
+          },
     );
   };
 
@@ -384,9 +387,7 @@ export function BackupsSection() {
             setMessage(null);
             void window.trifold.backups
               .openFolder()
-              .catch((err) =>
-                setMessage(`Could not open the backups folder: ${errorMessage(err)}`),
-              );
+              .catch((err) => setMessage(failed(err, 'Could not open the backups folder: ')));
           }}
         >
           Open backups folder
@@ -532,11 +533,11 @@ export function BackupsSection() {
           Restore from file…
         </button>
       </SettingRow>
-      {message && (
-        <p className="muted small settings-message" role="status">
-          {message}
-        </p>
-      )}
+      <ResultMessage
+        result={message}
+        onDismiss={() => setMessage(null)}
+        className="muted small settings-message"
+      />
     </SettingsSection>
   );
 }

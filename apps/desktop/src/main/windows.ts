@@ -12,6 +12,7 @@ import {
   isWebUrl,
   planWindowOpen,
   WEB_TAB_PARTITION,
+  webTabMayUse,
   webTabUserAgent,
 } from './webTabs';
 
@@ -99,6 +100,11 @@ export class WindowManager {
   private static hostWebTabs(win: BrowserWindow): void {
     const web = session.fromPartition(WEB_TAB_PARTITION);
     web.setUserAgent(webTabUserAgent(process.platform));
+    // Pop-ups a web tab opens share the session, so these cover them too.
+    web.setPermissionRequestHandler((_contents, permission, callback) =>
+      callback(webTabMayUse(permission)),
+    );
+    web.setPermissionCheckHandler((_contents, permission) => webTabMayUse(permission));
     win.webContents.on('will-attach-webview', (event, webPreferences, params) => {
       delete webPreferences.preload;
       webPreferences.nodeIntegration = false;

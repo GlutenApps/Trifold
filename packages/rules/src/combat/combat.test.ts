@@ -3,6 +3,8 @@ import {
   advanceTurn,
   applyDamage,
   applyDeathSave,
+  failedOnce,
+  isStable,
   applyHealing,
   applyHpDelta,
   combatantFor,
@@ -218,6 +220,14 @@ describe('initiative order and death saves', () => {
       successes: 0,
       failures: 1,
     });
+  });
+
+  it('adds a failure for damage at 0 HP, starting a stable creature again', () => {
+    expect(isStable({ successes: 3, failures: 2 })).toBe(true);
+    expect(isStable({ successes: 2, failures: 0 })).toBe(false);
+    expect(failedOnce({ successes: 3, failures: 2 })).toEqual({ successes: 0, failures: 1 });
+    expect(failedOnce({ successes: 1, failures: 1 })).toEqual({ successes: 1, failures: 2 });
+    expect(failedOnce(null)).toEqual({ successes: 0, failures: 1 });
   });
 });
 

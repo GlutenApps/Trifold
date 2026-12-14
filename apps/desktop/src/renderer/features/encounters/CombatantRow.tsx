@@ -1,5 +1,5 @@
 import type { Combatant } from '@trifold/schema';
-import { hordeStanding } from '@trifold/rules';
+import { hordeStanding, isStable } from '@trifold/rules';
 import { useCombatStore } from '../../stores/combatStore';
 import { Icon } from '../shell/icons';
 import { hpClass } from './combatParts';
@@ -99,7 +99,11 @@ export function CombatantRow({
         <span className={hpClass(c)}>
           {c.dead ? 'dead' : `${c.hp.current}/${c.hp.max}`}
           {c.hp.temp > 0 ? ` +${c.hp.temp}` : ''}
-          {c.deathSaves ? ` ☑${c.deathSaves.successes} ☒${c.deathSaves.failures}` : ''}
+          {c.deathSaves
+            ? isStable(c.deathSaves)
+              ? ' stable'
+              : ` ☑${c.deathSaves.successes} ☒${c.deathSaves.failures}`
+            : ''}
         </span>
       )}
       <span className="reorder">

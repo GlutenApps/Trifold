@@ -30,6 +30,11 @@ address of is none of those.
   (`persist:web`), so a login survives a relaunch like it does in a browser. The guest is a
   sandboxed page with no preload and no node; only http(s) loads; a link that asks for a new
   window opens in the system browser; the player window never hosts one.
+- **A page gets no device or browser permission.** The session refuses the camera, the
+  microphone, location, notifications, screen capture and the rest; it allows full screen,
+  pointer lock, clipboard writes and storage access, which video and sign-in pages need.
+  Electron grants what no handler refuses, so the refusal is explicit. A call page in a web
+  tab does not work; Open in system browser is the way there.
 - **The session presents a Firefox user agent.** Some sign-in flows refuse what they
   recognise as an embedded browser. Dropping the Electron token from Chromium's own string is
   not enough: Chromium also sends client-hint headers that say "Chromium, not Chrome", and

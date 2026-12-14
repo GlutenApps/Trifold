@@ -16,6 +16,7 @@ import { SubTabs } from '../shell/SubTabs';
 import { BooksView } from './BooksView';
 import { DuplicatesView } from './DuplicatesView';
 import { userContentLine, useXmlExport } from './xmlExport';
+import { ResultMessage } from '../shell/ResultMessage';
 import { formatWhen, joinNames, kindCount, plural } from '../../format';
 
 /**
@@ -243,11 +244,7 @@ function SourceRow({
           <span>⚠ {userContentLine(xml.warning)}</span>
         </p>
       )}
-      {xml.message && (
-        <p className="muted small" data-testid="source-exported">
-          {xml.message}
-        </p>
-      )}
+      <ResultMessage result={xml.message} onDismiss={xml.dismiss} testId="source-exported" />
       {showWarnings && <pre className="source-text warnings">{source.warnings.join('\n')}</pre>}
     </div>
   );

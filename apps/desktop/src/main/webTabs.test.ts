@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forwardableInput, planWindowOpen, webTabUserAgent } from './webTabs';
+import { forwardableInput, planWindowOpen, webTabMayUse, webTabUserAgent } from './webTabs';
 
 describe('webTabUserAgent', () => {
   it('is a Firefox string for the platform with no Electron, app or Chrome token', () => {
@@ -55,5 +55,23 @@ describe('forwardableInput', () => {
   it('keeps plain and shift-only keys with the page', () => {
     expect(press({})).toBeNull();
     expect(press({ shift: true })).toBeNull();
+  });
+});
+
+describe('webTabMayUse', () => {
+  it('lets a page go full screen and write the clipboard, and refuses camera, microphone and the rest', () => {
+    for (const ok of ['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'storage-access'])
+      expect(webTabMayUse(ok)).toBe(true);
+    for (const no of [
+      'media',
+      'geolocation',
+      'notifications',
+      'display-capture',
+      'clipboard-read',
+      'midiSysex',
+      'openExternal',
+      'unknown',
+    ])
+      expect(webTabMayUse(no)).toBe(false);
   });
 });

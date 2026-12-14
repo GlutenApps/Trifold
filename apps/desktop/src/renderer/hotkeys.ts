@@ -65,6 +65,21 @@ const COMBOS = {
 
 export type HotkeyId = keyof typeof COMBOS;
 
+/**
+ * Hotkeys whose combo a text field or the note editor owns too: undo and redo in every field, Quote
+ * in a note. While one has focus the keys are the field's, so typing never changes the TV.
+ */
+const NOT_WHILE_TYPING: ReadonlySet<string> = new Set<HotkeyId>([
+  'presenter.undo',
+  'presenter.blackout',
+  'map.fog.undo',
+]);
+
+/** A hotkey that does nothing while a text field has focus (the hotkey sheet says so). */
+export function notWhileTyping(id: string): boolean {
+  return NOT_WHILE_TYPING.has(id);
+}
+
 /** The combo of a hotkey with a fixed one, written `Ctrl+…` (show it through `hk()`). */
 export function comboOf(id: HotkeyId): string {
   return COMBOS[id];
@@ -113,14 +128,21 @@ export function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-/** Runs the matching hotkey. Plain keys are ignored while typing; Ctrl/Alt combos always fire. */
+/**
+ * Runs the matching hotkey. A key the focused control already handled (the note editor's redo or
+ * Quote) is its own. Plain keys are ignored while typing, and so are the combos a text field owns
+ * (`notWhileTyping`); other Ctrl/Alt combos fire.
+ */
 export function handleKeydown(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented) return false;
+  const typing = isTyping(e.target);
   const hasModifier = e.ctrlKey || e.altKey || e.metaKey;
-  if (isTyping(e.target) && !hasModifier) return false;
+  if (typing && !hasModifier) return false;
   const combo = comboFromEvent(e);
   // Most recently registered wins, so a page can shadow a global combo while it is mounted.
   for (const hotkey of [...registry.values()].reverse()) {
     if (hotkey.combo === combo) {
+      if (typing && NOT_WHILE_TYPING.has(hotkey.id)) return false;
       e.preventDefault();
       hotkey.run();
       return true;

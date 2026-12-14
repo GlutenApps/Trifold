@@ -10,6 +10,8 @@ import {
   advanceTurn,
   applyDamage,
   applyDeathSave,
+  failedOnce,
+  isStable,
   applyHealing,
   compareInitiative,
   concentrationDc,
@@ -257,6 +259,8 @@ export interface ConcentrationPrompt {
 interface Hit {
   adjusted: number;
   landed: boolean;
+  /** It counted as a downed PC's failed death save. */
+  failedSave: boolean;
 }
 
 const LOG_LIMIT = 2000;
@@ -518,6 +522,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     amount: number,
     type: string | undefined,
     caught: number,
+    /** Whether this part may count as the hit's failed death save (one per hit, not per part). */
+    mayFailSave: boolean,
   ): Hit | null => {
     const c = find(id);
     if (!c || amount <= 0) return null;
@@ -538,10 +544,19 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     }
     const isPc = c.ref.kind === 'pc';
     const droppedTo0 = outcome.hp.current === 0 && c.hp.current > 0;
+    // Damage to a PC already down is a failed death save, and ends being stable.
+    const hitWhileDown =
+      mayFailSave && isPc && !c.dead && c.hp.current === 0 && outcome.adjusted > 0;
+    const downSaves = hitWhileDown ? failedOnce(c.deathSaves) : null;
     patchCombatant(id, (x) => ({
       ...x,
       hp: outcome.hp,
       ...(droppedTo0 && isPc ? { deathSaves: { successes: 0, failures: 0 } } : {}),
+      ...(downSaves
+        ? downSaves.failures >= 3
+          ? { deathSaves: null, dead: true }
+          : { deathSaves: downSaves }
+        : {}),
       ...(droppedTo0 && !isPc ? { dead: true } : {}),
       ...(droppedTo0 ? { concentrating: null } : {}),
     }));
@@ -551,10 +566,14 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         : ` (${mult.reason}${mult.qualified ? ', qualified' : ''} → ${outcome.adjusted})`;
     log(
       'damage',
-      `${c.name} takes ${amount}${type ? ` ${type}` : ''} damage${why}${hordeNote ? ` (${outcome.adjusted} to the horde${hordeNote})` : ''}${outcome.absorbedByTemp ? `, ${outcome.absorbedByTemp} absorbed by temp HP` : ''} → ${outcome.hp.current}/${outcome.hp.max}${droppedTo0 ? (isPc ? ' — down!' : ' — dead') : ''}${outcome.massive ? ' (massive damage: instant death if it exceeded max HP)' : ''}`,
+      `${c.name} takes ${amount}${type ? ` ${type}` : ''} damage${why}${hordeNote ? ` (${outcome.adjusted} to the horde${hordeNote})` : ''}${outcome.absorbedByTemp ? `, ${outcome.absorbedByTemp} absorbed by temp HP` : ''} → ${outcome.hp.current}/${outcome.hp.max}${droppedTo0 ? (isPc ? ' — down!' : ' — dead') : ''}${downSaves ? (downSaves.failures >= 3 ? ' — a third failed death save: dead' : ` — a failed death save (${downSaves.failures} of 3)`) : ''}${outcome.massive ? ' (massive damage: instant death if it exceeded max HP)' : ''}`,
       id,
     );
-    return { adjusted: outcome.adjusted, landed: outcome.dealt + outcome.absorbedByTemp > 0 };
+    return {
+      adjusted: outcome.adjusted,
+      landed: outcome.dealt + outcome.absorbedByTemp > 0,
+      failedSave: downSaves !== null,
+    };
   };
 
   /**
@@ -788,7 +807,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     },
 
     damage(id, amount, type, caught = 1) {
-      const hit = hurt(id, amount, type, caught);
+      const hit = hurt(id, amount, type, caught, true);
       if (hit) promptConcentration(id, [hit]);
     },
 
@@ -902,12 +921,19 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
 
     deathSave(id) {
       const c = find(id);
-      if (!c || !c.deathSaves) return;
+      if (!c || !c.deathSaves || isStable(c.deathSaves)) return;
       const natural = rollD20(0).natural;
       const outcome = applyDeathSave(c.deathSaves, natural);
+      const failures = c.deathSaves.failures;
       patchCombatant(id, (x) => ({
         ...x,
-        deathSaves: outcome.revived || outcome.dead ? null : outcome.saves,
+        // Stable is kept as three successes, as on the character sheet, until damage or healing.
+        deathSaves:
+          outcome.revived || outcome.dead
+            ? null
+            : outcome.stable
+              ? { successes: 3, failures }
+              : outcome.saves,
         ...(outcome.revived ? { hp: { ...x.hp, current: 1 } } : {}),
         dead: outcome.dead,
       }));
@@ -1243,7 +1269,9 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         const hits: Hit[] = [];
         for (const part of parts) {
           const amount = t.share === 'half' ? Math.floor(part.amount / 2) : part.amount;
-          const hit = hurt(t.id, amount, part.type, t.caught ?? 1);
+          // One failed death save for the hit, and none for a PC its first part dropped.
+          const mayFailSave = target.hp.current === 0 && !hits.some((h) => h.failedSave);
+          const hit = hurt(t.id, amount, part.type, t.caught ?? 1, mayFailSave);
           if (hit) hits.push(hit);
         }
         promptConcentration(t.id, hits);

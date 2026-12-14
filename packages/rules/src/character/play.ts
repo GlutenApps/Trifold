@@ -206,6 +206,24 @@ export function rollSheetDeathSave(sheet: Sheet, maxHp: number, natural: number)
   };
 }
 
+/** What a sheet holds of play rather than of the character: HP and conditions, and what is spent. */
+const PLAY_STATE = ['status', 'slotsUsed', 'hitDiceUsed', 'inspiration', 'concentrating'] as const;
+
+/**
+ * A sheet read again from a PDF (ADR 0073), with the play state of the one it replaces: the PDF
+ * has none, and without it the character would be at full HP with no conditions, which a table
+ * would take as the player's change. Readers clamp HP, slots and hit dice to the new sheet.
+ * Feature uses and item charges are per row and start full.
+ */
+export function withPlayState(next: Sheet, from: Sheet): Sheet {
+  const out: Sheet = { ...next };
+  for (const key of PLAY_STATE) {
+    if (from[key] === undefined) delete out[key];
+    else (out as Record<string, unknown>)[key] = from[key];
+  }
+  return out;
+}
+
 /**
  * HP on a long rest away from a table (ADR 0090): back to max, temporary HP and death saves gone,
  * one level of exhaustion off. At a table the table's HP is not the sheet's to restore.

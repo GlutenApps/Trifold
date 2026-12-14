@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { markdownInline, markdownBlocks, markdownPictures } from './markdownBlocks';
+import {
+  markdownInline,
+  markdownBlocks,
+  markdownPictures,
+  withoutPictures,
+} from './markdownBlocks';
 
 const p = (text: string) => ({ kind: 'paragraph', spans: [{ text }] });
 
@@ -110,6 +115,19 @@ describe('markdownBlocks (ADR 0103 handouts)', () => {
     ]);
     // A line that starts with a bar but has no rule under it is a paragraph.
     expect(markdownBlocks('| not a table')).toEqual([p('| not a table')]);
+  });
+
+  it('takes pictures out of a note, with the lines that held only them', () => {
+    const md =
+      '# Prep\n\n![Map](images/01ABC.png)\n\nText ![](images/02DEF.jpg) more\n\n- keep this';
+    expect(withoutPictures(md)).toEqual({
+      markdown: '# Prep\n\nText more\n\n- keep this',
+      removed: 2,
+    });
+    expect(withoutPictures('No pictures [a link](x)')).toEqual({
+      markdown: 'No pictures [a link](x)',
+      removed: 0,
+    });
   });
 
   it('reads pictures alone and inline, and lists each picture once', () => {
