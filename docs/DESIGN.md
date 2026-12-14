@@ -99,6 +99,9 @@ Trifold Library/
       images/                  scene images (copied in) and display-size versions
       tokens/                  one token's art, and PC and NPC portraits
       players.json             player connector devices and claims
+      sheet-notices.json       what players changed on their PCs, for the GM (ADR 0093)
+      messages/<id>.json       one conversation between the GM and PCs (ADR 0103); not in campaign export
+      messages/pictures/       pictures sent in messages
   characters/
     <id>.json                  a player's characters (ADR 0068): External or Trifold, with the sheet, its
                                resources, forms and the builder's choices; shared by every joined campaign
@@ -107,6 +110,8 @@ Trifold Library/
       joined.json              its name, the player's name, addresses that worked, the claim, the linked character
       notes/<id>.json          the player's own quick notes
       pinnedRolls/<id>.json    rolls the player pinned
+      messages.json            the player's conversations as the table last sent them (ADR 0103)
+      handoffs.json            items this Library already took or gave from messages
       shared/                  what the GM shared with the campaign's players (ADR 0060), from the table or
                                a player pack (ADR 0064): source.json and records.jsonl, a read-only source
                                shown only in this campaign
@@ -535,20 +540,7 @@ None open on 2026-12-12: items 63, 10, 12, 21, 64 and 25 were built (the last as
 
 **4. New features**
 
-Built in this order: small, independent items first, then messages. Pictures in notes built the shrinking of a picture on the way in (`fitPicture` in `apps/desktop/src/main/campaign/pictures.ts`), which messages can share; table rolls built the roll's float (`RollFloats` in `apps/desktop/src/renderer/features/dice/`, ADR 0099), from which messages can make their roll card; a player's own token art built the way for a picture to travel from a player to the GM (the `picture` message, the table's checks, and `fitTablePicture` in `apps/desktop/src/playerUi/picture.ts`, ADR 0101), which the phone page uses (ADR 0102) and messages can use.
-
-- **8. Messages** between the GM and the players, in place of private handouts (`PLAYER-MODE.md` schedule item 15; decided by Ian, 2026-12-10). Built on 2026-12-13 (ADR 0103):
-  - **Who:** every conversation includes the GM, with one player or a group (a split party).
-  - **Where:** in the side panel of both consoles, and behind its own button on the phone page. Never on the TV, and no pop-ups during combat: an unread badge instead.
-  - **What a message can carry:** text; a picture from anyone, shrunk on upload; a compendium record (see below); a campaign note as a read-only handout; an item the receiver can add to their character's inventory, so the GM can give items and players can pass them to each other; and a roll.
-  - **Rolls stay their own tool.** A roll is shared into a conversation from the roll log, and a dice button in a conversation rolls into it (a private roll when the GM is its only other member). The roll card is built from the table roll's float (ADR 0099).
-  - **Saved:** conversations are kept in the campaign, and a player gets what they missed when they connect.
-  - **Compendium records follow what the campaign shares** (ADR 0060; Ian, 2026-12-10). The GM's picker searches the shared books and the homebrew records shared one by one, and can widen to the campaign's other sources, where matches are marked as not shared.
-    - **A record from a book that is not shared:** an inline confirm (never a pop-up) offers **Share the book and send**, which adds the book to Shared sources.
-    - **A homebrew record that is not shared:** the inline confirm offers **Share this record and send**, for that one record. A copy of a book's record keeps the warning it already has.
-    - **A creature:** sent with its full stat block, inside that message only. It does not join the player's compendium, as ADR 0060 keeps creatures out of shared content. Its book must still be shared, through the same inline confirm.
-    - **Players** attach only records they can already open.
-  - **How it is built:** ADR 0103 (conversations belong to PCs, players may start groups too, kept in the campaign's `messages/` and left out of campaign export, a handout is a copy made at send, an item leaves the giver when it is taken), in five PRs: text, pictures, rolls, records and handouts, and items, all built. L
+Built in this order: small, independent items first, then messages. Pictures in notes built the shrinking of a picture on the way in (`fitPicture` in `apps/desktop/src/main/campaign/pictures.ts`), which messages can share; table rolls built the roll's float (`RollFloats` in `apps/desktop/src/renderer/features/dice/`, ADR 0099), from which messages can make their roll card; a player's own token art built the way for a picture to travel from a player to the GM (the `picture` message, the table's checks, and `fitTablePicture` in `apps/desktop/src/playerUi/picture.ts`, ADR 0101), which the phone page uses (ADR 0102) and messages can use. Messages (item 8, the last of the group) were built on 2026-12-13 as ADR 0103, which keeps Ian's decisions, in five PRs: text, pictures, rolls, records and handouts, and items. Nothing in this group is open.
 
 **5. The code audit**
 
