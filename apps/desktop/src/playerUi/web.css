@@ -2460,3 +2460,8 @@ span.talk-attached-head:hover {
 .talk-pick-row:focus-visible {
   background: var(--bg-hover);
 }
+
+/* The open tool's node, moved between the layouts' panels: its children lay out as the panel's own. */
+.pc-tool-holder {
+  display: contents;
+}

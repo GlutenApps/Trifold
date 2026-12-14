@@ -225,7 +225,7 @@ function LevelUpBody({
         level,
       )
     : [];
-  const swapped = swapPicksOf(swaps, swapChoice);
+  const swapped = swapPicksOf(swaps, swapChoice, picks);
   const atAsi = option.asiLevels.includes(level);
   const feats = levelUpFeats(lists.feats);
   const feat = feats.find((f) => f.key === featKey);
@@ -479,7 +479,7 @@ function LevelUpBody({
       )}
 
       <ClassChoices choices={choices} picks={picks} onChange={setPicks} />
-      <LevelSwaps swaps={swaps} chosen={swapChoice} onChange={setSwapChoice} />
+      <LevelSwaps swaps={swaps} chosen={swapChoice} taken={picks} onChange={setSwapChoice} />
 
       {atSubclass && (
         <label className="field">

@@ -554,6 +554,20 @@ export function featuresBelow(
   return Array.from({ length: Math.max(0, level - 1) }, (_, i) => features(i + 1)).flat();
 }
 
+/**
+ * One held option of a feature is replaced at each level (BUILDER.md: a Fighting Style, a
+ * Warlock's invocation, a Sorcerer's Metamagic option): the first swap of each feature is kept.
+ */
+export function oneSwapPerFeature(swaps: readonly SwapPick[]): SwapPick[] {
+  const seen = new Set<string>();
+  return swaps.filter((s) => {
+    const key = `${normalizeKey(s.feature)}|${JSON.stringify(s.of ?? null)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: CharacterBuild } {
   const { classes, levelled, level, ref } = classesAfterLevel(c);
   /** The character's level after this one. */
@@ -605,7 +619,7 @@ export function levelUpSheet(c: LevelUpChoices): { sheet: Sheet; build: Characte
   const { skills } = picked;
   // Picks replaced at this level, in the features now and in the log below.
   let swappedPicks = c.build.picks;
-  for (const s of c.swaps ?? []) {
+  for (const s of oneSwapPerFeature(c.swaps ?? [])) {
     const out = applySwap(features, swappedPicks, s);
     features.splice(0, features.length, ...out.features);
     swappedPicks = out.picks;

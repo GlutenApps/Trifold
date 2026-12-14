@@ -88,7 +88,11 @@ export function QuickNotesTool() {
             setOpenId(null);
             setHighlight(null);
           }}
-          actions={source.tree ? <NoteActions note={open} notes={notes} /> : undefined}
+          actions={
+            source.tree ? (
+              <NoteActions note={open} notes={notes} onOpenInNotes={() => setOpenId(null)} />
+            ) : undefined
+          }
         />
       </div>
     );
@@ -240,7 +244,16 @@ function CaptureForm({ capture: captureNote }: { capture: NotesSource['capture']
 }
 
 /** Move to another folder (out of Quick Notes makes it an ordinary note) and Open in Notes. */
-function NoteActions({ note, notes }: { note: Note; notes: readonly Note[] }) {
+function NoteActions({
+  note,
+  notes,
+  onOpenInNotes,
+}: {
+  note: Note;
+  notes: readonly Note[];
+  /** Leaves this pane, so the note is not open in two editors at once. */
+  onOpenInNotes(): void;
+}) {
   const moveNote = useCampaignStore((s) => s.moveNote);
   const folders = useMemo(() => {
     const quickId = quickNotesFolder(notes)?.id;
@@ -280,7 +293,10 @@ function NoteActions({ note, notes }: { note: Note; notes: readonly Note[] }) {
         className="chrome-btn"
         aria-label={`Open ${note.title} in Notes`}
         title="Open in the Notes panel"
-        onClick={() => navigate({ type: 'note', id: note.id })}
+        onClick={() => {
+          onOpenInNotes();
+          navigate({ type: 'note', id: note.id });
+        }}
       >
         <Icon name="external" />
       </button>
