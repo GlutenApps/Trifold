@@ -524,11 +524,17 @@ function Thread(
       : [];
   // An item from a sheet is given by the PC whose sheet it is.
   const giver = props.carry && 'item' in props.carry ? props.carry.item.sheet?.as : undefined;
-  const [as, setAs] = useState<Speaker>(
+  const [chosen, setAs] = useState<Speaker>(
     giver && writers.includes(giver) ? giver : (writers[0] ?? 'gm'),
   );
   const [text, setText] = useState('');
   const [pending, setPending] = useState<Pending | null>(props.carry);
+  // Who writes: an item from a sheet waiting to go is given by its own PC; otherwise the one
+  // chosen while the device still holds it, or the first it holds (a PC let go, or given to
+  // another device, with the thread open never writes here).
+  const sheetGiver = pending && 'item' in pending ? pending.item.sheet?.as : undefined;
+  const lockedTo = sheetGiver && writers.includes(sheetGiver) ? sheetGiver : undefined;
+  const as: Speaker = lockedTo ?? (writers.includes(chosen) ? chosen : (writers[0] ?? 'gm'));
   // Taken once: the thread opened again (after a first message to the GM starts the
   // conversation, say) has nothing waiting to go.
   useEffect(() => {
@@ -859,7 +865,12 @@ function Thread(
         {writers.length > 1 && (
           <label className="talk-as">
             <span className="muted small">As</span>
-            <select value={as} onChange={(e) => setAs(e.target.value)}>
+            <select
+              value={as}
+              disabled={!!lockedTo}
+              title={lockedTo ? 'The item goes from its own sheet' : undefined}
+              onChange={(e) => setAs(e.target.value)}
+            >
               {writers.map((w) => (
                 <option key={w} value={w}>
                   {nameOf(w)}
@@ -1325,7 +1336,8 @@ const toggled = (set: ReadonlySet<string>, id: string) => {
 
 function NewConversation(props: MessagesProps & { btn: string; gm: boolean; onDone(): void }) {
   const { party, readers, btn, gm } = props;
-  const [as, setAs] = useState<Speaker>(gm ? 'gm' : (readers[0] ?? 'gm'));
+  const [chosen, setAs] = useState<Speaker>(gm ? 'gm' : (readers[0] ?? 'gm'));
+  const as: Speaker = gm ? 'gm' : readers.includes(chosen) ? chosen : (readers[0] ?? 'gm');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
