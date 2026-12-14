@@ -178,6 +178,24 @@ describe('CampaignRepository', () => {
     expect(finished.state).toBeNull();
     expect(finished.results).toHaveLength(1);
     expect((await repo.list())[0]?.encounterCount).toBe(1);
+    // A save of that fight landing late does not bring it back; a new run of it saves.
+    const late = await repo.saveCombatState(e.id, {
+      round: 4,
+      turnIndex: 0,
+      combatants: [],
+      log: [],
+      startedAt: '2026-09-27T00:00:00.000Z',
+    });
+    expect(late.state).toBeNull();
+    expect((await repo.getEncounter(e.id)).state).toBeNull();
+    const rerun = await repo.saveCombatState(e.id, {
+      round: 0,
+      turnIndex: -1,
+      combatants: [],
+      log: [],
+      startedAt: '2026-09-27T02:00:00.000Z',
+    });
+    expect(rerun.state?.round).toBe(0);
   });
 
   it('starts each run with no campaign open, and remembers none in library.json (ADR 0079)', async () => {

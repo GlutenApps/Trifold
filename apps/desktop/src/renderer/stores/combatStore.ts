@@ -277,6 +277,24 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
   let lastNext: { before: CombatState; after: CombatState | null; prompts: SavePrompt[] } | null =
     null;
 
+  /**
+   * Writes the fight now, again until the file holds the store's latest: a change made while a
+   * write was in flight (a player's HP from a phone, a key press) is written too, not left to a
+   * timed save that would land after the fight was paused or ended.
+   */
+  const writeLatest = async (encounterId: string) => {
+    let state = get().state;
+    cancelSave('combat');
+    let saved = await window.trifold.encounters.saveState(encounterId, state);
+    for (let i = 0; i < 5 && get().encounterId === encounterId && get().state !== state; i++) {
+      state = get().state;
+      cancelSave('combat');
+      saved = await window.trifold.encounters.saveState(encounterId, state);
+    }
+    cancelSave('combat');
+    return { state, saved };
+  };
+
   const update = (fn: (state: CombatState) => CombatState) => {
     const state = get().state;
     if (!state) return;
@@ -592,12 +610,11 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     },
 
     async pause() {
-      const { encounterId, state } = get();
+      const { encounterId } = get();
       if (!encounterId) return true;
-      // The settle timer would write the same state; one write, awaited, so the list is current.
-      cancelSave('combat');
+      // The settle timer would write the same state; written now, awaited, so the list is current.
       try {
-        const saved = await window.trifold.encounters.saveState(encounterId, state);
+        const { saved } = await writeLatest(encounterId);
         useCampaignStore.getState().putEncounter(saved);
       } catch (err) {
         // Keep the fight loaded rather than drop state that did not reach the disk.
@@ -1317,30 +1334,35 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     },
 
     async end() {
-      const { encounterId, state } = get();
-      if (!encounterId || !state) return null;
-      // Notes typed a moment ago land before the result, never after it (ADR 0015).
-      await flushSave(COMBAT_NOTES_SLOT);
-      cancelSave('combat');
-      const casualties = state.combatants
-        .filter((c) => c.ref.kind === 'pc' && c.dead)
-        .map((c) => c.name);
-      const result: EncounterResult = {
-        endedAt: nowIso(),
-        rounds: state.round,
-        // From the encounter as it stands, so enemies added during the fight count too.
-        xpEarned: enemyXpOf(currentEncounter()),
-        casualties,
-        log: state.log,
-      };
+      const { encounterId } = get();
+      if (!encounterId || !get().state) return null;
+      let state: CombatState;
+      let result: EncounterResult;
       try {
-        // The final state goes down first: finishing carries HP from it to PC cards and NPCs.
-        await window.trifold.encounters.saveState(encounterId, state);
+        // Notes typed a moment ago land before the result, never after it (ADR 0015).
+        await flushSave(COMBAT_NOTES_SLOT);
+        // The final state goes down first: finishing carries HP from it to PC cards and NPCs. A
+        // change made while it was written is in it too.
+        const written = await writeLatest(encounterId);
+        if (!written.state) return null;
+        state = written.state;
+        result = {
+          endedAt: nowIso(),
+          rounds: state.round,
+          // From the encounter as it stands, so enemies added during the fight count too.
+          xpEarned: enemyXpOf(currentEncounter()),
+          casualties: state.combatants
+            .filter((c) => c.ref.kind === 'pc' && c.dead)
+            .map((c) => c.name),
+          log: state.log,
+        };
         await window.trifold.encounters.finish(encounterId, result);
       } catch (err) {
         set({ error: errorMessage(err) });
         return null;
       }
+      // A change made while finishing would be saved onto a fight that has ended.
+      cancelSave('combat');
       get().leave();
       set({ finished: { encounterId, result } });
       // The session log (ADR 0040) takes the fight; the cards and NPCs it changed are read back,
