@@ -673,6 +673,32 @@ describe('pausing fights (ADR 0022)', () => {
     expect(saved?.state).toEqual(fight);
   });
 
+  it('writes a change made while pausing, so the encounter list holds it', async () => {
+    vi.mocked(window.trifold.encounters.saveState).mockImplementationOnce(async (id, state) => {
+      // A player's HP from a phone, arriving while the first write is in flight.
+      useCombatStore.getState().damage('wolf', 5);
+      return { ...waiting(id, 'Bridge'), state };
+    });
+    expect(await useCombatStore.getState().pause()).toBe(true);
+    const saved = useCampaignStore.getState().current!.encounters.find((e) => e.id === 'enc');
+    expect(saved?.state?.combatants[0]!.hp.current).toBe(15);
+  });
+
+  it('ends with a change made while the end was being written', async () => {
+    vi.mocked(window.trifold.encounters.finish).mockResolvedValue({} as never);
+    vi.mocked(window.trifold.encounters.saveState).mockImplementationOnce(async (id, state) => {
+      useCombatStore.getState().damage('wolf', 5);
+      return { ...waiting(id, 'Bridge'), state };
+    });
+    await useCombatStore.getState().end();
+    const calls = vi.mocked(window.trifold.encounters.saveState).mock.calls;
+    expect(calls.at(-1)![1]!.combatants[0]!.hp.current).toBe(15);
+    expect(
+      vi.mocked(window.trifold.encounters.saveState).mock.invocationCallOrder.at(-1),
+    ).toBeLessThan(vi.mocked(window.trifold.encounters.finish).mock.invocationCallOrder.at(-1)!);
+    expect(useCombatStore.getState().encounterId).toBeNull();
+  });
+
   it('starting another fight pauses the loaded one, so both stay in progress', async () => {
     await useCombatStore.getState().begin(waiting('other', 'Crypt'), []);
     expect(useCombatStore.getState().encounterId).toBe('other');

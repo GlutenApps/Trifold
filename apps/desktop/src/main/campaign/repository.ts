@@ -570,6 +570,11 @@ export class CampaignRepository {
 
   async saveCombatState(encounterId: string, state: CombatState | null): Promise<Encounter> {
     const current = await this.getEncounter(encounterId);
+    // A late save of a fight that has since ended would bring it back as in progress.
+    if (state && current.results.some((r) => r.endedAt >= state.startedAt)) {
+      this.logger.warn(`Ignored a save of encounter ${encounterId}'s fight after it ended`);
+      return current;
+    }
     return this.saveEncounter({ ...current, state: state ? CombatState.parse(state) : null });
   }
 
