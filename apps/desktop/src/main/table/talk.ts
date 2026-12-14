@@ -176,7 +176,14 @@ export class TableTalk {
     if (!talk || !campaignId || !client.deviceId) return;
     const held = this.host.held(client);
     if (msg.type === 'messageHistory') {
-      const store = await talk.of(campaignId);
+      let store: Awaited<ReturnType<typeof talk.of>>;
+      try {
+        store = await talk.of(campaignId);
+      } catch (err) {
+        // A conversation from a newer Trifold, or a folder that cannot be read: the page is told.
+        this.host.logger.warn(`table server: could not read older messages (${String(err)})`);
+        return this.host.reject(client, 'Older messages could not be read.');
+      }
       const c = store.get(msg.conversationId);
       if (!c || !c.members.some((m) => held.includes(m))) return;
       const page = store.history(msg.conversationId, msg.before, TALK_RECENT);

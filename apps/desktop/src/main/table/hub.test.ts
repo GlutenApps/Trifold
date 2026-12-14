@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import type {
   SheetOffer,
@@ -1599,6 +1599,16 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     pip.send({ type: 'messageHistory', conversationId: first.id, before: first.messages[0]!.id });
     const older = await pip.take('messageHistory');
     expect(older.messages.length).toBeGreaterThan(0);
+  });
+
+  it('tells a page when older messages cannot be read', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    const of = vi.spyOn(talk, 'of').mockRejectedValueOnce(new Error('newer than this app'));
+    sam.send({ type: 'messageHistory', conversationId: 'x', before: 'y' });
+    expect((await sam.take('error')).message).toBe('Older messages could not be read.');
+    of.mockRestore();
   });
 
   it('offers a player’s item until another member takes it, and tells both (ADR 0103)', async () => {
