@@ -238,9 +238,11 @@ async function loadSet(contentFor: string | null): Promise<BuilderOptions> {
         .filter((r): r is SpellRecord => r.kind === 'spell')
         .sort((a, b) => a.displayName.localeCompare(b.displayName)),
       feats: oldFeats.filter((r): r is FeatRecord => r.kind === 'feat'),
+      // The fullest table: the prerequisites rule, whichever rule sorts first.
       prerequisites: oldRules.reduce((found, r) => {
-        if (found.size || r.kind !== 'rule') return found;
-        return prerequisitesFromRule(r.data.text);
+        if (r.kind !== 'rule') return found;
+        const table = prerequisitesFromRule(r.data.text);
+        return table.size > found.size ? table : found;
       }, new Map<string, string>()),
       multiclassGains: oldRules.reduce((found, r) => {
         if (found.size || r.kind !== 'rule') return found;
