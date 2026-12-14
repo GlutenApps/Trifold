@@ -5,6 +5,9 @@ import { Messages, prepareTablePicture, tableMessageSend } from '../../../player
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useMessagesStore } from '../../stores/messagesStore';
 import { useShellStore } from '../../stores/shellStore';
+import { useTableStore } from '../../stores/tableStore';
+import { partyOf } from '../campaign/party';
+import { pcOffered } from '../players/claimFlag';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useLibraryCharacters } from '../joined/CharacterLink';
 import type { Speaker } from '@trifold/schema';
@@ -45,7 +48,15 @@ function GmMessages() {
   const store = useMessagesStore();
   const pcs = useCampaignStore((s) => s.current?.pcs);
   const slug = useCampaignStore((s) => s.current?.campaign.slug);
+  const status = useTableStore((s) => s.status);
+  // Every card's name, for old conversations; only the PCs a player can hold are picked (ADR 0093).
   const party = useMemo(() => (pcs ?? []).map((p) => ({ id: p.id, name: p.name })), [pcs]);
+  const pickable = useMemo(() => {
+    const held = new Set(status?.devices.flatMap((d) => d.claims.map((c) => `${c.kind}:${c.id}`)));
+    return partyOf(pcs ?? [])
+      .filter((p) => pcOffered(p) || held.has(`pc:${p.id}`))
+      .map((p) => ({ id: p.id, name: p.name }));
+  }, [pcs, status]);
   const focusKey = useFocusKey();
   const pickers = useGmPickers();
   if (!store.campaignId) return <p className="muted">Open a campaign first.</p>;
@@ -54,6 +65,7 @@ function GmMessages() {
       variant="console"
       list={store.list}
       party={party}
+      pickable={pickable}
       readers={['gm']}
       offline={null}
       error={store.error}
@@ -127,10 +139,9 @@ function PlayerMessages() {
   };
   const talk = conn.talk;
   // Away from the table, the PCs the player last held still read their conversations.
-  const mine = conn.view?.mine ?? last?.view.mine;
   const readers = useMemo(
-    () => (mine ?? []).filter((c) => c.kind === 'pc').map((c) => c.id),
-    [mine],
+    () => playerReaders(conn.view?.mine ?? last?.view.mine),
+    [conn.view, last],
   );
   const held = conn.link === 'open' ? readers : [];
   if (!talk) {
@@ -231,6 +242,13 @@ export function useMessagesUnread(): number {
   if (role !== 'player') return gm;
   const talk = table?.conn.talk;
   if (!talk) return 0;
-  const held = (table.conn.view?.mine ?? []).filter((c) => c.kind === 'pc').map((c) => c.id);
-  return unreadTotal(talk.list, held);
+  return unreadTotal(talk.list, playerReaders(table.conn.view?.mine ?? table.last?.view.mine));
+}
+
+/**
+ * The PCs a player reads as: those they hold, or away from the table those they last held. One
+ * reading for the tool and the dock's badge.
+ */
+function playerReaders(mine: readonly { kind: string; id: string }[] | undefined): string[] {
+  return (mine ?? []).filter((c) => c.kind === 'pc').map((c) => c.id);
 }

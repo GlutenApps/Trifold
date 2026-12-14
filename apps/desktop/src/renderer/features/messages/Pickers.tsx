@@ -94,6 +94,13 @@ export async function shareForMessage(need: RecordShareNeed, record: CompendiumR
       ? { ...shared, bookKeys: [...new Set([...shared.bookKeys, need.key])] }
       : { ...shared, homebrewIds: [...new Set([...shared.homebrewIds, record.id])] };
   await update({ settings: { ...settings, shared: next } });
+  // `update` puts a failed save in the campaign's banner and resolves: check that it landed.
+  const now = sharedOf(useCampaignStore.getState().current?.campaign.settings ?? {});
+  const landed =
+    need.kind === 'book' ? now.bookKeys.includes(need.key) : now.homebrewIds.includes(record.id);
+  if (!landed) {
+    throw new Error(useCampaignStore.getState().error ?? 'The campaign could not be saved.');
+  }
 }
 
 /** Opens the record in this console's Compendium: the GM's own copy by its id. */
