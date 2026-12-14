@@ -70,6 +70,9 @@ const plain: Inline = (text) => (text ? [{ text }] : []);
  * Reads markdown into blocks. Never throws: a text it cannot read comes back as one paragraph
  * of its own words.
  */
+/** A picture inside a line: `![alt](path)`, with an optional title. */
+const INLINE_PICTURE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/.source;
+
 export function markdownBlocks(markdown: string): MarkdownBlock[] {
   try {
     const inline: Inline = markdown.length > MARKED_MAX ? plain : (text) => markdownInline(text);
@@ -264,7 +267,7 @@ const INLINE = new RegExp(
   [
     /\\([\\`*_{}[\]()#+\-.!|>~])/.source, // 1 an escaped character
     /`([^`]+)`/.source, // 2 code
-    /!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/.source, // 3, 4 a picture
+    INLINE_PICTURE, // 3, 4 a picture
     /\[([^\]]+)\]\(\s*<?[^)\s>]*>?(?:\s+"[^"]*")?\s*\)/.source, // 5 a link
     /\*\*(.+?)\*\*/.source, // 6 bold
     /__(.+?)__/.source, // 7 bold
@@ -338,4 +341,25 @@ export function markdownPictures(markdown: string): string[] {
   };
   walk(markdownBlocks(markdown));
   return [...found];
+}
+
+/**
+ * The markdown with its pictures taken out, and how many went: a note template is shared by every
+ * campaign, and a picture is a file in one campaign's folder. A line that held only pictures goes.
+ */
+export function withoutPictures(markdown: string): { markdown: string; removed: number } {
+  let removed = 0;
+  const picture = new RegExp(INLINE_PICTURE, 'g');
+  const lines: string[] = [];
+  for (const line of markdown.split('\n')) {
+    let found = 0;
+    const next = line.replace(picture, () => {
+      found += 1;
+      return '';
+    });
+    removed += found;
+    if (found && next.trim() === '') continue;
+    lines.push(found ? next.replace(/ {2,}/g, ' ').trimEnd() : line);
+  }
+  return { markdown: removed ? lines.join('\n').replace(/\n{3,}/g, '\n\n') : markdown, removed };
 }
