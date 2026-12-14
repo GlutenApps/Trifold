@@ -198,6 +198,44 @@ export const SharedConversation = Conversation.omit({ schemaVersion: true }).ext
 });
 export type SharedConversation = z.infer<typeof SharedConversation>;
 
+/** The most conversations, and messages in one, a player's Trifold takes from a table at once. */
+export const TALK_UPDATE_CONVERSATIONS_MAX = 500;
+export const TALK_UPDATE_MESSAGES_MAX = 200;
+
+const SentConversation = SharedConversation.extend({
+  messages: z.array(Message).max(TALK_UPDATE_MESSAGES_MAX).default([]),
+});
+const TalkParty = z
+  .array(z.object({ id: PcId, name: z.string().max(200) }))
+  .max(200)
+  .default([]);
+
+/**
+ * The four messages a table sends of a player's conversations (ADR 0103), as a player's Trifold
+ * takes them: a table is network input, so each is checked before it is read, and held to what
+ * an honest table sends at once (`TALK_RECENT` messages a conversation).
+ */
+export const TalkUpdateMessage = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('conversations'),
+    party: TalkParty,
+    list: z.array(SentConversation).max(TALK_UPDATE_CONVERSATIONS_MAX),
+  }),
+  z.object({ type: z.literal('conversation'), conversation: SentConversation }),
+  z.object({
+    type: z.literal('messageNew'),
+    conversationId: z.string().min(1).max(64),
+    message: Message,
+  }),
+  z.object({
+    type: z.literal('messageHistory'),
+    conversationId: z.string().min(1).max(64),
+    messages: z.array(Message).max(TALK_UPDATE_MESSAGES_MAX),
+    more: z.boolean(),
+  }),
+]);
+export type TalkUpdateMessage = z.infer<typeof TalkUpdateMessage>;
+
 /**
  * 2: messages may carry a picture (ADR 0103, PR 2); 3: or a roll (PR 3); 4: a record or a
  * handout (PR 4); 5: an item (PR 5).
