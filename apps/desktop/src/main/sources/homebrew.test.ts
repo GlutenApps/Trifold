@@ -40,6 +40,15 @@ describe('HomebrewRepository', () => {
     expect(await repo.get(copy.id)).toMatchObject({ id: copy.id });
   });
 
+  it('points a copy of a copy at the record the first copy was made from', async () => {
+    const first = await repo.save(repo.copyOf(goblin));
+    const second = repo.copyOf(first);
+    expect(second.basedOn).toEqual({ recordId: goblin.id, sourceId: 'src' });
+    // A copy of the DM's own record made from scratch points at that record.
+    const own = await repo.save({ ...first, id: 'homebrew:monster:own', basedOn: undefined });
+    expect(repo.copyOf(own).basedOn).toEqual({ recordId: own.id, sourceId: 'homebrew' });
+  });
+
   it('makes the same copy without writing it until it is saved', async () => {
     const draft = repo.copyOf(goblin);
     expect(draft).toMatchObject({
