@@ -53,6 +53,11 @@ export function collectExtra(node: XmlNode, known: ReadonlySet<string>): Record<
   const extra: Record<string, string[]> = {};
   for (const c of node.children) {
     if (known.has(c.name)) continue;
+    // A plain value Trifold's own export wrote (exportXml.ts), back under its key.
+    if (c.name === 'trifold-extra' && c.attrs.key) {
+      (extra[c.attrs.key] ??= []).push(c.text);
+      continue;
+    }
     (extra[c.name] ??= []).push(serialize(c));
   }
   return extra;
