@@ -165,6 +165,28 @@ describe('importCampaignXml', () => {
     ]);
   });
 
+  it('imports the rest when one record cannot be saved, and names it (ground rule 5)', async () => {
+    const save = campaigns.savePc.bind(campaigns);
+    vi.spyOn(campaigns, 'savePc').mockImplementation(async (pc) => {
+      if (pc.name === 'Thora') throw new Error('refused');
+      return save(pc);
+    });
+    const report = await importCampaignXml(
+      { store, sources, index, campaigns, logger },
+      FIXTURE,
+      'new',
+    );
+    expect(report.counts).toMatchObject({
+      pcs: 1,
+      npcs: 2,
+      notes: 3,
+      adventures: 1,
+      encounters: 2,
+    });
+    expect(report.warnings).toContain('PC "Thora" was not imported: refused');
+    expect((await campaigns.bundle()).pcs.map((p) => p.name)).toEqual(['Zed']);
+  });
+
   it('rejects a compendium file', async () => {
     const compendium = join(
       __dirname,

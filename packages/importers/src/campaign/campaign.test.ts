@@ -148,6 +148,33 @@ describe('parseCampaignXml (Game Master export shape)', () => {
     ]);
   });
 
+  it('keeps values a campaign can hold, and says what it changed (ground rule 5)', () => {
+    const odd = parseCampaignXml(
+      `<campaign><name>Odd values</name>
+        <pc><name>Pip</name><hp>0</hp></pc>
+        <encounter><name></name>
+          <combatant><name>Wolf</name><quantity>60</quantity><hpMax>0</hpMax></combatant>
+        </encounter>
+        <adventure><name/></adventure>
+      </campaign>`,
+      options,
+    );
+    expect(odd.pcs[0]).toMatchObject({ name: 'Pip' });
+    expect(odd.pcs[0]!.maxHp).toBeUndefined();
+    expect(odd.encounters[0]!.name).toBe('Unnamed encounter');
+    expect(odd.encounters[0]!.combatants[0]).toMatchObject({ name: 'Wolf', quantity: 50 });
+    expect(odd.encounters[0]!.combatants[0]!.maxHp).toBeUndefined();
+    expect(odd.adventures[0]!.name).toBe('Unnamed adventure');
+    // An <hpMax> also makes the entry a stat block, whose own warnings come too.
+    expect(odd.warnings).toEqual(
+      expect.arrayContaining([
+        'pc "Pip": max HP 0 ignored',
+        'encounter "Unnamed encounter": 60 of "Wolf" kept as 50, the most a row holds',
+        'encounter "Unnamed encounter": max HP 0 of "Wolf" ignored',
+      ]),
+    );
+  });
+
   it('decodes Game Master CR codes', () => {
     expect(['-3', '-2', '-1', '0', '1', '6'].map(gmCrToString)).toEqual([
       '0',

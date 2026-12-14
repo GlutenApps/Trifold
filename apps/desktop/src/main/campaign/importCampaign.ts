@@ -14,6 +14,7 @@ import { CAMPAIGN_FILE_SUFFIX, normalizeKey, refOf } from '@trifold/rules';
 import {
   CAMPAIGN_SCHEMA_VERSION,
   PC_SCHEMA_VERSION,
+  errorMessage,
   nowIso,
   type CombatantTemplate,
   type Encounter,
@@ -160,6 +161,20 @@ export async function importCampaignXml(
     markLibraryChoices(ctx.index, ctx.store);
   }
 
+  /**
+   * One record saved, or a warning naming it (ground rule 5): a value the file holds that a
+   * schema refuses costs that record, not the rest of the import.
+   */
+  const kept = async <T>(what: string, save: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await save();
+    } catch (err) {
+      warnings.push(`${what} was not imported: ${errorMessage(err)}`);
+      ctx.logger.warn(`campaign import: ${what} was not imported (${errorMessage(err)})`);
+      return null;
+    }
+  };
+
   const findRecord = async (nameOrKey: string): Promise<MonsterRecord | null> => {
     // Only stat blocks this campaign can see (ADR 0036), its own file's first.
     const matches = ctx.index.findByKey(
@@ -179,8 +194,13 @@ export async function importCampaignXml(
   // PCs: merge by name; remember uids for encounter references.
   const pcsByKey = new Map(bundle.pcs.map((p) => [normalizeKey(p.name), p]));
   const pcsByUid = new Map<string, PCCard>();
+  let pcCount = 0;
   for (const q of parsed.pcs) {
-    const saved = await ctx.campaigns.savePc(pcFromImport(q, pcsByKey.get(normalizeKey(q.name))));
+    const saved = await kept(`PC "${q.name}"`, () =>
+      ctx.campaigns.savePc(pcFromImport(q, pcsByKey.get(normalizeKey(q.name)))),
+    );
+    if (!saved) continue;
+    pcCount += 1;
     pcsByKey.set(normalizeKey(saved.name), saved);
     if (q.uid) pcsByUid.set(q.uid, saved);
   }
@@ -188,24 +208,29 @@ export async function importCampaignXml(
   // NPCs, with stat block links.
   const npcsByKey = new Map(bundle.npcs.map((n) => [normalizeKey(n.name), n]));
   const npcsByUid = new Map<string, { npc: NPC; isEnemy: boolean }>();
+  let npcCount = 0;
   for (const n of parsed.npcs) {
     const record = n.statBlockKey ? await findRecord(n.statBlockKey) : await findRecord(n.name);
-    const saved = await entities.saveNpc({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: '',
-      name: n.name,
-      role: n.role,
-      location: n.location,
-      notes: n.notes,
-      isAlive: n.isAlive,
-      ...(record
-        ? {
-            recordRef: refOf(record),
-          }
-        : {}),
-      createdAt: '',
-      updatedAt: '',
-    });
+    const saved = await kept(`NPC "${n.name}"`, () =>
+      entities.saveNpc({
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+        id: '',
+        name: n.name,
+        role: n.role,
+        location: n.location,
+        notes: n.notes,
+        isAlive: n.isAlive,
+        ...(record
+          ? {
+              recordRef: refOf(record),
+            }
+          : {}),
+        createdAt: '',
+        updatedAt: '',
+      }),
+    );
+    if (!saved) continue;
+    npcCount += 1;
     npcsByKey.set(normalizeKey(saved.name), saved);
     if (n.uid) npcsByUid.set(n.uid, { npc: saved, isEnemy: n.isEnemy });
   }
@@ -293,21 +318,22 @@ export async function importCampaignXml(
     };
   };
 
-  const saveEncounter = async (e: ImportedEncounter): Promise<Encounter> => {
-    const combatants: CombatantTemplate[] = [];
-    for (const c of e.combatants) combatants.push(await templateFor(c));
-    return ctx.campaigns.saveEncounter({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: '',
-      name: e.name,
-      combatants,
-      notes: e.notes,
-      state: null,
-      results: [],
-      createdAt: '',
-      updatedAt: '',
+  const saveEncounter = (e: ImportedEncounter): Promise<Encounter | null> =>
+    kept(`Encounter "${e.name}"`, async () => {
+      const combatants: CombatantTemplate[] = [];
+      for (const c of e.combatants) combatants.push(await templateFor(c));
+      return ctx.campaigns.saveEncounter({
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+        id: '',
+        name: e.name,
+        combatants,
+        notes: e.notes,
+        state: null,
+        results: [],
+        createdAt: '',
+        updatedAt: '',
+      });
     });
-  };
 
   const saveNote = (
     title: string,
@@ -315,29 +341,30 @@ export async function importCampaignXml(
     parentId: string | null = null,
     kind: Note['kind'] = 'note',
   ) =>
-    entities.saveNote({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: '',
-      kind,
-      title,
-      body,
-      tags: [],
-      links: [],
-      parentId,
-      order: 0,
-      createdAt: '',
-      updatedAt: '',
-    });
+    kept(`${kind === 'folder' ? 'Folder' : 'Note'} "${title}"`, () =>
+      entities.saveNote({
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+        id: '',
+        kind,
+        title,
+        body,
+        tags: [],
+        links: [],
+        parentId,
+        order: 0,
+        createdAt: '',
+        updatedAt: '',
+      }),
+    );
 
   let noteCount = 0;
   let encounterCount = 0;
+  let adventureCount = 0;
   for (const n of parsed.notes) {
-    await saveNote(n.title, n.body);
-    noteCount += 1;
+    if (await saveNote(n.title, n.body)) noteCount += 1;
   }
   for (const e of parsed.encounters) {
-    await saveEncounter(e);
-    encounterCount += 1;
+    if (await saveEncounter(e)) encounterCount += 1;
   }
   let order = bundle.adventures.length;
   for (const a of parsed.adventures) {
@@ -346,29 +373,38 @@ export async function importCampaignXml(
     const folder = a.notes.length ? await saveNote(a.name, '', null, 'folder') : null;
     const noteIds: string[] = [];
     for (const n of a.notes) {
-      noteIds.push((await saveNote(n.title, n.body, folder?.id ?? null)).id);
+      const note = await saveNote(n.title, n.body, folder?.id ?? null);
+      if (!note) continue;
+      noteIds.push(note.id);
       noteCount += 1;
     }
     const encounterIds: string[] = [];
     for (const e of a.encounters) {
-      encounterIds.push((await saveEncounter(e)).id);
+      const encounter = await saveEncounter(e);
+      if (!encounter) continue;
+      encounterIds.push(encounter.id);
       encounterCount += 1;
     }
-    await entities.saveAdventure({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      id: '',
-      name: a.name,
-      summary: a.summary,
-      sceneIds: [],
-      encounterIds,
-      noteIds,
-      order: order++,
-      createdAt: '',
-      updatedAt: '',
-    });
+    const adventure = await kept(`Adventure "${a.name}"`, () =>
+      entities.saveAdventure({
+        schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+        id: '',
+        name: a.name,
+        summary: a.summary,
+        sceneIds: [],
+        encounterIds,
+        noteIds,
+        order,
+        createdAt: '',
+        updatedAt: '',
+      }),
+    );
+    if (!adventure) continue;
+    order += 1;
+    adventureCount += 1;
   }
   if (parsed.items.length > 0) {
-    await saveNote(
+    const items = await saveNote(
       'Items from import',
       parsed.items
         .map(
@@ -377,7 +413,7 @@ export async function importCampaignXml(
         )
         .join('\n'),
     );
-    noteCount += 1;
+    if (items) noteCount += 1;
   }
 
   const unique = [...new Set(unresolved)];
@@ -385,17 +421,17 @@ export async function importCampaignXml(
     warnings.push(`Combatants without a matching record or PC card: ${unique.join(', ')}`);
   }
   ctx.logger.info(
-    `campaign "${name}" ${mode === 'new' ? 'imported' : 'merged'}: ${parsed.pcs.length} PCs, ${parsed.npcs.length} NPCs, ${noteCount} notes, ${parsed.adventures.length} adventures, ${encounterCount} encounters, ${parsed.statBlocks.length} inline records`,
+    `campaign "${name}" ${mode === 'new' ? 'imported' : 'merged'}: ${pcCount} PCs, ${npcCount} NPCs, ${noteCount} notes, ${adventureCount} adventures, ${encounterCount} encounters, ${parsed.statBlocks.length} inline records`,
   );
   return {
     campaignId: bundle.campaign.id,
     name,
     mode,
     counts: {
-      pcs: parsed.pcs.length,
-      npcs: parsed.npcs.length,
+      pcs: pcCount,
+      npcs: npcCount,
       notes: noteCount,
-      adventures: parsed.adventures.length,
+      adventures: adventureCount,
       encounters: encounterCount,
       statBlocks: parsed.statBlocks.length,
     },

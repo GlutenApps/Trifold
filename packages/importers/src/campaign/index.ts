@@ -8,7 +8,7 @@ import {
   parseSpeed,
   parseYesNo,
 } from '@trifold/rules';
-import { CompendiumRecord, type Edition } from '@trifold/schema';
+import { CompendiumRecord, MAX_QUANTITY, type Edition } from '@trifold/schema';
 import type { NormalizeContext } from '../compendium/context';
 import { normalizeMonster } from '../compendium/monster';
 import { normalizeSpell } from '../compendium/others';
@@ -170,7 +170,7 @@ function roleOf(
   return 'enemy';
 }
 
-function importPc(node: XmlNode): ImportedPc {
+function importPc(node: XmlNode, warn: (message: string) => void): ImportedPc {
   const gm = isGmNative(node);
   const stats = gm ? gmToCompendiumMonster(node) : node;
   const label = firstText(node, 'label');
@@ -194,7 +194,9 @@ function importPc(node: XmlNode): ImportedPc {
   const level = parseIntOrUndefined(firstText(node, 'level'));
   if (level !== undefined) pc.level = Math.min(20, Math.max(1, level));
   const hp = parseHp(firstText(stats, 'hp'));
-  if (hp) pc.maxHp = hp.average;
+  // A card's max HP is at least 1: one the file says is 0 is left for the GM to set.
+  if (hp && hp.average >= 1) pc.maxHp = hp.average;
+  else if (hp) warn(`pc "${name}": max HP ${hp.average} ignored`);
   const ac = parseAc(firstText(stats, 'ac'));
   if (ac) pc.ac = ac.value;
   const init = parseIntOrUndefined(firstText(stats, 'init', 'initiative'));
@@ -335,12 +337,15 @@ function createCampaignParser(options: CampaignImportOptions) {
       warnings.push(`encounter "${encounterName}": <${child.name}> without a name or uid ignored`);
       return null;
     }
+    const count = parseIntOrUndefined(firstText(inner, 'count', 'quantity', 'qty', 'number')) ?? 1;
+    if (count > MAX_QUANTITY) {
+      warnings.push(
+        `encounter "${encounterName}": ${count} of "${cname || uid}" kept as ${MAX_QUANTITY}, the most a row holds`,
+      );
+    }
     const combatant: ImportedCombatant = {
       name: cname || `#${uid}`,
-      quantity: Math.max(
-        1,
-        parseIntOrUndefined(firstText(inner, 'count', 'quantity', 'qty', 'number')) ?? 1,
-      ),
+      quantity: Math.min(MAX_QUANTITY, Math.max(1, count)),
       role: roleOf(
         firstText(inner, 'role', 'side', 'faction'),
         innerKind,
@@ -354,7 +359,10 @@ function createCampaignParser(options: CampaignImportOptions) {
     const hp = parseIntOrUndefined(firstText(inner, 'hpCurrent', 'hp', 'currenthp'));
     const maxHp = parseIntOrUndefined(firstText(inner, 'hpMax', 'maxhp', 'hpmax'));
     if (hp !== undefined) combatant.hp = hp;
-    if (maxHp !== undefined) combatant.maxHp = maxHp;
+    if (maxHp !== undefined && maxHp >= 1) combatant.maxHp = maxHp;
+    else if (maxHp !== undefined) {
+      warnings.push(`encounter "${encounterName}": max HP ${maxHp} of "${cname || uid}" ignored`);
+    }
     if (hasStatBlock(inner) && innerKind !== 'pc') {
       const key = statBlockFrom(inner, `encounter "${encounterName}" / ${cname}`);
       if (key) combatant.statBlockKey = key;
@@ -363,7 +371,7 @@ function createCampaignParser(options: CampaignImportOptions) {
   };
 
   const importEncounter = (node: XmlNode): ImportedEncounter => {
-    const name = firstText(node, 'name') ?? 'Unnamed encounter';
+    const name = firstText(node, 'name') || 'Unnamed encounter';
     const noteBodies = childrenNamed(node, 'note')
       .map(importNote)
       .filter((n): n is ImportedNote => n !== null)
@@ -411,7 +419,7 @@ function createCampaignParser(options: CampaignImportOptions) {
 
   const importAdventure = (node: XmlNode): ImportedAdventure => {
     const adventure: ImportedAdventure = {
-      name: firstText(node, 'name') ?? 'Unnamed adventure',
+      name: firstText(node, 'name') || 'Unnamed adventure',
       summary: paragraphs(node, 'text', 'description', 'summary'),
       notes: childrenNamed(node, 'note')
         .map(importNote)
@@ -423,7 +431,7 @@ function createCampaignParser(options: CampaignImportOptions) {
       if (['name', 'text', 'description', 'summary', 'note', 'encounter', 'uid'].includes(kind)) {
         continue;
       }
-      if (kind === 'pc') result.pcs.push(importPc(child));
+      if (kind === 'pc') result.pcs.push(importPc(child, (m) => warnings.push(m)));
       else if (kind === 'npc') result.npcs.push(importNpc(child));
       else if (kind === 'item') result.items.push(importItem(child));
       else warnings.push(`adventure "${adventure.name}": unknown element <${child.name}> ignored`);
@@ -440,7 +448,7 @@ function createCampaignParser(options: CampaignImportOptions) {
         result.adventures.push(importAdventure(node));
         break;
       case 'pc':
-        result.pcs.push(importPc(node));
+        result.pcs.push(importPc(node, (m) => warnings.push(m)));
         break;
       case 'npc':
         result.npcs.push(importNpc(node));
