@@ -19,6 +19,8 @@ import {
   multiclassGain,
   multiclassGainText,
   newFeaturesAt,
+  rowOwner,
+  rowsForClass,
   normalizeKey,
   outsideCastersReason,
   SKILL_NAMES,
@@ -260,7 +262,22 @@ function LevelUpBody({
   });
   // The same test Level up applies (`featureIsNew`): a feature the sheet lists is not added
   // again, unless the class gives the name once more at this level with other text.
-  const newFeatures = newFeaturesAt(sheet.features, option, subclass?.option, level);
+  // With several classes, another class's rows are its own (rules-character#3).
+  const owner = rowOwner(
+    sheet.classes,
+    { name: option.name, subclass: subclass?.option.name },
+    legacy ? '2014' : '2024',
+  );
+  const usesNames = [
+    ...(option.uses?.(level, sheet.abilities) ?? []),
+    ...(subclass?.option.uses?.(level, sheet.abilities) ?? []),
+  ].map((u) => u.name);
+  const newFeatures = newFeaturesAt(
+    rowsForClass(sheet.features, owner, usesNames),
+    option,
+    subclass?.option,
+    level,
+  );
   const book = bookOf(option);
   // A character the builder did not make gets its log from the sheet (ADR 0085 §4).
   const levelBuild =
