@@ -264,6 +264,8 @@ Fields **(observed)**:
 
 Trifold rewrites these nodes into the compendium shape (`gmNative.ts`) and runs the ordinary monster and spell normalizers. PCs become PC cards: the name from `<label>`, class and level split from `<name>`, merged by name in merge mode. NPCs keep a link to their stat block. Stat blocks and spells from the file go into a source named `<campaign> (campaign file)`, shown only in that campaign (`campaignIds`, §5.1).
 
+Values Trifold cannot hold are dropped or capped with a warning, not refused: a max HP below 1 on a PC or combatant is ignored (the card or row falls back to its default), and an encounter row of more than 50 of one creature keeps 50. One record that cannot be saved (a PC, NPC, note, folder, encounter, adventure or the items note) becomes a warning naming it, and the rest of the file still imports.
+
 ### 3.3 Fight Club "GM export"
 
 Fight Club writes a file named `<Character Name> GM.xml`: a campaign XML containing one `<pc>` stat block **(verify; read from the app, not yet from a player's real export)**. It is lossy by design, with no equipment and no prepared-spell state. Import it with the same campaign importer in merge mode, and the PC merges into the campaign by name. A synthetic fixture covers this path.
