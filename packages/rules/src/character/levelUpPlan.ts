@@ -274,11 +274,16 @@ export function levelUpHitPoints(c: {
     improvedAbilities(sheet.abilities, c.improvement ?? undefined),
     characterLevel(sheet) + 1,
   );
-  const featureTotal = (classes: Sheet['classes']) =>
-    featureHitPoints({ classes, features: sheet.features }).reduce((n, f) => n + f.hp, 0);
+  const featureTotal = (classes: Sheet['classes'], features: Sheet['features']) =>
+    featureHitPoints({ classes, features }).reduce((n, f) => n + f.hp, 0);
+  // A feat taken as this level's improvement counts too: Level up adds it to the sheet.
+  const feat = c.improvement?.kind === 'feat' ? c.improvement : null;
+  const after = feat
+    ? [...sheet.features, { id: '', name: feat.feat.name, from: '', text: feat.text }]
+    : sheet.features;
   const featureHp =
-    featureTotal([...sheet.classes, { name: c.cls.name, subclass: '', level: 1 }]) -
-    featureTotal(sheet.classes);
+    featureTotal([...sheet.classes, { name: c.cls.name, subclass: '', level: 1 }], after) -
+    featureTotal(sheet.classes, sheet.features);
   const gain = hitPoints === null ? null : hitPoints + conHp + featureHp;
   return {
     con,
@@ -339,7 +344,8 @@ export function levelUpSpells<S extends Pick<SpellRecord, 'key' | 'data'>>(c: {
     cantrips: Math.max(0, now.cantrips - have.cantrips),
     prepared: Math.max(0, now.prepared - have.prepared),
   };
-  const known = new Set(sheet.spells.map((s) => s.ref?.key ?? s.name.toLowerCase()));
+  // A spell typed by hand or read from a PDF is known by its name as a record's key is spelled.
+  const known = new Set(sheet.spells.map((s) => s.ref?.key ?? normalizeKey(s.name)));
   const top = maxSpellLevel(cls, level, legacy ? '2014' : '2024');
   const classSpells = c.spells.filter(
     (s) =>

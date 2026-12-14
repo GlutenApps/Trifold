@@ -380,6 +380,22 @@ describe('levelUpHitPoints', () => {
       }),
     ).toMatchObject({ featureHp: 1, gain: 9, maxHp: 28 });
   });
+
+  it('counts a feat taken as this level’s improvement that adds hit points', () => {
+    const out = levelUpHitPoints({
+      sheet: s,
+      cls: fighter,
+      mode: 'fixed',
+      rolled: null,
+      improvement: {
+        kind: 'feat',
+        feat: { kind: 'feat', key: 'greyford hardiness', name: 'Greyford Hardiness' },
+        text: 'Your Hit Point maximum increases by twice your character level.',
+      },
+    });
+    // Twice the new character level, 3.
+    expect(out).toMatchObject({ featureHp: 6, gain: 14, maxHp: 33 });
+  });
 });
 
 describe('levelUpSpells', () => {
@@ -424,6 +440,23 @@ describe('levelUpSpells', () => {
     expect(out.more).toEqual({ cantrips: 2, prepared: 4 });
     // Not the ones it has, not another class's, and not a 3rd-level spell at 2nd level.
     expect(out.classSpells.map((x) => x.key)).toEqual(['mage hand', 'sleep']);
+  });
+
+  it('knows a spell typed with punctuation by its record’s key', () => {
+    const typed = Sheet.parse({
+      classes: [{ name: 'Wizard', level: 1 }],
+      abilities,
+      spells: [{ id: 's0', name: 'Sleep!', level: 1 }],
+    });
+    const out = levelUpSpells({
+      sheet: typed,
+      cls: wizard,
+      level: 2,
+      edition: '2024',
+      spells,
+      byList: false,
+    });
+    expect(out.classSpells.map((x) => x.key)).not.toContain('sleep');
   });
 
   it('offers no cantrips once it has them all', () => {

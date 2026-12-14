@@ -1,6 +1,7 @@
 import type { CharacterEdition, Sheet } from '@trifold/schema';
 import { findClass, findSubclass, type ClassDefinitions } from './definitions';
 import { castsOutsideMulticlassRules, multiclassSlotParts, type ClassAtLevel } from './multiclass';
+import { withPactUsed } from './resources';
 
 /**
  * What a short rest gives back (`slotsOnShortRest`, `pactSlots`), worked out from the sheet's
@@ -21,7 +22,7 @@ export function withShortRestSlots(
   edition: CharacterEdition,
 ): Sheet {
   const rows = sheet.classes.filter((c) => c.name.trim());
-  const { slotsOnShortRest, pactSlots: _pact, ...rest } = sheet;
+  const { slotsOnShortRest, pactSlots, ...rest } = sheet;
   const keepSwitch = slotsOnShortRest !== undefined ? { slotsOnShortRest } : {};
   if (!rows.length) return { ...rest, ...keepSwitch };
   const classes: ClassAtLevel[] = [];
@@ -39,7 +40,9 @@ export function withShortRestSlots(
   if (!parts.other) return { ...rest, slotsOnShortRest: true };
   const have = parts.pact ? (sheet.slots[parts.pact.level - 1] ?? 0) : 0;
   const count = parts.pact ? Math.min(parts.pact.count, have) : 0;
-  return count > 0 ? { ...rest, pactSlots: { level: parts.pact!.level, count } } : rest;
+  return count > 0
+    ? { ...rest, pactSlots: withPactUsed(pactSlots, { level: parts.pact!.level, count }) }
+    : rest;
 }
 
 /** Whether a change to the sheet can change what a short rest gives back. */

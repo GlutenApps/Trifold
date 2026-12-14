@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet } from '@trifold/schema';
 import type { ClassDefinitions, ClassOption } from './definitions';
+import { withPactUsed } from './resources';
 import { changesShortRestSlots, withShortRestSlots } from './shortRestSlots';
 
 const base: ClassOption = {
@@ -45,6 +46,37 @@ const sheet = (classes: Array<[string, number]>, extra: Record<string, unknown> 
   });
 
 describe('what a short rest gives back, from the classes (ADR 0085, Pact Magic)', () => {
+  it('keeps which Pact Magic slots were spent while the pool stays at its level', () => {
+    const read = sheet(
+      [
+        ['Wizard', 3],
+        ['Warlock', 3],
+      ],
+      {
+        slots: [4, 4],
+        // One Wizard 2nd-level slot spent by its own pip; no Pact Magic slot spent.
+        slotsUsed: [0, 1],
+        pactSlots: { level: 2, count: 2, used: 0 },
+      },
+    );
+    expect(withShortRestSlots(read, defs, '2024').pactSlots).toEqual({
+      level: 2,
+      count: 2,
+      used: 0,
+    });
+    // Its level changing starts the pool's count again.
+    expect(
+      withShortRestSlots({ ...read, pactSlots: { level: 1, count: 2, used: 1 } }, defs, '2024')
+        .pactSlots,
+    ).toEqual({ level: 2, count: 2 });
+    // Level up uses the same rule: never more spent than the pool now holds.
+    expect(withPactUsed({ level: 2, count: 3, used: 3 }, { level: 2, count: 2 })).toEqual({
+      level: 2,
+      count: 2,
+      used: 2,
+    });
+  });
+
   it('gives back only the Pact Magic slots beside another caster', () => {
     // Wizard 3 has [4, 2]; Warlock 3 adds two 2nd-level slots, as a PDF would list them.
     const read = sheet(

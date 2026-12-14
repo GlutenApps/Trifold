@@ -127,6 +127,19 @@ export interface SlotPool {
 }
 
 /**
+ * A Pact Magic pool worked out again (Level up, a change to classes or slots), keeping which of
+ * its slots were spent while its slot level is the same: a pool that forgot would take another
+ * class's spent slot at that level for its own, and a short rest would give that one back.
+ */
+export function withPactUsed(
+  before: Sheet['pactSlots'],
+  next: { level: number; count: number },
+): NonNullable<Sheet['pactSlots']> {
+  if (before?.used === undefined || before.level !== next.level) return next;
+  return { ...next, used: Math.min(before.used, next.count) };
+}
+
+/**
  * The Pact Magic pool (ADR 0085 item 6) on a sheet whose slots also hold another class's
  * (`pactSlots`): its slot level, its slots and those left. Its spent slots are `pactSlots.used`,
  * or, on a sheet from before that was kept, the first spent at its level, as a short rest has

@@ -94,11 +94,13 @@ function ownSlots(c: ClassAtLevel, edition: '2024' | '2014'): number[] {
 
 /**
  * Whether a class with levels casts as the multiclass rules read it: a full or half caster on
- * the SRD's table from its first level; Pact Magic, or a class casting through its own table or
+ * the SRD's table from its first level (a 2014 half caster from its second, when the SRD 5.1
+ * Paladin and Ranger gain Spellcasting); Pact Magic, or a class casting through its own table or
  * its subclass's, once that table gives it a slot.
  */
 function casts(c: ClassAtLevel, edition: '2024' | '2014'): boolean {
   if (c.level <= 0) return false;
+  if (edition === '2014' && c.cls.casterType === 'HALF' && c.level < 2) return false;
   if (
     (c.cls.casterType === 'FULL' || c.cls.casterType === 'HALF') &&
     !ownTableOutsideRules(c.cls, edition)

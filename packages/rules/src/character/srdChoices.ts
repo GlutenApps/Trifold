@@ -602,8 +602,10 @@ export interface ChoicePick {
   of?: ChoiceFeature['of'];
 }
 
-const WEAPONS_LINE = /^Weapons mastered: (.*)\n\n/;
-/** The same line, also when it is all the feature's text (a sheet that lacked the feature). */
+/**
+ * The Weapon Mastery line, before the feature's text or all of it (a row made for a sheet that
+ * lacked the feature).
+ */
 const WEAPONS_HELD = /^Weapons mastered: ([^\n]*)(\n\n|$)/;
 
 /**
@@ -667,12 +669,13 @@ export function applyPicks(
       continue;
     }
     const f = sheet.features[i]!;
-    const before = WEAPONS_LINE.exec(f.text)?.[1]?.split(', ') ?? [];
+    // The line as the sheet has it, alone (a row made above) or before the feature's text.
+    const held = WEAPONS_HELD.exec(f.text);
+    const before = held?.[1]?.split(', ') ?? [];
+    const rest = held ? f.text.slice(held[0].length) : f.text;
     const all = [...new Set([...before, ...names])];
-    sheet.features[i] = {
-      ...f,
-      text: `Weapons mastered: ${all.join(', ')}\n\n${f.text.replace(WEAPONS_LINE, '')}`,
-    };
+    const line = `Weapons mastered: ${all.join(', ')}`;
+    sheet.features[i] = { ...f, text: rest ? `${line}\n\n${rest}` : line };
   }
 }
 

@@ -183,6 +183,22 @@ describe('the SRD classes’ choice features (ADR 0085)', () => {
       'Weapons mastered: Longsword, Longbow, Rapier\n\nMastery text.',
     );
   });
+
+  it('adds to a Weapon Mastery row that is only its line, without doubling it', () => {
+    const sheet = { features: [], skills: [] } as unknown as Parameters<typeof applyPicks>[0];
+    const pick = (name: string) => [
+      { feature: 'Weapon Mastery', option: { name, text: '' }, of: 'weapon' as const },
+    ];
+    // A sheet read from a PDF has no Weapon Mastery row: the first pick makes it.
+    applyPicks(sheet, pick('Longsword'), 'Fighter 4', () => 'w1');
+    applyPicks(sheet, pick('Rapier'), 'Fighter 10', () => 'w2');
+    expect(sheet.features).toEqual([
+      expect.objectContaining({
+        name: 'Weapon Mastery',
+        text: 'Weapons mastered: Longsword, Rapier',
+      }),
+    ]);
+  });
 });
 
 describe('the SRD subclasses’ choice features (ADR 0085)', () => {
