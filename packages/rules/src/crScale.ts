@@ -342,13 +342,46 @@ function scaleText(
   return out;
 }
 
+const NUMBER = 'one|two|three|four|five|six|seven|eight|\\d';
+const numberOf = (word: string) =>
+  /\d/.test(word) ? Number(word) : NUMBER_WORDS.indexOf(word.toLowerCase()) + 1;
+
+/**
+ * The attacks a Multiattack text names, read from its first sentence that counts any, up to an
+ * "or": a total given first ("makes three attacks: one with its Bite and two with its Claws"), or
+ * else the sum of each count and the attack it names ("makes one Bite attack and one Claw
+ * attack", two). `mixed` says the count is of more than one kind of attack, which the scaler
+ * cannot change by one number. Null when it names no count.
+ */
+export function multiattackOf(text: string): { count: number; mixed: boolean } | null {
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    const part = sentence.split(/\bor\b/i)[0]!;
+    const total = new RegExp(`\\b(${NUMBER})\\s+attacks\\b`, 'i').exec(part);
+    if (total?.[1]) {
+      const n = numberOf(total[1]);
+      // "three attacks: one with … and two with …" names kinds after the total.
+      if (n > 0) return { count: n, mixed: /:\s*\S/.test(part.slice(total.index)) };
+    }
+    const groups = [
+      ...part.matchAll(
+        new RegExp(`\\b(${NUMBER})\\b(?:\\s+[^\\s,;:.]+){1,4}?\\s+attacks?\\b`, 'gi'),
+      ),
+    ]
+      .map((m) => numberOf(m[1]!))
+      .filter((n) => n > 0);
+    if (groups.length) {
+      return { count: groups.reduce((a, b) => a + b, 0), mixed: groups.length > 1 };
+    }
+  }
+  // Only a number, with no attack named after it: as it reads.
+  const m = new RegExp(`\\b(${NUMBER})\\b`, 'i').exec(text);
+  const n = m?.[1] ? numberOf(m[1]) : 0;
+  return n > 0 ? { count: n, mixed: false } : null;
+}
+
 /** The number of attacks a Multiattack text names ("makes two Scimitar attacks"), or null. */
 export function multiattackCount(text: string): number | null {
-  const m = /\b(one|two|three|four|five|six|seven|eight|\d)\b/i.exec(text);
-  if (!m?.[1]) return null;
-  const word = m[1].toLowerCase();
-  const n = /\d/.test(word) ? Number(word) : NUMBER_WORDS.indexOf(word) + 1;
-  return n > 0 ? n : null;
+  return multiattackOf(text)?.count ?? null;
 }
 
 function withAttackCount(text: string, count: number): string {
@@ -388,6 +421,8 @@ interface Facts {
   attackers: ScalableFeature[];
   best: ScalableFeature | undefined;
   count: number;
+  /** The Multiattack names more than one kind of attack: its count is left as it is. */
+  mixed: boolean;
   hasLegendary: boolean;
   hasArea: boolean;
 }
@@ -404,6 +439,7 @@ function factsOf(monster: ScalableMonster, fromNum: number): Facts {
     attackers,
     best,
     count: multi ? Math.min(MAX_ATTACKS, multiattackCount(multi.text) ?? 1) : 1,
+    mixed: !!multi && !!multiattackOf(multi.text)?.mixed,
     hasLegendary:
       monster.legendary.actions.length > 0 || monster.traits.some(isLegendaryResistance),
     hasArea: [...monster.actions, ...monster.bonusActions].some(isAreaAttack),
@@ -413,7 +449,8 @@ function factsOf(monster: ScalableMonster, fromNum: number): Facts {
 function offersFor(facts: Facts, toNum: number): ScaleOffers {
   const step = toNum - facts.fromNum;
   const typical = typicalAttacks(toNum);
-  const canAttack = !!facts.multi || facts.attackers.length > 0;
+  // A Multiattack of several kinds of attack is not rewritten by one number.
+  const canAttack = (!!facts.multi && !facts.mixed) || (!facts.multi && facts.attackers.length > 0);
   // The extras come at the jump into the legendary band, or at a big step within it.
   const intoBand =
     step > 0 && toNum >= LEGENDARY_FROM && (facts.fromNum < LEGENDARY_FROM || step >= 4);
@@ -421,7 +458,7 @@ function offersFor(facts: Facts, toNum: number): ScaleOffers {
     attacks:
       step > 0 && typical > facts.count && canAttack
         ? 'add'
-        : step < 0 && facts.multi && typical < facts.count
+        : step < 0 && facts.multi && !facts.mixed && typical < facts.count
           ? 'remove'
           : null,
     legendary:
@@ -568,7 +605,14 @@ export function tuneCr<M extends ScalableMonster>(
   }
 
   // Multiattack: the plan's attacks per turn.
-  const attacksAfter = Math.max(1, Math.min(MAX_ATTACKS, Math.round(plan.attacks)));
+  const asked = Math.max(1, Math.min(MAX_ATTACKS, Math.round(plan.attacks)));
+  // A Multiattack of several kinds keeps its attacks: which kind would change is the GM's call.
+  const attacksAfter = facts.mixed ? facts.count : asked;
+  if (facts.mixed && typicalAttacks(toNum) !== facts.count) {
+    notes.push(
+      `Its Multiattack names more than one kind of attack, so it stays at ${words(facts.count)}; a typical CR ${plan.toCr} creature makes ${words(typicalAttacks(toNum))}.`,
+    );
+  }
   let nextActions = monster.actions;
   if (attacksAfter !== facts.count && (facts.multi || facts.best)) {
     if (facts.multi && attacksAfter >= 2) {
