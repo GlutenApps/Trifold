@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process';
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster } from './firstRun';
-import { appDir, exe, launchEnv, launchTrifold, tempDir, firstWindow } from './launch';
+import { appDir, exe, launchEnv, launchTrifold, tempDir, removeTemp, firstWindow } from './launch';
 
 /**
  * Startup and console recovery (ADR 0079) inside real Electron: a console that was hidden is
@@ -92,7 +92,6 @@ test('a hidden console comes back on a second launch, and a stopped console page
     throw err;
   } finally {
     await app.close().catch(() => undefined);
-    await rm(userData, { recursive: true, force: true });
-    await rm(library, { recursive: true, force: true });
+    await removeTemp(userData, library);
   }
 });

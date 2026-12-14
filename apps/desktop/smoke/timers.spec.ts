@@ -1,4 +1,4 @@
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { tvOnPrimary } from './tv';
@@ -9,6 +9,7 @@ import {
   launchTrifold as launch,
   openTool,
   tempDir,
+  removeTemp,
   firstWindow,
 } from './launch';
 
@@ -121,7 +122,6 @@ test('timers run side by side, count down on the TV, and come back idle after a 
     throw err;
   } finally {
     await app.close();
-    await rm(userData, { recursive: true, force: true });
-    await rm(library, { recursive: true, force: true });
+    await removeTemp(userData, library);
   }
 });

@@ -217,7 +217,7 @@ Feat: `name`, `prerequisite`, `text`, `modifier`, `proficiency`, `special`, `rol
 
 ### 2.15 Export
 
-Only the DM's own records export (ADR 0098): the Library's homebrew, from its row on Library › Compendium › Sources › Files, and a campaign's own creatures, from the campaign card's Export panel. Each is one file. Imported files and the SRD never export: the DM has the original, and a file written from what the import read would carry its gaps (records and fields skipped with a warning, defaults filled in) as if the original said so. The writer is `writeCompendiumXml` in `packages/importers/src/compendium/exportXml.ts`. The file is written so the importer reads it back as the same records:
+Only the DM's own records export (ADR 0098): the Library's homebrew, from its row on Library › Compendium › Sources › Files, and a campaign's own creatures, from the campaign card's Export panel. Each is one file. Imported files and the SRD never export: the DM has the original, and a file written from what the import read would carry its gaps (records and fields skipped with a warning, defaults filled in) as if the original said so. The writer is `writeCompendiumXml` in `packages/importers/src/compendium/exportXml.ts`. The file is written so the importer reads it back as the same records, apart from what **Not carried back** below lists:
 
 - `<?xml version="1.0" encoding="UTF-8"?>`, then `<compendium version="5" auto_indent="NO">` holding one element per record: classes, species (`<race>`), backgrounds, feats, spells, items, then monsters, each kind by name. An equipment pack is a `<container>` of `<item>` entries with their `<quantity>`.
 - Each kind's fields in the order §2.2 to §2.13 list them; an empty field is left out, and `YES` flags only when true. What an import kept as unknown elements (`data.extra`) is written back as it came. A plain value in `data.extra` (the SRD build keeps a weapon's `mastery`, a class's `casterType`, `table:<column>` and `options:<list>` there) is written as `<trifold-extra key="<key>">value</trifold-extra>`, escaped, one element per value; the importer reads that element back into `data.extra[<key>]` as the plain value, and other apps pass over it.
@@ -228,6 +228,7 @@ Only the DM's own records export (ADR 0098): the Library's homebrew, from its ro
 - Names are unique per kind: a second record of a name is written as `<Name> 2`, counted.
 - Conditions and rules have no element and are left out, counted.
 - A file with copies of SRD records starts with that SRD's attribution statement as an XML comment.
+- **Not carried back.** The format has no place for some of what Trifold keeps, so reading the file back loses it: a class's citation (a class has no closing `Source:` line); a species' or background's citation when it has no traits to close; an equipment pack's type, weight, value, detail and rolls (a `<container>` holds a name, text and its entries); a scaled creature's mark (ADR 0038), its `basedOn` and its tags, and a feature's own `saves` (read again from its text) and a monster's `xp` (worked out again from CR); a 2014 record's edition, which is whatever the importing DM picks for the file. A feature with both an attack and a roll button whose text reads as an attack comes back with two attacks, and an attack label holding `|` splits its triple.
 - Before the save dialog, an export with copies (`basedOn`) of records from a `nonSrd` source, or copies whose original's source is gone, asks to confirm (a copy of a homebrew or campaign record is followed back to the record its text came from, and one whose link is gone counts as user content), naming the sources (`DESIGN.md` §8).
 
 ---
@@ -298,7 +299,7 @@ The Library is a folder of plain files; SQLite is only a derived index. Every JS
 
 ```
 Library/
-  library.json                 Library settings (schema 5)
+  library.json                 Library settings
   index.sqlite                 derived search index (§5.6)
   sources/<id>/                imported compendium files (§5.1, §5.2)
   homebrew/<id>.json           the DM's own records (§5.3)
@@ -373,13 +374,13 @@ Both folders are virtual sources: the index treats each as one source whose hash
 | `pinnedRolls/<id>.json`               | Rolls pinned from the roll log                                                                  |
 | `sessions/<id>.json`                  | The session log (below)                                                                         |
 | `creatures/<id>.json`                 | The campaign's own creatures (§5.3)                                                             |
-| `images/<id>.<ext>`                   | Scene art as imported (PNG, JPG or WebP), with `images/<id>.display.jpg` beside it: a JPEG copy for the player window, long edge at most 4096 px. Also a note's pictures, each one file, long edge at most 2048 px (PNG when it has transparency, else JPEG), which the note's markdown names by this path (`![alt](images/<id>.jpg)`) |
+| `images/<id>.<ext>`                   | Scene art as imported (PNG or JPG), with `images/<id>.display.jpg` beside it: a JPEG copy for the player window, long edge at most 4096 px. Also a note's pictures, each one file, long edge at most 2048 px (PNG when it has transparency, else JPEG), which the note's markdown names by this path (`![alt](images/<id>.jpg)`) |
 | `tokens/<id>.png`                     | Art for one token, and PC and NPC portraits, fitted inside 512 × 512; a PC portrait from a player's character picture (ADR 0101) may be `.webp` or `.jpg`, as the player's Trifold sent it |
 |                                       | Files in `images/`, `tokens/` and `messages/pictures/` that nothing in the campaign names are removed when it opens, once they are a day old and only when Trifold gave the name (ADR 0100) |
 | `players.json`                        | The table server's devices and claims (below)                                                   |
 | `sheet-notices.json`                  | What players changed on their PCs, for the GM to read (below)                                   |
 | `messages/<id>.json`                  | One conversation between the GM and one or more PCs (ADR 0103, below); left out of campaign export |
-| `messages/pictures/<ulid>.<ext>`      | A picture sent in a message (ADR 0103): PNG, JPEG or WebP, named by Trifold; left out of campaign export and never swept |
+| `messages/pictures/<ulid>.<ext>`      | A picture sent in a message (ADR 0103): PNG, JPEG or WebP, named by Trifold; left out of campaign export; swept with the others when no message names it (ADR 0100) |
 
 A folder appears when its first file is written, so a campaign may lack any of them. Each entity file is one object; the Zod schemas in `packages/schema/src/campaign.ts` give every field.
 

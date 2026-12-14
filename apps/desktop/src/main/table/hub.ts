@@ -524,6 +524,11 @@ export class TableHub {
     this.approvals = [];
     this.desk.clear();
     this.talk.clear();
+    // A roll or a picture time belongs to the table that was on; the next one starts afresh.
+    this.recentRolls.clear();
+    this.pictureAt.clear();
+    this.rollPace.clear();
+    this.renamePace.clear();
     this.pinTries.clear();
     this.grace.clear();
     this.drags.clear();
@@ -784,7 +789,8 @@ export class TableHub {
     } catch {
       return this.reject(client, 'bad message');
     }
-    // Only a shared sheet (ADR 0078) or homebrew (ADR 0086) may be larger than a message.
+    // Only the messages in LARGE_MESSAGES (a shared sheet, homebrew, a picture, a sent
+    // message) may be larger than MESSAGE_BYTES.
     if (
       Buffer.byteLength(text) > MESSAGE_BYTES &&
       !LARGE_MESSAGES.has((raw as { type?: unknown } | null)?.type)

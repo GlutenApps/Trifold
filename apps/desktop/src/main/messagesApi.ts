@@ -135,7 +135,7 @@ export function createMessagesApi(
           const result = await dialog.showOpenDialog({
             title: 'Send a picture',
             properties: ['openFile'],
-            filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+            filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg'] }],
           });
           const path = pickedPath(result);
           if (!path) return null;

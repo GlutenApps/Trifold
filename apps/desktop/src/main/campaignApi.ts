@@ -290,7 +290,7 @@ export function createCampaignApi(
           const result = await dialog.showOpenDialog({
             title: 'Insert a picture',
             properties: ['openFile'],
-            filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+            filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg'] }],
           });
           const path = pickedPath(result);
           if (!path) return null;
@@ -401,7 +401,7 @@ export function createCampaignApi(
         const result = await dialog.showOpenDialog({
           title: 'Choose a scene image',
           properties: ['openFile'],
-          filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+          filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg'] }],
         });
         const path = pickedPath(result);
         if (!path) return null;

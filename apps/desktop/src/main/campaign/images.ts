@@ -11,7 +11,9 @@ import type { LibraryStore } from '../library/LibraryStore';
  */
 /** Long edge of the copy the player window shows (DESIGN.md §6.5). */
 export const DISPLAY_LONG_EDGE = 4096;
-const ALLOWED = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+// Not WebP: Electron's nativeImage reads PNG and JPEG only (tried on Electron 42: a WebP comes
+// back empty), and these pictures are decoded in main.
+const ALLOWED = new Set(['.png', '.jpg', '.jpeg']);
 
 /**
  * Copies an image into `campaigns/<slug>/images/` (so campaigns stay portable) and writes a
@@ -23,7 +25,7 @@ export async function importSceneImage(
   sourcePath: string,
 ): Promise<SceneImage> {
   const ext = extname(sourcePath).toLowerCase();
-  if (!ALLOWED.has(ext)) throw new Error('Supported images are PNG, JPG and WebP');
+  if (!ALLOWED.has(ext)) throw new Error('Supported images are PNG and JPG');
   const image = nativeImage.createFromPath(sourcePath);
   if (image.isEmpty()) throw new Error('That file could not be read as an image');
   const { width, height } = image.getSize();

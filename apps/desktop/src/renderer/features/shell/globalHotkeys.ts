@@ -3,7 +3,7 @@
  * registered once by AppShell through the one registry (`hotkeys.ts`). Each says for itself when
  * it acts: only for the GM, only while the console (not the Library) is showing, or always.
  */
-import { comboOf, registerHotkey } from '../../hotkeys';
+import { comboOf, layoutCombo, registerHotkey } from '../../hotkeys';
 import { toggleLive } from '../../stores/live';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
@@ -244,7 +244,11 @@ export function registerGlobalHotkeys(): () => void {
       id: 'tool.keys',
       combo: comboOf('tool.keys'),
       description: 'Hotkey sheet',
-      run: () => shell().togglePop('hotkeys'),
+      // The sheet lists the GM's keys; a player console leaves its button out for now (TopBar).
+      run: () => {
+        if (shell().space === 'console' && shell().role === 'player') return;
+        shell().togglePop('hotkeys');
+      },
     }),
     registerHotkey({
       id: 'flyout.close',
@@ -272,7 +276,7 @@ export function registerGlobalHotkeys(): () => void {
     ...Array.from({ length: 9 }, (_, i) =>
       registerHotkey({
         id: `layout.${i + 1}`,
-        combo: `Ctrl+${i + 1}`,
+        combo: layoutCombo(i),
         description: `Apply layout ${i + 1}`,
         run: () => shell().applyLayout(i),
       }),
