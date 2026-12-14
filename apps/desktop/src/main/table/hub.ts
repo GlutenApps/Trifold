@@ -920,8 +920,9 @@ export class TableHub {
     type: keyof typeof PICTURE_TYPES,
     bytes: Buffer,
   ): Promise<void> {
-    // A picture that waited is kept only if its PC is still that device's.
-    if (!this.clients.has(client) || !this.holds(client, pcId)) return;
+    // A picture that waited is kept only if its PC is still that device's, on this page or on
+    // the one it reconnected on (ADR 0101: the last picture always lands).
+    if (!this.holds(client, pcId)) return;
     this.pictureAt.set(pcId, Date.now());
     const campaignId = this.campaignId;
     const { campaigns, store } = this.opts.session;

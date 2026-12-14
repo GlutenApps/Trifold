@@ -1128,6 +1128,22 @@ describe.skipIf(!LAN)('a player’s character picture and name (ADR 0101, ADR 01
     expect((await sam.take('error')).message).toBe('bad message');
   });
 
+  it('keeps a waiting picture when its page reconnects before its turn (ADR 0101)', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    sam.send(picture(png(1)));
+    await until(() => expect(pictures).toHaveLength(1));
+    sam.send(picture(png(2)));
+    // The phone's Wi-Fi drops and it comes back on a new page while the picture waits.
+    await sam.close();
+    const again = await phone();
+    again.send({ type: 'hello', token: sam.deviceToken! });
+    await again.take('state');
+    await until(() => expect(pictures).toHaveLength(2));
+    expect(pictures[1]).toMatchObject({ deviceLabel: 'Sam', pcId: 'brannoc' });
+    expect(await kept(pictures[1]!.path)).toEqual(png(2));
+  });
+
   it('drops a waiting picture when its PC is released before its turn', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
