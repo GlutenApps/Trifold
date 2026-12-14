@@ -1587,6 +1587,70 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect((await sam.take('error')).message).toBe('That item was already taken.');
   });
 
+  it('keeps an item’s character ids only when they can be the sender’s (ADR 0103)', async () => {
+    const s = snapshot();
+    const known = { brannoc: 'char-b', wren: 'char-w' } as Record<string, string>;
+    hub.push({
+      ...s,
+      creatures: s.creatures.map((c) => (known[c.id] ? { ...c, character: known[c.id] } : c)),
+    });
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    await sam.take('conversations');
+    await alex.take('conversations');
+    const group = await talk.start(CAMPAIGN, { from: 'gm', members: ['brannoc', 'wren'] });
+    await sam.take('conversation');
+    await alex.take('conversation');
+    const give = (characterId: string) =>
+      sam.send({
+        type: 'messageSend',
+        as: 'brannoc',
+        conversationId: group.id,
+        text: '',
+        item: {
+          kind: 'item',
+          name: 'Torch',
+          quantity: 1,
+          from: { characterId, itemId: 'i1' },
+          state: 'offered',
+        },
+      });
+    // A row of Wren's character, given as Brannoc, keeps no row; Brannoc's own row stays.
+    give('char-w');
+    const forged = await alex.take('messageNew');
+    expect(forged.message.attachment).toEqual({
+      kind: 'item',
+      name: 'Torch',
+      quantity: 1,
+      state: 'offered',
+    });
+    give('char-b');
+    const own = await alex.take('messageNew', (m) => m.message.id !== forged.message.id);
+    expect(own.message.attachment).toMatchObject({ from: { characterId: 'char-b', itemId: 'i1' } });
+    // Taken as Wren onto Brannoc's character: taken, onto no one's sheet.
+    alex.send({
+      type: 'messageItem',
+      as: 'wren',
+      conversationId: group.id,
+      messageId: own.message.id,
+      action: 'take',
+      characterId: 'char-b',
+    });
+    const taken = await alex.take(
+      'messageNew',
+      (m) =>
+        m.message.id === own.message.id &&
+        m.message.attachment?.kind === 'item' &&
+        m.message.attachment.state === 'taken',
+    );
+    expect(taken.message.attachment).toMatchObject({ state: 'taken', taken: { by: 'wren' } });
+    expect(
+      taken.message.attachment?.kind === 'item' && taken.message.attachment.taken?.characterId,
+    ).toBeFalsy();
+  });
+
   it('serves a handout’s pictures by their place, only while a member is here', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
