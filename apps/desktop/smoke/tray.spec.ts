@@ -2,7 +2,13 @@ import { rm } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster, reopenCampaign } from './firstRun';
-import { collectRendererErrors, launchTrifold as launch, openTool, tempDir } from './launch';
+import {
+  collectRendererErrors,
+  launchTrifold as launch,
+  openTool,
+  tempDir,
+  firstWindow,
+} from './launch';
 
 /**
  * The tray (ADR 0023) inside real Electron: choose a timer and a counter for it in place of
@@ -26,7 +32,7 @@ test('the tray takes a timer and a counter, fits a narrow window and comes back 
   let app = await launch(userData, library);
 
   try {
-    let page = await app.firstWindow();
+    let page = await firstWindow(app);
     await chooseGameMaster(page);
     const rendererErrors = collectRendererErrors(page);
     await page
@@ -134,7 +140,7 @@ test('the tray takes a timer and a counter, fits a narrow window and comes back 
     // The tray is part of the campaign's console and comes back as it was when the campaign is
     // opened again (a restart starts on Library › Campaigns, ADR 0079).
     app = await launch(userData, library);
-    page = await app.firstWindow();
+    page = await firstWindow(app);
     await reopenCampaign(page, 'Tray Campaign');
     await expect
       .poll(() => sections(page))

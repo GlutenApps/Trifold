@@ -5,10 +5,11 @@ import { expect, type Page } from '@playwright/test';
  * game master's gets the sample campaign the GM smoke tests play with.
  */
 export async function chooseGameMaster(page: Page): Promise<void> {
-  await page
-    .getByTestId('first-run')
-    .getByRole('button', { name: /^Game master/ })
-    .click();
+  const choice = page.getByTestId('first-run');
+  await choice.getByRole('button', { name: /^Game master/ }).click();
+  // Adding the sample campaign takes a while on a cold runner; the choice stays up, both
+  // buttons disabled, until it is done. A short wait after this one would fail there.
+  await expect(choice).toHaveCount(0, { timeout: 60_000 });
 }
 
 /**

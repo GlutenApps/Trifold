@@ -102,6 +102,15 @@ export function launchTrifold(
 }
 
 /**
+ * The window of an app just launched. A cold start (a fresh CI runner reading the binaries for
+ * the first time, a spec run alone, two apps in one spec) has taken over Playwright's default
+ * 30 s on Windows, so every spec waits as long as the first one did.
+ */
+export function firstWindow(app: ElectronApplication): Promise<Page> {
+  return app.firstWindow({ timeout: 90_000 });
+}
+
+/**
  * Collects what the page logs to its console as errors from now on. A spec ends its session with
  * `expect(errors).toEqual([])`.
  */

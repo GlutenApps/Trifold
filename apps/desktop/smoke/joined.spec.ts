@@ -12,6 +12,7 @@ import {
   requireLan,
   settledBox,
   tempDir,
+  firstWindow,
 } from './launch';
 
 /**
@@ -47,7 +48,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
   let player: Awaited<ReturnType<typeof launch>> | null = null;
   try {
     // The GM opens the sample campaign and lets players join.
-    const gmPage = await gm.firstWindow();
+    const gmPage = await firstWindow(gm);
     const gmErrors = collectRendererErrors(gmPage);
     await chooseGameMaster(gmPage);
     await campaignsPage(gmPage);
@@ -92,7 +93,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
 
     // The player's Trifold: its own computer's worth of user data and Library.
     player = await launch(playerData, playerLibrary);
-    const page = await player.firstWindow();
+    const page = await firstWindow(player);
     const playerErrors = collectRendererErrors(page);
 
     // The first-run choice (ADR 0077): a new Library asks first. A player's

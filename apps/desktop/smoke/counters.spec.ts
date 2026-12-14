@@ -4,7 +4,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { tvOnPrimary } from './tv';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster, reopenCampaign } from './firstRun';
-import { collectRendererErrors, launchTrifold as launch, openTool, tempDir } from './launch';
+import {
+  collectRendererErrors,
+  launchTrifold as launch,
+  openTool,
+  tempDir,
+  firstWindow,
+} from './launch';
 
 /**
  * Counters (ADR 0019) inside real Electron: make two counters in the dock tool, change them,
@@ -30,7 +36,7 @@ test('counters are made, changed, held at their bounds, shown on the TV and kept
   let app = await launch(userData, library);
 
   try {
-    let page = await app.firstWindow();
+    let page = await firstWindow(app);
     await chooseGameMaster(page);
     const rendererErrors = collectRendererErrors(page);
     await page
@@ -121,7 +127,7 @@ test('counters are made, changed, held at their bounds, shown on the TV and kept
     // The restarted app starts on Library › Campaigns (ADR 0079); opening the campaign again
     // finds the counters as they were.
     app = await launch(userData, library);
-    page = await app.firstWindow();
+    page = await firstWindow(app);
     await reopenCampaign(page, 'Counter Campaign');
     await expect.poll(async () => (await readdir(images)).sort()).toEqual(['handout.png']);
     await openCounters(page);

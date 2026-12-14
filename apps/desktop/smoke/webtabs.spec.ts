@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster } from './firstRun';
-import { collectRendererErrors, launchTrifold, tempDir } from './launch';
+import { collectRendererErrors, launchTrifold, tempDir, firstWindow } from './launch';
 
 /**
  * Web tabs (ADR 0011) inside real Electron: the webview attaches, loads a page from a local
@@ -36,7 +36,7 @@ test('a web tab hosts a page, follows its title and survives in the Library', as
   const app = await launchTrifold(userData, library);
 
   try {
-    const console_ = await app.firstWindow();
+    const console_ = await firstWindow(app);
     await chooseGameMaster(console_);
     const rendererErrors = collectRendererErrors(console_);
     await console_

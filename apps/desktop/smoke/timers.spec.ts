@@ -4,7 +4,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { tvOnPrimary } from './tv';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster, reopenCampaign } from './firstRun';
-import { collectRendererErrors, launchTrifold as launch, openTool, tempDir } from './launch';
+import {
+  collectRendererErrors,
+  launchTrifold as launch,
+  openTool,
+  tempDir,
+  firstWindow,
+} from './launch';
 
 /**
  * Timers (ADR 0021) inside real Electron: two timers run at once, one is on the TV and the
@@ -30,7 +36,7 @@ test('timers run side by side, count down on the TV, and come back idle after a 
   let app = await launch(userData, library);
 
   try {
-    let page = await app.firstWindow();
+    let page = await firstWindow(app);
     await chooseGameMaster(page);
     const rendererErrors = collectRendererErrors(page);
     await page
@@ -101,7 +107,7 @@ test('timers run side by side, count down on the TV, and come back idle after a 
 
     // After a restart (on Library › Campaigns, ADR 0079) every timer is idle at its full time.
     app = await launch(userData, library);
-    page = await app.firstWindow();
+    page = await firstWindow(app);
     await reopenCampaign(page, 'Timer Campaign');
     await openTimers(page);
     const back = page.getByRole('listitem', { name: 'Guards return' });
