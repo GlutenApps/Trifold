@@ -8,6 +8,7 @@ import {
   TRACKER_ONLY_CONDITIONS,
 } from '@trifold/rules';
 import { creatureKey, TURN_TEXT } from './creatures';
+import { OfflineHint, useOnline } from './online';
 import { Portrait } from './Portrait';
 import { Stepper } from './Stepper';
 
@@ -230,11 +231,13 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
     setAcDraft(creature.ac ?? 10);
     // A new target or a change from elsewhere resets the drafts.
   }, [creature.id, hp?.max, creature.ac]);
+  const online = useOnline();
   const { pct, band } = hpBand(creature);
   if (!hp) return <p className="pc-hint">Your GM keeps this creature’s HP.</p>;
   const editable = creature.editable;
   return (
     <div className="pc-tool-health">
+      <OfflineHint />
       <div className="pc-hprow">
         <span className="pc-hpbig">{hp.current}</span>
         <span className="pc-of">/ {hp.max}</span>
@@ -278,7 +281,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
             <button
               type="button"
               className="pc-btn damage"
-              disabled={!editable.hp || amount < 1}
+              disabled={!online || !editable.hp || amount < 1}
               onClick={() => send(creature, { kind: 'hp', delta: -amount })}
             >
               Damage
@@ -286,7 +289,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
             <button
               type="button"
               className="pc-btn heal"
-              disabled={!editable.hp || amount < 1}
+              disabled={!online || !editable.hp || amount < 1}
               onClick={() => send(creature, { kind: 'hp', delta: amount })}
             >
               Heal
@@ -295,7 +298,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
               type="button"
               className="pc-btn temp"
               aria-label="Set temp HP"
-              disabled={!editable.hp}
+              disabled={!online || !editable.hp}
               onClick={() => send(creature, { kind: 'setTemp', value: amount })}
             >
               Temp
@@ -315,6 +318,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
           <button
             type="button"
             className="pc-btn primary"
+            disabled={!online}
             onClick={() => {
               send(creature, { kind: 'maxHp', value: maxDraft });
               setTab('current');
@@ -330,6 +334,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
           <button
             type="button"
             className="pc-btn primary"
+            disabled={!online}
             onClick={() => {
               send(creature, { kind: 'ac', value: acDraft });
               setTab('current');
@@ -348,6 +353,7 @@ export function HealthTool({ creature, send }: { creature: CreatureView; send: S
  * go to the tracker, outside one to the character's card, and come into the next fight.
  */
 export function ConditionsTool({ creature, send }: { creature: CreatureView; send: Send }) {
+  const online = useOnline();
   const note = <p className="pc-hint small">Conditions can’t be changed here.</p>;
   if (!creature.editable.conditions) return note;
   const exhaustion = creature.conditions.find((c) => c.name === 'Exhaustion');
@@ -360,6 +366,7 @@ export function ConditionsTool({ creature, send }: { creature: CreatureView; sen
   };
   return (
     <div className="pc-tool-conditions">
+      <OfflineHint />
       <div className="pc-condgrid">
         {CONDITIONS.map((name) => {
           const active = creature.conditions.find((c) => c.name === name);
@@ -369,6 +376,7 @@ export function ConditionsTool({ creature, send }: { creature: CreatureView; sen
               type="button"
               className={`pc-cond${active ? ' on' : ''}`}
               aria-pressed={!!active}
+              disabled={!online}
               onClick={() =>
                 send(
                   creature,
@@ -390,6 +398,7 @@ export function ConditionsTool({ creature, send }: { creature: CreatureView; sen
             onChange={setLevel}
             min={0}
             max={EXHAUSTION.max}
+            disabled={!online}
           />
         </div>
       </div>
@@ -413,8 +422,10 @@ export function CompanionsTool({
   footer?: ReactNode;
 }) {
   const [confirming, setConfirming] = useState<string | null>(null);
+  const online = useOnline();
   return (
     <div className="pc-tool-companions">
+      <OfflineHint />
       <div className="pc-tool-title">
         <span>Companions in play</span>
         <span className="pc-count">{companions.length}</span>
@@ -438,6 +449,7 @@ export function CompanionsTool({
                   type="button"
                   className="pc-btn ghost danger-ink"
                   aria-label={`Remove ${c.name} from play`}
+                  disabled={!online}
                   onClick={() => setConfirming(key)}
                 >
                   Remove
@@ -453,6 +465,7 @@ export function CompanionsTool({
                 <button
                   type="button"
                   className="pc-btn damage"
+                  disabled={!online}
                   onClick={() => {
                     setConfirming(null);
                     onRemove(c);
@@ -507,6 +520,7 @@ export function MoveTool({
   onMeasuring?: (on: boolean) => void;
   onClearMeasure?: () => void;
 }) {
+  const online = useOnline();
   // Move is the default; Measure is for checking distances, never seen on the TV or the DM's map.
   const modes = onMeasuring && (
     <div className="pc-segment" role="group" aria-label="Move or measure">
@@ -564,6 +578,7 @@ export function MoveTool({
   return (
     <div className="pc-tool-move">
       {modes}
+      <OfflineHint />
       <p className="pc-move-hint">
         {sending
           ? 'Moving…'
@@ -584,7 +599,7 @@ export function MoveTool({
           <button
             type="button"
             className="pc-btn primary"
-            disabled={sending || (planSquares === null && !closes)}
+            disabled={sending || !online || (planSquares === null && !closes)}
             onClick={onDone}
           >
             Done
