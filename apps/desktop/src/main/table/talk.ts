@@ -5,6 +5,11 @@ import {
   TALK_WINDOW_MS,
   conversationsOf,
   latestFirst,
+  latestWithin,
+  messagesBytes,
+  TALK_RECORD_BYTES,
+  TALK_SEND_BYTES,
+  utf8Bytes,
   tableConversation,
   type TalkMember,
   pageMessage,
@@ -115,7 +120,13 @@ export class TableTalk {
     try {
       const all = (await this.host.talk?.list(campaignId)) ?? [];
       if (this.host.campaignId() !== campaignId) return;
-      const list = latestFirst(conversationsOf(all, held)).map((c) => tableConversation(c, held));
+      // One budget across the list: it goes as one message, which a player's Trifold must take.
+      let left = TALK_SEND_BYTES;
+      const list = latestFirst(conversationsOf(all, held)).map((c) => {
+        const sent = tableConversation(c, held, Math.max(0, left));
+        left -= messagesBytes(sent.messages);
+        return sent;
+      });
       this.host.send(client, { type: 'conversations', party, list });
     } catch (err) {
       this.sentFor.delete(client);
@@ -167,12 +178,13 @@ export class TableTalk {
       const store = await talk.of(campaignId);
       const c = store.get(msg.conversationId);
       if (!c || !c.members.some((m) => held.includes(m))) return;
-      const { messages, more } = store.history(msg.conversationId, msg.before, TALK_RECENT);
+      const page = store.history(msg.conversationId, msg.before, TALK_RECENT);
+      const messages = latestWithin(page.messages.map(pageMessage), TALK_SEND_BYTES, true);
       this.host.send(client, {
         type: 'messageHistory',
         conversationId: msg.conversationId,
-        messages: messages.map(pageMessage),
-        more,
+        messages,
+        more: page.more || messages.length < page.messages.length,
       });
       return;
     }
@@ -218,7 +230,11 @@ export class TableTalk {
               ? messageRoll(table, 'table')
               : messageRoll({ ...own, by }, 'private');
           } else if (msg.record) {
-            // A record the player can open (ADR 0103), as it is: the message keeps it.
+            // A record the player can open (ADR 0103), as it is: the message keeps it, and every
+            // page in the conversation is sent it again, so it is held to a size.
+            if (utf8Bytes(JSON.stringify(msg.record)) > TALK_RECORD_BYTES) {
+              return this.host.reject(client, 'That record is too large to send in a message.');
+            }
             attachment = messageRecord(msg.record);
           } else if (msg.item) {
             // An item from the player's sheet (ADR 0103): offered, whatever the page said, and
