@@ -11,6 +11,7 @@ import { capitalize } from '../text';
 import { splitOutsideBrackets } from './brackets';
 import { scoreModifier } from './derive';
 import { newRowId, type NewRowId } from './rowId';
+import { own } from '../own';
 
 /**
  * Starting equipment for the guided builder (docs/BUILDER.md): an option's text read into items
@@ -94,7 +95,7 @@ const STYLES: Readonly<
     line: (part) => {
       const m = /^(\d+|a|an|one|two|three|four|five|ten|twenty)\s+(.+)$/i.exec(part.trim());
       if (!m) return { name: capitalize(part.trim()), quantity: 1 };
-      const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : (NUMBER[m[1]!.toLowerCase()] ?? 1);
+      const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : (own(NUMBER, m[1]!.toLowerCase()) ?? 1);
       return { name: capitalize(m[2]!.trim()), quantity: n };
     },
   },
@@ -185,7 +186,7 @@ export function weaponProperties(
 ): string[] {
   const range = /(\d+\s*\/\s*\d+)/.exec(data.range ?? '')?.[1]?.replace(/\s+/g, '');
   return data.properties.flatMap((code) => {
-    const name = WEAPON_PROPERTY[code.toUpperCase()];
+    const name = own(WEAPON_PROPERTY, code.toUpperCase());
     if (!name) return [];
     if (code === 'V' && data.dmg2) return [`${name} (${data.dmg2})`];
     if ((code === 'T' || code === 'A') && range) return [`${name} (${range})`];
@@ -238,7 +239,8 @@ export function equipmentToSheet(
         ability,
         proficient: true,
         bonus: 0,
-        damage: `${d.dmg1}${mod ? signed(mod) : ''} ${DAMAGE_TYPE[d.dmgType ?? ''] ?? ''}`.trim(),
+        damage:
+          `${d.dmg1}${mod ? signed(mod) : ''} ${own(DAMAGE_TYPE, d.dmgType ?? '') ?? ''}`.trim(),
         ref: { kind: 'item', key: item.key, name: item.displayName },
       });
     }

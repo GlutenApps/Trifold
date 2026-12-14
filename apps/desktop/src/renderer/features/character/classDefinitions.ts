@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { classDefinitionsFrom, type ClassDefinitions } from '@trifold/rules';
-import type { Character, CharacterEdition, ClassRecord, CompendiumRecord } from '@trifold/schema';
+import {
+  errorMessage,
+  type Character,
+  type CharacterEdition,
+  type ClassRecord,
+  type CompendiumRecord,
+} from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCompendiumStore } from '../../stores/compendiumStore';
 import { useJoinedStore } from '../../stores/joinedStore';
@@ -22,6 +28,15 @@ import { searchAll } from '../compendium/searchAll';
 
 const loaded = new Map<string, Promise<ClassDefinitions>>();
 const NONE: ClassDefinitions = { classes: [], subclasses: [] };
+
+/** Logs a failed read: the builder then offers no classes, and the log says why. */
+function report(detail: string): void {
+  try {
+    void window.trifold.app.reportError('class definitions', detail).catch(() => undefined);
+  } catch {
+    // Nothing to log to (a test without the bridge).
+  }
+}
 const SRD_IDS: ReadonlySet<string> = new Set(['srd-2024', 'srd-2014']);
 
 useSourcesStore.subscribe((now, before) => {
@@ -106,8 +121,9 @@ export function classDefinitions(
         if (!whole || !defs.classes.length) forget();
         return defs;
       },
-      () => {
+      (err: unknown) => {
         forget();
+        report(`could not read the ${edition} classes: ${errorMessage(err)}`);
         return NONE;
       },
     );

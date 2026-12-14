@@ -1,6 +1,7 @@
 import type { CharacterEdition, Sheet } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import { characterLevel, scoreModifier } from './derive';
+import { own } from '../own';
 
 /**
  * Resources on a Trifold sheet (ADR 0074): spell slots spent, limited-use features, hit dice and
@@ -29,7 +30,7 @@ const HIT_DIE: Readonly<Record<string, HitDie>> = {
 
 /** A class's hit die by its name; d8 for one Trifold does not know. */
 export function hitDieOf(className: string): HitDie {
-  return HIT_DIE[normalizeKey(className)] ?? '8';
+  return own(HIT_DIE, normalizeKey(className)) ?? '8';
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { Sheet, Skill } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import { formatProficiencies, parseProficiencies, type Proficiencies } from './proficiencies';
+import { own } from '../own';
 
 /**
  * What a class gives when it is not the one a character started in (ADR 0085 item 6): only some of its starting proficiencies, as the multiclassing rules list them. Its
@@ -99,7 +100,7 @@ export function multiclassGain(
 ): MulticlassGain | null {
   const keys = [normalizeKey(cls.key), normalizeKey(cls.name)];
   for (const k of keys) {
-    const g = edition === '2014' ? table2014?.get(k) : SRD_2024_MULTICLASS[k];
+    const g = edition === '2014' ? table2014?.get(k) : own(SRD_2024_MULTICLASS, k);
     if (g) return g;
   }
   return null;

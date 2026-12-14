@@ -1,4 +1,5 @@
 import { ABILITIES, type Ability } from '@trifold/schema';
+import { own } from './own';
 
 /**
  * The six abilities' names, one home for every reader: the ordered keys themselves are
@@ -40,7 +41,7 @@ export const ABILITY_BY_NAME: Readonly<Record<string, Ability>> = {
  * including one an object has of its own accord ("constructor"). Callers lowercase and trim.
  */
 export function abilityByName(word: string): Ability | undefined {
-  return Object.hasOwn(ABILITY_BY_NAME, word) ? ABILITY_BY_NAME[word] : undefined;
+  return own(ABILITY_BY_NAME, word);
 }
 
 /**

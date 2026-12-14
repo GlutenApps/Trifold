@@ -4,6 +4,7 @@ import { clampLevel } from '../numbers';
 import type { ClassOption } from './definitions';
 import { scoreModifier } from './derive';
 import { raceSizes, raceSpeed, raceTrait as trait, raceTraitsKept as traitsOf } from './raceTraits';
+import { own } from '../own';
 
 /**
  * The 2014 character builder's rules (docs/BUILDER.md, phase 8): SRD 5.1 races and subraces
@@ -44,7 +45,7 @@ export function readRaceIncrease(text: string): RaceIncrease {
   }
   const pick = /(\w+) other ability scores? of your choice increases? by 1/i.exec(text);
   const words: Record<string, number> = { one: 1, two: 2, three: 3 };
-  const choose = pick ? (words[pick[1]!.toLowerCase()] ?? (Number(pick[1]) || 0)) : 0;
+  const choose = pick ? (own(words, pick[1]!.toLowerCase()) ?? (Number(pick[1]) || 0)) : 0;
   return { fixed, choose };
 }
 
@@ -182,7 +183,7 @@ export function spellCounts2014(
   const name = cls.name.trim().toLowerCase();
   const cantrips = Number(cls.column('Cantrips Known', l)) || 0;
   const wizard = name === 'wizard';
-  const prepare = PREPARES_2014[name];
+  const prepare = own(PREPARES_2014, name);
   if (prepare) {
     const base = prepare(l);
     return {
@@ -192,7 +193,7 @@ export function spellCounts2014(
       spellbook: wizard ? 6 + 2 * (l - 1) : 0,
     };
   }
-  const known = Number(cls.column('Spells Known', l)) || KNOWN_2014[name]?.[l - 1] || 0;
+  const known = Number(cls.column('Spells Known', l)) || own(KNOWN_2014, name)?.[l - 1] || 0;
   return { cantrips, spells: known, prepares: false, spellbook: 0 };
 }
 
@@ -238,5 +239,5 @@ const CASTING_2014: Readonly<Record<string, Ability>> = {
 
 /** A 2014 class's spellcasting ability by name; null for a class that does not cast. */
 export function castingAbility2014(className: string): Ability | null {
-  return CASTING_2014[className.trim().toLowerCase()] ?? null;
+  return own(CASTING_2014, className.trim().toLowerCase()) ?? null;
 }

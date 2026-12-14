@@ -2,6 +2,7 @@ import type { Sheet } from '@trifold/schema';
 import { normalizeKey } from '../normalizeKey';
 import type { LimitedUse } from './definitions';
 import { scoreModifier } from './derive';
+import { own } from '../own';
 
 /**
  * The SRD classes' limited uses (ADR 0085 §3, "Limited uses come from the definition"): which of
@@ -210,7 +211,7 @@ export function srdUses(
   edition: '2024' | '2014',
   column: (name: string, level: number) => string,
 ): ((level: number, abilities?: Abilities) => LimitedUse[]) | undefined {
-  const rules = (edition === '2014' ? RULES_2014 : RULES_2024)[key];
+  const rules = own(edition === '2014' ? RULES_2014 : RULES_2024, key);
   return rules ? usesFrom(rules, column) : undefined;
 }
 
@@ -222,7 +223,7 @@ export function srdSubclassUses(
   key: string,
   edition: '2024' | '2014',
 ): ((level: number, abilities?: Abilities) => LimitedUse[]) | undefined {
-  const rules = (edition === '2014' ? SUBCLASS_RULES_2014 : SUBCLASS_RULES_2024)[key];
+  const rules = own(edition === '2014' ? SUBCLASS_RULES_2014 : SUBCLASS_RULES_2024, key);
   return rules ? usesFrom(rules, () => '') : undefined;
 }
 

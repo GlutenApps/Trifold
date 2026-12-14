@@ -3,6 +3,7 @@ import { normalizeKey } from '../normalizeKey';
 import type { ChoiceFeature, ChoiceOptionItem } from './definitions';
 import { skillKey } from './derive';
 import { formatProficiencies, parseProficiencies } from './proficiencies';
+import { own } from '../own';
 
 /**
  * The SRD classes' choice features (ADR 0085 §3, "Choice features become picks"): which features
@@ -424,7 +425,7 @@ export function srdChoices(
   column: (name: string, level: number) => string,
   featureText: (name: string) => string,
 ): ((level: number, context?: ChoiceContext) => ChoiceFeature[]) | undefined {
-  const rules = (edition === '2014' ? RULES_2014 : RULES_2024)[key];
+  const rules = own(edition === '2014' ? RULES_2014 : RULES_2024, key);
   return rules ? choicesFrom(rules, column, featureText) : undefined;
 }
 
@@ -437,7 +438,7 @@ export function srdSubclassChoices(
   edition: Edition,
   featureText: (name: string) => string,
 ): ((level: number, context?: ChoiceContext) => ChoiceFeature[]) | undefined {
-  const rules = (edition === '2014' ? SUBCLASS_RULES_2014 : SUBCLASS_RULES_2024)[key];
+  const rules = own(edition === '2014' ? SUBCLASS_RULES_2014 : SUBCLASS_RULES_2024, key);
   return rules ? choicesFrom(rules, () => '', featureText) : undefined;
 }
 
@@ -562,7 +563,7 @@ export function srdSwaps(
   edition: Edition,
   featureText: (name: string) => string,
 ): ((context?: ChoiceContext) => ChoiceSwap[]) | undefined {
-  const rules = (edition === '2014' ? RULES_2014 : RULES_2024)[key];
+  const rules = own(edition === '2014' ? RULES_2014 : RULES_2024, key);
   return rules?.some((r) => r.swap) ? swapsFrom(rules, featureText) : undefined;
 }
 
@@ -572,7 +573,7 @@ export function srdSubclassSwaps(
   edition: Edition,
   featureText: (name: string) => string,
 ): ((context?: ChoiceContext) => ChoiceSwap[]) | undefined {
-  const rules = (edition === '2014' ? SUBCLASS_RULES_2014 : SUBCLASS_RULES_2024)[key];
+  const rules = own(edition === '2014' ? SUBCLASS_RULES_2014 : SUBCLASS_RULES_2024, key);
   return rules?.some((r) => r.swap) ? swapsFrom(rules, featureText) : undefined;
 }
 
