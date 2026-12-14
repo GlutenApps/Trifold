@@ -56,6 +56,16 @@ describe('conditionDuration', () => {
     });
   });
 
+  it('keeps rounds and a save DC whole, as the fight file needs them', () => {
+    expect(conditionDuration({ ...base, kind: 'rounds', rounds: '1.5' })).toEqual({
+      kind: 'rounds',
+      remaining: 1,
+    });
+    expect(conditionDuration({ ...base, kind: 'untilSave', saveDc: '13.7' })).toMatchObject({
+      dc: 13,
+    });
+  });
+
   it('follows the turn owner for start and end of turn', () => {
     expect(conditionDuration({ ...base, kind: 'untilEndOfTurn' })).toEqual({
       kind: 'untilEndOfTurn',

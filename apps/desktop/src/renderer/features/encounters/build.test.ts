@@ -262,6 +262,10 @@ describe('what carries between fights (ADR 0012)', () => {
     expect(hurt.combatants[0]!.hp).toEqual({ current: 12, max: 44, temp: 3 });
     const over = buildCombatants(e, [{ ...pc, currentHp: 90 }], byId, {});
     expect(over.combatants[0]!.hp).toEqual({ current: 44, max: 44, temp: 0 });
+    expect(over.combatants[0]!.deathSaves).toBeNull();
+    // Left at 0 HP by the last fight: down in this one, with death saves to make.
+    const down = buildCombatants(e, [{ ...pc, currentHp: 0 }], byId, {});
+    expect(down.combatants[0]!.deathSaves).toEqual({ successes: 0, failures: 0 });
   });
 
   it('fights a named NPC as its stat block with the HP it was left with', () => {
