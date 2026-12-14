@@ -200,7 +200,11 @@ export function useConnection(
   useEffect(
     () =>
       client.start({
-        onLink: setLink,
+        onLink: (next) => {
+          setLink(next);
+          // The table forgets a request for approval when the socket closes; so does the page.
+          if (next !== 'open') setWaiting(null);
+        },
         onMessage: (msg) => {
           if (isTalkUpdate(msg)) {
             // A connection starts with the whole list; until then a kept copy stands.
@@ -248,6 +252,7 @@ export function useConnection(
               break;
             case 'closed':
               setLink('stopped');
+              setWaiting(null);
               break;
             case 'rolled':
               onRolled.current?.(msg.roll, !!msg.mine);
@@ -287,7 +292,11 @@ export function useConnection(
       setTalk((t) => t && markTalkRead(t, conversationId, as, upTo));
       client.send({ type: 'messageRead', as, conversationId, upTo });
     },
-    send: (msg) => client.send(msg),
+    send: (msg) => {
+      // Cancel ends the wait here: the table drops the request and does not answer.
+      if (msg.type === 'cancel') setWaiting(null);
+      client.send(msg);
+    },
   };
 }
 

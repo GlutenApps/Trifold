@@ -86,6 +86,30 @@ describe('useConnection', () => {
     fake.message({ type: 'state', ...view, mine: [pc('p1'), pc('p2')] });
     expect(result.current.waiting).toBeNull();
   });
+
+  it('stops waiting when the link drops, as the table forgets the request then', () => {
+    const fake = fakeClient();
+    const { result } = renderHook(() => useConnection(fake.client));
+    fake.link('open');
+    fake.message({ type: 'waiting', creatureName: 'Wren' });
+    fake.link('reconnecting');
+    expect(result.current.waiting).toBeNull();
+
+    fake.link('open');
+    fake.message({ type: 'waiting', creatureName: 'Wren' });
+    fake.message({ type: 'closed' });
+    expect(result.current.waiting).toBeNull();
+  });
+
+  it('stops waiting on Cancel, which the table does not answer', () => {
+    const fake = fakeClient();
+    const { result } = renderHook(() => useConnection(fake.client));
+    fake.link('open');
+    fake.message({ type: 'waiting', creatureName: 'Wren' });
+    act(() => result.current.send({ type: 'cancel' }));
+    expect(result.current.waiting).toBeNull();
+    expect(fake.sent).toEqual([{ type: 'cancel' }]);
+  });
 });
 
 describe('messages (ADR 0103)', () => {
