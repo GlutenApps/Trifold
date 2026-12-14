@@ -96,6 +96,18 @@ describe('useMovePlan', () => {
     expect(sent.at(-1)).toEqual({ type: 'hold', tokenId: 'a' });
   });
 
+  it('drops the plan and stops holding when the map no longer shows the token', () => {
+    const { result, types, rerender, connection } = setup();
+    act(() => result.current.drag.begin('a', { x: 2, y: 2 }));
+    act(() => result.current.drag.planned(plan({ x: 6, y: 4 })));
+    // The GM changes scene while the plan waits for Done.
+    rerender({ view: viewWith([{ id: 'z', x: 1, y: 1 }]), conn: connection() });
+    expect(result.current.plan).toBeNull();
+    const before = types().length;
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(types().length).toBe(before);
+  });
+
   it('shows the TV where the token is while it is dragged, and where it was put', () => {
     const { result, sent } = setup();
     act(() => result.current.drag.begin('a', { x: 2, y: 2 }));
