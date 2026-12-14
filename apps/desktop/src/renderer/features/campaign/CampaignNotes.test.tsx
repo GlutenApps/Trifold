@@ -487,5 +487,67 @@ describe('CampaignNotes', () => {
         expect.objectContaining({ id: 't1', name: 'Prep' }),
       );
     });
+
+    it('keeps a failed save, says Not saved, and sends it again on leaving the note', async () => {
+      vi.mocked(window.trifold.notes.save).mockRejectedValueOnce(new Error('disk full'));
+      const pane = tagGate();
+      await wait(600);
+      await settle();
+      expect(savesOfGate()).toHaveLength(1);
+      expect(within(pane).getByText('Not saved')).toBeInTheDocument();
+      expect(useCampaignStore.getState().error).toBe('disk full');
+
+      fireEvent.click(row('Hall'));
+      await settle();
+      expect(savesOfGate()).toEqual([
+        [expect.objectContaining({ id: 'gate', tags: ['keep'] })],
+        [expect.objectContaining({ id: 'gate', tags: ['keep'] })],
+      ]);
+    });
+
+    it('lays what was typed during a failed save over it, and says Saved once one works', async () => {
+      let refuse!: (err: Error) => void;
+      vi.mocked(window.trifold.notes.save).mockImplementationOnce(
+        () => new Promise((_resolve, reject) => (refuse = reject)),
+      );
+      const pane = tagGate();
+      await wait(600);
+      const tags = within(pane).getByLabelText('Tags (comma-separated)');
+      fireEvent.change(tags, { target: { value: 'keep, mill' } });
+      refuse(new Error('disk full'));
+      await settle();
+      expect(within(pane).getByText('Not saved')).toBeInTheDocument();
+
+      await wait(600);
+      await settle();
+      expect(savesOfGate().at(-1)).toEqual([
+        expect.objectContaining({ id: 'gate', tags: ['keep', 'mill'] }),
+      ]);
+      expect(within(pane).getByText('Saved')).toBeInTheDocument();
+    });
+
+    it('shows a template that could not be saved in a banner, and says Not saved', async () => {
+      vi.mocked(window.trifold.noteTemplates.save).mockRejectedValueOnce(new Error('disk full'));
+      render(<Harness />);
+      await settle();
+      fireEvent.click(screen.getByRole('button', { name: 'New note from template' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Manage templates…' }));
+      const pane = screen.getByTestId('templates-pane');
+      fireEvent.change(within(pane).getByLabelText('Template name'), {
+        target: { value: 'Prep' },
+      });
+      await wait(600);
+      await settle();
+      expect(within(pane).getByTestId('template-error')).toHaveTextContent('disk full');
+      expect(within(pane).getByText('Not saved')).toBeInTheDocument();
+      fireEvent.click(within(pane).getByRole('button', { name: 'Dismiss' }));
+      expect(screen.queryByTestId('template-error')).not.toBeInTheDocument();
+    });
+  });
+
+  it('shows templates that could not be loaded in a banner by the notes', async () => {
+    vi.mocked(window.trifold.noteTemplates.list).mockRejectedValueOnce(new Error('unreadable'));
+    render(<Harness />);
+    expect(await screen.findByTestId('template-error')).toHaveTextContent('unreadable');
   });
 });
