@@ -10,6 +10,8 @@ import {
   advanceTurn,
   applyDamage,
   applyDeathSave,
+  failedOnce,
+  isStable,
   applyHealing,
   compareInitiative,
   concentrationDc,
@@ -743,10 +745,18 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       }
       const isPc = c.ref.kind === 'pc';
       const droppedTo0 = outcome.hp.current === 0 && c.hp.current > 0;
+      // Damage to a PC already down is a failed death save, and ends being stable.
+      const hitWhileDown = isPc && !c.dead && c.hp.current === 0 && outcome.adjusted > 0;
+      const downSaves = hitWhileDown ? failedOnce(c.deathSaves) : null;
       patchCombatant(id, (x) => ({
         ...x,
         hp: outcome.hp,
         ...(droppedTo0 && isPc ? { deathSaves: { successes: 0, failures: 0 } } : {}),
+        ...(downSaves
+          ? downSaves.failures >= 3
+            ? { deathSaves: null, dead: true }
+            : { deathSaves: downSaves }
+          : {}),
         ...(droppedTo0 && !isPc ? { dead: true } : {}),
         ...(droppedTo0 ? { concentrating: null } : {}),
       }));
@@ -756,7 +766,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
           : ` (${mult.reason}${mult.qualified ? ', qualified' : ''} → ${outcome.adjusted})`;
       log(
         'damage',
-        `${c.name} takes ${amount}${type ? ` ${type}` : ''} damage${why}${hordeNote ? ` (${outcome.adjusted} to the horde${hordeNote})` : ''}${outcome.absorbedByTemp ? `, ${outcome.absorbedByTemp} absorbed by temp HP` : ''} → ${outcome.hp.current}/${outcome.hp.max}${droppedTo0 ? (isPc ? ' — down!' : ' — dead') : ''}${outcome.massive ? ' (massive damage: instant death if it exceeded max HP)' : ''}`,
+        `${c.name} takes ${amount}${type ? ` ${type}` : ''} damage${why}${hordeNote ? ` (${outcome.adjusted} to the horde${hordeNote})` : ''}${outcome.absorbedByTemp ? `, ${outcome.absorbedByTemp} absorbed by temp HP` : ''} → ${outcome.hp.current}/${outcome.hp.max}${droppedTo0 ? (isPc ? ' — down!' : ' — dead') : ''}${downSaves ? (downSaves.failures >= 3 ? ' — a third failed death save: dead' : ` — a failed death save (${downSaves.failures} of 3)`) : ''}${outcome.massive ? ' (massive damage: instant death if it exceeded max HP)' : ''}`,
         id,
       );
       if (c.concentrating && outcome.dealt + outcome.absorbedByTemp > 0 && !droppedTo0) {
@@ -876,12 +886,19 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
 
     deathSave(id) {
       const c = find(id);
-      if (!c || !c.deathSaves) return;
+      if (!c || !c.deathSaves || isStable(c.deathSaves)) return;
       const natural = rollD20(0).natural;
       const outcome = applyDeathSave(c.deathSaves, natural);
+      const failures = c.deathSaves.failures;
       patchCombatant(id, (x) => ({
         ...x,
-        deathSaves: outcome.revived || outcome.dead ? null : outcome.saves,
+        // Stable is kept as three successes, as on the character sheet, until damage or healing.
+        deathSaves:
+          outcome.revived || outcome.dead
+            ? null
+            : outcome.stable
+              ? { successes: 3, failures }
+              : outcome.saves,
         ...(outcome.revived ? { hp: { ...x.hp, current: 1 } } : {}),
         dead: outcome.dead,
       }));

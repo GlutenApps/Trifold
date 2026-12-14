@@ -187,7 +187,7 @@ function RecordPicker({
     .filter((r) => everything || !r.need);
   const hidden = rows.length - shown.length;
   return (
-    <div className="talk-pick" role="group" aria-label={label}>
+    <div className="talk-picker" role="group" aria-label={label}>
       <input
         type="search"
         aria-label={searchLabel}
@@ -255,7 +255,7 @@ function HandoutPicker({ pick, close }: { pick(picked: Picked): void; close(): v
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 50);
   return (
-    <div className="talk-pick" role="group" aria-label="Add a handout">
+    <div className="talk-picker" role="group" aria-label="Add a handout">
       <input
         type="search"
         aria-label="Find a note"

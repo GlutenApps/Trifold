@@ -3,6 +3,7 @@ import { ABILITIES } from '@trifold/schema';
 import type { Combatant } from '@trifold/schema';
 import {
   CONDITION_NAMES,
+  isStable,
   nextExhaustionLevel,
   normalizeKey,
   ordinal,
@@ -129,7 +130,7 @@ export function HpLane({
             <Icon name="fanout" />
           </button>
         </span>
-        {c.deathSaves && (
+        {c.deathSaves && !isStable(c.deathSaves) && (
           <button type="button" className="btn" onClick={() => store.deathSave(c.id)}>
             Death save
           </button>

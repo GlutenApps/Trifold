@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { comboFromEvent, comboOf, installHotkeys, listHotkeys, registerHotkey } from './hotkeys';
+import {
+  comboFromEvent,
+  comboOf,
+  installHotkeys,
+  listHotkeys,
+  notWhileTyping,
+  registerHotkey,
+} from './hotkeys';
 
 const cleanups: Array<() => void> = [];
 
@@ -75,6 +82,56 @@ describe('registry', () => {
     box.remove();
 
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a key the focused editor handled, and the TV’s undo to a text field', () => {
+    const undo = vi.fn();
+    const blackout = vi.fn();
+    cleanups.push(installHotkeys());
+    cleanups.push(
+      registerHotkey({
+        id: 'presenter.undo',
+        combo: comboOf('presenter.undo'),
+        description: 'undo',
+        run: undo,
+      }),
+      registerHotkey({
+        id: 'presenter.blackout',
+        combo: comboOf('presenter.blackout'),
+        description: 'blackout',
+        run: blackout,
+      }),
+    );
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    // Redo in a text field: the browser’s own, not prevented.
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Z', ctrlKey: true, shiftKey: true, bubbles: true }),
+    );
+    expect(undo).not.toHaveBeenCalled();
+    input.remove();
+    // Quote in the note editor: handled there (prevented) before it reaches the window.
+    const editor = document.createElement('div');
+    editor.contentEditable = 'true';
+    document.body.appendChild(editor);
+    const quote = new KeyboardEvent('keydown', {
+      key: 'B',
+      ctrlKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    quote.preventDefault();
+    editor.dispatchEvent(quote);
+    expect(blackout).not.toHaveBeenCalled();
+    editor.remove();
+    // Away from a text field both still work.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Z', ctrlKey: true, shiftKey: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'B', ctrlKey: true, shiftKey: true }));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(blackout).toHaveBeenCalledTimes(1);
+    expect(notWhileTyping('presenter.undo')).toBe(true);
+    expect(notWhileTyping('nav.compendium')).toBe(false);
   });
 });
 

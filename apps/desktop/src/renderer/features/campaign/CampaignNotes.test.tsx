@@ -315,6 +315,20 @@ describe('CampaignNotes', () => {
     expect(within(pane).getByRole('heading', { level: 2 })).toHaveTextContent('Strong start');
   });
 
+  it('leaves a note’s pictures out of the template it saves, and says so', async () => {
+    seed([
+      note('map', 'Map', 0, null, 'note', 'The road.\n\n![Map](images/01ABC.png)\n\nGo north.'),
+    ]);
+    render(<Harness />);
+    await userEvent.click(row('Map'));
+    await userEvent.click(screen.getByRole('button', { name: 'New note from template' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Save open note as template' }));
+    expect(window.trifold.noteTemplates.save).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Map', body: 'The road.\n\nGo north.' }),
+    );
+    expect(await screen.findByTestId('template-notice')).toHaveTextContent('1 picture left out');
+  });
+
   it('keeps the open note as a template and opens it for a rename', async () => {
     render(<Harness />);
     await userEvent.click(row('Gate'));

@@ -949,6 +949,27 @@ describe('MapEditor: area shapes (ADR 0050)', () => {
       'false',
     );
   });
+  it('takes a size typed digit by digit and clamps it only on leaving the box', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Area shapes' }));
+    const tools = screen.getByRole('toolbar', { name: 'Area tools' });
+    await userEvent.click(within(tools).getByRole('button', { name: 'Sphere' }));
+    const size = within(tools).getByLabelText('Size in feet');
+    await userEvent.clear(size);
+    await userEvent.type(size, '30');
+    await userEvent.tab();
+    expect(size).toHaveValue(30);
+    await userEvent.clear(size);
+    await userEvent.type(size, '100{Enter}');
+    expect(size).toHaveValue(100);
+    await userEvent.clear(size);
+    await userEvent.tab();
+    expect(size).toHaveValue(5);
+    await userEvent.clear(size);
+    await userEvent.type(size, '900');
+    await userEvent.tab();
+    expect(size).toHaveValue(500);
+  });
   it('keeps a shape whose origin is under fog off the TV, though the DM sees it', async () => {
     const fogged: Scene = {
       ...blank,

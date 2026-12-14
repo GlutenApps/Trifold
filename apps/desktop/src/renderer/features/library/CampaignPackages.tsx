@@ -7,7 +7,7 @@ import type {
   CampaignSummary,
 } from '@trifold/api';
 import { booksMissing, campaignSourceId, DEFAULT_CHARACTER_CONTENT } from '@trifold/rules';
-import { CharacterContent, errorMessage, type CampaignExportOptions } from '@trifold/schema';
+import { CharacterContent, type CampaignExportOptions } from '@trifold/schema';
 import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { flushPendingSaves } from '../../stores/pendingSaves';
@@ -16,6 +16,7 @@ import { CharacterContentPicker } from '../campaign/CharacterContentPicker';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { campaignRewritten } from '../shell/campaignFlow';
 import { joinNames, plural } from '../../format';
+import { done, failed, ResultMessage, type Result } from '../shell/ResultMessage';
 import { userContentLine, useXmlExport } from '../settings/xmlExport';
 
 /**
@@ -44,7 +45,7 @@ export function CampaignExportPanel({
   });
   const [preview, setPreview] = useState<CampaignExportPreview | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Result | null>(null);
   const set = (patch: Partial<CampaignExportOptions>) => setOptions((o) => ({ ...o, ...patch }));
 
   useEffect(() => {
@@ -65,9 +66,9 @@ export function CampaignExportPanel({
       // The open campaign's last edits go into the file.
       await flushPendingSaves();
       const path = await window.trifold.campaigns.exportTo(campaign.id, options);
-      if (path) setMessage(`Exported to ${path}`);
+      if (path) setMessage(done(`Exported to ${path}`));
     } catch (err) {
-      setMessage(errorMessage(err));
+      setMessage(failed(err));
     } finally {
       setBusy(false);
     }
@@ -153,7 +154,7 @@ export function CampaignExportPanel({
           keeps it.
         </p>
       )}
-      {message && <p className="muted small">{message}</p>}
+      <ResultMessage result={message} onDismiss={() => setMessage(null)} />
       <div className="row">
         <span className="spacer" />
         <button type="button" className="btn" onClick={onClose}>
@@ -227,11 +228,7 @@ function CreaturesXmlExport({ campaign }: { campaign: CampaignSummary }) {
           ⚠ {userContentLine(xml.warning)}
         </p>
       )}
-      {xml.message && (
-        <p className="muted small" data-testid="creatures-exported">
-          {xml.message}
-        </p>
-      )}
+      <ResultMessage result={xml.message} onDismiss={xml.dismiss} testId="creatures-exported" />
     </div>
   );
 }
@@ -262,7 +259,7 @@ export function useCampaignPackageImport(): {
   const [picked, setPicked] = useState<CampaignPackageInfo | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Result | null>(null);
   // Player Character Content (ADR 0086): the file's, picked in advance, to keep or change.
   const [content, setContent] = useState<CharacterContent>(DEFAULT_CHARACTER_CONTENT);
   const [libraryBooks, setLibraryBooks] = useState<ReadonlySet<string> | null>(null);
@@ -286,7 +283,7 @@ export function useCampaignPackageImport(): {
     try {
       setPicked(await window.trifold.campaigns.choosePackage());
     } catch (err) {
-      setMessage(errorMessage(err));
+      setMessage(failed(err));
     }
   };
 
@@ -304,7 +301,7 @@ export function useCampaignPackageImport(): {
       if (result.campaign.id === open) campaignRewritten();
       setPicked(null);
       setConfirmReplace(false);
-      setMessage(resultText(result));
+      setMessage(done(resultText(result)));
       await useCampaignStore.getState().load();
       // The shell keeps the consoles it read at start; give it the one the file carried.
       await useAppStore.getState().load();
@@ -312,7 +309,7 @@ export function useCampaignPackageImport(): {
       const layout = useAppStore.getState().library?.settings?.workspace.consoles[slug];
       if (layout) useShellStore.setState((s) => ({ consoles: { ...s.consoles, [slug]: layout } }));
     } catch (err) {
-      setMessage(errorMessage(err));
+      setMessage(failed(err));
     } finally {
       setBusy(false);
     }
@@ -427,10 +424,18 @@ export function useCampaignPackageImport(): {
             )}
           </>
         )}
-        {message && !picked && (
+        {/* A failure shows with the file still picked, so it can be tried again. */}
+        {message?.failed && (
+          <ResultMessage
+            result={message}
+            onDismiss={() => setMessage(null)}
+            testId="campaign-package-result"
+          />
+        )}
+        {message && !message.failed && !picked && (
           <div className="row">
             <span className="muted small" data-testid="campaign-package-result">
-              {message}
+              {message.text}
             </span>
             <span className="spacer" />
             <button type="button" className="btn small" onClick={() => setMessage(null)}>

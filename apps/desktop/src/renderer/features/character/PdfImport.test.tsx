@@ -177,6 +177,40 @@ describe('Update from PDF', () => {
     expect(next.sheet?.kept).toEqual(['hp']);
   });
 
+  it('keeps HP, conditions and what is spent, which the PDF does not have', async () => {
+    const built = builtWizard(3);
+    const character: Character = {
+      ...built,
+      sheet: {
+        ...built.sheet!,
+        status: {
+          currentHp: 7,
+          conditions: [{ id: 'c1', name: 'Poisoned' }],
+        },
+        slotsUsed: [1],
+        hitDiceUsed: { '6': 2 },
+        inspiration: true,
+      },
+    };
+    useCharacterStore.setState({ characters: [character], openId: 'K1' });
+    vi.mocked(window.trifold.characters.readPdf).mockResolvedValue({ ...preview, edition: '2024' });
+    const user = userEvent.setup();
+    render(<SheetEditor character={character} onDone={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Update from PDF…' }));
+    const panel = within(screen.getByTestId('pdf-import'));
+    await user.click(panel.getByRole('button', { name: 'Choose PDF…' }));
+    expect(panel.getByText(/HP, conditions, spent slots and hit dice/)).toBeInTheDocument();
+    await user.click(panel.getByRole('button', { name: 'Replace sheet' }));
+    const next = useCharacterStore.getState().characters[0]!.sheet!;
+    expect(next).toMatchObject({
+      status: { currentHp: 7, conditions: [{ name: 'Poisoned' }] },
+      slotsUsed: [1],
+      hitDiceUsed: { '6': 2 },
+      inspiration: true,
+      species: 'Dwarf',
+    });
+  });
+
   it('says nothing about levels when the PDF has every level added here', async () => {
     const character = builtWizard(3);
     useCharacterStore.setState({ characters: [character], openId: 'K1' });

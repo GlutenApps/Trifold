@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { CAMPAIGN_SCHEMA_VERSION, type Note, type NoteTemplate } from '@trifold/schema';
-import { ancestorsOf, descendantsOf, flattenTree, nextOrder, searchNotes } from '@trifold/rules';
+import {
+  ancestorsOf,
+  descendantsOf,
+  flattenTree,
+  nextOrder,
+  searchNotes,
+  withoutPictures,
+} from '@trifold/rules';
 import { landOn, navKey, useNavTarget } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { blankTemplate, useNoteTemplateStore } from '../../stores/noteTemplateStore';
@@ -362,7 +369,10 @@ export function CampaignNotes({ notes }: { notes: readonly Note[] }) {
   const [hit, setHit] = useState<Hit | null>(null);
   const [treeWidth, setTreeWidth] = useState(260);
   /** The right pane shows the selected note, or the templates when the DM is managing them. */
-  const [managing, setManaging] = useState<{ templateId: string | null } | null>(null);
+  const [managing, setManaging] = useState<{
+    templateId: string | null;
+    notice?: string;
+  } | null>(null);
 
   useEffect(() => {
     void loadTemplates();
@@ -466,8 +476,18 @@ export function CampaignNotes({ notes }: { notes: readonly Note[] }) {
   /** Keeps the open note's body as a template, then opens it for a rename. */
   const saveSelectedAsTemplate = async () => {
     if (!selected || isFolder(selected)) return;
-    const saved = await saveTemplate(blankTemplate(selected.title, selected.body));
-    if (saved) setManaging({ templateId: saved.id });
+    // Templates are shared by every campaign; a note's pictures are files in this one.
+    const { markdown, removed } = withoutPictures(selected.body);
+    const saved = await saveTemplate(blankTemplate(selected.title, markdown));
+    if (saved)
+      setManaging({
+        templateId: saved.id,
+        ...(removed
+          ? {
+              notice: `${plural(removed, 'picture')} left out: a template is shared by every campaign, and pictures belong to one.`,
+            }
+          : {}),
+      });
   };
 
   const dnd = useTreeDnd<Note>({
@@ -714,7 +734,11 @@ export function CampaignNotes({ notes }: { notes: readonly Note[] }) {
         onPointerDown={dragEdge}
       />
       {managing ? (
-        <TemplatesPane initialId={managing.templateId} onDone={() => setManaging(null)} />
+        <TemplatesPane
+          initialId={managing.templateId}
+          notice={managing.notice ?? null}
+          onDone={() => setManaging(null)}
+        />
       ) : selected ? (
         isFolder(selected) ? (
           <FolderPane key={selected.id} folder={selected} notes={notes} onBack={back} />

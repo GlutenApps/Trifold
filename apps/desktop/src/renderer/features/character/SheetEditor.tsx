@@ -10,6 +10,7 @@ import {
   workedOutHitPoints,
   changesShortRestSlots,
   withShortRestSlots,
+  withPlayState,
 } from '@trifold/rules';
 import type { Character, DerivedKey, Sheet } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
@@ -462,11 +463,15 @@ export function SheetEditor({
               const story = { ...sheet.story, ...preview.sheet.story };
               history.apply(
                 {
-                  sheet: {
-                    ...preview.sheet,
-                    ...(kept.length ? { kept: kept.slice(0, 200) } : {}),
-                    ...(Object.keys(story).length ? { story } : {}),
-                  },
+                  // HP, conditions and what is spent stay: the PDF has none of them.
+                  sheet: withPlayState(
+                    {
+                      ...preview.sheet,
+                      ...(kept.length ? { kept: kept.slice(0, 200) } : {}),
+                      ...(Object.keys(story).length ? { story } : {}),
+                    },
+                    sheet,
+                  ),
                   edition,
                   build: rebuildLog(currentLog(sheet, character.build), preview.sheet, edition),
                   ...(character.notes.trim() ? {} : { notes: preview.notes }),

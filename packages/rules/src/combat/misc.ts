@@ -45,6 +45,20 @@ export interface DeathSaveOutcome {
   natural: number;
 }
 
+/** Three successes: stable, kept that way (as on the character sheet) until damage or healing. */
+export function isStable(saves: DeathSaves | null | undefined): boolean {
+  return (saves?.successes ?? 0) >= 3;
+}
+
+/**
+ * The tally after damage at 0 HP: one failure. A stable creature starts again from none, since
+ * becoming stable cleared its tally.
+ */
+export function failedOnce(saves: DeathSaves | null | undefined): DeathSaves {
+  if (!saves || isStable(saves)) return { successes: 0, failures: 1 };
+  return { successes: saves.successes, failures: Math.min(3, saves.failures + 1) };
+}
+
 /** Nat 20 regains 1 HP, nat 1 counts as two failures, 10+ succeeds (DESIGN.md §6.4). */
 export function applyDeathSave(saves: DeathSaves, natural: number): DeathSaveOutcome {
   if (natural === 20)
