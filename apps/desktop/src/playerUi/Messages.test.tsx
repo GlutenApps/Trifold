@@ -506,6 +506,81 @@ describe('Messages (ADR 0103)', () => {
     expect(props.send).toHaveBeenCalledWith({ as: 'brannoc', text: 'Hello' });
   });
 
+  it('offers a given item once, though the first message to the GM opens the thread again', () => {
+    const giving = {
+      name: 'Torch',
+      quantity: 1,
+      max: 1,
+      sheet: {
+        item: {
+          kind: 'item' as const,
+          name: 'Torch',
+          quantity: 1,
+          from: { characterId: 'c', itemId: 'i' },
+          state: 'offered' as const,
+        },
+        as: 'brannoc',
+      },
+    };
+    const props: MessagesProps = {
+      list: [],
+      party,
+      readers: ['brannoc'],
+      offline: null,
+      send: vi.fn(),
+      start: vi.fn(),
+      edit: vi.fn(),
+      read: vi.fn(),
+      more: vi.fn(),
+      pictureUrl: () => '',
+      variant: 'console',
+      giving,
+      givingTaken: vi.fn(),
+      cancelGiving: vi.fn(),
+    };
+    const { rerender } = render(<Messages {...props} />);
+    fireEvent.click(screen.getByText('Write to your GM'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(props.send).toHaveBeenCalledWith(expect.objectContaining({ item: giving }));
+    // The table answers with the new conversation; the item was taken from the sheet's request.
+    rerender(<Messages {...props} giving={undefined} list={[direct]} />);
+    expect(screen.getByText('The bridge creaks.')).toBeTruthy();
+    expect(screen.queryByRole('spinbutton', { name: 'How many' })).toBeNull();
+  });
+
+  it('leaves nothing waiting in a conversation opened after a share was cancelled', () => {
+    const roll = (total: number) => ({
+      tableId: 'table-1',
+      label: 'Stealth check: 1d20+7',
+      expression: '1d20+7',
+      total,
+      faces: '1d20: 12',
+    });
+    const props: MessagesProps = {
+      list: [direct, group],
+      party,
+      readers: ['brannoc'],
+      offline: null,
+      send: vi.fn(),
+      start: vi.fn(),
+      edit: vi.fn(),
+      read: vi.fn(),
+      more: vi.fn(),
+      pictureUrl: () => '',
+      variant: 'console',
+      shareTaken: vi.fn(),
+      cancelShare: vi.fn(),
+    };
+    const { rerender } = render(<Messages {...props} sharing={roll(19)} />);
+    fireEvent.click(screen.getByText('Your GM'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    // Another roll to share sends the view to the list; it is cancelled there.
+    rerender(<Messages {...props} sharing={roll(7)} />);
+    rerender(<Messages {...props} />);
+    fireEvent.click(screen.getByText('Wren and the GM'));
+    expect(document.querySelector('.talk-pending')).toBeNull();
+  });
+
   it('starts a group as a player, who needs a first message', () => {
     const props = renderMessages();
     fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));

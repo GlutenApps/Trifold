@@ -305,6 +305,8 @@ export function Messages(props: MessagesProps) {
     } else if (sharing) {
       setCarry({ shared: sharing });
       shareTaken?.();
+    } else {
+      setCarry(null);
     }
     setOpen(next);
   };
@@ -385,6 +387,7 @@ export function Messages(props: MessagesProps) {
           btn={btn}
           gm={gm}
           carry={carry}
+          onCarryTaken={() => setCarry(null)}
           onBack={() => {
             setCarry(null);
             setOpen({ kind: 'list' });
@@ -506,6 +509,8 @@ function Thread(
     gm: boolean;
     /** A shared roll or a given item the reader picked this conversation for. */
     carry: Pending | null;
+    /** The composer has the carried roll or item: the list forgets it, so it goes once. */
+    onCarryTaken(): void;
     onBack(): void;
   },
 ) {
@@ -524,6 +529,13 @@ function Thread(
   );
   const [text, setText] = useState('');
   const [pending, setPending] = useState<Pending | null>(props.carry);
+  // Taken once: the thread opened again (after a first message to the GM starts the
+  // conversation, say) has nothing waiting to go.
+  useEffect(() => {
+    if (props.carry) props.onCarryTaken();
+    // Only the carry this thread opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [rolling, setRolling] = useState(false);
   const [picking, setPicking] = useState<AttachPicker['kind'] | null>(null);
   const [dice, setDice] = useState('');
