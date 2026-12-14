@@ -226,3 +226,36 @@ describe('the player console in the shell', () => {
     expect(parsed.workspace.playerPresets.map((p) => p.name)).toEqual(['Mine']);
   });
 });
+
+describe('a console entered before the layouts were read (renderer-shell#8)', () => {
+  it('loads the campaign’s saved console when the Library’s layouts arrive', () => {
+    shell().enterConsole('greyford');
+    shell().toggleSection('quickNotes');
+    const saved = shell().layout;
+    expect(saved).not.toEqual(defaultLayout());
+    // The window reloads with the campaign open; main's answer comes before the layouts.
+    useShellStore.setState({
+      hydratedFor: null,
+      space: 'library',
+      campaignSlug: null,
+      layout: defaultLayout(),
+      consoles: {},
+    });
+    shell().enterConsole('greyford');
+    expect(shell().layout).toEqual(defaultLayout());
+    shell().hydrate('C:\\lib', {
+      seeded: true,
+      presets: [],
+      consoles: { greyford: saved },
+    } as never);
+    expect(shell().layout).toEqual(saved);
+  });
+
+  it('leaves a console entered after the layouts were read as it is', () => {
+    shell().enterConsole('greyford');
+    shell().toggleSection('quickNotes');
+    const now = shell().layout;
+    shell().hydrate('C:\\other', { seeded: true, presets: [], consoles: {} } as never);
+    expect(shell().layout).toEqual(now);
+  });
+});

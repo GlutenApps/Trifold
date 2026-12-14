@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { scheduleSave } from '../../stores/pendingSaves';
 import { WindowBoundary } from './WindowBoundary';
 
 function Shell(): never {
@@ -31,6 +32,18 @@ describe('WindowBoundary', () => {
         expect.stringContaining('the shell broke'),
       ),
     );
+  });
+
+  it('writes saves still waiting before it reloads (renderer-shell#8)', async () => {
+    const write = vi.fn();
+    scheduleSave('a note', write, 60_000);
+    render(
+      <WindowBoundary name="Console window">
+        <Shell />
+      </WindowBoundary>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
   });
 
   it('shows nothing on the TV, and still logs', async () => {

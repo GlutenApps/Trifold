@@ -367,7 +367,31 @@ export const useShellStore = create<ShellState>((set, get) => {
     hydrate(libraryPath, settings) {
       if (get().hydratedFor === libraryPath) return;
       const seeded = settings?.seeded ?? false;
+      const webTabs = settings?.webTabs ?? [];
+      // A console entered before the layouts were read (the window reloaded with a campaign
+      // open, and main's answer came first) has the default layout: load its saved one now, or
+      // the next change would write the default over it.
+      const { space, role, campaignSlug, joinedId } = get();
+      const firstRead = get().hydratedFor === null && space === 'console';
+      const savedGm =
+        role === 'gm' && campaignSlug ? settings?.consoles?.[campaignSlug] : undefined;
+      const savedPlayer =
+        role === 'player' && joinedId ? settings?.playerConsoles?.[joinedId] : undefined;
+      const playerTools = ROLE_TOOLS.player;
+      const entered =
+        firstRead && savedGm
+          ? { layout: pruneTabs(normalize(cloneLayout(savedGm)), webTabs) }
+          : firstRead && savedPlayer
+            ? {
+                layout: pruneTabs(
+                  normalize(fromPlayerLayout(savedPlayer), playerTools),
+                  webTabs,
+                  playerTools,
+                ),
+              }
+            : {};
       set({
+        ...entered,
         hydratedFor: libraryPath,
         presets: seeded
           ? (settings?.presets ?? [])
@@ -375,7 +399,7 @@ export const useShellStore = create<ShellState>((set, get) => {
         consoles: settings?.consoles ?? {},
         playerConsoles: settings?.playerConsoles ?? {},
         playerPresets: settings?.playerPresets ?? [],
-        webTabs: settings?.webTabs ?? [],
+        webTabs,
       });
       if (!seeded) persist(get);
     },
