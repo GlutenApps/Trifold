@@ -188,12 +188,17 @@ export function syncRound(o: {
   const toSheet = [...plan.toSheet, ...picked];
   let after: Character = character;
   let untaken: SyncField[] = [];
+  // What this round took or sent: the other way's last key no longer stands for where both are.
+  let took = false;
+  let sentNow = false;
   if (toSheet.length) {
     const taken = takeCardValues(character, card, toSheet);
     untaken = taken.untaken;
     const key = JSON.stringify({ toSheet, card: withFields(sheet, card, toSheet) });
     if (Object.keys(taken.patch).length && o.taken?.get(pc.id) !== key) {
       o.taken?.set(pc.id, key);
+      o.sent.delete(pc.id);
+      took = true;
       o.change(character.id, taken.patch);
       after = { ...character, ...taken.patch };
     }
@@ -227,6 +232,10 @@ export function syncRound(o: {
     const key = JSON.stringify({ offer, base });
     if (o.sent.get(pc.id) !== key) {
       o.sent.set(pc.id, key);
+      // A take earlier in this round keeps its key: the sheet may hold that value differently,
+      // and taking it again every round would never end.
+      if (!took) o.taken?.delete(pc.id);
+      sentNow = true;
       // The character goes with it, so the card learns which one it is for.
       o.send({ type: 'sheetOffer', creatureId: pc.id, offer, base, character: character.id });
     }
@@ -239,6 +248,11 @@ export function syncRound(o: {
   const overruled = untaken.filter((f) => settled.includes(f));
   if (overruled.length) next = { ...next, sheet: withFields(next.sheet, sheetAfter, overruled) };
   if (sameBase(o.synced, next)) return null;
+  // In step somewhere new: a value that comes back later is news, so what was taken or sent
+  // before this round is forgotten. This round's own stays, so it is not written again while
+  // the sheet holds it differently.
+  if (!took) o.taken?.delete(pc.id);
+  if (!sentNow) o.sent.delete(pc.id);
   void window.trifold.joined
     .keepSynced(campaignId, pc.id, character.id, next)
     .then((s) => s && joinedChanged(s));

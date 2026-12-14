@@ -114,6 +114,94 @@ describe('keeping a paired sheet in step with its PC card (ADR 0093)', () => {
     expect(again.change).not.toHaveBeenCalled();
   });
 
+  it('takes the same card values once in a round that also sends the sheet’s', () => {
+    // The card changed its AC while the sheet changed its level: one round takes and sends.
+    const character = pip();
+    const mine = sheetSyncValues(character);
+    const before = { ...mine, numbers: { ...mine.numbers, level: 2 } };
+    const taken = new Map<string, string>();
+    const card = { ...before, numbers: { ...before.numbers, ac: 15 } };
+    const synced = { sheet: before, card: before };
+    const first = round({ character, card, synced, taken });
+    expect(first.send).toHaveBeenCalledOnce();
+    const again = round({ character, card, synced, taken });
+    expect(first.change).toHaveBeenCalledOnce();
+    expect(again.change).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Rounds as the hook runs them on one connection: the store takes each change, each round
+   * reads the base the last one left, and what was taken or sent is remembered across them.
+   */
+  function table(start: Character) {
+    let character = start;
+    let card = sheetSyncValues(start);
+    let synced: SyncBase | null = { sheet: card, card };
+    const sent = new Map<string, string>();
+    const taken = new Map<string, string>();
+    const offers: number[] = [];
+    let changes = 0;
+    const run = () => {
+      const next = syncRound({
+        campaignId: 'c1',
+        pc: pc(),
+        card,
+        character,
+        synced,
+        notices: [],
+        first: false,
+        sent,
+        taken,
+        send: (msg) => {
+          if (msg.type === 'sheetOffer') offers.push(msg.offer.numbers.ac);
+        },
+        change: (_id, patch) => {
+          changes += 1;
+          character = { ...character, ...patch };
+        },
+      });
+      if (next) synced = next;
+    };
+    return {
+      /** The GM sets the card's AC, and the rounds run until nothing more happens. */
+      gm(ac: number) {
+        card = at(character, { ac });
+        run();
+        run();
+      },
+      /** The player sets the sheet's AC; the GM's table takes the offer onto the card. */
+      player(ac: number) {
+        character = { ...character, numbers: { ...character.numbers!, ac } } as Character;
+        run();
+        card = { ...card, numbers: { ...card.numbers, ac } };
+        run();
+      },
+      ac: () => character.numbers!.ac,
+      changes: () => changes,
+      offers,
+    };
+  }
+
+  it('takes a value the card goes back to after the sheet changed it', () => {
+    const t = table(pip());
+    t.gm(15);
+    expect(t.ac()).toBe(15);
+    t.player(11);
+    expect(t.offers).toEqual([11]);
+    t.gm(15);
+    expect(t.ac()).toBe(15);
+    expect(t.changes()).toBe(2);
+  });
+
+  it('sends a value the sheet goes back to after the card changed it', () => {
+    const t = table(pip());
+    t.player(16);
+    t.gm(12);
+    expect(t.ac()).toBe(12);
+    t.player(16);
+    expect(t.offers).toEqual([16, 16]);
+  });
+
   it('tells the player once that the GM is choosing, and sends nothing more for it', () => {
     const character = pip();
     const base = at(character, { ac: 14 });
