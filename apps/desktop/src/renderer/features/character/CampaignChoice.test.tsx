@@ -63,10 +63,10 @@ describe('CampaignChoice', () => {
   });
 
   it('keeps a campaign this Library no longer has, by its kept name', async () => {
-    choose({ campaignId: 'GONE', name: 'Saltmarsh Road' });
+    choose({ campaignId: 'GONE', name: 'Greyford Road' });
     const select = screen.getByRole('combobox', { name: 'Campaign' });
     expect(
-      await within(select).findByRole('option', { name: 'Saltmarsh Road (not in this Library)' }),
+      await within(select).findByRole('option', { name: 'Greyford Road (not in this Library)' }),
     ).toBeInTheDocument();
     expect(select).toHaveValue('GONE');
   });

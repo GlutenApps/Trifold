@@ -23,7 +23,7 @@ each one a card with a plain textarea behind an Edit button and a Save button. T
 session into many small notes by where the party was, which helped, but the list was still hard
 to read through and the textarea hard to write in. A longer campaign would make both worse.
 
-Comparable tools (Foundry journals, Obsidian vaults, LegendKeeper, Kanka) all organise notes as
+Comparable campaign and note-keeping tools all organise notes as
 a tree, start a note per session from a template, and lean on search to find a line mid-session.
 Trifold already has a tree with folders, collapse, search and move-among-siblings: the scene
 tree. `DESIGN.md` also carries Adventures, an ordered list of linked scenes, encounters and
