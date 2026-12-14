@@ -589,6 +589,63 @@ describe('Messages (ADR 0103)', () => {
     expect(document.querySelector('.talk-pending')).toBeNull();
   });
 
+  it('writes as a PC the device still holds, after the one picked is let go', () => {
+    const props: MessagesProps = {
+      list: [direct, { ...group, title: 'Scouts' }],
+      party,
+      readers: ['brannoc', 'wren'],
+      offline: null,
+      send: vi.fn(),
+      start: vi.fn(),
+      edit: vi.fn(),
+      read: vi.fn(),
+      more: vi.fn(),
+      pictureUrl: () => '',
+      variant: 'console',
+    };
+    const { rerender } = render(<Messages {...props} />);
+    fireEvent.click(screen.getByText('Scouts'));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'wren' } });
+    // Wren is given to another device while the thread is open.
+    rerender(<Messages {...props} readers={['brannoc']} />);
+    const box = screen.getByRole('textbox', { name: 'Message' });
+    fireEvent.change(box, { target: { value: 'Still here' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(props.send).toHaveBeenCalledWith({
+      conversationId: 'g1',
+      as: 'brannoc',
+      text: 'Still here',
+    });
+  });
+
+  it('starts a group as a PC the device still holds', () => {
+    const props: MessagesProps = {
+      list: [direct, group],
+      party: [...party, { id: 'odo', name: 'Odo' }],
+      readers: ['brannoc', 'wren'],
+      offline: null,
+      send: vi.fn(),
+      start: vi.fn(),
+      edit: vi.fn(),
+      read: vi.fn(),
+      more: vi.fn(),
+      pictureUrl: () => '',
+      variant: 'console',
+    };
+    const { rerender } = render(<Messages {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'wren' } });
+    rerender(<Messages {...props} readers={['brannoc']} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Odo' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'First message' }), {
+      target: { value: 'Plan?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(props.start).toHaveBeenCalledWith(
+      expect.objectContaining({ as: 'brannoc', members: ['odo'] }),
+    );
+  });
+
   it('starts a group as a player, who needs a first message', () => {
     const props = renderMessages();
     fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
