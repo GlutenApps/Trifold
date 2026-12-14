@@ -820,6 +820,21 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     expect(notices()).toEqual([]);
   });
 
+  it('takes the same update again once the card moved and came back', async () => {
+    cardAt(16);
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    const base = { sheet: values(16), card: values(16) };
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17), base });
+    await until(() => expect(sheets).toHaveLength(1));
+    // The console writes it, then the GM sets the card back, and the sheet takes that.
+    cardAt(17);
+    cardAt(16);
+    // The player sets 17 again, from where both were.
+    sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17), base });
+    await until(() => expect(sheets).toHaveLength(2));
+  });
+
   it('holds a value both sides changed for the GM’s pick, shown to the player as pending', async () => {
     cardAt(15);
     const sam = await phone();

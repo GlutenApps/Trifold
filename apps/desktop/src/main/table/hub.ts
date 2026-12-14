@@ -598,6 +598,7 @@ export class TableHub {
       JSON.stringify(this.snapshot?.creatures.map((c) => c.name)) !==
       JSON.stringify(snapshot.creatures.map((c) => c.name));
     const campaignNamed = this.snapshot?.campaignName !== snapshot.campaignName;
+    this.desk.cardsPushed(snapshot);
     this.snapshot = snapshot;
     this.scheduleBroadcast();
     void this.refreshShared();

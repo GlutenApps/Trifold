@@ -124,17 +124,35 @@ export class SheetDesk {
   private homebrewOffers: HomebrewOffer[] = [];
   /** Characters brought, waiting for the console's card (ADR 0072, ADR 0093). */
   private newPcs = new Map<string, NewPcRequest>();
-  /** The last update per PC (ADR 0093), so the same one sent again is not taken twice. */
+  /**
+   * The last update per PC (ADR 0093), so the same one sent again is not taken twice. Forgotten
+   * when the PC's card changes: the same update after the card moved and came back is news.
+   */
   private lastUpdate = new Map<string, string>();
+  /** Each PC card's values as the console last pushed them. */
+  private cards = new Map<string, string>();
   /** The last sheet shared per PC (ADR 0078), as text, so the same one is not sent on twice. */
   private sheetShares = new Map<string, string>();
 
   constructor(private readonly host: SheetDeskHost) {}
 
+  /** The console pushed the table: a PC whose card changed takes its next update afresh. */
+  cardsPushed(snapshot: TableSnapshot): void {
+    for (const c of snapshot.creatures) {
+      if (c.kind !== 'pc' || !c.card) continue;
+      const now = JSON.stringify(c.card);
+      const was = this.cards.get(c.id);
+      if (was === now) continue;
+      if (was !== undefined) this.lastUpdate.delete(c.id);
+      this.cards.set(c.id, now);
+    }
+  }
+
   /** The table stopped: nothing waits any more. */
   clear(): void {
     this.homebrewOffers = [];
     this.lastUpdate.clear();
+    this.cards.clear();
     this.sheetShares.clear();
     this.newPcs.clear();
   }
