@@ -704,6 +704,37 @@ describe('equipment (docs/CHARACTER-SHEET.md, items 1 to 5, 20, 21)', () => {
     ).toBeInTheDocument();
   });
 
+  it('offers Give to… only on a row with some left that is not on offer already (ADR 0103)', async () => {
+    const onGive = vi.fn();
+    const gear: Character = {
+      ...armed,
+      sheet: {
+        ...armed.sheet!,
+        equipment: [
+          { id: 'e1', name: 'Torch', quantity: 3 },
+          { id: 'e2', name: 'Lamp', quantity: 2 },
+          { id: 'e3', name: 'Rope', quantity: 0 },
+        ],
+      },
+    };
+    // All three torches are on offer, one of the lamps.
+    const onOffer: Record<string, number> = { e1: 3, e2: 1 };
+    render(
+      <SheetView
+        character={gear}
+        onEdit={() => undefined}
+        resources={{ onChange: () => undefined }}
+        onGive={onGive}
+        giveLeft={(item) => item.quantity - (onOffer[item.id] ?? 0)}
+      />,
+    );
+    await userEvent.click(screen.getByRole('tab', { name: 'Equipment' }));
+    expect(screen.queryByRole('button', { name: 'Give Torch to…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Give Rope to…' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Give Lamp to…' }));
+    expect(onGive).toHaveBeenCalledWith(expect.objectContaining({ id: 'e2' }));
+  });
+
   it('shows defences and senses under the tiles', () => {
     render(<SheetView character={armed} />);
     const defs = screen.getByLabelText('Defences and senses');

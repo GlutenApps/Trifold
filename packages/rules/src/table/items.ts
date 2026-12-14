@@ -70,6 +70,27 @@ export function messageItemFromSheet(
   };
 }
 
+/**
+ * How many of a sheet row are on offer still: given in messages from it and not yet taken or
+ * taken back. The row keeps them until they are taken, so they are not to be given again.
+ */
+export function itemOnOffer(
+  list: readonly { messages: readonly Message[] }[],
+  characterId: string,
+  itemId: string,
+): number {
+  let n = 0;
+  for (const c of list) {
+    for (const m of c.messages) {
+      const item = itemOf(m);
+      if (item?.state === 'offered' && item.from?.characterId === characterId) {
+        if (item.from.itemId === itemId) n += item.quantity;
+      }
+    }
+  }
+  return n;
+}
+
 /** The item a message gives, or none. */
 export function itemOf(m: Message): MessageItem | undefined {
   return m.attachment?.kind === 'item' ? m.attachment : undefined;

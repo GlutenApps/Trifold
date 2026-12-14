@@ -64,6 +64,8 @@ export interface ViewApi extends SheetActions {
   swaps: ReadonlyMap<string, RowSwap>;
   /** Give to…: an item into a conversation (ADR 0103), while held at a table. */
   give: ((item: SheetItem) => void) | undefined;
+  /** How many of a row Give to… can still give; the row's quantity when not given. */
+  giveLeft: ((item: SheetItem) => number) | undefined;
 }
 
 /** The tab's Add button, in its header (UI guidelines §9). */
@@ -400,6 +402,7 @@ export function ViewEquipment({ api, sheet }: { api: ViewApi; sheet: Sheet }) {
     placeOf,
     setItemUsed,
     give,
+    giveLeft,
   } = api;
   // Grouped by where each item is kept: on the character first, then each place by name.
   const { places, suggestions: allPlaces } = itemPlaces(sheet.equipment, editing);
@@ -443,7 +446,7 @@ export function ViewEquipment({ api, sheet }: { api: ViewApi; sheet: Sheet }) {
                 canAttune={canAttune}
                 onToggle={() => toggle(item.id, 'attuned')}
               />
-              {give && (
+              {give && (giveLeft ? giveLeft(item) : item.quantity) > 0 && (
                 <button
                   type="button"
                   className="chrome-btn xs"
