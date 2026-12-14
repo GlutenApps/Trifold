@@ -55,6 +55,14 @@
   --radius: 10px;
   --radius-sm: 6px;
   --radius-lg: 14px;
+
+  /* Stacking, lowest first; small numbers (2 to 5) stay local to their own panel. */
+  --z-overlay: 20; /* menus, drop zones and pop-ups inside a panel */
+  --z-pop: 30; /* anchored above them: the damage box, the TV join code */
+  --z-float: 45; /* roll floats, a flyout's preview */
+  --z-flyout: 50;
+  --z-drag: 60; /* a tab being dragged */
+  --z-modal: 100;
   --font-ui: 'Outfit', 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', Consolas, ui-monospace, monospace;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);

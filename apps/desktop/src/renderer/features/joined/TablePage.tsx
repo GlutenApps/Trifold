@@ -14,7 +14,6 @@ import { usePairedCharacter } from './CharacterLink';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { SheetSetup } from './SheetSetup';
 import { lastSeenText, linkSentence, linkText, usePlayerTable } from './PlayerTable';
-import '../../../playerUi/web.css';
 
 /**
  * The player console's VTT tab (docs/PLAYER-MODE.md, "Panels"): what the table shows this
