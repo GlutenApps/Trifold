@@ -116,6 +116,20 @@ describe('ConversationStore (ADR 0103)', () => {
     expect(talk.get(conversation.id)?.members).toEqual(['wren', 'pip']);
   });
 
+  it('writes nothing for an edit that changes nothing, and never takes `gm` as a member', async () => {
+    const talk = await open();
+    const { conversation } = await talk.start({ from: 'gm', members: ['brannoc', 'wren'] });
+    const same = await talk.edit(conversation.id, 'gm', { members: ['brannoc', 'wren'] });
+    expect(same.changed).toBe(false);
+    // A card whose id is `gm` (a campaign file made to) cannot be put in a conversation.
+    await expect(talk.start({ from: 'gm', members: ['gm', 'wren'] })).rejects.toThrow(
+      'A character called “gm” cannot be in messages.',
+    );
+    await expect(talk.edit(conversation.id, 'gm', { members: ['gm'] })).rejects.toThrow(
+      'A character called “gm” cannot be in messages.',
+    );
+  });
+
   it('lets the GM rename a group and take members out, with their read marks', async () => {
     const talk = await open();
     const { conversation } = await talk.start({

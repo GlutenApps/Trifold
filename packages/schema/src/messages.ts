@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IsoDateTime } from './common';
+import { IsoDateTime, SafeId } from './common';
 import { ItemArmor, ItemUses, SheetRef } from './character';
 import { CompendiumRecord } from './compendium';
 
@@ -133,17 +133,13 @@ export const MessageItem = z.object({
   uses: ItemUses.optional(),
   armor: ItemArmor.optional(),
   /** The giver's sheet and the item on it, when a player gave it from a Trifold sheet. */
-  from: z
-    .object({ characterId: z.string().min(1).max(64), itemId: z.string().min(1).max(64) })
-    .optional(),
+  from: z.object({ characterId: SafeId, itemId: SafeId }).optional(),
   state: z.enum(['offered', 'taken', 'returned']).default('offered'),
   /**
    * Who took it and when; on a player's Trifold, the character whose sheet it went to. Who took
    * it back is always its giver, so `returned` keeps only when.
    */
-  taken: z
-    .object({ by: Speaker, at: IsoDateTime, characterId: z.string().min(1).max(64).optional() })
-    .optional(),
+  taken: z.object({ by: Speaker, at: IsoDateTime, characterId: SafeId.optional() }).optional(),
   returnedAt: IsoDateTime.optional(),
 });
 export type MessageItem = z.infer<typeof MessageItem>;
@@ -160,8 +156,8 @@ export type MessageAttachment = z.infer<typeof MessageAttachment>;
 
 export const Message = z
   .object({
-    /** A ULID, so messages sort by when they were written. */
-    id: z.string().min(1).max(64),
+    /** A ULID, so messages sort by when they were written; safe as a file or path part. */
+    id: SafeId,
     at: IsoDateTime,
     from: Speaker,
     /** The device a player wrote it from, as the GM's device list names it. */
@@ -177,7 +173,8 @@ export type Message = z.infer<typeof Message>;
 
 export const Conversation = z.object({
   schemaVersion: z.literal(CONVERSATION_SCHEMA_VERSION),
-  id: z.string().min(1).max(64),
+  /** Its file's name: `messages/<id>.json`. */
+  id: SafeId,
   /** A PC's own conversation with the GM (one member, at most one per PC), or a group. */
   kind: z.enum(['direct', 'group']),
   /** A group's name; without one it is called by its members' names. */

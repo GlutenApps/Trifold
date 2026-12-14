@@ -26,6 +26,7 @@ import type { Logger } from '../log';
 import { TalkError, type TalkChange } from '../messages/conversations';
 import type { TalkService } from '../messages/service';
 import type { Client } from './client';
+import { Pace } from './pace';
 
 type TalkMessage = Extract<
   ClientMessage,
@@ -78,6 +79,8 @@ export class TableTalk {
   private sentFor = new WeakMap<Client, string>();
   /** Each device's recent sends, for `TALK_SENDS` in `TALK_WINDOW_MS`. */
   private sends = new Map<string, number[]>();
+  /** Older messages: a page scrolling back asks now and then, never many times a second. */
+  private history = new Pace(5, 1_000);
   /**
    * Pages whose list is being read: changes for them wait here and go right after the list, so a
    * message kept while the list was read is not sent first, to a page without its conversation.
@@ -97,6 +100,7 @@ export class TableTalk {
 
   clear(): void {
     this.sends.clear();
+    this.history.clear();
   }
 
   /** Sends the page its conversations when what it holds, or the party, changed since. */
@@ -197,6 +201,7 @@ export class TableTalk {
     if (!talk || !campaignId || !client.deviceId) return;
     const held = this.host.held(client);
     if (msg.type === 'messageHistory') {
+      if (!this.history.allow(client.deviceId)) return;
       let store: Awaited<ReturnType<typeof talk.of>>;
       try {
         store = await talk.of(campaignId);
@@ -220,7 +225,10 @@ export class TableTalk {
     // A message the page named (`confirmsSends`): its answer, kept or refused, names it back.
     const sentAs = msg.type === 'messageSend' ? msg.clientId : undefined;
     const reject = (message: string) => this.host.reject(client, message, sentAs);
-    if (!held.includes(msg.as)) return reject('You no longer hold that character.');
+    // A player never speaks as the GM, even through a card whose id is `gm`.
+    if (msg.as === 'gm' || !held.includes(msg.as)) {
+      return reject('You no longer hold that character.');
+    }
     if ('members' in msg) {
       const party = new Set(this.host.party().map((p) => p.id));
       if (!msg.members.every((m) => party.has(m))) {
@@ -313,6 +321,7 @@ export class TableTalk {
           });
           return;
         case 'conversationAdd':
+          if (!this.allowSend(client.deviceId)) return this.slowDown(client, sentAs);
           await talk.edit(campaignId, msg.conversationId, msg.as, { members: msg.members });
           return;
         case 'messageItem':

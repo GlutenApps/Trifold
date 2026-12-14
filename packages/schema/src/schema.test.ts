@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AppConfig, defaultAppConfig } from './appConfig';
+import { SheetRef, Sheet as SheetSchema } from './character';
+import { Message } from './messages';
 import {
   defaultLibrarySettings,
   isWebTabKey,
@@ -622,5 +624,20 @@ describe('PlayerSheet (ADR 0078)', () => {
     expect(shared).not.toHaveProperty('portrait');
     expect(shared.sheet!.classes).toEqual([{ name: 'Rogue', subclass: '', level: 2 }]);
     expect(shared.name).toBe('Lamplighter');
+  });
+});
+
+describe('what comes from another device stays in bounds (audit 2026-12-13)', () => {
+  it('takes a message id only as a safe file and path part', () => {
+    const message = { at: '2026-12-14T09:00:00.000Z', from: 'gm', text: 'Hi' };
+    expect(Message.safeParse({ ...message, id: '01JF0000000000000000000000' }).success).toBe(true);
+    expect(Message.safeParse({ ...message, id: '../../library' }).success).toBe(false);
+  });
+
+  it('cuts an over-long record link instead of refusing the sheet, and keeps each save once', () => {
+    const ref = SheetRef.parse({ kind: 'spell', key: 'x'.repeat(900), name: 'Light' });
+    expect(ref.key).toHaveLength(500);
+    const sheet = SheetSchema.parse({ saves: ['wis', 'cha', 'wis', 'wis'] });
+    expect(sheet.saves).toEqual(['wis', 'cha']);
   });
 });

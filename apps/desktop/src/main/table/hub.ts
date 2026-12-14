@@ -65,6 +65,7 @@ import {
 } from './protocol';
 import { requestPath } from './requestPath';
 import { DEVICE_LABEL_FALLBACK, type Client } from './client';
+import { Pace } from './pace';
 import { TokenDrags } from './drags';
 import { serveTable, type TableHttpHost } from './http';
 import { SheetDesk } from './sheets';
@@ -1124,6 +1125,9 @@ export class TableHub {
       // The same name again changes nothing; a new one is the GM's to hear of (ADR 0102).
       const name = intent.name.trim();
       if (name === creature.name) return;
+      if (!this.renamePace.allow(held.deviceId)) {
+        return this.reject(client, 'That is a lot of renames at once. Wait a moment.');
+      }
       this.desk.renamed(client, id, creature.name, name);
       intent = { kind: 'rename', name };
     }
@@ -1138,6 +1142,10 @@ export class TableHub {
   // ---------- table rolls ----------
 
   private rollSeq = 0;
+  /** Rolls a device asks for: far more than a player rolls, far fewer than fill the GM's screen. */
+  private rollPace = new Pace(10, 5_000);
+  /** Renames a device asks for, each a notice for the GM (ADR 0102). */
+  private renamePace = new Pace(3, 10_000);
   /**
    * The latest table rolls and the device that made each, so a roll shared into a conversation
    * (ADR 0103) is shared as the table made it. Memory only, like the rolls themselves.
@@ -1161,6 +1169,9 @@ export class TableHub {
     const claims = (this.players?.claims ?? []).filter((c) => c.deviceId === client.deviceId);
     if (!client.deviceId || claims.length === 0) {
       return this.reject(client, 'Pick a character before rolling at the table.');
+    }
+    if (!this.rollPace.allow(client.deviceId)) {
+      return this.reject(client, 'That is a lot of rolls at once. Wait a moment and roll again.');
     }
     const made = rollForTable(expression);
     if (!made.ok) return this.reject(client, made.problem);
