@@ -30,7 +30,7 @@ export interface TableHttpHost {
   claims(): Claim[];
   /** The device of each connected page; null for a page that holds nothing yet. */
   viewers(): Array<string | null>;
-  /** A message's picture, as a media address, only for a member's device (ADR 0103). */
+  /** A message's picture, as a media address, while a device holding a member is connected (ADR 0103). */
   messagePicture(
     conversationId: string,
     messageId: string,

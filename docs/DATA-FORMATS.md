@@ -217,7 +217,7 @@ Feat: `name`, `prerequisite`, `text`, `modifier`, `proficiency`, `special`, `rol
 
 ### 2.15 Export
 
-Only the DM's own records export (ADR 0098): the Library's homebrew, from its row on Library › Compendium › Sources › Files, and a campaign's own creatures, from the campaign card's Export panel. Each is one file. Imported files and the SRD never export: the DM has the original, and a file written from what the import read would carry its gaps (records and fields skipped with a warning, defaults filled in) as if the original said so. The writer is `writeCompendiumXml` in `packages/importers/src/compendium/exportXml.ts`. The file is written so the importer reads it back as the same records:
+Only the DM's own records export (ADR 0098): the Library's homebrew, from its row on Library › Compendium › Sources › Files, and a campaign's own creatures, from the campaign card's Export panel. Each is one file. Imported files and the SRD never export: the DM has the original, and a file written from what the import read would carry its gaps (records and fields skipped with a warning, defaults filled in) as if the original said so. The writer is `writeCompendiumXml` in `packages/importers/src/compendium/exportXml.ts`. The file is written so the importer reads it back as the same records, apart from what **Not carried back** below lists:
 
 - `<?xml version="1.0" encoding="UTF-8"?>`, then `<compendium version="5" auto_indent="NO">` holding one element per record: classes, species (`<race>`), backgrounds, feats, spells, items, then monsters, each kind by name. An equipment pack is a `<container>` of `<item>` entries with their `<quantity>`.
 - Each kind's fields in the order §2.2 to §2.13 list them; an empty field is left out, and `YES` flags only when true. What an import kept as unknown elements (`data.extra`) is written back as it came. A plain value in `data.extra` (the SRD build keeps a weapon's `mastery`, a class's `casterType`, `table:<column>` and `options:<list>` there) is written as `<trifold-extra key="<key>">value</trifold-extra>`, escaped, one element per value; the importer reads that element back into `data.extra[<key>]` as the plain value, and other apps pass over it.
@@ -228,6 +228,7 @@ Only the DM's own records export (ADR 0098): the Library's homebrew, from its ro
 - Names are unique per kind: a second record of a name is written as `<Name> 2`, counted.
 - Conditions and rules have no element and are left out, counted.
 - A file with copies of SRD records starts with that SRD's attribution statement as an XML comment.
+- **Not carried back.** The format has no place for some of what Trifold keeps, so reading the file back loses it: a class's citation (a class has no closing `Source:` line); a species' or background's citation when it has no traits to close; an equipment pack's type, weight, value, detail and rolls (a `<container>` holds a name, text and its entries); a scaled creature's mark (ADR 0038), its `basedOn` and its tags, and a feature's own `saves` (read again from its text) and a monster's `xp` (worked out again from CR); a 2014 record's edition, which is whatever the importing DM picks for the file. A feature with both an attack and a roll button whose text reads as an attack comes back with two attacks, and an attack label holding `|` splits its triple.
 - Before the save dialog, an export with copies (`basedOn`) of records from a `nonSrd` source, or copies whose original's source is gone, asks to confirm (a copy of a homebrew or campaign record is followed back to the record its text came from, and one whose link is gone counts as user content), naming the sources (`DESIGN.md` §8).
 
 ---
@@ -298,7 +299,7 @@ The Library is a folder of plain files; SQLite is only a derived index. Every JS
 
 ```
 Library/
-  library.json                 Library settings (schema 5)
+  library.json                 Library settings
   index.sqlite                 derived search index (§5.6)
   sources/<id>/                imported compendium files (§5.1, §5.2)
   homebrew/<id>.json           the DM's own records (§5.3)

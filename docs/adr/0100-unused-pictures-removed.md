@@ -8,7 +8,7 @@
 
 Every picture a campaign shows is copied into its folder, so the campaign stays portable: scene art and its TV copy in `images/`, pictures in notes in `images/`, token art and PC and NPC portraits in `tokens/`, the card picture as `tokens/cover-<id>.png`. A few actions remove the file they replace (the card picture), but most leave it behind. Deleting a scene or replacing its art, removing a picture from a note, changing token art or a portrait all leave the old file in the folder. A long campaign grows by every map it ever used, and the files go into every backup and campaign export. The GM has no way to see why.
 
-Removing the file at the moment it stops being used does not work. Duplicating a scene or a note shares its files, and so does Import as a copy of a campaign, so one scene or note cannot tell whether another still needs a file. Ian asked what fixing this would take and chose an automatic sweep when a campaign opens (2026-12-12).
+Removing the file at the moment it stops being used does not work. Duplicating a scene or a note shares its files (Import as a copy of a campaign writes its own), so one scene or note cannot tell whether another still needs a file. Ian asked what fixing this would take and chose an automatic sweep when a campaign opens (2026-12-12).
 
 ## Decision
 

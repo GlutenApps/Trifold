@@ -21,7 +21,7 @@ export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readon
       preparePicture={prepareTablePicture}
       // A roll is made on the GM's machine (ADR 0103), so the phone rolls in its conversations.
       rolls
-      // The table serves it to a page holding one of the conversation's PCs.
+      // The table serves it at an address only members are told, while a member is connected.
       pictureUrl={(conversationId, m, index) =>
         tablePaths.messagePicture(conversationId, m.id, index)
       }

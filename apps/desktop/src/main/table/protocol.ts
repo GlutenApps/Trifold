@@ -250,7 +250,7 @@ export const LARGE_MESSAGES: ReadonlySet<unknown> = new Set([
   'messageSend',
 ]);
 
-/** The most a message may hold (PLAYER-CONNECTOR.md), but for a shared sheet. */
+/** The most a message may hold (PLAYER-CONNECTOR.md), but for those in LARGE_MESSAGES. */
 export const MESSAGE_BYTES = 16 * 1024;
 /** More than this many messages in a second from one browser are dropped (previews included). */
 export const MESSAGES_PER_SECOND = 30;
