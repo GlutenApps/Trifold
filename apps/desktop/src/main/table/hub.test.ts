@@ -336,7 +336,9 @@ beforeEach(async () => {
 afterEach(async () => {
   await Promise.all(phones.map((p) => p.close()));
   await hub.stop();
-  await rm(root, { recursive: true, force: true });
+  // A save the test did not wait for (a sheet notice, players.json) can land while the folder
+  // goes, which Windows reports as ENOTEMPTY: try again, as the other main tests do.
+  await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 describe.skipIf(!LAN)('joining the table', () => {

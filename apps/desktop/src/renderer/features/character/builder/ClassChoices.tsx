@@ -204,24 +204,63 @@ export function levelSwaps(
     });
 }
 
-/** A held pick to replace at Level up: "Keep <it>" or another option. */
+/**
+ * Each swap row's key in `chosen`: `<feature>: <held>`, with `#2`, `#3`… for a repeatable
+ * option held more than once, so each row has its own.
+ */
+function swapKeys(swaps: ReturnType<typeof levelSwaps>): string[] {
+  const seen = new Map<string, number>();
+  return swaps.map(({ swap, from }) => {
+    const key = `${swap.feature}: ${from}`;
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return n === 1 ? key : `${key}#${n}`;
+  });
+}
+
+/**
+ * The row of each feature whose held option is being replaced: one per feature at each level
+ * (BUILDER.md, a Warlock's invocation or a Sorcerer's Metamagic option), the first changed.
+ */
+function changedRows(swaps: ReturnType<typeof levelSwaps>, chosen: Record<string, string>) {
+  const keys = swapKeys(swaps);
+  const byFeature = new Map<string, string>();
+  swaps.forEach(({ swap }, i) => {
+    const key = keys[i]!;
+    if (chosen[key] && !byFeature.has(swap.feature)) byFeature.set(swap.feature, key);
+  });
+  return { keys, byFeature };
+}
+
+/**
+ * A held pick to replace at Level up: "Keep <it>" or another option. One option of a feature can
+ * be replaced at each level, so once one row is changed the feature's others wait; an option
+ * picked for the feature at this level (a new invocation) is not offered as a replacement.
+ */
 export function LevelSwaps({
   swaps,
   chosen,
+  taken = {},
   onChange,
 }: {
   swaps: ReturnType<typeof levelSwaps>;
-  /** The new option by `<feature>: <held>`, '' to keep it. */
+  /** The new option by row (`<feature>: <held>`), '' to keep it. */
   chosen: Record<string, string>;
+  /** What the level's own choices picked, by feature. */
+  taken?: PicksByFeature;
   onChange(chosen: Record<string, string>): void;
 }) {
+  const { keys, byFeature } = changedRows(swaps, chosen);
   return (
     <>
-      {swaps.map(({ swap, from, options }) => {
-        const key = `${swap.feature}: ${from}`;
-        const label = `Replace ${swap.feature}`;
-        const value = chosen[key] ?? '';
-        const text = options.find((o) => o.name === value)?.text;
+      {swaps.map(({ swap, from, options }, i) => {
+        const key = keys[i]!;
+        const label = `Replace ${from}`;
+        const changed = byFeature.get(swap.feature);
+        const waiting = changed !== undefined && changed !== key;
+        const value = waiting ? '' : (chosen[key] ?? '');
+        const offered = options.filter((o) => !(taken[swap.feature] ?? []).includes(o.name));
+        const text = offered.find((o) => o.name === value)?.text;
         return (
           <div key={key} className="class-choice">
             <label className="field">
@@ -229,10 +268,14 @@ export function LevelSwaps({
               <select
                 aria-label={label}
                 value={value}
+                disabled={waiting}
+                title={
+                  waiting ? `One ${swap.feature} option can be replaced at each level` : undefined
+                }
                 onChange={(e) => onChange({ ...chosen, [key]: e.target.value })}
               >
                 <option value="">Keep {from}</option>
-                {options.map((o) => (
+                {offered.map((o) => (
                   <option key={o.name} value={o.name}>
                     {o.name}
                   </option>
@@ -247,13 +290,20 @@ export function LevelSwaps({
   );
 }
 
-/** The replacements chosen in `LevelSwaps`, as Level up takes them. */
+/**
+ * The replacements chosen in `LevelSwaps`, as Level up takes them: one per feature, and not an
+ * option the level's own choices picked.
+ */
 export function swapPicksOf(
   swaps: ReturnType<typeof levelSwaps>,
   chosen: Record<string, string>,
+  taken: PicksByFeature = {},
 ): SwapPick[] {
-  return swaps.flatMap(({ swap, from, options }) => {
-    const to = options.find((o) => o.name === chosen[`${swap.feature}: ${from}`]);
+  const { keys, byFeature } = changedRows(swaps, chosen);
+  return swaps.flatMap(({ swap, from, options }, i) => {
+    if (byFeature.get(swap.feature) !== keys[i]) return [];
+    if ((taken[swap.feature] ?? []).includes(chosen[keys[i]!]!)) return [];
+    const to = options.find((o) => o.name === chosen[keys[i]!]);
     return to ? [{ feature: swap.feature, ...(swap.of ? { of: swap.of } : {}), from, to }] : [];
   });
 }

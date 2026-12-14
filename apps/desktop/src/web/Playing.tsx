@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ClientView, CreatureView, TableIntent } from '@trifold/api';
 import { removeCompanion, sendIntent, sendSummon, type Connection } from '../playerUi/connection';
 import { AddCompanion } from '../playerUi/AddCompanion';
@@ -22,6 +23,7 @@ import {
 import { persistentTools, type Layout } from './useLayout';
 import { useMovePlan } from '../playerUi/useMovePlan';
 import { InitiativeCard } from '../playerUi/InitiativeCard';
+import { OnlineContext } from '../playerUi/online';
 import { CharacterEdit } from './CharacterEdit';
 import { PhoneMessages, usePhoneUnread } from './PhoneMessages';
 
@@ -51,6 +53,20 @@ export function Playing({
   const [target, setTarget] = useState(creatureKey(me));
   const [fullScreen, setFullScreen] = useState(false);
   const [adding, setAdding] = useState(false);
+  // The open tool is drawn once, into this node, which each layout's tool panel takes in. Turning
+  // the phone moves the node, not the tool, so a half-written message, the open conversation and
+  // the Edit form survive it; drawn under each layout's own parent, they would start again.
+  const [toolHolder] = useState(() => {
+    const holder = document.createElement('div');
+    holder.className = 'pc-tool-holder';
+    return holder;
+  });
+  const holdTool = useCallback(
+    (panel: HTMLElement | null) => {
+      if (panel && toolHolder.parentNode !== panel) panel.appendChild(toolHolder);
+    },
+    [toolHolder],
+  );
   useEffect(() => {
     if (tool !== 'companions') setAdding(false);
   }, [tool]);
@@ -210,6 +226,7 @@ export function Playing({
                 <button
                   type="button"
                   className="pc-btn"
+                  disabled={conn.link !== 'open'}
                   onClick={() => conn.send({ type: 'keepSummon', tokenId: c.id })}
                 >
                   Keep
@@ -217,6 +234,7 @@ export function Playing({
                 <button
                   type="button"
                   className="pc-btn damage"
+                  disabled={conn.link !== 'open'}
                   onClick={() => conn.send({ type: 'dismiss', tokenId: c.id })}
                 >
                   Remove
@@ -276,89 +294,89 @@ export function Playing({
 
   const { pct, band } = hpBand(me);
   return (
-    <main
-      className={`pc-play layout-${layout}${tool ? ' tool-open' : ''}${fullScreen ? ' full' : ''}`}
-    >
-      <div className="pc-mapwrap">{map}</div>
+    <OnlineContext.Provider value={conn.link === 'open'}>
+      <main
+        className={`pc-play layout-${layout}${tool ? ' tool-open' : ''}${fullScreen ? ' full' : ''}`}
+      >
+        <div className="pc-mapwrap">{map}</div>
 
-      {layout === 'phonePortrait' && (
-        <>
-          {tool === 'move' ? (
-            // Move sits under the map, never over it, so it can't cover the token being moved.
-            <section className="pc-movestrip" aria-label="Move">
-              {toolBody}
-            </section>
-          ) : (
-            <Summary creature={me} variant="strip" onClick={() => setTool('health')} />
-          )}
-          {tool && tool !== 'move' && (
-            <>
-              <button type="button" className="pc-scrim" aria-label="Close menu" onClick={close} />
-              <section
-                className={`pc-sheet${tool === 'messages' ? ' talk-sheet' : ''}`}
-                role="dialog"
-                aria-label={toolTitle}
-              >
-                <div className="pc-sheet-head">
-                  <span className="pc-sheet-title">{toolTitle}</span>
-                  <button
-                    type="button"
-                    className="pc-round small"
-                    aria-label="Close"
-                    onClick={close}
-                  >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      aria-hidden="true"
+        {layout === 'phonePortrait' && (
+          <>
+            {tool === 'move' ? (
+              // Move sits under the map, never over it, so it can't cover the token being moved.
+              <section className="pc-movestrip" aria-label="Move" ref={holdTool} />
+            ) : (
+              <Summary creature={me} variant="strip" onClick={() => setTool('health')} />
+            )}
+            {tool && tool !== 'move' && (
+              <>
+                <button
+                  type="button"
+                  className="pc-scrim"
+                  aria-label="Close menu"
+                  onClick={close}
+                />
+                <section
+                  className={`pc-sheet${tool === 'messages' ? ' talk-sheet' : ''}`}
+                  role="dialog"
+                  aria-label={toolTitle}
+                  ref={holdTool}
+                >
+                  <div className="pc-sheet-head">
+                    <span className="pc-sheet-title">{toolTitle}</span>
+                    <button
+                      type="button"
+                      className="pc-round small"
+                      aria-label="Close"
+                      onClick={close}
                     >
-                      <path d="M6 9l6 6 6-6" />
-                    </svg>
-                  </button>
-                </div>
-                {toolBody}
-              </section>
-            </>
-          )}
-          <ToolTabs className="pc-tabbar" open={tool} onPick={pick} {...tabs} />
-        </>
-      )}
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </button>
+                  </div>
+                </section>
+              </>
+            )}
+            <ToolTabs className="pc-tabbar" open={tool} onPick={pick} {...tabs} />
+          </>
+        )}
 
-      {layout === 'phoneLandscape' && (
-        <aside className="pc-railwrap">
-          {tool && (
-            <section className="pc-panel-tool" aria-label={toolTitle}>
-              {toolBody}
-            </section>
-          )}
-          <div className="pc-rail">
-            <div className="pc-rail-hp" aria-label={`${me.name}: ${me.hp?.current ?? '—'} HP`}>
-              <strong>{me.hp?.current ?? '—'}</strong>
-              <span className="pc-bar" aria-hidden="true">
-                <span className={band} style={{ width: `${pct}%` }} />
-              </span>
+        {layout === 'phoneLandscape' && (
+          <aside className="pc-railwrap">
+            {tool && <section className="pc-panel-tool" aria-label={toolTitle} ref={holdTool} />}
+            <div className="pc-rail">
+              <div className="pc-rail-hp" aria-label={`${me.name}: ${me.hp?.current ?? '—'} HP`}>
+                <strong>{me.hp?.current ?? '—'}</strong>
+                <span className="pc-bar" aria-hidden="true">
+                  <span className={band} style={{ width: `${pct}%` }} />
+                </span>
+              </div>
+              <ToolTabs className="pc-railtabs" open={tool} onPick={pick} {...tabs} />
             </div>
-            <ToolTabs className="pc-railtabs" open={tool} onPick={pick} {...tabs} />
-          </div>
-        </aside>
-      )}
+          </aside>
+        )}
 
-      {(layout === 'wide' || layout === 'tabletPortrait') && (
-        <aside className="pc-side">
-          <div className="pc-side-nav">
-            <Summary creature={me} variant="card" />
-            <ToolTabs className="pc-sidetabs" open={tool} onPick={pick} {...tabs} />
-          </div>
-          <section className="pc-side-tool" aria-label={toolTitle}>
-            {toolBody}
-          </section>
-        </aside>
-      )}
-    </main>
+        {(layout === 'wide' || layout === 'tabletPortrait') && (
+          <aside className="pc-side">
+            <div className="pc-side-nav">
+              <Summary creature={me} variant="card" />
+              <ToolTabs className="pc-sidetabs" open={tool} onPick={pick} {...tabs} />
+            </div>
+            <section className="pc-side-tool" aria-label={toolTitle} ref={holdTool} />
+          </aside>
+        )}
+        {createPortal(toolBody, toolHolder)}
+      </main>
+    </OnlineContext.Provider>
   );
 }

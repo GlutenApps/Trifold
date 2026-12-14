@@ -41,14 +41,44 @@ export async function planXmlExport(
   const records = await catalog.readAllRecords(sourceId);
   const byId = new Map(sources.map((s) => [s.id, s]));
 
+  // A copy of a copy: the DM's own records are followed back to the one the first copy was made
+  // from, since that is whose text it carries.
+  const ownRecords = new Map<string, Map<string, CompendiumRecord>>();
+  const recordIn = async (sid: string, id: string): Promise<CompendiumRecord | undefined> => {
+    let found = ownRecords.get(sid);
+    if (!found) {
+      const all = sid === sourceId ? records : await catalog.readAllRecords(sid).catch(() => []);
+      found = new Map(all.map((r) => [r.id, r]));
+      ownRecords.set(sid, found);
+    }
+    return found.get(id);
+  };
+  /** The source of the record a copy's text came from; null when a link in the chain is gone. */
+  const rootOf = async (record: CompendiumRecord): Promise<Source | null> => {
+    let link = record.basedOn!;
+    const seen = new Set<string>([record.id]);
+    for (;;) {
+      const from = byId.get(link.sourceId);
+      if (!from) return null;
+      if (!exportable(from)) return from;
+      const original = await recordIn(from.id, link.recordId);
+      // Made from scratch by the DM.
+      if (original && !original.basedOn) return from;
+      // Gone, or a loop, which only a hand-edited file could make.
+      if (!original || seen.has(original.id)) return null;
+      seen.add(original.id);
+      link = original.basedOn!;
+    }
+  };
+
   const userSources = new Set<string>();
   let userRecords = 0;
   const srd = new Set<string>();
   for (const record of records) {
     if (!record.basedOn) continue;
-    const from = byId.get(record.basedOn.sourceId);
+    const from = await rootOf(record);
     if (from?.kind === 'srd') srd.add(from.id);
-    // A copy whose original's source is gone can't be checked, so it counts as user content.
+    // A copy whose original is gone can't be checked, so it counts as user content.
     if (!from || from.license.nonSrd) {
       userRecords += 1;
       if (from) userSources.add(from.name);

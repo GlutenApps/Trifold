@@ -131,7 +131,8 @@ interface CombatStoreState {
   missing: string[];
   savePrompts: SavePrompt[];
   saveCall: SaveCallView | null;
-  concentrationPrompt: { combatantId: string; name: string; dc: number } | null;
+  /** Constitution saves to keep concentrating, one per combatant hit, newest last. */
+  concentrationPrompts: ConcentrationPrompt[];
   pendingDamage: PendingDamage[];
   error: string | null;
   /** The fight that just ended, shown once in the Encounters tab until dismissed. */
@@ -183,7 +184,7 @@ interface CombatStoreState {
   addCondition(id: string, name: string, duration?: ConditionDuration, level?: number): void;
   removeCondition(id: string, conditionId: string): void;
   setConcentration(id: string, on: string | null): void;
-  dismissConcentration(): void;
+  dismissConcentration(combatantId: string): void;
   dismissSavePrompt(index: number): void;
   deathSave(id: string): void;
   /** Hidden and dead also reach the combatant's map token, so both views agree (ADR 0012). */
@@ -247,6 +248,21 @@ interface CombatStoreState {
   end(): Promise<EncounterResult | null>;
 }
 
+/** A Constitution save to keep concentrating, after damage. */
+export interface ConcentrationPrompt {
+  combatantId: string;
+  name: string;
+  dc: number;
+}
+
+/** What one amount of damage did, for the concentration save after a whole hit. */
+interface Hit {
+  adjusted: number;
+  landed: boolean;
+  /** It counted as a downed PC's failed death save. */
+  failedSave: boolean;
+}
+
 const LOG_LIMIT = 2000;
 
 /** What `compareInitiative` orders a combatant by; `order` is its place in the list, for ties. */
@@ -278,6 +294,24 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
    */
   let lastNext: { before: CombatState; after: CombatState | null; prompts: SavePrompt[] } | null =
     null;
+
+  /**
+   * Writes the fight now, again until the file holds the store's latest: a change made while a
+   * write was in flight (a player's HP from a phone, a key press) is written too, not left to a
+   * timed save that would land after the fight was paused or ended.
+   */
+  const writeLatest = async (encounterId: string) => {
+    let state = get().state;
+    cancelSave('combat');
+    let saved = await window.trifold.encounters.saveState(encounterId, state);
+    for (let i = 0; i < 5 && get().encounterId === encounterId && get().state !== state; i++) {
+      state = get().state;
+      cancelSave('combat');
+      saved = await window.trifold.encounters.saveState(encounterId, state);
+    }
+    cancelSave('combat');
+    return { state, saved };
+  };
 
   const update = (fn: (state: CombatState) => CombatState) => {
     const state = get().state;
@@ -500,6 +534,89 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       .filter((t) => t.role === 'enemy')
       .reduce((sum, t) => sum + templateXp(t), 0);
 
+  /** One amount of damage to one combatant: HP, death and the log line. No concentration save. */
+  const hurt = (
+    id: string,
+    amount: number,
+    type: string | undefined,
+    caught: number,
+    /** Whether this part may count as the hit's failed death save (one per hit, not per part). */
+    mayFailSave: boolean,
+  ): Hit | null => {
+    const c = find(id);
+    if (!c || amount <= 0) return null;
+    const mult = damageMultiplier(type, {
+      vulnerabilities: c.damageVulnerabilities,
+      resistances: c.damageResistances,
+      immunities: c.damageImmunities,
+    });
+    // A horde takes one hit as felling at most three members, and an area effect as each member
+    // caught taking it (ADR 0052), after its resistances.
+    let hordeNote = '';
+    let outcome = applyDamage(c.hp, amount, mult.multiplier);
+    if (c.horde) {
+      const taken = hordeDamageTaken(outcome.adjusted, caught, c.horde, c.hp.current);
+      if (caught > 1) hordeNote = `, ${caught} members caught`;
+      else if (taken < outcome.adjusted) hordeNote = `, one hit fells at most ${HORDE_HIT_MEMBERS}`;
+      outcome = applyDamage(c.hp, taken, 1);
+    }
+    const isPc = c.ref.kind === 'pc';
+    const droppedTo0 = outcome.hp.current === 0 && c.hp.current > 0;
+    // Damage to a PC already down is a failed death save, and ends being stable.
+    const hitWhileDown =
+      mayFailSave && isPc && !c.dead && c.hp.current === 0 && outcome.adjusted > 0;
+    const downSaves = hitWhileDown ? failedOnce(c.deathSaves) : null;
+    patchCombatant(id, (x) => ({
+      ...x,
+      hp: outcome.hp,
+      ...(droppedTo0 && isPc ? { deathSaves: { successes: 0, failures: 0 } } : {}),
+      ...(downSaves
+        ? downSaves.failures >= 3
+          ? { deathSaves: null, dead: true }
+          : { deathSaves: downSaves }
+        : {}),
+      ...(droppedTo0 && !isPc ? { dead: true } : {}),
+      ...(droppedTo0 ? { concentrating: null } : {}),
+    }));
+    const why =
+      mult.reason === 'normal'
+        ? ''
+        : ` (${mult.reason}${mult.qualified ? ', qualified' : ''} → ${outcome.adjusted})`;
+    log(
+      'damage',
+      `${c.name} takes ${amount}${type ? ` ${type}` : ''} damage${why}${hordeNote ? ` (${outcome.adjusted} to the horde${hordeNote})` : ''}${outcome.absorbedByTemp ? `, ${outcome.absorbedByTemp} absorbed by temp HP` : ''} → ${outcome.hp.current}/${outcome.hp.max}${droppedTo0 ? (isPc ? ' — down!' : ' — dead') : ''}${downSaves ? (downSaves.failures >= 3 ? ' — a third failed death save: dead' : ` — a failed death save (${downSaves.failures} of 3)`) : ''}${outcome.massive ? ' (massive damage: instant death if it exceeded max HP)' : ''}`,
+      id,
+    );
+    return {
+      adjusted: outcome.adjusted,
+      landed: outcome.dealt + outcome.absorbedByTemp > 0,
+      failedSave: downSaves !== null,
+    };
+  };
+
+  /**
+   * One Constitution save for everything one hit did to a concentrating combatant: half the total
+   * of its parts, not of the last part. A combatant it dropped, or no longer concentrating, has none.
+   */
+  const promptConcentration = (id: string, hits: Hit[]) => {
+    const c = find(id);
+    const others = get().concentrationPrompts.filter((p) => p.combatantId !== id);
+    if (!c?.concentrating) {
+      if (others.length !== get().concentrationPrompts.length)
+        set({ concentrationPrompts: others });
+      return;
+    }
+    const landed = hits.filter((h) => h.landed);
+    if (!landed.length) return;
+    const total = landed.reduce((n, h) => n + h.adjusted, 0);
+    set({
+      concentrationPrompts: [
+        ...others,
+        { combatantId: id, name: c.name, dc: concentrationDc(total) },
+      ],
+    });
+  };
+
   return {
     encounterId: null,
     state: null,
@@ -508,7 +625,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     missing: [],
     savePrompts: [],
     saveCall: null,
-    concentrationPrompt: null,
+    concentrationPrompts: [],
     pendingDamage: [],
     error: null,
     finished: null,
@@ -555,7 +672,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         selectedId: state.combatants[0]?.id ?? null,
         savePrompts: [],
         saveCall: null,
-        concentrationPrompt: null,
+        concentrationPrompts: [],
         error: null,
         finished: null,
       });
@@ -587,19 +704,18 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
           null,
         savePrompts: [],
         saveCall: null,
-        concentrationPrompt: null,
+        concentrationPrompts: [],
         error: null,
         finished: null,
       });
     },
 
     async pause() {
-      const { encounterId, state } = get();
+      const { encounterId } = get();
       if (!encounterId) return true;
-      // The settle timer would write the same state; one write, awaited, so the list is current.
-      cancelSave('combat');
+      // The settle timer would write the same state; written now, awaited, so the list is current.
       try {
-        const saved = await window.trifold.encounters.saveState(encounterId, state);
+        const { saved } = await writeLatest(encounterId);
         useCampaignStore.getState().putEncounter(saved);
       } catch (err) {
         // Keep the fight loaded rather than drop state that did not reach the disk.
@@ -620,7 +736,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
         selectedId: null,
         savePrompts: [],
         saveCall: null,
-        concentrationPrompt: null,
+        concentrationPrompts: [],
         pendingDamage: [],
       });
     },
@@ -708,59 +824,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     },
 
     damage(id, amount, type, caught = 1) {
-      const c = find(id);
-      if (!c || amount <= 0) return;
-      const mult = damageMultiplier(type, {
-        vulnerabilities: c.damageVulnerabilities,
-        resistances: c.damageResistances,
-        immunities: c.damageImmunities,
-      });
-      // A horde takes one hit as felling at most three members, and an area effect as each member
-      // caught taking it (ADR 0052), after its resistances.
-      let hordeNote = '';
-      let outcome = applyDamage(c.hp, amount, mult.multiplier);
-      if (c.horde) {
-        const taken = hordeDamageTaken(outcome.adjusted, caught, c.horde, c.hp.current);
-        if (caught > 1) hordeNote = `, ${caught} members caught`;
-        else if (taken < outcome.adjusted)
-          hordeNote = `, one hit fells at most ${HORDE_HIT_MEMBERS}`;
-        outcome = applyDamage(c.hp, taken, 1);
-      }
-      const isPc = c.ref.kind === 'pc';
-      const droppedTo0 = outcome.hp.current === 0 && c.hp.current > 0;
-      // Damage to a PC already down is a failed death save, and ends being stable.
-      const hitWhileDown = isPc && !c.dead && c.hp.current === 0 && outcome.adjusted > 0;
-      const downSaves = hitWhileDown ? failedOnce(c.deathSaves) : null;
-      patchCombatant(id, (x) => ({
-        ...x,
-        hp: outcome.hp,
-        ...(droppedTo0 && isPc ? { deathSaves: { successes: 0, failures: 0 } } : {}),
-        ...(downSaves
-          ? downSaves.failures >= 3
-            ? { deathSaves: null, dead: true }
-            : { deathSaves: downSaves }
-          : {}),
-        ...(droppedTo0 && !isPc ? { dead: true } : {}),
-        ...(droppedTo0 ? { concentrating: null } : {}),
-      }));
-      const why =
-        mult.reason === 'normal'
-          ? ''
-          : ` (${mult.reason}${mult.qualified ? ', qualified' : ''} → ${outcome.adjusted})`;
-      log(
-        'damage',
-        `${c.name} takes ${amount}${type ? ` ${type}` : ''} damage${why}${hordeNote ? ` (${outcome.adjusted} to the horde${hordeNote})` : ''}${outcome.absorbedByTemp ? `, ${outcome.absorbedByTemp} absorbed by temp HP` : ''} → ${outcome.hp.current}/${outcome.hp.max}${droppedTo0 ? (isPc ? ' — down!' : ' — dead') : ''}${downSaves ? (downSaves.failures >= 3 ? ' — a third failed death save: dead' : ` — a failed death save (${downSaves.failures} of 3)`) : ''}${outcome.massive ? ' (massive damage: instant death if it exceeded max HP)' : ''}`,
-        id,
-      );
-      if (c.concentrating && outcome.dealt + outcome.absorbedByTemp > 0 && !droppedTo0) {
-        set({
-          concentrationPrompt: {
-            combatantId: id,
-            name: c.name,
-            dc: concentrationDc(outcome.adjusted),
-          },
-        });
-      }
+      const hit = hurt(id, amount, type, caught, true);
+      if (hit) promptConcentration(id, [hit]);
     },
 
     heal(id, amount) {
@@ -859,8 +924,12 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       log('note', on ? `${c.name} concentrates on ${on}` : `${c.name} stops concentrating`, id);
     },
 
-    dismissConcentration() {
-      set({ concentrationPrompt: null });
+    dismissConcentration(combatantId) {
+      set({
+        concentrationPrompts: get().concentrationPrompts.filter(
+          (p) => p.combatantId !== combatantId,
+        ),
+      });
     },
 
     dismissSavePrompt(index) {
@@ -1214,10 +1283,15 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       for (const t of targets) {
         const target = find(t.id);
         if (!target) continue;
+        const hits: Hit[] = [];
         for (const part of parts) {
           const amount = t.share === 'half' ? Math.floor(part.amount / 2) : part.amount;
-          if (amount > 0) get().damage(t.id, amount, part.type, t.caught ?? 1);
+          // One failed death save for the hit, and none for a PC its first part dropped.
+          const mayFailSave = target.hp.current === 0 && !hits.some((h) => h.failedSave);
+          const hit = hurt(t.id, amount, part.type, t.caught ?? 1, mayFailSave);
+          if (hit) hits.push(hit);
         }
+        promptConcentration(t.id, hits);
         const members = target.horde && t.caught && t.caught > 1 ? `, ${t.caught} members` : '';
         names.push(`${target.name}${t.share === 'half' ? ' (halved)' : ''}${members}`);
       }
@@ -1334,30 +1408,35 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     },
 
     async end() {
-      const { encounterId, state } = get();
-      if (!encounterId || !state) return null;
-      // Notes typed a moment ago land before the result, never after it (ADR 0015).
-      await flushSave(COMBAT_NOTES_SLOT);
-      cancelSave('combat');
-      const casualties = state.combatants
-        .filter((c) => c.ref.kind === 'pc' && c.dead)
-        .map((c) => c.name);
-      const result: EncounterResult = {
-        endedAt: nowIso(),
-        rounds: state.round,
-        // From the encounter as it stands, so enemies added during the fight count too.
-        xpEarned: enemyXpOf(currentEncounter()),
-        casualties,
-        log: state.log,
-      };
+      const { encounterId } = get();
+      if (!encounterId || !get().state) return null;
+      let state: CombatState;
+      let result: EncounterResult;
       try {
-        // The final state goes down first: finishing carries HP from it to PC cards and NPCs.
-        await window.trifold.encounters.saveState(encounterId, state);
+        // Notes typed a moment ago land before the result, never after it (ADR 0015).
+        await flushSave(COMBAT_NOTES_SLOT);
+        // The final state goes down first: finishing carries HP from it to PC cards and NPCs. A
+        // change made while it was written is in it too.
+        const written = await writeLatest(encounterId);
+        if (!written.state) return null;
+        state = written.state;
+        result = {
+          endedAt: nowIso(),
+          rounds: state.round,
+          // From the encounter as it stands, so enemies added during the fight count too.
+          xpEarned: enemyXpOf(currentEncounter()),
+          casualties: state.combatants
+            .filter((c) => c.ref.kind === 'pc' && c.dead)
+            .map((c) => c.name),
+          log: state.log,
+        };
         await window.trifold.encounters.finish(encounterId, result);
       } catch (err) {
         set({ error: errorMessage(err) });
         return null;
       }
+      // A change made while finishing would be saved onto a fight that has ended.
+      cancelSave('combat');
       get().leave();
       set({ finished: { encounterId, result } });
       // The session log (ADR 0040) takes the fight; the cards and NPCs it changed are read back,

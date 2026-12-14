@@ -163,3 +163,84 @@ describe('the loudness pass', () => {
     expect(useMusicStore.getState().measuring).toBeNull();
   });
 });
+
+describe('a playlist with tracks that will not play', () => {
+  const track = (id: string, available = true) => ({
+    id,
+    path: `C:/music/${id}.mp3`,
+    title: id.toUpperCase(),
+    durationSec: 60,
+    gainDb: null,
+    tags: [],
+    kind: 'music' as const,
+    addedAt: '2026-11-20T00:00:00.000Z',
+    available,
+  });
+  let play: ReturnType<typeof vi.spyOn>;
+
+  const setUp = (tracks: ReturnType<typeof track>[], trackIds: string[]) => {
+    const playlist = { ...newPlaylist('Road'), id: 'p1', trackIds, loop: true };
+    useMusicStore.setState({
+      source: 'computer',
+      playing: false,
+      error: null,
+      order: [],
+      index: -1,
+      loopTrack: false,
+      playlistLoop: null,
+      playlistId: null,
+      playlists: [playlist],
+      library: { tracks } as never,
+    });
+  };
+
+  beforeEach(() => {
+    play = vi.spyOn(AudioEngine.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(AudioEngine.prototype, 'preload').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('stops with a banner when every track is missing, looping or not', async () => {
+    setUp([track('t1', false), track('t2', false)], ['t1', 't2']);
+    await useMusicStore.getState().playPlaylist('p1');
+    expect(play).not.toHaveBeenCalled();
+    expect(useMusicStore.getState().playing).toBe(false);
+    expect(useMusicStore.getState().error).toMatch(/all 2 tracks are missing/);
+  });
+
+  it('walks past a track that was dropped from the library', async () => {
+    setUp([track('t2')], ['gone', 't2']);
+    await useMusicStore.getState().playPlaylist('p1');
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(useMusicStore.getState()).toMatchObject({ index: 1, playing: true, error: null });
+  });
+
+  it('goes on to the next track when one will not start, and names it', async () => {
+    setUp([track('t1'), track('t2')], ['t1', 't2']);
+    play.mockRejectedValueOnce(new Error('no supported source'));
+    await useMusicStore.getState().playPlaylist('p1');
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(useMusicStore.getState()).toMatchObject({ index: 1, playing: true });
+    expect(useMusicStore.getState().error).toMatch(/Skipped what would not play: T1/);
+  });
+
+  it('tries each track once when none will start, then stops', async () => {
+    setUp([track('t1'), track('t2')], ['t1', 't2']);
+    play.mockRejectedValue(new Error('no supported source'));
+    await useMusicStore.getState().playPlaylist('p1');
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(useMusicStore.getState().playing).toBe(false);
+    expect(useMusicStore.getState().error).toMatch(/Nothing in the queue would play: T1 .*; T2/);
+  });
+
+  it('goes on when the playing track fails part-way', async () => {
+    setUp([track('t1'), track('t2')], ['t1', 't2']);
+    await useMusicStore.getState().playPlaylist('p1');
+    const engine = play.mock.contexts[0] as AudioEngine;
+    engine.onFailed?.('t1', new Error('the file could not be read'));
+    await Promise.resolve();
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(useMusicStore.getState()).toMatchObject({ index: 1, playing: true });
+    expect(useMusicStore.getState().error).toMatch(/T1 stopped part-way/);
+  });
+});

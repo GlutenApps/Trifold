@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { SummonOption } from '@trifold/api';
 import { capitalize, initials } from '@trifold/rules';
+import { OfflineHint, useOnline } from './online';
 import { Stepper } from './Stepper';
 
 /**
@@ -60,6 +61,7 @@ export function AddCompanion({
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState<SummonOptions>(DEFAULTS);
+  const online = useOnline();
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return options.filter(
@@ -68,6 +70,7 @@ export function AddCompanion({
   }, [options, query]);
 
   const add = (o: SummonOption, chosen: SummonOptions) => {
+    if (!online) return;
     remember(o.key, chosen);
     onAdd(o, chosen);
   };
@@ -97,6 +100,7 @@ export function AddCompanion({
         </button>
         <span>Add a companion</span>
       </div>
+      <OfflineHint />
       <input
         className="pc-search"
         type="search"
@@ -139,6 +143,7 @@ export function AddCompanion({
                     type="button"
                     className="pc-btn primary"
                     aria-label={`Add ${o.name}`}
+                    disabled={!online}
                     onClick={() => add(o, remembered)}
                   >
                     Add
@@ -185,6 +190,7 @@ function SummonOptionsForm({
   onSubmit(): void;
   name: string;
 }) {
+  const online = useOnline();
   const set = (patch: Partial<SummonOptions>) => onChange({ ...value, ...patch });
   return (
     <div className="pc-summon-options">
@@ -250,7 +256,7 @@ function SummonOptionsForm({
         />
         Stays after the fight
       </label>
-      <button type="button" className="pc-btn primary" onClick={onSubmit}>
+      <button type="button" className="pc-btn primary" disabled={!online} onClick={onSubmit}>
         Summon {value.count > 1 ? `${value.count} × ` : ''}
         {name}
       </button>

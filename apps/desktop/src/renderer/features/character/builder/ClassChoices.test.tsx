@@ -8,7 +8,9 @@ import {
   ClassChoices,
   choiceContext,
   levelSwaps,
+  LevelSwaps,
   picksOf,
+  swapPicksOf,
   type PicksByFeature,
 } from './ClassChoices';
 
@@ -121,5 +123,67 @@ describe('replacing an invocation at Level up (ADR 0085)', () => {
       ['Pact of the Blade', ['Agonizing Blast', 'Ascendant Step']],
       ['Armor of Shadows', ['Agonizing Blast', 'Ascendant Step', 'Thirsting Blade']],
     ]);
+  });
+
+  it('replaces one invocation at a level, named for what it replaces, not with a new pick', async () => {
+    const user = userEvent.setup();
+    const held = levelSwaps(
+      { swaps: () => [swap] },
+      {},
+      [row('Armor of Shadows'), row('Pact of the Blade')],
+      5,
+    );
+    let chosen: Record<string, string> = {};
+    const taken: PicksByFeature = { 'Eldritch Invocations': ['Ascendant Step'] };
+    function SwapHarness() {
+      const [value, setValue] = useState<Record<string, string>>({});
+      return (
+        <LevelSwaps
+          swaps={held}
+          chosen={value}
+          taken={taken}
+          onChange={(c) => {
+            setValue(c);
+            chosen = c;
+          }}
+        />
+      );
+    }
+    render(<SwapHarness />);
+    const armor = screen.getByRole('combobox', { name: 'Replace Armor of Shadows' });
+    const pact = screen.getByRole('combobox', { name: 'Replace Pact of the Blade' });
+    // The new invocation picked at this level is not offered again.
+    expect([...armor.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Keep Armor of Shadows',
+      'Agonizing Blast',
+      'Thirsting Blade',
+    ]);
+    await user.selectOptions(armor, 'Agonizing Blast');
+    expect(pact).toBeDisabled();
+    expect(pact).toHaveAttribute(
+      'title',
+      'One Eldritch Invocations option can be replaced at each level',
+    );
+    expect(swapPicksOf(held, chosen, taken).map((p) => [p.from, p.to.name])).toEqual([
+      ['Armor of Shadows', 'Agonizing Blast'],
+    ]);
+    // Kept again, the other can change instead.
+    await user.selectOptions(armor, '');
+    expect(pact).toBeEnabled();
+  });
+
+  it('takes one swap per feature, whatever was chosen', () => {
+    const held = levelSwaps(
+      { swaps: () => [swap] },
+      {},
+      [row('Armor of Shadows'), row('Pact of the Blade')],
+      5,
+    );
+    const both = {
+      'Eldritch Invocations: Armor of Shadows': 'Agonizing Blast',
+      'Eldritch Invocations: Pact of the Blade': 'Ascendant Step',
+    };
+    expect(swapPicksOf(held, both).map((p) => p.from)).toEqual(['Armor of Shadows']);
+    expect(swapPicksOf(held, both, { 'Eldritch Invocations': ['Agonizing Blast'] })).toEqual([]);
   });
 });

@@ -9,6 +9,7 @@ import {
   levelUpBlocked,
   levelUpSheet,
   levelUpSlotsByHand,
+  oneSwapPerFeature,
   logFromSheet,
   rebuildLog,
 } from './levelUp';
@@ -1030,5 +1031,20 @@ describe('max HP from the hit point log (ADR 0085 item 4c)', () => {
     const kept = levelUpSheet({ sheet: byHand, build, cls: fighter, hitPoints: 8, roll: 6 });
     expect(kept.sheet.maxHp).toBe(30);
     expect(kept.sheet.overrides?.maxHp).toBe(30);
+  });
+});
+
+describe('replacing picks at Level up (BUILDER.md)', () => {
+  it('replaces one option of a feature at each level, the first given', () => {
+    const option = (name: string) => ({ name, text: `${name}.` });
+    const swaps = [
+      { feature: 'Eldritch Invocations', from: 'Armor of Shadows', to: option('Agonizing Blast') },
+      { feature: 'Eldritch Invocations', from: 'Mask of Many Faces', to: option('Misty Visions') },
+      { feature: 'Metamagic', from: 'Careful Spell', to: option('Quickened Spell') },
+    ];
+    expect(oneSwapPerFeature(swaps).map((s) => s.from)).toEqual([
+      'Armor of Shadows',
+      'Careful Spell',
+    ]);
   });
 });

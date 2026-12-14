@@ -354,7 +354,7 @@ describe('changing a choice at Level up (ADR 0085)', () => {
     const onApply = vi.fn();
     render(<LevelUpPanel character={c} onApply={onApply} onClose={() => undefined} />);
     await screen.findByText('Level up to Fighter 5');
-    const replace = screen.getByRole('combobox', { name: 'Replace Fighting Style' });
+    const replace = screen.getByRole('combobox', { name: 'Replace Defense' });
     expect([...replace.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
       'Keep Defense',
       'Archery',

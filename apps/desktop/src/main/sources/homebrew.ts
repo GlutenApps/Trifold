@@ -6,6 +6,7 @@ import { featureFromText } from '@trifold/importers';
 import {
   campaignSourceId,
   HOMEBREW_SOURCE_ID,
+  isCampaignSource,
   HOMEBREW_SOURCE_NAME,
   normalizeKey,
   RECORD_ID,
@@ -68,6 +69,10 @@ export function campaignCreatures(slug: string, campaignName: string): RecordFol
  * save. A record read from a folder always takes that folder's source id, so a campaign imported
  * under another slug owns its creatures.
  */
+/** The DM's own records: the Library's homebrew and a campaign's creatures. */
+const ownSource = (sourceId: string): boolean =>
+  sourceId === HOMEBREW_SOURCE_ID || isCampaignSource(sourceId);
+
 export class HomebrewRepository {
   constructor(
     private readonly store: LibraryStore,
@@ -172,7 +177,12 @@ export class HomebrewRepository {
       key: normalizeKey(displayName),
       sourceId: this.folder.sourceId,
       sourceBook: this.folder.sourceBook,
-      basedOn: { recordId: original.id, sourceId: original.sourceId },
+      // A copy of the DM's own copy points where that one does, as adopt keeps it: the record
+      // whose text it carries, which is what the export's attribution and warning go by.
+      basedOn:
+        original.basedOn && ownSource(original.sourceId)
+          ? original.basedOn
+          : { recordId: original.id, sourceId: original.sourceId },
     });
     delete (copy as { sourcePage?: number }).sourcePage;
     return copy;
