@@ -453,6 +453,17 @@ describe.skipIf(!LAN)('a player’s change', () => {
     expect((await sam.take('rolled')).roll.by).toBe('Brannoc Hale');
   });
 
+  it('turns away a device rolling far faster than anyone rolls', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    for (let i = 0; i < 10; i += 1) sam.send({ type: 'roll', expression: '1d20' });
+    for (let i = 0; i < 10; i += 1) await sam.take('rolled');
+    sam.send({ type: 'roll', expression: '1d20' });
+    expect((await sam.take('error')).message).toBe(
+      'That is a lot of rolls at once. Wait a moment and roll again.',
+    );
+  });
+
   it('sends a Table roll to every device holding a creature, or only the roller’s while the GM keeps rolls apart', async () => {
     const sam = await phone();
     const alex = await phone();

@@ -64,10 +64,20 @@ export type SheetRefFrom = z.infer<typeof SheetRefFrom>;
  * record is gone (shared content after leaving a campaign, a removed file), and resolves again
  * when a record with the same kind and key comes back.
  */
+/**
+ * Far longer than any record's key or name (the SRD's longest is 44 characters). A longer one is
+ * cut, not refused: a sheet that names it still opens.
+ */
+const REF_TEXT_MAX = 500;
+const refText = z
+  .string()
+  .min(1)
+  .transform((s) => s.slice(0, REF_TEXT_MAX));
+
 export const SheetRef = z.object({
   kind: RecordKind,
-  key: z.string().min(1),
-  name: z.string().min(1),
+  key: refText,
+  name: refText,
   from: SheetRefFrom.optional(),
 });
 export type SheetRef = z.infer<typeof SheetRef>;
@@ -317,7 +327,11 @@ export const Sheet = z.object({
     })
     .prefault({}),
   /** The saving throws the character is proficient in. */
-  saves: z.array(Ability).default([]),
+  // Each ability once: a sheet from a player's device cannot carry a long list of them.
+  saves: z
+    .array(Ability)
+    .default([])
+    .transform((saves) => [...new Set(saves)]),
   skills: z.partialRecord(Skill, z.enum(['proficient', 'expertise'])).default({}),
   /** Armour, weapon and tool proficiencies and languages, as the player writes them. */
   otherProficiencies: z.string().max(2000).default(''),

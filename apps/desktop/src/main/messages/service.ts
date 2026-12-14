@@ -79,8 +79,10 @@ export class TalkService {
     by: Speaker,
     change: Parameters<ConversationStore['edit']>[2],
   ): Promise<Conversation> {
-    const { conversation, before } = await (await this.of(campaignId)).edit(id, by, change);
-    this.emit(campaignId, { kind: 'conversation', conversation, before });
+    const { conversation, before, changed } = await (
+      await this.of(campaignId)
+    ).edit(id, by, change);
+    if (changed) this.emit(campaignId, { kind: 'conversation', conversation, before });
     return conversation;
   }
 

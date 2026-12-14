@@ -36,6 +36,14 @@ export type TalkChange =
 const unique = (ids: readonly string[]) => [...new Set(ids)];
 
 /**
+ * Members are PCs, never `gm`: a card given that id (by a campaign file made to) would otherwise
+ * read and write as the GM, as a speaker cannot tell them apart.
+ */
+function notTheGm(members: readonly string[]): void {
+  if (members.includes('gm')) throw new TalkError('A character called “gm” cannot be in messages.');
+}
+
+/**
  * One campaign's conversations (ADR 0103): `campaigns/<slug>/messages/<id>.json`, one file a
  * conversation, read once and then kept in memory. Every change goes through here, one after
  * another, and is written through `LibraryStore`'s atomic write before it is handed back. Who may
@@ -154,6 +162,7 @@ export class ConversationStore {
     return this.run(async () => {
       const members = unique(input.from === 'gm' ? input.members : [input.from, ...input.members]);
       if (!members.length) throw new TalkError('Choose who the conversation is with.');
+      notTheGm(members);
       if (members.length > CONVERSATION_MEMBERS_MAX) {
         throw new TalkError(
           `A conversation can have up to ${CONVERSATION_MEMBERS_MAX} characters.`,
@@ -195,7 +204,7 @@ export class ConversationStore {
     id: string,
     by: Speaker,
     change: { title?: string | null; members?: readonly string[] },
-  ): Promise<{ conversation: Conversation; before: readonly string[] }> {
+  ): Promise<{ conversation: Conversation; before: readonly string[]; changed: boolean }> {
     return this.run(async () => {
       const c = this.byId.get(id);
       if (!c) throw new TalkError('That conversation is gone.');
@@ -214,6 +223,7 @@ export class ConversationStore {
       if (change.members) {
         const members = unique(gm ? change.members : [...c.members, ...change.members]);
         if (!members.length) throw new TalkError('A conversation needs someone in it.');
+        notTheGm(members);
         if (members.length > CONVERSATION_MEMBERS_MAX) {
           throw new TalkError(
             `A conversation can have up to ${CONVERSATION_MEMBERS_MAX} characters.`,
@@ -225,8 +235,14 @@ export class ConversationStore {
         );
         next = { ...next, members, read };
       }
+      // The same name and members again: nothing to write, and nothing to send anyone.
+      const same =
+        next.title === c.title &&
+        next.members.length === c.members.length &&
+        next.members.every((m, i) => m === c.members[i]);
+      if (same) return { conversation: c, before: c.members, changed: false };
       await this.save(next);
-      return { conversation: next, before: c.members };
+      return { conversation: next, before: c.members, changed: true };
     });
   }
 
