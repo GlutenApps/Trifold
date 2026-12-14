@@ -151,9 +151,18 @@ export class CampaignRepository {
     return out;
   }
 
-  /** One campaign's own file, validated and migrated. */
-  private readCampaign(slug: string): Promise<Campaign> {
-    return this.store.readJson(this.dir(slug, 'campaign.json'), Campaign, 'campaign');
+  /**
+   * One campaign's own file, validated and migrated. Its slug is its folder's name, whatever the
+   * file says: a folder renamed or copied in the file manager keeps its creatures, layout and
+   * sweep with it, and the next save writes the folder's name into the file.
+   */
+  private async readCampaign(slug: string): Promise<Campaign> {
+    const campaign = await this.store.readJson(
+      this.dir(slug, 'campaign.json'),
+      Campaign,
+      'campaign',
+    );
+    return campaign.slug === slug ? campaign : { ...campaign, slug };
   }
 
   async list(): Promise<CampaignSummary[]> {
@@ -173,7 +182,7 @@ export class CampaignRepository {
       summaries.push({
         id: campaign.id,
         name: campaign.name,
-        slug: campaign.slug,
+        slug,
         updatedAt: campaign.updatedAt,
         pcCount: pcs,
         encounterCount: encounters,

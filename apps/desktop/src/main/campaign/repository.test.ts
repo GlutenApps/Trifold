@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -95,6 +95,21 @@ describe('CampaignRepository', () => {
     await repo.create('Test');
     const second = await repo.create('Test');
     expect(second.campaign.slug).toBe('test-2');
+  });
+
+  it("takes a campaign's slug from its folder's name, after a rename in the file manager", async () => {
+    const made = await repo.create('The Sunken Keep');
+    await repo.close();
+    const campaigns = join(dir, 'Library', 'campaigns');
+    await rename(join(campaigns, 'the-sunken-keep'), join(campaigns, 'keep'));
+    expect((await repo.list())[0]).toMatchObject({ id: made.campaign.id, slug: 'keep' });
+    const opened = await repo.open(made.campaign.id);
+    expect(opened.campaign.slug).toBe('keep');
+    expect(await repo.slugFor('keep')).toBe('keep');
+    // The next save writes the folder's name into the file.
+    await repo.updateCampaign({ name: 'The Keep' });
+    const file = JSON.parse(await readFile(join(campaigns, 'keep', 'campaign.json'), 'utf8'));
+    expect(file).toMatchObject({ slug: 'keep', name: 'The Keep' });
   });
 
   it('keeps a change to the campaign made while entity saves touch its file', async () => {
