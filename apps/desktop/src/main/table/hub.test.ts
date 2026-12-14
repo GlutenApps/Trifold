@@ -1222,6 +1222,32 @@ describe.skipIf(!LAN)('stopping', () => {
     ) as { devices: { label: string }[] };
     expect(disk.devices.map((d) => d.label)).toEqual(['Sam']);
   });
+
+  it('forgets the rolls it made, so the next table shares none of them as its own', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    sam.send({ type: 'roll', expression: '1d20' });
+    const made = (await sam.take('rolled')).roll;
+    await hub.stop();
+    await sam.take('closed');
+    status = await hub.start(CAMPAIGN);
+    hub.push(snapshot());
+    const again = await phone();
+    again.send({ type: 'hello', token: sam.deviceToken! });
+    await again.take('conversations');
+    const shared = { label: 'Mine', expression: '1d20', total: 20, faces: '' };
+    again.send({
+      type: 'messageSend',
+      as: 'brannoc',
+      text: '',
+      sharedRoll: { ...shared, tableId: made.id },
+    });
+    expect((await again.take('messageNew')).message.attachment).toMatchObject({
+      total: 20,
+      made: 'private',
+    });
+  });
 });
 
 describe.skipIf(!LAN)('characters leaving the campaign (ADR 0093)', () => {
