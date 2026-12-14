@@ -5,7 +5,7 @@ import {
   poolLabel,
   useDicePoolStore,
 } from '../../stores/dicePoolStore';
-import { useRollLogStore } from '../../stores/rollLogStore';
+import { isMyRoll, useRollLogStore } from '../../stores/rollLogStore';
 import { Icon } from '../shell/icons';
 import { RollReveal, useRollReveal } from './RollReveal';
 
@@ -36,7 +36,8 @@ export function DicePool({ compact = false }: DicePoolProps) {
   const setMode = useDicePoolStore((s) => s.setMode);
   const clear = useDicePoolStore((s) => s.clear);
   const roll = useDicePoolStore((s) => s.roll);
-  const last = useRollLogStore((s) => s.entries[0] ?? null);
+  // The newest roll of this console's own: a player's roll heard from the table has its float (ADR 0099).
+  const last = useRollLogStore((s) => s.entries.find(isMyRoll) ?? null);
   const reveal = useRollReveal(last);
   const pool = { counts, modifier, mode };
   const empty = poolIsEmpty(pool);
