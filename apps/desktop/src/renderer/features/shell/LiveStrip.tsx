@@ -336,6 +336,7 @@ function PlayerSection() {
   );
   const playing = useMusicStore((s) => s.playing);
   const muted = useMusicStore((s) => s.muted);
+  const error = useMusicStore((s) => s.error !== null);
   const hasQueue = useMusicStore((s) => s.order.length > 0);
   const togglePlay = useMusicStore((s) => s.togglePlay);
   const next = useMusicStore((s) => s.next);
@@ -356,6 +357,8 @@ function PlayerSection() {
       >
         {muted ? (
           <span className="warn-text">Muted</span>
+        ) : error && !playing ? (
+          <span className="warn-text">Music error, see Music</span>
         ) : title ? (
           <>
             {playlist ? <span className="muted">{playlist} · </span> : null}

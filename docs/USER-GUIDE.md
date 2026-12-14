@@ -317,7 +317,7 @@ A player's Trifold shows in **Player devices** like a phone, and obeys the same 
 
 ## Music
 
-**Library › Music folders › Add folder…** points Trifold at folders of MP3, OGG, FLAC, WAV or M4A files. The files stay where they are, and the refresh icon rescans. A track whose file has gone shows "missing".
+**Library › Music folders › Add folder…** points Trifold at folders of MP3, OGG, FLAC, WAV or M4A files. The files stay where they are, and the refresh icon rescans. A track whose file has gone shows "missing". A playlist skips missing tracks, and skips a file that will not play or stops part-way, saying which in the Music tool (the strip says **Music error, see Music**). When nothing in it can play, it stops and says why.
 
 **The Music tool** (in the dock, `Ctrl+M`) opens with the **Audio source** switch (**This computer** or **Phone**), then the transport, then **Tracks** and **Playlists**. Tracks lists title, length, tags, playlists and gain, with a search and a filter for tracks not in a playlist or with a given tag; tags are free text. Playlists are filled from each track's **Add to playlist…** and have shuffle, loop, their own crossfade and reorderable tracks.
 
