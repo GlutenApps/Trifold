@@ -559,6 +559,23 @@ describe('adding to a running fight', () => {
     );
   });
 
+  it('counts enemies added during the fight in the XP it ends with', async () => {
+    const { saveState, finish } = window.trifold.encounters;
+    vi.mocked(saveState).mockResolvedValue({} as never);
+    vi.mocked(finish).mockResolvedValue({} as never);
+    await useCombatStore.getState().addToFight({
+      id: 't',
+      ref: { kind: 'custom', name: 'wolf' },
+      quantity: 2,
+      role: 'enemy',
+      hidden: false,
+      cache: { xp: 50, cr: '1/4', type: 'beast', hp: 11, ac: 13 },
+    });
+    const result = await useCombatStore.getState().end();
+    expect(result?.xpEarned).toBe(100);
+    expect(finish).toHaveBeenCalledWith('enc', expect.objectContaining({ xpEarned: 100 }));
+  });
+
   it('adds a waiting PC from the card and leaves one already fighting alone', async () => {
     const pcTemplate = (pcId: string, name: string) =>
       ({
