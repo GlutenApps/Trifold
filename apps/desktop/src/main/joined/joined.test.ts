@@ -285,6 +285,60 @@ describe('JoinedStore', () => {
     expect(await readdir(join(root, 'joined', 'c1'))).toContain('messages.json');
   });
 
+  it('notes every handoff, even many at once (ADR 0103)', async () => {
+    await joined.join({ campaignId: 'c1', campaignName: 'A', displayName: '', now: T });
+    expect(await joined.handoffs('c1')).toEqual([]);
+    await Promise.all(['a', 'b', 'c', 'd'].map((k) => joined.noteHandoffs('c1', [`${k}:in`])));
+    expect((await joined.handoffs('c1')).sort()).toEqual(['a:in', 'b:in', 'c:in', 'd:in']);
+  });
+
+  it('never reads a handoffs file it cannot open as nothing done (ADR 0103)', async () => {
+    await joined.join({ campaignId: 'c1', campaignName: 'A', displayName: '', now: T });
+    // A folder where the file should be: the read fails as a locked file's would.
+    await mkdir(join(root, 'joined', 'c1', 'handoffs.json'));
+    await expect(joined.handoffs('c1')).rejects.toThrow();
+    await expect(joined.noteHandoffs('c1', ['x:in'])).rejects.toThrow();
+    expect(await readdir(join(root, 'joined', 'c1'))).not.toContainEqual(
+      expect.stringMatching(/unreadable/),
+    );
+  });
+
+  it('makes a damaged handoffs file again with every taken item counted as done (ADR 0103)', async () => {
+    await joined.join({ campaignId: 'c1', campaignName: 'A', displayName: '', now: T });
+    const at = T.toISOString();
+    const item = (state: 'offered' | 'taken') => ({
+      kind: 'item' as const,
+      name: 'Rope',
+      quantity: 1,
+      state,
+      ...(state === 'taken' ? { taken: { by: 'wren', at } } : {}),
+    });
+    await joined.saveMessages('c1', {
+      party: [],
+      list: [
+        {
+          id: 'd1',
+          kind: 'direct' as const,
+          members: ['brannoc'],
+          startedBy: 'gm',
+          createdAt: at,
+          messages: [
+            { id: '01', at, from: 'brannoc', text: 'Catch', attachment: item('taken') },
+            { id: '02', at, from: 'brannoc', text: 'And this', attachment: item('offered') },
+          ],
+          more: false,
+          read: {},
+        },
+      ],
+    });
+    await writeFile(join(root, 'joined', 'c1', 'handoffs.json'), '{ not json');
+    expect(await joined.handoffs('c1')).toEqual(['01:in', '01:out']);
+    const files = await readdir(join(root, 'joined', 'c1'));
+    expect(files).toContainEqual(expect.stringMatching(/^handoffs\.json\.unreadable-/));
+    // Made again on disk, so the next read finds it.
+    expect(await joined.handoffs('c1')).toEqual(['01:in', '01:out']);
+  });
+
   it('keeps what a GM shared as one read-only source in the joined campaign', async () => {
     await joined.join({ campaignId: 'c1', campaignName: 'Greyford', displayName: '', now: T });
     expect(await joined.sharedHash('c1')).toBe('');

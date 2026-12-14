@@ -8,6 +8,7 @@ import {
 } from '@trifold/schema';
 import { blankSheet } from '../character/derive';
 import {
+  handoffKeysOf,
   handoffsDue,
   itemLine,
   itemQuantity,
@@ -189,5 +190,11 @@ describe('items given in messages', () => {
     expect(sheetAfterHandoff(sheet([]), due[0]!, 'n').equipment).toEqual([
       { id: 'n', name: 'Rope', quantity: 1 },
     ]);
+  });
+
+  it('counts every taken item as done both ways, for a Trifold that lost its record', () => {
+    const taken = withItemTaken(given(messageItemByName('Rope', 1)!, 'gm', 'm1'), 'pip', 'x');
+    const offered = given(messageItemByName('Lamp', 1)!, 'gm', 'm2');
+    expect(handoffKeysOf([{ messages: [taken, offered] }])).toEqual(['m1:in', 'm1:out']);
   });
 });

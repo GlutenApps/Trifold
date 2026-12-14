@@ -7,6 +7,9 @@ import { useJoinedStore } from '../../stores/joinedStore';
 import type { Connection } from '../../../playerUi/connection';
 import { useLibraryCharacters } from './CharacterLink';
 
+/** How long before what was done is read again, after a read failed. */
+const HANDOFFS_RETRY_MS = 15_000;
+
 /**
  * Items given in messages, on this Library's own sheets (ADR 0103): an item taken onto one of its
  * characters is added to that sheet, and an item one of them gave leaves its sheet once someone
@@ -28,21 +31,32 @@ export function useItemHandoffs(conn: Connection): void {
     setReady(null);
     if (!campaignId) return;
     let stale = false;
-    window.trifold.joined
-      .handoffs(campaignId)
-      .then((keys) => {
-        if (stale) return;
-        done.current = { campaignId, keys: new Set(keys) };
-        setReady(campaignId);
-      })
-      .catch((err: unknown) => {
-        // Unread, nothing is done: doing it again could give an item twice.
-        void window.trifold.app
-          .reportError('items in messages', `could not read what was done: ${errorMessage(err)}`)
-          .catch(() => undefined);
-      });
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const read = (first: boolean) =>
+      window.trifold.joined
+        .handoffs(campaignId)
+        .then((keys) => {
+          if (stale) return;
+          done.current = { campaignId, keys: new Set(keys) };
+          setReady(campaignId);
+        })
+        .catch((err: unknown) => {
+          // Unread, nothing is done: doing it again could give an item twice. The file may be
+          // held for a moment (a sync program, say), so it is read again in a while.
+          if (first) {
+            void window.trifold.app
+              .reportError(
+                'items in messages',
+                `could not read what was done: ${errorMessage(err)}`,
+              )
+              .catch(() => undefined);
+          }
+          if (!stale) retry = setTimeout(() => void read(false), HANDOFFS_RETRY_MS);
+        });
+    void read(true);
     return () => {
       stale = true;
+      clearTimeout(retry);
     };
   }, [campaignId]);
 
