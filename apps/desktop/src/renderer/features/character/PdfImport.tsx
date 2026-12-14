@@ -162,7 +162,9 @@ export function PdfImport({
             {preview.sheet.equipment.length} items
             {overridden > 0 &&
               `; ${overridden} number${overridden === 1 ? '' : 's'} kept as the PDF gives ${overridden === 1 ? 'it' : 'them'}, marked as overridden`}
-            .{mode === 'replace' && ' Replacing the sheet loses changes made to it here.'}
+            .
+            {mode === 'replace' &&
+              ' Replacing the sheet loses changes made to it here. HP, conditions, spent slots and hit dice, inspiration and concentration stay; feature uses and item charges start full.'}
           </p>
           <div className="row">
             <button
