@@ -1,4 +1,3 @@
-import { rm } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster, reopenCampaign } from './firstRun';
@@ -7,6 +6,7 @@ import {
   launchTrifold as launch,
   openTool,
   tempDir,
+  removeTemp,
   firstWindow,
 } from './launch';
 
@@ -150,7 +150,6 @@ test('the tray takes a timer and a counter, fits a narrow window and comes back 
     throw err;
   } finally {
     await app.close();
-    await rm(userData, { recursive: true, force: true });
-    await rm(library, { recursive: true, force: true });
+    await removeTemp(userData, library);
   }
 });

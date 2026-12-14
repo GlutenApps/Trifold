@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib';
 import { existsSync } from 'node:fs';
-import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { TrifoldBridge } from '@trifold/api';
@@ -10,6 +10,7 @@ import {
   collectRendererErrors,
   launchTrifold,
   tempDir,
+  removeTemp,
   openCampaignTab,
   firstWindow,
 } from './launch';
@@ -36,6 +37,13 @@ test('console, Library, import, search, stat block and player window all work en
   const userData = await tempDir('trifold-userdata-');
   const library = await tempDir('trifold-library-');
   const away = await tempDir('trifold-backup-copy-');
+  // Folders a step makes for itself, removed with the rest at the end.
+  const scratch: string[] = [];
+  const scratchDir = async (prefix: string) => {
+    const dir = await tempDir(prefix);
+    scratch.push(dir);
+    return dir;
+  };
   let backupsAfterClose: string[] = [];
 
   // Without ELECTRON_RUN_AS_NODE, and against a packaged build when TRIFOLD_SMOKE_EXE names one
@@ -272,7 +280,7 @@ test('console, Library, import, search, stat block and player window all work en
     await expect(console_.getByTestId('record-diff')).toContainText('Aboleth Elder');
     await expect(console_.getByTestId('record-diff')).toContainText('12');
     // The homebrew as compendium XML (ADR 0098), through main and the save dialog.
-    const xmlOut = join(await tempDir('trifold-xml-'), 'homebrew.xml');
+    const xmlOut = join(await scratchDir('trifold-xml-'), 'homebrew.xml');
     await app.evaluate(({ dialog }, target) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
     }, xmlOut);
@@ -324,7 +332,7 @@ test('console, Library, import, search, stat block and player window all work en
 
     // Creature art (ADR 0033): Add from folder matches a file to the creature it is named after,
     // fits it to 512 px as PNG in art/, and it shows in Images and on the compendium page.
-    const artDir = await tempDir('trifold-art-');
+    const artDir = await scratchDir('trifold-art-');
     await writeFile(join(artDir, 'Goblin_Warrior.png'), solidPng(1024, 768));
     await writeFile(join(artDir, 'not-a-creature.png'), solidPng(8, 8));
     await libNav('Images').click();
@@ -669,7 +677,7 @@ test('console, Library, import, search, stat block and player window all work en
 
     // Pictures in notes (DESIGN.md §6.3): Insert picture copies one into the campaign's images,
     // shrunk to 2048 px on its long edge; the note keeps its path and shows it.
-    const pictureDir = await tempDir('trifold-picture-');
+    const pictureDir = await scratchDir('trifold-picture-');
     await writeFile(join(pictureDir, 'Harbour map.png'), solidPng(3000, 1000));
     await pickNext(join(pictureDir, 'Harbour map.png'));
     const notePane = console_.getByTestId('note-pane');
@@ -824,7 +832,7 @@ test('console, Library, import, search, stat block and player window all work en
     await tab('VTT').click();
 
     // Music: a folder is scanned in place, the track lists, and Play reaches the tray.
-    const songs = await tempDir('trifold-songs-');
+    const songs = await scratchDir('trifold-songs-');
     await writeFile(join(songs, 'Tavern Night.wav'), silentWav(2));
     await console_.evaluate((dir) => window.trifold.music.addFolder(dir), songs);
     await dockTool('Music').click();
@@ -954,9 +962,7 @@ test('console, Library, import, search, stat block and player window all work en
     await app.close();
     // Closing flushed the last saves and wrote the day's on-close zip (ADR 0015).
     backupsAfterClose = await readdir(join(library, 'backups')).catch(() => []);
-    await rm(userData, { recursive: true, force: true });
-    await rm(library, { recursive: true, force: true });
-    await rm(away, { recursive: true, force: true });
+    await removeTemp(userData, library, away, ...scratch);
   }
   expect(backupsAfterClose.some((name) => name.endsWith('-quit.zip'))).toBe(true);
 });

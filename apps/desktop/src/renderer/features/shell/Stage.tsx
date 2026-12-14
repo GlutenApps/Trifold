@@ -221,7 +221,9 @@ export function Stage() {
                         role="tabpanel"
                         aria-label={web.title}
                       >
-                        <WebTabPage tab={web} />
+                        <PanelBoundary name={web.title}>
+                          <WebTabPage tab={web} />
+                        </PanelBoundary>
                       </div>
                     ) : null;
                   }

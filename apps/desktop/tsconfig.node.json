@@ -9,6 +9,8 @@
     "electron.vite.config.ts",
     "vite.web.config.ts",
     "licenseCollector.ts",
+    "licenseCollector.test.ts",
+    "styles.test.ts",
     "smoke"
   ]
 }

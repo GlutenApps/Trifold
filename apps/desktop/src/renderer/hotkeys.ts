@@ -85,6 +85,11 @@ export function comboOf(id: HotkeyId): string {
   return COMBOS[id];
 }
 
+/** The combo that applies the named layout at `index` (0 to 8): Ctrl+1 to Ctrl+9. */
+export function layoutCombo(index: number): string {
+  return `Ctrl+${index + 1}`;
+}
+
 const registry = new Map<string, Hotkey>();
 
 export function registerHotkey(hotkey: Hotkey): () => void {

@@ -74,4 +74,23 @@ describe('PanelBoundary', () => {
     expect(alert).toHaveTextContent('My characters hit a problem and stopped.');
     expect(alert).toHaveTextContent('usePlayerTable outside a player console');
   });
+
+  it('shows nothing in a quiet panel’s place, and still logs it', async () => {
+    render(
+      <>
+        <PanelBoundary name="Roll floats" quiet>
+          <Tool />
+        </PanelBoundary>
+        <p>The console</p>
+      </>,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('The console')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(window.trifold.app.reportError).toHaveBeenCalledWith(
+        'Roll floats',
+        expect.stringContaining('the tool broke'),
+      ),
+    );
+  });
 });

@@ -120,7 +120,7 @@ If your terminal sets `ELECTRON_RUN_AS_NODE=1` (some editor terminals do), the p
 
 A Windows certificate and an Apple Developer ID would remove the SmartScreen and Gatekeeper steps.
 
-**Windows (SignPath, not live yet).** `release.yml` has a clearly marked **SIGNPATH PLACEHOLDER** step that is always skipped. Once the SignPath project is approved:
+**Windows (not signed).** SignPath turned the project down in 2026-12 until it is older and has more users, and the planned Windows route is the Microsoft Store (`DESIGN.md` §10, Releases). `release.yml` keeps a clearly marked **SIGNPATH PLACEHOLDER** step that is always skipped. If a signing service takes the project later:
 
 1. Add the `SIGNPATH_API_TOKEN` secret and replace the placeholder with the steps its comment lists: upload the unsigned exes, submit the signing request, and write the signed exes back into `dist/`. The update manifest step must stay after it, because signing changes the installer's hash.
 2. In `apps/desktop/build/app-update.yml`, uncomment `publisherName` and set it to the certificate's subject name exactly as Windows shows it (the installer's Properties › Digital Signatures). From that release on, installed copies also refuse an installer that publisher didn't sign.

@@ -13,6 +13,11 @@ import { asError, reportBoundaryError } from '../../reportUncaught';
 interface Props {
   /** The panel's title, as the DM knows it. */
   name: string;
+  /**
+   * Show nothing in its place: for a view that only repeats what another panel keeps (the roll
+   * floats repeat the roll log's Table tab). The error is still logged.
+   */
+  quiet?: boolean;
   children: ReactNode;
 }
 
@@ -34,6 +39,7 @@ export class PanelBoundary extends Component<Props, State> {
   override render(): ReactNode {
     const { error } = this.state;
     if (!error) return this.props.children;
+    if (this.props.quiet) return null;
     return (
       <div className="banner error wraps panel-crash" role="alert" data-testid="panel-crash">
         <span>
