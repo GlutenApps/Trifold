@@ -23,6 +23,7 @@ import {
 } from '@trifold/schema';
 import {
   compareRecent,
+  handoffKeysOf,
   quickNoteTitle,
   isSharedSource,
   sharedSourceId,
@@ -333,22 +334,59 @@ export class JoinedStore {
 
   /**
    * What this Library has done to its characters' sheets for items given in messages (ADR 0103).
-   * None before the first; a damaged file is set aside, and one from a newer Trifold refused.
+   * None before the first. Read as none, every item given or taken would be done again, so a
+   * file that cannot be opened (another program holding it, say) fails the read, to be tried
+   * again; a damaged one is set aside and made again from the kept conversations, every item
+   * they show taken counted as done; one from a newer Trifold is refused.
    */
-  async handoffs(campaignId: string): Promise<string[]> {
-    const read = await this.store.readJsonOrSetAside(
-      this.handoffsFile(campaignId),
+  handoffs(campaignId: string): Promise<string[]> {
+    return this.inHandoffQueue(campaignId, () => this.readHandoffs(campaignId));
+  }
+
+  /** Notes handoffs done; the oldest are let go past `JOINED_HANDOFFS_MAX`. */
+  noteHandoffs(campaignId: string, keys: readonly string[]): Promise<void> {
+    // One at a time: two notes close together would each add to the same list, and one be lost.
+    return this.inHandoffQueue(campaignId, async () => {
+      await this.mustBeJoined(campaignId);
+      const done = [...new Set([...(await this.readHandoffs(campaignId)), ...keys])];
+      await this.writeHandoffs(campaignId, done);
+    });
+  }
+
+  private handoffQueues = new Map<string, Promise<unknown>>();
+
+  private inHandoffQueue<T>(campaignId: string, job: () => Promise<T>): Promise<T> {
+    const run = (this.handoffQueues.get(campaignId) ?? Promise.resolve()).then(job, job);
+    this.handoffQueues.set(
+      campaignId,
+      run.catch(() => undefined),
+    );
+    return run;
+  }
+
+  private async readHandoffs(campaignId: string): Promise<string[]> {
+    const path = this.handoffsFile(campaignId);
+    try {
+      return (await this.store.readJson(path, JoinedHandoffs, 'joinedHandoffs')).done;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT') return [];
+      if (code) throw err;
+    }
+    const again = await this.store.readJsonOrSetAside(
+      path,
       JoinedHandoffs,
       'joinedHandoffs',
       this.warn,
     );
-    return read?.done ?? [];
+    if (again) return again.done;
+    const done = handoffKeysOf((await this.messages(campaignId))?.list ?? []);
+    await this.writeHandoffs(campaignId, done);
+    this.warn(`${path} was made again: ${done.length} items in messages counted as done`);
+    return done.slice(-JOINED_HANDOFFS_MAX);
   }
 
-  /** Notes handoffs done; the oldest are let go past `JOINED_HANDOFFS_MAX`. */
-  async noteHandoffs(campaignId: string, keys: readonly string[]): Promise<void> {
-    await this.mustBeJoined(campaignId);
-    const done = [...new Set([...(await this.handoffs(campaignId)), ...keys])];
+  private async writeHandoffs(campaignId: string, done: readonly string[]): Promise<void> {
     const file: JoinedHandoffs = {
       schemaVersion: JOINED_HANDOFFS_SCHEMA_VERSION,
       done: done.slice(-JOINED_HANDOFFS_MAX),

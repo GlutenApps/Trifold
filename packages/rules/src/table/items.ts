@@ -255,6 +255,20 @@ export function handoffsDue(
   return due;
 }
 
+/**
+ * Every handoff key a list's taken items could have made, either way: what a Trifold that lost
+ * its record of what it did counts as done, so nothing it may have done is done twice.
+ */
+export function handoffKeysOf(list: readonly { messages: readonly Message[] }[]): string[] {
+  const keys: string[] = [];
+  for (const c of list) {
+    for (const m of c.messages) {
+      if (itemOf(m)?.state === 'taken') keys.push(`${m.id}:in`, `${m.id}:out`);
+    }
+  }
+  return keys;
+}
+
 /** The sheet after a handoff: the item added, or taken away from the row it was given from. */
 export function sheetAfterHandoff(sheet: Sheet, h: Handoff, newId: string): Sheet {
   if (h.direction === 'in') return sheetWithItem(sheet, h.item, newId);
