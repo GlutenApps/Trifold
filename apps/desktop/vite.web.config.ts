@@ -15,7 +15,9 @@ export default defineConfig({
   build: {
     outDir: resolve(__dirname, 'out/web'),
     emptyOutDir: true,
-    target: ['es2020', 'safari14'],
+    // Safari 15.4 is the oldest the page runs on: it calls Array.prototype.at and
+    // createImageBitmap, which the build does not polyfill (it only lowers syntax).
+    target: ['es2020', 'safari15.4'],
     // Small enough to inline nothing: the server's CSP allows only same-origin files.
     assetsInlineLimit: 0,
   },
