@@ -20,7 +20,7 @@ import {
 import { ChoiceTiles, Step, type Tile } from '../shell/Steps';
 import { JoinCampaignPanel } from '../joined/JoinCampaignPanel';
 import { PlayingSection } from '../joined/PlayingSection';
-import { deleteCampaign, switchCampaign } from '../shell/campaignFlow';
+import { deleteCampaign, newCampaign, switchCampaign } from '../shell/campaignFlow';
 import { Icon } from '../shell/icons';
 import { TypedDeleteConfirm } from '../shell/TypedDeleteConfirm';
 import { CampaignExportPanel, useCampaignPackageImport } from './CampaignPackages';
@@ -105,10 +105,14 @@ function CreateCampaignPanel({
 
   const ready = way === 'blank' ? !!name.trim() : way === 'gm' ? !!xmlFile : false;
   const submit = () => {
-    if (way === 'blank' && name.trim()) void create(name.trim(), content);
+    // A new campaign takes the open one's place, which asks first while the table is live.
+    if (way === 'blank' && name.trim()) {
+      const made = name.trim();
+      newCampaign(() => create(made, content));
+    }
     if (way === 'gm' && xmlFile) {
       onClose();
-      void importXml('new', content, xmlFile);
+      newCampaign(() => importXml('new', content, xmlFile));
     }
   };
   // The content step comes once there is something to set it for.

@@ -100,7 +100,7 @@ The session log keeps itself. The first fight that ends, scene shown while you a
 
 ### Switching and closing
 
-Trifold always opens on **Library › Campaigns**; open a campaign there and its console is as you left it. Pick another campaign from the top bar menu and the current one closes. If the table is live, Trifold asks first ("The table is live"): **Keep running**, or **End live and close**, which closes the TV and sends phones to wait. A running fight stays saved with its encounter for later.
+Trifold always opens on **Library › Campaigns**; open a campaign there and its console is as you left it. Pick another campaign from the top bar menu and the current one closes. If the table is live, Trifold asks first ("The table is live"): **Keep running**, or **End live and close**, which closes the TV and sends phones to wait. A running fight stays saved with its encounter for later. Making a new campaign or importing a GM file as new asks the same way, and switching Library or restoring a backup ends live. The next campaign starts with nothing on the TV.
 
 ## Encounters and combat
 

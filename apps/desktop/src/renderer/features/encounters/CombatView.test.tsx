@@ -43,6 +43,8 @@ const hp = (id: string) =>
   useCombatStore.getState().state!.combatants.find((c) => c.id === id)!.hp.current;
 
 beforeEach(() => {
+  // No campaign before the fight loads: closing one leaves its fight (combatStore).
+  useCampaignStore.setState({ current: null });
   useCombatStore.setState({
     encounterId: 'enc',
     state: {

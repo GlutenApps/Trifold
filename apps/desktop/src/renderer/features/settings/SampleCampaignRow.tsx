@@ -4,6 +4,7 @@ import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { flushPendingSaves } from '../../stores/pendingSaves';
 import { InlineConfirm } from '../shell/InlineConfirm';
+import { campaignRewritten } from '../shell/campaignFlow';
 import { SettingRow } from './SettingsLayout';
 import { errorMessage } from '@trifold/schema';
 
@@ -39,7 +40,10 @@ export function SampleCampaignRow() {
     setMessage(null);
     try {
       await flushPendingSaves();
+      const open = useCampaignStore.getState().current?.campaign.id;
       const result = await window.trifold.campaigns.addSample();
+      // The open sample put back as it ships: its fight and what the TV showed are of the old one.
+      if (result.campaign.id === open) campaignRewritten();
       setMessage({
         text:
           result.mode === 'replace'

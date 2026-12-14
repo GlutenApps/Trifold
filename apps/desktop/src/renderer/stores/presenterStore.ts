@@ -20,6 +20,7 @@ import { tokensInView } from '../features/presenter/fog';
 import { tokenArtUrl } from '../features/presenter/tokenArt';
 import { mapSceneBase } from '../features/presenter/liveView';
 import { useArtStore } from './artStore';
+import { useCampaignStore } from './campaignStore';
 
 /**
  * The authoritative presenter state (DESIGN.md §4.1, §6.5): what the TV shows. Every change
@@ -177,6 +178,12 @@ interface PresenterStore {
    * with it; undo puts the scene back.
    */
   clearScene(): void;
+  /**
+   * The open campaign changed, or was rewritten under the console (a Replace import, the sample
+   * put back): what the TV showed of it goes, with its undo history and recent scenes. Whether
+   * the table is live, and the overlay switches, stay as they are.
+   */
+  forgetCampaign(): void;
   undo(): void;
   /** Turns the table's output on or off (ADR 0046); the window and music follow in stores/live. */
   setLive(on: boolean): void;
@@ -343,6 +350,32 @@ export const usePresenterStore = create<PresenterStore>((set, get) => {
       commit({ ...state, scene: null, blackout: false, showSceneTitle: state.overlays.sceneTitle });
     },
 
+    forgetCampaign() {
+      const { state, history, recent, liveSource } = get();
+      const held =
+        state.scene ||
+        state.handout ||
+        state.breakScreen ||
+        state.combat ||
+        state.ruler ||
+        state.area ||
+        history.length ||
+        recent.length ||
+        liveSource;
+      if (!held) return;
+      set({ history: [], recent: [], liveOverride: null, liveSource: null, moving: {} });
+      commit({
+        ...state,
+        scene: null,
+        handout: null,
+        breakScreen: null,
+        combat: null,
+        ruler: null,
+        area: null,
+        showSceneTitle: state.overlays.sceneTitle,
+      });
+    },
+
     undo() {
       const { history, state } = get();
       const previous = history[history.length - 1];
@@ -458,4 +491,11 @@ export const usePresenterStore = create<PresenterStore>((set, get) => {
 // New or removed creature art shows on the TV at once (ADR 0033).
 useArtStore.subscribe((s, prev) => {
   if (s.byKey !== prev.byKey) usePresenterStore.getState().setLiveOptions({});
+});
+
+// What the TV shows belongs to the campaign open: another one (or none) starts with nothing on it.
+useCampaignStore.subscribe((s, prev) => {
+  if (prev.current && s.current?.campaign.id !== prev.current.campaign.id) {
+    usePresenterStore.getState().forgetCampaign();
+  }
 });

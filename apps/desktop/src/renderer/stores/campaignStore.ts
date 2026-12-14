@@ -218,6 +218,8 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
       if (!path) return;
       set({ importing: true, lastImport: null });
       await guard(async () => {
+        // Saves still waiting belong to the campaign open now; write them before it changes.
+        await flushPendingSaves();
         const report = await window.trifold.campaigns.importXml(
           path,
           mode,
