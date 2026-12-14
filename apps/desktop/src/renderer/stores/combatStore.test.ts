@@ -442,6 +442,71 @@ describe('the fight and the map (ADR 0012)', () => {
   });
 });
 
+describe('previous turn', () => {
+  beforeEach(() => {
+    useCombatStore.setState({
+      state: {
+        ...useCombatStore.getState().state!,
+        combatants: [
+          combatant('wolf', {
+            conditions: [
+              {
+                id: 'grab',
+                name: 'Grappled',
+                duration: { kind: 'untilSave', ability: 'str', dc: 12 },
+                appliedRound: 1,
+              },
+            ],
+          }),
+          combatant('drake', {
+            conditions: [
+              {
+                id: 'slow',
+                name: 'Slowed',
+                duration: { kind: 'rounds', remaining: 3 },
+                appliedRound: 1,
+              },
+            ],
+            recharges: [{ id: 'r', featureName: 'Fire Breath', min: 5, available: false }],
+          }),
+        ],
+      },
+      savePrompts: [],
+    });
+  });
+
+  const drake = () => useCombatStore.getState().state!.combatants[1]!;
+  const remaining = () => {
+    const d = drake().conditions[0]!.duration;
+    return d?.kind === 'rounds' ? d.remaining : null;
+  };
+
+  it('undoes the last Next whole, so its turn starts once when Next comes again', () => {
+    const store = useCombatStore.getState();
+    store.next();
+    expect(remaining()).toBe(2);
+    expect(useCombatStore.getState().savePrompts).toHaveLength(1);
+    store.previous();
+    expect(useCombatStore.getState().state!.turnIndex).toBe(0);
+    expect(remaining()).toBe(3);
+    expect(useCombatStore.getState().savePrompts).toHaveLength(0);
+    store.next();
+    expect(remaining()).toBe(2);
+    expect(useCombatStore.getState().savePrompts).toHaveLength(1);
+  });
+
+  it('only steps back once the fight has changed since that Next', () => {
+    const store = useCombatStore.getState();
+    store.next();
+    store.damage('drake', 5, 'fire');
+    store.previous();
+    expect(useCombatStore.getState().state!.turnIndex).toBe(0);
+    expect(drake().hp.current).toBe(15);
+    expect(remaining()).toBe(2);
+    expect(useCombatStore.getState().savePrompts).toHaveLength(0);
+  });
+});
+
 describe('adding to a running fight', () => {
   beforeEach(() => {
     useCampaignStore.setState({
