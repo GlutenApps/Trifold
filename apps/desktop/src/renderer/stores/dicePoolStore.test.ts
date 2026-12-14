@@ -1,5 +1,5 @@
 import { d20Outcome, type RollResult } from '@trifold/rules';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EMPTY_COUNTS,
   poolExpression,
@@ -8,6 +8,7 @@ import {
   useDicePoolStore,
 } from './dicePoolStore';
 import { useRollLogStore } from './rollLogStore';
+import { useTableRollStore } from './tableRollStore';
 
 describe('poolExpression', () => {
   it('lists dice largest first with the modifier last', () => {
@@ -56,6 +57,19 @@ describe('useDicePoolStore', () => {
     expect(entry.label).toBe('2d6+1d4+1');
     expect(entry.total).toBe(total);
     expect(poolExpression(useDicePoolStore.getState())).toBe('2d6+1d4+1');
+  });
+
+  it('answers null for a roll sent to the table, not the last roll in the log (stores-styles#11)', () => {
+    useRollLogStore.getState().add({ kind: 'dice', label: 'd20', total: 17 } as never);
+    const send = vi.fn();
+    useTableRollStore.setState({ mode: 'table', send });
+    try {
+      useDicePoolStore.getState().add(6);
+      expect(useDicePoolStore.getState().roll()).toBeNull();
+      expect(send).toHaveBeenCalledWith('1d6');
+    } finally {
+      useTableRollStore.setState({ send: null });
+    }
   });
 
   it('removes one die at a time and never goes negative', () => {

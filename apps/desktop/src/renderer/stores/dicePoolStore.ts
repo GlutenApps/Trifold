@@ -95,7 +95,10 @@ interface DicePoolState extends DicePool {
   bumpModifier(delta: number): void;
   setMode(mode: RollMode): void;
   clear(): void;
-  /** Rolls the pool into the log and keeps it for a re-roll. Returns the total, or null if empty. */
+  /**
+   * Rolls the pool into the log and keeps it for a re-roll. Returns the total; null when the pool
+   * is empty, the roll failed, or it went to the table (its total arrives later, in the log).
+   */
   roll(): number | null;
 }
 
@@ -140,7 +143,8 @@ export const useDicePoolStore = create<DicePoolState>((set, get) => ({
     const mode = poolIsSingleD20(pool) ? pool.mode : 'normal';
     const text =
       mode === 'normal' ? expression : `${expression} ${mode === 'advantage' ? 'adv' : 'dis'}`;
-    if (rollAndLog(text) !== null) return null;
+    const atTable = tableRollSender() !== null;
+    if (rollAndLog(text) !== null || atTable) return null;
     return useRollLogStore.getState().entries[0]?.total ?? null;
   },
 }));

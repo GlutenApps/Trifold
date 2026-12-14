@@ -108,6 +108,21 @@ interface CampaignState {
   setArchived(campaignId: string, archived: boolean): Promise<void>;
 }
 
+/**
+ * Creating and duplicating write a whole campaign folder: a second Enter or click while one is
+ * on its way would make a second campaign of the same name. One at a time; the extra is dropped.
+ */
+const making = new Set<string>();
+async function once<T>(key: string, run: () => Promise<T>): Promise<T | null> {
+  if (making.has(key)) return null;
+  making.add(key);
+  try {
+    return await run();
+  } finally {
+    making.delete(key);
+  }
+}
+
 /** The error the last failed `load` put up, so the next good one can take it down. */
 let loadError: string | null = null;
 
@@ -439,17 +454,19 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async create(name, characterContent) {
-      await guard(async () => {
-        // Saves still waiting belong to the campaign open now; write them before it changes.
-        await flushPendingSaves();
-        set({
-          current: await window.trifold.campaigns.create(
-            name,
-            characterContent ? { characterContent } : undefined,
-          ),
-        });
-        await refreshList();
-      });
+      await once('create', () =>
+        guard(async () => {
+          // Saves still waiting belong to the campaign open now; write them before it changes.
+          await flushPendingSaves();
+          set({
+            current: await window.trifold.campaigns.create(
+              name,
+              characterContent ? { characterContent } : undefined,
+            ),
+          });
+          await refreshList();
+        }),
+      );
     },
 
     async open(campaignId) {
@@ -471,11 +488,14 @@ export const useCampaignStore = create<CampaignState>((set, get) => {
     },
 
     async duplicate(campaignId) {
-      return guard(async () => {
-        const copy = await window.trifold.campaigns.duplicate(campaignId);
-        await refreshList();
-        return copy;
-      }).then((copy) => copy ?? null);
+      const copy = await once(`duplicate:${campaignId}`, () =>
+        guard(async () => {
+          const copy = await window.trifold.campaigns.duplicate(campaignId);
+          await refreshList();
+          return copy;
+        }),
+      );
+      return copy ?? null;
     },
 
     async remove(campaignId) {

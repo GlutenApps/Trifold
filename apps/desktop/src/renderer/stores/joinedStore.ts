@@ -201,6 +201,9 @@ export const useJoinedStore = create<JoinedState>((set, get) => ({
         return;
       }
       await running.close();
+      // A close that failed says so in the campaign's banner; the GM campaign stays open, and a
+      // player console never opens beside it.
+      if (useCampaignStore.getState().current) return;
     }
     set({ current: joined, notes: [], pins: [], sharedRecords: 0, error: null });
     shell.enterPlayerConsole(campaignId);
