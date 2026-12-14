@@ -178,6 +178,15 @@ function PlaylistItem({
   const totalSec = tracks.reduce((sum, t) => sum + t.durationSec, 0);
 
   const patch = (p: Partial<Playlist>) => void savePlaylist({ ...playlist, ...p });
+  // The name is a draft while it is typed, saved on Enter or leaving the field: one write, no
+  // jumping about the list, and an empty name goes back to the saved one.
+  const [name, setName] = useState(playlist.name);
+  useEffect(() => setName(playlist.name), [playlist.name]);
+  const commitName = () => {
+    const next = name.trim();
+    if (next && next !== playlist.name) patch({ name: next });
+    else setName(playlist.name);
+  };
   const move = (i: number, step: -1 | 1) => {
     const ids = [...playlist.trackIds];
     const j = i + step;
@@ -215,8 +224,13 @@ function PlaylistItem({
               type="text"
               className="playlist-name"
               aria-label="Playlist name"
-              value={playlist.name}
-              onChange={(e) => patch({ name: e.target.value })}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={commitName}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitName();
+                if (e.key === 'Escape') setName(playlist.name);
+              }}
             />
             {confirmDelete ? (
               <InlineConfirm
