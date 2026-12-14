@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { tvOnPrimary } from './tv';
@@ -9,6 +9,7 @@ import {
   launchTrifold as launch,
   openTool,
   tempDir,
+  removeTemp,
   firstWindow,
 } from './launch';
 
@@ -151,7 +152,6 @@ test('counters are made, changed, held at their bounds, shown on the TV and kept
     throw err;
   } finally {
     await app.close();
-    await rm(userData, { recursive: true, force: true });
-    await rm(library, { recursive: true, force: true });
+    await removeTemp(userData, library);
   }
 });

@@ -1,11 +1,11 @@
 import { createServer, type Server } from 'node:http';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster } from './firstRun';
-import { collectRendererErrors, launchTrifold, tempDir, firstWindow } from './launch';
+import { collectRendererErrors, launchTrifold, tempDir, removeTemp, firstWindow } from './launch';
 
 /**
  * Web tabs (ADR 0011) inside real Electron: the webview attaches, loads a page from a local
@@ -97,7 +97,6 @@ test('a web tab hosts a page, follows its title and survives in the Library', as
   } finally {
     await app.close();
     server.close();
-    await rm(userData, { recursive: true, force: true });
-    await rm(library, { recursive: true, force: true });
+    await removeTemp(userData, library);
   }
 });

@@ -302,7 +302,8 @@ export function SearchResults({ withField }: { withField: boolean }) {
       </div>
       <div className="search-foot small">
         <span>
-          <kbd className="kbd">↑</kbd> <kbd className="kbd">↓</kbd> move
+          <kbd className="kbd">{hk('ArrowUp')}</kbd> <kbd className="kbd">{hk('ArrowDown')}</kbd>{' '}
+          move
         </span>
         <span>
           <kbd className="kbd">{hk('Enter')}</kbd> open

@@ -1,5 +1,6 @@
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useAppStore } from '../../stores/appStore';
+import { comboOf } from '../../hotkeys';
 import { hk } from '../../platform';
 import { useShellStore } from '../../stores/shellStore';
 import { useTableRollStore } from '../../stores/tableRollStore';
@@ -82,7 +83,7 @@ export function PlayerStrip() {
           aria-haspopup="dialog"
           aria-expanded={pop === 'dice'}
           data-pop="dice"
-          title={`Dice (${hk('Ctrl+D')})`}
+          title={`Dice (${hk(comboOf('tool.dice'))})`}
           onClick={() => togglePop('dice')}
         >
           <Icon name="dice" />

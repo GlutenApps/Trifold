@@ -11,7 +11,7 @@ import { BrandMark, BrandWordmark } from './Brand';
 import { hk } from '../../platform';
 import { campaignLabel } from '../../format';
 import { UpdateTopBarButton } from '../settings/Updates';
-import { comboOf } from '../../hotkeys';
+import { comboOf, layoutCombo } from '../../hotkeys';
 
 /** The mark's height in the bar, the same with or without the name beside it. */
 const MARK = 22;
@@ -263,7 +263,7 @@ export function TopBar() {
               <Icon name="layout" />
               <span className="topbar-label">{preset ? preset.name : 'No layout'}</span>
               {preset && currentIndex < 9 && (
-                <kbd className="kbd">{hk(`Ctrl+${currentIndex + 1}`)}</kbd>
+                <kbd className="kbd">{hk(layoutCombo(currentIndex))}</kbd>
               )}
             </button>
             {/* The hotkey sheet lists the GM's keys; a player console leaves it out for now. */}

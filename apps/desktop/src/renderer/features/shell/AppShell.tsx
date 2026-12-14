@@ -32,6 +32,7 @@ import { Dock } from './Dock';
 import { Flyout } from './Flyout';
 import { registerGlobalHotkeys } from './globalHotkeys';
 import { LiveStrip } from './LiveStrip';
+import { PanelBoundary } from './PanelBoundary';
 import { Pop } from './Pop';
 import { RollFloats } from '../dice/RollFloats';
 import { Stage } from './Stage';
@@ -246,7 +247,9 @@ export function AppShell() {
           ) : (
             <LibraryView />
           )}
-          <PlayerStrip />
+          <PanelBoundary name="The player strip">
+            <PlayerStrip />
+          </PanelBoundary>
           {/* A dock tool opened from the collapsed dock reads the table too, so it sits inside. */}
           <Flyout />
         </PlayerTableProvider>
@@ -258,10 +261,16 @@ export function AppShell() {
       ) : (
         <LibraryView />
       )}
-      {campaignOpen && !joined && <LiveStrip />}
+      {campaignOpen && !joined && (
+        <PanelBoundary name="The live strip">
+          <LiveStrip />
+        </PanelBoundary>
+      )}
       {!joined && <Flyout />}
       <Pop />
-      <RollFloats />
+      <PanelBoundary name="Roll floats" quiet>
+        <RollFloats />
+      </PanelBoundary>
       <CloseCampaignPrompt />
     </div>
   );

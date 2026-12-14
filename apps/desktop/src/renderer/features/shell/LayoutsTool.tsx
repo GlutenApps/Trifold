@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { describeLayout, matchesPreset, ROLE_TOOLS } from '../../stores/shellLayout';
 import { presetsFor, useShellStore } from '../../stores/shellStore';
 import { Icon } from './icons';
+import { layoutCombo } from '../../hotkeys';
 import { hk } from '../../platform';
 
 /**
@@ -65,7 +66,7 @@ export function LayoutsTool() {
           const current = matchesPreset(layout, preset.layout, ROLE_TOOLS[role]);
           return (
             <li key={index} className={`layout-row${current ? ' current' : ''}`}>
-              <span className="layout-hotkey kbd">{index < 9 ? hk(`Ctrl+${index + 1}`) : ''}</span>
+              <span className="layout-hotkey kbd">{index < 9 ? hk(layoutCombo(index)) : ''}</span>
               {renaming?.index === index ? (
                 <form
                   className="layout-rename"

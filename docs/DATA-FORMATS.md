@@ -379,7 +379,7 @@ Both folders are virtual sources: the index treats each as one source whose hash
 | `players.json`                        | The table server's devices and claims (below)                                                   |
 | `sheet-notices.json`                  | What players changed on their PCs, for the GM to read (below)                                   |
 | `messages/<id>.json`                  | One conversation between the GM and one or more PCs (ADR 0103, below); left out of campaign export |
-| `messages/pictures/<ulid>.<ext>`      | A picture sent in a message (ADR 0103): PNG, JPEG or WebP, named by Trifold; left out of campaign export and never swept |
+| `messages/pictures/<ulid>.<ext>`      | A picture sent in a message (ADR 0103): PNG, JPEG or WebP, named by Trifold; left out of campaign export; swept with the others when no message names it (ADR 0100) |
 
 A folder appears when its first file is written, so a campaign may lack any of them. Each entity file is one object; the Zod schemas in `packages/schema/src/campaign.ts` give every field.
 
