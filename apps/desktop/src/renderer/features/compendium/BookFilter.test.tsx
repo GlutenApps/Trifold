@@ -111,6 +111,43 @@ describe('BookFilter (ADR 0066)', () => {
     expect(within(select).queryByRole('option', { name: 'Tome' })).toBeNull();
   });
 
+  it('lets go of a pick it no longer offers, once its books are read', async () => {
+    // Another campaign whose collection holds only the Codex.
+    useAppStore.setState({
+      library: {
+        ok: true,
+        settings: {
+          ...defaultLibrarySettings(),
+          collections: [{ ...collections[0]!, campaignIds: ['camp'] }],
+        },
+      } as never,
+    });
+    useCampaignStore.setState({ current: { campaign: { id: 'camp' }, scenes: [] } as never });
+    useCompendiumStore.setState({
+      pick: 'book:tome',
+      filters: { edition: 'all', npc: 'any', bookKeys: ['tome'] },
+    });
+    render(<BookFilter />);
+    // Before the books are read, the pick stands.
+    expect(useCompendiumStore.getState().pick).toBe('book:tome');
+    await waitFor(() => expect(useCompendiumStore.getState().pick).toBe(''));
+    expect(useCompendiumStore.getState().filters.bookKeys).toBeUndefined();
+    expect(window.trifold.compendium.search).toHaveBeenCalled();
+  });
+
+  it('goes back to every book when another campaign opens, or another Library', () => {
+    useCompendiumStore.setState({
+      pick: 'book:tome',
+      filters: { edition: 'all', npc: 'any', bookKeys: ['tome'] },
+      selected: { id: 'r1' } as never,
+    });
+    useCampaignStore.setState({ current: { campaign: { id: 'camp' }, scenes: [] } as never });
+    expect(useCompendiumStore.getState()).toMatchObject({ pick: '', selected: { id: 'r1' } });
+    expect(useCompendiumStore.getState().filters.bookKeys).toBeUndefined();
+    useAppStore.setState({ library: { ok: true, path: 'D:\\other' } as never });
+    expect(useCompendiumStore.getState().selected).toBeNull();
+  });
+
   it('maps a pick to the filters it stands for', () => {
     expect(scopeOf('', collections)).toEqual({});
     expect(scopeOf('source:srd-2024', collections)).toEqual({ sourceIds: ['srd-2024'] });
