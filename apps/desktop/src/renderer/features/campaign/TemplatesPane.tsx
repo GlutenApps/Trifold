@@ -117,9 +117,12 @@ export function TemplateErrorBanner() {
  */
 export function TemplatesPane({
   initialId = null,
+  notice = null,
   onDone,
 }: {
   initialId?: string | null;
+  /** What saving a note as a template left out, said once. */
+  notice?: string | null;
   onDone(): void;
 }) {
   const templates = useNoteTemplateStore((s) => s.templates);
@@ -158,6 +161,11 @@ export function TemplatesPane({
         </button>
       </div>
       <TemplateErrorBanner />
+      {notice && (
+        <p className="muted small" role="status" data-testid="template-notice">
+          {notice}
+        </p>
+      )}
       {templates.length === 0 ? (
         <p className="muted">No templates. Add one, or save an open note as a template.</p>
       ) : (
