@@ -32,6 +32,7 @@ import { withMulticlassGain, type MulticlassGain } from './multiclassProficienci
 import { newRowId, type NewRowId } from './rowId';
 import { applyPicks, applySwap, type ChoicePick, type SwapPick } from './srdChoices';
 import { applyUses } from './srdUses';
+import { withPactUsed } from './resources';
 
 /**
  * Level up for a character the guided builder made (docs/BUILDER.md): one level in its class,
@@ -434,7 +435,10 @@ function slotsAfter(
     if (!parts.other) return { slots: parts.slots, slotsOnShortRest: true };
     // Beside another class's slots, only the Pact Magic ones come back; when they cannot be
     // told apart (a book's table with slots of several levels), none do.
-    return { slots: parts.slots, ...(parts.pact ? { pactSlots: parts.pact } : {}) };
+    return {
+      slots: parts.slots,
+      ...(parts.pact ? { pactSlots: withPactUsed(pactSlots, parts.pact) } : {}),
+    };
   }
   const own = classSlots(c.cls, level, c.build.edition);
   if (any(own))

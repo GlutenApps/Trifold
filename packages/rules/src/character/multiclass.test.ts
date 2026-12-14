@@ -190,6 +190,28 @@ describe('multiclassing (ADR 0085 item 6)', () => {
     });
   });
 
+  it('counts a 2014 half caster at 1st level as not casting yet, beside another half caster', () => {
+    const ranger = cls('ranger', 'Dexterity', 'HALF');
+    const paladin5 = { cls: cls('paladin', 'Strength', 'HALF'), level: 5 };
+    // Ranger 1 has no Spellcasting under SRD 5.1: the Paladin keeps its own table (4 and 2).
+    expect(multiclassSlotParts([paladin5, { cls: ranger, level: 1 }], '2014').slots).toEqual([
+      4, 2,
+    ]);
+    // From Ranger 2 both count: floor(5/2) + floor(2/2) = 3, the multiclass table's 4 and 2.
+    expect(multiclassSlotParts([paladin5, { cls: ranger, level: 2 }], '2014').slots).toEqual([
+      4, 2,
+    ]);
+    expect(
+      multiclassSlotParts(
+        [
+          { ...paladin5, level: 3 },
+          { cls: ranger, level: 1 },
+        ],
+        '2014',
+      ).slots,
+    ).toEqual([3]);
+  });
+
   describe('a casting subclass’s own slot table', () => {
     const fighter = cls('fighter', 'Strength', 'NONE');
     const rogue = cls('rogue', 'Dexterity', 'NONE');
