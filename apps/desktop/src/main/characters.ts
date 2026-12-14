@@ -15,7 +15,7 @@ import {
   errorMessage,
 } from '@trifold/schema';
 import { chooseImage, fitArt } from './art';
-import type { LibraryStore } from './library/LibraryStore';
+import { FileTooNewError, type LibraryStore } from './library/LibraryStore';
 import type { LibrarySession } from './library/session';
 import type { Logger } from './log';
 import { PdfLockedError, readPdfFields } from './pdfFields';
@@ -110,7 +110,8 @@ export class CharactersRepository {
     if (character.portrait && !PORTRAIT.test(character.portrait)) {
       throw new Error('A character’s picture must be one Trifold saved in this Library.');
     }
-    const before = await this.read(character.id);
+    // A file a newer Trifold wrote is left for it: what it added would go with this write.
+    const before = await this.read(character.id, { refuseNewer: true });
     await this.store.writeJson(`${DIR}/${character.id}.json`, character);
     // A picture replaced or taken off: its file goes.
     if (before?.portrait && before.portrait !== character.portrait) {
@@ -126,11 +127,18 @@ export class CharactersRepository {
     if (before?.portrait) await this.dropPortrait(before.portrait);
   }
 
-  /** One character's file, or null when there is none or it cannot be read. */
-  private async read(id: string): Promise<Character | null> {
+  /**
+   * One character's file, or null when there is none or it cannot be read. With `refuseNewer`,
+   * one written by a newer Trifold throws `FileTooNewError` instead.
+   */
+  private async read(id: string, opts?: { refuseNewer: boolean }): Promise<Character | null> {
+    const relative = `${DIR}/${id}.json`;
     try {
-      return await this.store.readJson(`${DIR}/${id}.json`, Character, 'character');
-    } catch {
+      return await this.store.readJson(relative, Character, 'character');
+    } catch (err) {
+      if (opts?.refuseNewer && err instanceof NewerFileError) {
+        throw new FileTooNewError(relative, err);
+      }
       return null;
     }
   }
