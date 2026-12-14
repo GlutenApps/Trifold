@@ -124,9 +124,30 @@ function modifiers(list: readonly Modifier[]): string[] {
   });
 }
 
-/** The raw elements an import kept because it did not know them (DATA-FORMATS.md §1). */
+/**
+ * A record's `extra` (DATA-FORMATS.md §1, §2.15): the raw elements an import kept because it did
+ * not know them go back as they came; a plain value (the SRD's weapon mastery, a class's caster
+ * type or table column, kept by the Open5e build in the same field) goes in a
+ * `<trifold-extra key="…">` element, escaped, which Trifold reads back to the same value and
+ * other apps pass over. Nothing is ever written as loose text inside the record.
+ */
+export const EXTRA_ELEMENT = 'trifold-extra';
+
 function extras(extra: Record<string, string[]>): string[] {
-  return Object.values(extra).flat();
+  return Object.entries(extra).flatMap(([key, values]) =>
+    values.map((value) =>
+      isRawElement(key, value)
+        ? value
+        : `<${EXTRA_ELEMENT}${attrs({ key })}>${escapeText(value)}</${EXTRA_ELEMENT}>`,
+    ),
+  );
+}
+
+/** What collectExtra keeps: the element itself, `<key …>` or `<key/>`. */
+function isRawElement(key: string, value: string): boolean {
+  if (!value.startsWith(`<${key}`)) return false;
+  const next = value.charAt(key.length + 1);
+  return next === '>' || next === '/' || /\s/.test(next);
 }
 
 /**

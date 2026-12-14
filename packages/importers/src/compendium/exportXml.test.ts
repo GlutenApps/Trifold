@@ -98,6 +98,35 @@ describe('writeCompendiumXml', () => {
     });
   });
 
+  it('writes the SRD’s plain values in extra as elements, and reads them back as they were', () => {
+    const [base] = parse(readFileSync(join(FIXTURES, 'compendium-sample.xml'), 'utf8')).records;
+    const extra = {
+      // What the Open5e build keeps on an SRD weapon, and a class's table and option list.
+      mastery: ['Sap'],
+      masteryText: ['If you hit a creature with this weapon, it has Disadvantage.'],
+      'table:Rage Damage': ['2', '2', '3'],
+      'options:Pact <List>': ['- **Pact of the Blade** & more'],
+      // An element an XML import kept because it did not know it.
+      sparkle: ['<sparkle level="2">bright</sparkle>'],
+    };
+    const record = {
+      ...base!,
+      displayName: 'Copy of a thing',
+      name: 'Copy of a thing',
+      data: { ...base!.data, extra },
+    } as CompendiumRecord;
+    const { xml } = writeCompendiumXml([record]);
+    // Nothing loose inside the record: every value is in an element, escaped.
+    expect(xml).toContain('<trifold-extra key="mastery">Sap</trifold-extra>');
+    expect(xml).toContain(
+      '<trifold-extra key="options:Pact &lt;List&gt;">- **Pact of the Blade** &amp; more</trifold-extra>',
+    );
+    expect(xml).toContain('<sparkle level="2">bright</sparkle>');
+    const second = parse(xml);
+    expect(second.warnings).toEqual([]);
+    expect(second.records[0]!.data.extra).toEqual(extra);
+  });
+
   it('numbers a second record of one name and leaves out conditions and rules', () => {
     const [spell] = parse(
       readFileSync(join(FIXTURES, 'compendium-sample.xml'), 'utf8'),
