@@ -388,7 +388,7 @@ Settings is one page of sections, most used first.
 
 ## Hotkeys
 
-Ctrl means the Command key on macOS, and Alt means Option. Keys without Ctrl or Alt do nothing while you are typing in a field. The Hotkeys button in the top bar (`Ctrl+/`) shows the hotkeys that work on the current screen.
+Ctrl means the Command key on macOS, and Alt means Option. Keys without Ctrl or Alt do nothing while you are typing in a field. Neither do the TV's Blackout and undo, or undoing fog: in a field or a note those keys are the field's own (redo, Quote, undo). A key the note editor uses for itself never reaches a hotkey. The Hotkeys button in the top bar (`Ctrl+/`) shows the hotkeys that work on the current screen.
 
 | Area        | Action                                                            | Combo                                          |
 | ----------- | ----------------------------------------------------------------- | ---------------------------------------------- |

@@ -1,4 +1,4 @@
-import { FOCUSED_KEYS, listHotkeys } from '../../hotkeys';
+import { FOCUSED_KEYS, listHotkeys, notWhileTyping } from '../../hotkeys';
 import { hk } from '../../platform';
 
 /** The fixed hotkey table, kbd chips in mono, then the keys that act on a focused control. */
@@ -12,7 +12,10 @@ export function HotkeysTool() {
             <td>
               <kbd className="kbd">{hk(k.combo)}</kbd>
             </td>
-            <td>{k.description}</td>
+            <td>
+              {k.description}
+              {notWhileTyping(k.id) && <span className="muted"> (not while typing)</span>}
+            </td>
           </tr>
         ))}
       </tbody>
