@@ -283,6 +283,65 @@ describe('JoinedStore', () => {
       ...talk,
     });
     expect(await readdir(join(root, 'joined', 'c1'))).toContain('messages.json');
+    // What would not read back is not written over what would.
+    await expect(
+      joined.saveMessages('c1', { party: [], list: [{ id: '' }] } as never),
+    ).rejects.toThrow();
+    expect((await joined.messages('c1'))?.list).toEqual(talk.list);
+  });
+
+  it('notes every handoff, even many at once (ADR 0103)', async () => {
+    await joined.join({ campaignId: 'c1', campaignName: 'A', displayName: '', now: T });
+    expect(await joined.handoffs('c1')).toEqual([]);
+    await Promise.all(['a', 'b', 'c', 'd'].map((k) => joined.noteHandoffs('c1', [`${k}:in`])));
+    expect((await joined.handoffs('c1')).sort()).toEqual(['a:in', 'b:in', 'c:in', 'd:in']);
+  });
+
+  it('never reads a handoffs file it cannot open as nothing done (ADR 0103)', async () => {
+    await joined.join({ campaignId: 'c1', campaignName: 'A', displayName: '', now: T });
+    // A folder where the file should be: the read fails as a locked file's would.
+    await mkdir(join(root, 'joined', 'c1', 'handoffs.json'));
+    await expect(joined.handoffs('c1')).rejects.toThrow();
+    await expect(joined.noteHandoffs('c1', ['x:in'])).rejects.toThrow();
+    expect(await readdir(join(root, 'joined', 'c1'))).not.toContainEqual(
+      expect.stringMatching(/unreadable/),
+    );
+  });
+
+  it('makes a damaged handoffs file again with every taken item counted as done (ADR 0103)', async () => {
+    await joined.join({ campaignId: 'c1', campaignName: 'A', displayName: '', now: T });
+    const at = T.toISOString();
+    const item = (state: 'offered' | 'taken') => ({
+      kind: 'item' as const,
+      name: 'Rope',
+      quantity: 1,
+      state,
+      ...(state === 'taken' ? { taken: { by: 'wren', at } } : {}),
+    });
+    await joined.saveMessages('c1', {
+      party: [],
+      list: [
+        {
+          id: 'd1',
+          kind: 'direct' as const,
+          members: ['brannoc'],
+          startedBy: 'gm',
+          createdAt: at,
+          messages: [
+            { id: '01', at, from: 'brannoc', text: 'Catch', attachment: item('taken') },
+            { id: '02', at, from: 'brannoc', text: 'And this', attachment: item('offered') },
+          ],
+          more: false,
+          read: {},
+        },
+      ],
+    });
+    await writeFile(join(root, 'joined', 'c1', 'handoffs.json'), '{ not json');
+    expect(await joined.handoffs('c1')).toEqual(['01:in', '01:out']);
+    const files = await readdir(join(root, 'joined', 'c1'));
+    expect(files).toContainEqual(expect.stringMatching(/^handoffs\.json\.unreadable-/));
+    // Made again on disk, so the next read finds it.
+    expect(await joined.handoffs('c1')).toEqual(['01:in', '01:out']);
   });
 
   it('keeps what a GM shared as one read-only source in the joined campaign', async () => {
@@ -446,6 +505,62 @@ describe('LanClient', () => {
     expect(h.tokens).toEqual([]);
     raw({ type: 'state', mine: [], picker: [] });
     expect(h.messages.slice(before)).toEqual(['state']);
+  });
+
+  it('reads the conversations as their schema says, and drops the rest (ADR 0103)', () => {
+    const h = harness();
+    h.client.start();
+    h.sockets[0]!.open();
+    h.sockets[0]!.receive(h.campaign());
+    const before = h.messages.length;
+    const raw = (msg: object) => h.sockets[0]!.receive(JSON.stringify(msg));
+    const at = '2026-12-13T10:00:00.000Z';
+    const conversation = {
+      id: 'd1',
+      kind: 'direct',
+      members: ['brannoc'],
+      startedBy: 'gm',
+      createdAt: at,
+      messages: [{ id: '01', at, from: 'gm', text: 'Hi' }],
+      more: false,
+      read: {},
+    };
+    raw({ type: 'conversations' });
+    raw({ type: 'conversation' });
+    raw({ type: 'messageNew', conversationId: 'd1', message: null });
+    raw({ type: 'messageHistory', conversationId: 'd1', messages: 'x', more: false });
+    raw({ type: 'state', mine: [null], picker: [] });
+    // More messages in one conversation than a table sends at once.
+    raw({
+      type: 'conversation',
+      conversation: {
+        ...conversation,
+        messages: Array.from({ length: 201 }, (_, i) => ({
+          id: String(i).padStart(3, '0'),
+          at,
+          from: 'gm',
+          text: 'Hi',
+        })),
+      },
+    });
+    expect(h.messages.length).toBe(before);
+    raw({ type: 'conversations', party: [], list: [conversation] });
+    raw({ type: 'conversation', conversation });
+    expect(h.messages.slice(before)).toEqual(['conversations', 'conversation']);
+  });
+
+  it('drops a message whose handling fails, and says so, rather than throwing in main', () => {
+    const warned: string[] = [];
+    const h = harness({
+      onMessage: () => {
+        throw new Error('boom');
+      },
+      warn: (m) => warned.push(m),
+    });
+    h.client.start();
+    h.sockets[0]!.open();
+    expect(() => h.sockets[0]!.receive(h.campaign())).not.toThrow();
+    expect(warned).toEqual(['a message from the table was dropped: boom']);
   });
 
   it('keeps a new token, and uses it after a reconnect', () => {

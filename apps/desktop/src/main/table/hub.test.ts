@@ -26,6 +26,9 @@ import {
   type TableSummonEvent,
   type TableToken,
   messagePicturePath,
+  messagesBytes,
+  TALK_RECORD_BYTES,
+  TALK_SEND_BYTES,
 } from '@trifold/rules';
 import type { AppConfigStore } from '../appConfig';
 import type { IconResources } from '../icons';
@@ -1328,6 +1331,18 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
       members: ['brannoc'],
     });
     expect((await alex.take('error')).message).toBe('Only your GM can change this conversation.');
+    // The GM takes its starter out; the starter cannot add themself back.
+    await talk.edit(CAMPAIGN, group.conversation.id, 'gm', { members: ['wren'] });
+    sam.send({
+      type: 'conversationAdd',
+      as: 'brannoc',
+      conversationId: group.conversation.id,
+      members: ['brannoc'],
+    });
+    expect((await sam.take('error')).message).toBe('That conversation isn’t yours.');
+    expect(
+      (await talk.list(CAMPAIGN)).find((c) => c.id === group.conversation.id)?.members,
+    ).toEqual(['wren']);
     // Members are the campaign's PCs.
     sam.send({ type: 'conversationStart', as: 'brannoc', members: ['nobody'], text: 'Hi' });
     expect((await sam.take('error')).message).toBe('That character is not in this campaign.');
@@ -1505,6 +1520,50 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect((await sam.take('error')).message).toBe('A message carries one thing beside its text.');
   });
 
+  it('holds a player’s record, and what a page is sent at once, to a size (ADR 0103)', async () => {
+    const spell = parseCompendiumXml(sampleXml(), {
+      sourceId: 'xml-player',
+      defaultEdition: '2024',
+    }).records.find((r) => r.kind === 'spell')!;
+    const long = (n: number) =>
+      ({ ...spell, data: { ...spell.data, text: 'x'.repeat(n) } }) as typeof spell;
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    sam.send({ type: 'messageSend', as: 'brannoc', text: 'Big', record: long(TALK_RECORD_BYTES) });
+    expect((await sam.take('error')).message).toBe(
+      'That record is too large to send in a message.',
+    );
+    // The GM's records add up past what a player's Trifold takes in one message, across two
+    // conversations: a page is sent the latest that fit, and asks for the rest.
+    const group = await talk.start(CAMPAIGN, { from: 'gm', members: ['brannoc', 'wren'] });
+    for (const to of [{ pcId: 'brannoc' }, { conversationId: group.id }]) {
+      for (let i = 0; i < 4; i += 1) {
+        await talk.send(CAMPAIGN, {
+          from: 'gm',
+          text: `Page ${i}`,
+          attachment: { kind: 'record', record: long(700 * 1024) },
+          ...to,
+        });
+      }
+    }
+    const pip = await phone();
+    await pip.join('brannoc', 'Pip');
+    const { list } = await pip.take('conversations');
+    expect(list).toHaveLength(2);
+    expect(messagesBytes(list.flatMap((c) => c.messages))).toBeLessThanOrEqual(TALK_SEND_BYTES);
+    // The latest conversation whole; the other's latest that fit, and the word that there is more.
+    expect(list.map((c) => [c.messages.length, c.more])).toEqual([
+      [4, false],
+      [1, true],
+    ]);
+    // History goes on from the oldest a page has.
+    const first = list[1]!;
+    pip.send({ type: 'messageHistory', conversationId: first.id, before: first.messages[0]!.id });
+    const older = await pip.take('messageHistory');
+    expect(older.messages.length).toBeGreaterThan(0);
+  });
+
   it('offers a player’s item until another member takes it, and tells both (ADR 0103)', async () => {
     const sam = await phone();
     const alex = await phone();
@@ -1573,6 +1632,70 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
       action: 'return',
     });
     expect((await sam.take('error')).message).toBe('That item was already taken.');
+  });
+
+  it('keeps an item’s character ids only when they can be the sender’s (ADR 0103)', async () => {
+    const s = snapshot();
+    const known = { brannoc: 'char-b', wren: 'char-w' } as Record<string, string>;
+    hub.push({
+      ...s,
+      creatures: s.creatures.map((c) => (known[c.id] ? { ...c, character: known[c.id] } : c)),
+    });
+    const sam = await phone();
+    const alex = await phone();
+    await sam.join('brannoc', 'Sam');
+    await alex.join('wren', 'Alex');
+    await sam.take('conversations');
+    await alex.take('conversations');
+    const group = await talk.start(CAMPAIGN, { from: 'gm', members: ['brannoc', 'wren'] });
+    await sam.take('conversation');
+    await alex.take('conversation');
+    const give = (characterId: string) =>
+      sam.send({
+        type: 'messageSend',
+        as: 'brannoc',
+        conversationId: group.id,
+        text: '',
+        item: {
+          kind: 'item',
+          name: 'Torch',
+          quantity: 1,
+          from: { characterId, itemId: 'i1' },
+          state: 'offered',
+        },
+      });
+    // A row of Wren's character, given as Brannoc, keeps no row; Brannoc's own row stays.
+    give('char-w');
+    const forged = await alex.take('messageNew');
+    expect(forged.message.attachment).toEqual({
+      kind: 'item',
+      name: 'Torch',
+      quantity: 1,
+      state: 'offered',
+    });
+    give('char-b');
+    const own = await alex.take('messageNew', (m) => m.message.id !== forged.message.id);
+    expect(own.message.attachment).toMatchObject({ from: { characterId: 'char-b', itemId: 'i1' } });
+    // Taken as Wren onto Brannoc's character: taken, onto no one's sheet.
+    alex.send({
+      type: 'messageItem',
+      as: 'wren',
+      conversationId: group.id,
+      messageId: own.message.id,
+      action: 'take',
+      characterId: 'char-b',
+    });
+    const taken = await alex.take(
+      'messageNew',
+      (m) =>
+        m.message.id === own.message.id &&
+        m.message.attachment?.kind === 'item' &&
+        m.message.attachment.state === 'taken',
+    );
+    expect(taken.message.attachment).toMatchObject({ state: 'taken', taken: { by: 'wren' } });
+    expect(
+      taken.message.attachment?.kind === 'item' && taken.message.attachment.taken?.characterId,
+    ).toBeFalsy();
   });
 
   it('serves a handout’s pictures by their place, only while a member is here', async () => {
