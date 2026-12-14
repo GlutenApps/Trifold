@@ -357,7 +357,7 @@ When a timer reaches zero its card turns red, pulses, says **Time's up** and sta
 
 ## Web tabs
 
-A web tab is a page you choose, shown inside the stage. In a group's `+` menu pick **New web tab…** and give it a name (left blank, it follows the page title), an address and an icon. Browsing inside the tab never changes its saved address: Home returns to it, and **Use current page** in the edit panel is the one way to change it. Logins persist between launches. The × parks a tab in the `+` menu, and **Remove** forgets it. Zoom (`Ctrl+=`, `Ctrl+-`, `Ctrl+0`) is per tab and remembered. Every tab has **Open in system browser**, and hotkeys with Ctrl or Alt pressed inside a page still reach the console.
+A web tab is a page you choose, shown inside the stage. In a group's `+` menu pick **New web tab…** and give it a name (left blank, it follows the page title), an address and an icon. Browsing inside the tab never changes its saved address: Home returns to it, and **Use current page** in the edit panel is the one way to change it. Logins persist between launches. The × parks a tab in the `+` menu, and **Remove** forgets it. Zoom (`Ctrl+=`, `Ctrl+-`, `Ctrl+0`) is per tab and remembered. Every tab has **Open in system browser**, and hotkeys with Ctrl or Alt pressed inside a page still reach the console. A page in a web tab cannot use your camera, microphone or location, or show notifications; for a page that needs them, use **Open in system browser**.
 
 ## Settings
 

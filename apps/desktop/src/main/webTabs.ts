@@ -41,6 +41,24 @@ export function planWindowOpen(url: string, disposition: string): WindowOpenPlan
   return isWebUrl(url) ? 'external' : 'deny';
 }
 
+/**
+ * What a page in a web tab may use without asking: going full screen (video), locking the
+ * pointer, writing to the clipboard, and the storage access some sign-ins need. Everything else,
+ * the camera, the microphone, location, notifications, screen capture, MIDI and the rest, is
+ * refused: Electron grants a permission no handler refuses, and nothing in Trifold asks the DM.
+ */
+const WEB_TAB_PERMISSIONS: ReadonlySet<string> = new Set([
+  'fullscreen',
+  'pointerLock',
+  'clipboard-sanitized-write',
+  'storage-access',
+  'top-level-storage-access',
+]);
+
+export function webTabMayUse(permission: string): boolean {
+  return WEB_TAB_PERMISSIONS.has(permission);
+}
+
 /** Electron's `Input` as `before-input-event` reports it; only the fields the hotkeys need. */
 export interface GuestInput {
   type: string;
