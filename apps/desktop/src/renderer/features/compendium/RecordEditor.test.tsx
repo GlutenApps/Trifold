@@ -133,6 +133,17 @@ describe('HomebrewEditor', () => {
     expect(() => CompendiumRecord.parse(saved)).not.toThrow();
   });
 
+  it('saves a level’s spell slots typed just before Enter', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderEditor(blankRecord('class'));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Warden');
+    await user.click(screen.getByRole('button', { name: 'Add level 1' }));
+    // Enter submits the form without leaving the box.
+    await user.type(screen.getByRole('textbox', { name: 'Level 1 spell slots' }), '3, 2{Enter}');
+    const saved = onSave.mock.calls[0]![0] as ClassRecord;
+    expect(saved.data.levels[0]).toMatchObject({ slots: { values: [3, 2] } });
+  });
+
   it('gives species traits a list with Add and Remove', async () => {
     const user = userEvent.setup();
     const { onSave } = renderEditor(blankRecord('species'));
