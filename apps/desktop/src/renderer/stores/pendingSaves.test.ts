@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cancelSave, flushPendingSaves, hasPendingSave, scheduleSave } from './pendingSaves';
+import {
+  cancelSave,
+  flushPendingSaves,
+  hasPendingSave,
+  holdSave,
+  scheduleSave,
+} from './pendingSaves';
 
 describe('pendingSaves', () => {
   afterEach(() => vi.useRealTimers());
@@ -41,5 +47,24 @@ describe('pendingSaves', () => {
     cancelSave('gone');
     await flushPendingSaves();
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('keeps a held save for the next flush, with no timer, until the slot is scheduled again', async () => {
+    vi.useFakeTimers();
+    const held = vi.fn();
+    holdSave('slot', held);
+    vi.advanceTimersByTime(60_000);
+    expect(held).not.toHaveBeenCalled();
+    expect(hasPendingSave('slot')).toBe(true);
+    await flushPendingSaves();
+    expect(held).toHaveBeenCalledTimes(1);
+    expect(hasPendingSave('slot')).toBe(false);
+
+    const later = vi.fn();
+    holdSave('slot', held);
+    scheduleSave('slot', later, 100);
+    vi.advanceTimersByTime(100);
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(held).toHaveBeenCalledTimes(1);
   });
 });

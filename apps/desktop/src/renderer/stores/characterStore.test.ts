@@ -57,8 +57,8 @@ describe('characterStore saves (ADR 0015)', () => {
     store().change('C1', { notes: 'First' });
     await store().flush('C1');
     expect(store().error).toBe('Aria was not saved: disk full');
-    // Nothing is waiting, but the change is still only in memory: leaving the editor tries again.
-    expect(hasPendingSave(characterSlot('C1'))).toBe(false);
+    // The change is still only in memory: it is held, with no timer, for the next flush.
+    expect(hasPendingSave(characterSlot('C1'))).toBe(true);
     await store().flush('C1');
     expect(save()).toHaveBeenCalledTimes(2);
     expect(save().mock.calls[1]![0].notes).toBe('First');
@@ -66,6 +66,19 @@ describe('characterStore saves (ADR 0015)', () => {
     expect(store().error).toBeNull();
     await store().flush('C1');
     expect(save()).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes a failed save again on the flush before quit or a backup (stores-styles#4)', async () => {
+    save().mockRejectedValueOnce(new Error('disk full'));
+    store().change('C1', { notes: 'First' });
+    await flushPendingSaves();
+    expect(store().error).toBe('Aria was not saved: disk full');
+    // No further edit: what main asks for before it closes the window or zips the Library.
+    await flushPendingSaves();
+    expect(save()).toHaveBeenCalledTimes(2);
+    expect(save().mock.calls[1]![0].notes).toBe('First');
+    expect(store().error).toBeNull();
+    expect(hasPendingSave(characterSlot('C1'))).toBe(false);
   });
 
   it('forgets a waiting save and a failed one when the character is deleted', async () => {
@@ -212,5 +225,58 @@ describe('characterStore.setPortrait', () => {
     await store().setPortrait('C1');
     expect(store().error).toBe('not an image');
     expect(hasPendingSave(characterSlot('C1'))).toBe(false);
+  });
+});
+
+describe('characterStore.load: a change not yet in the file (renderer-character#7)', () => {
+  const list = () => vi.mocked(window.trifold.characters.list);
+
+  it('keeps a character whose save is waiting, and takes the file for the rest', async () => {
+    const bryn = { ...aria(), id: 'C2', name: 'Bryn' };
+    useCharacterStore.setState({ characters: [aria(), bryn] });
+    store().change('C1', { notes: 'Typed just now' });
+    list().mockResolvedValueOnce([aria(), { ...bryn, notes: 'Changed on disk' }]);
+    await store().load();
+    expect(store().characters.map((c) => c.notes)).toEqual(['Typed just now', 'Changed on disk']);
+    await flushPendingSaves();
+    expect(save().mock.calls[0]![0].notes).toBe('Typed just now');
+  });
+
+  it('keeps a character whose write is on its way when the list reads the file before it lands', async () => {
+    let land!: () => void;
+    save().mockImplementationOnce(
+      (c) => new Promise<Character>((resolve) => (land = () => resolve(c))),
+    );
+    store().change('C1', { notes: 'Typed just now' });
+    const writing = store().flush('C1');
+    await vi.waitFor(() => expect(save()).toHaveBeenCalledTimes(1));
+    list().mockResolvedValueOnce([aria()]);
+    await store().load();
+    land();
+    await writing;
+    expect(store().characters[0]!.notes).toBe('Typed just now');
+  });
+
+  it('keeps a character whose save failed, and still writes it on the next flush', async () => {
+    save().mockRejectedValueOnce(new Error('disk full'));
+    store().change('C1', { notes: 'Typed just now' });
+    await flushPendingSaves();
+    list().mockResolvedValueOnce([aria()]);
+    await store().load();
+    expect(store().characters[0]!.notes).toBe('Typed just now');
+    await flushPendingSaves();
+    expect(save().mock.calls[1]![0].notes).toBe('Typed just now');
+  });
+
+  it('drops a failed save of a character the list does not have, as after a Library switch', async () => {
+    save().mockRejectedValueOnce(new Error('disk full'));
+    store().change('C1', { notes: 'Typed just now' });
+    await flushPendingSaves();
+    list().mockResolvedValueOnce([{ ...aria(), id: 'C9', name: 'Cass' }]);
+    await store().load();
+    expect(store().characters.map((c) => c.name)).toEqual(['Cass']);
+    expect(hasPendingSave(characterSlot('C1'))).toBe(false);
+    await flushPendingSaves();
+    expect(save()).toHaveBeenCalledTimes(1);
   });
 });
