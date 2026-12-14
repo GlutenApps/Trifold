@@ -267,9 +267,14 @@ export class LanClient {
     socket?.close();
   }
 
-  /** Sends a request; dropped until the table has named this campaign and been greeted. */
-  send(msg: ClientMessage): void {
-    if (this.ready) this.socket?.send(JSON.stringify(msg));
+  /**
+   * Sends a request; dropped until the table has named this campaign and been greeted. Says
+   * whether it went.
+   */
+  send(msg: ClientMessage): boolean {
+    if (!this.ready || !this.socket) return false;
+    this.socket.send(JSON.stringify(msg));
+    return true;
   }
 
   private connect(): void {

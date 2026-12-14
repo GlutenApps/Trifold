@@ -485,7 +485,7 @@ describe('LanClient', () => {
     h.sockets[0]!.receive(h.campaign());
     expect(h.sockets[0]!.sent).toEqual([{ type: 'hello', token: 'secret' }]);
     expect(h.links).toEqual(['open']);
-    h.client.send({ type: 'switch' });
+    expect(h.client.send({ type: 'switch' })).toBe(true);
     expect(h.sockets[0]!.sent[1]).toEqual({ type: 'switch' });
   });
 
@@ -616,7 +616,8 @@ describe('LanClient', () => {
     const h = harness();
     h.client.start();
     h.sockets[0]!.open();
-    h.client.send({ type: 'switch' });
+    // It says so, so a picture is not noted as sent (ADR 0101).
+    expect(h.client.send({ type: 'switch' })).toBe(false);
     h.sockets[0]!.receive({ type: 'error', message: 'early' });
     h.sockets[0]!.receive('not json');
     h.sockets[0]!.receive('null');

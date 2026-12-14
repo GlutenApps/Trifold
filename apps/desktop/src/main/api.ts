@@ -309,7 +309,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
         ctx.joined.close(campaignId);
       },
       async send(campaignId, message) {
-        ctx.joined.send(campaignId, message);
+        return ctx.joined.send(campaignId, message);
       },
       async choosePack() {
         const result = await dialog.showOpenDialog({

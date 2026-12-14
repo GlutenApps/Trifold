@@ -16,7 +16,7 @@ import { useLibraryCharacters } from './CharacterLink';
 export function usePictureSync(conn: Connection): void {
   const { characters } = useLibraryCharacters();
   const current = useJoinedStore((s) => s.current);
-  const { send, takesPictures, link } = conn;
+  const { takesPictures, link } = conn;
   const pcIds = (link === 'open' ? (conn.view?.mine ?? []) : [])
     .filter((c) => c.kind === 'pc')
     .map((c) => c.id)
@@ -36,23 +36,27 @@ export function usePictureSync(conn: Connection): void {
       if (pairing.pictureSent === path || failed.current.get(pcId) === path) continue;
       if (busy.current.has(pcId)) continue;
       busy.current.add(pcId);
-      void sendPicture(current.campaignId, pcId, character, path, send)
-        .then((sent) => {
-          if (!sent) failed.current.set(pcId, path);
+      void sendPicture(current.campaignId, pcId, character, path)
+        .then((result) => {
+          // One that did not go (the link dropped meanwhile) goes at the next connection.
+          if (result === 'failed') failed.current.set(pcId, path);
         })
         .finally(() => busy.current.delete(pcId));
     }
-  }, [current, characters, takesPictures, link, pcIds, send]);
+  }, [current, characters, takesPictures, link, pcIds]);
 }
 
-/** Fits the character's picture and sends it for the PC; false when it could not be made ready. */
+/**
+ * Fits the character's picture and sends it for the PC: `failed` when it could not be made
+ * ready, `dropped` when the link to the table was gone by then. Only a picture that went is
+ * noted as sent.
+ */
 async function sendPicture(
   campaignId: string,
   pcId: string,
   character: Character,
   path: string,
-  send: Connection['send'],
-): Promise<boolean> {
+): Promise<'sent' | 'failed' | 'dropped'> {
   let picture;
   try {
     const res = await fetch(libraryUrl(path));
@@ -60,9 +64,12 @@ async function sendPicture(
   } catch {
     picture = null;
   }
-  if (!picture) return false;
-  send({ type: 'picture', creatureId: pcId, picture });
+  if (!picture) return 'failed';
+  const went = await window.trifold.joined
+    .send(campaignId, { type: 'picture', creatureId: pcId, picture })
+    .catch(() => false);
+  if (!went) return 'dropped';
   const summary = await window.trifold.joined.pictureSent(campaignId, pcId, character.id, path);
   if (summary) joinedChanged(summary);
-  return true;
+  return 'sent';
 }

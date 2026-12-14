@@ -39,7 +39,6 @@ const conn = (o: Partial<Connection> = {}): Connection =>
     talk: null,
     seedTalk: () => undefined,
     markRead: () => undefined,
-    send: vi.fn(),
     ...o,
   }) as unknown as Connection;
 
@@ -67,7 +66,11 @@ describe('a player’s character picture sent to the table (ADR 0101)', () => {
     renderHook(() => usePictureSync(c));
     await settle();
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('characters/portraits/A.png'));
-    expect(c.send).toHaveBeenCalledWith({ type: 'picture', creatureId: 'p1', picture: fitted });
+    expect(window.trifold.joined.send).toHaveBeenCalledWith('c1', {
+      type: 'picture',
+      creatureId: 'p1',
+      picture: fitted,
+    });
     expect(window.trifold.joined.pictureSent).toHaveBeenCalledWith(
       'c1',
       'p1',
@@ -89,7 +92,7 @@ describe('a player’s character picture sent to the table (ADR 0101)', () => {
     });
     rerender();
     await settle();
-    expect(c.send).not.toHaveBeenCalled();
+    expect(window.trifold.joined.send).not.toHaveBeenCalled();
   });
 
   it('waits for an open link to a table that takes pictures', async () => {
@@ -98,9 +101,22 @@ describe('a player’s character picture sent to the table (ADR 0101)', () => {
     const away = conn({ link: 'reconnecting' });
     renderHook(() => usePictureSync(away));
     await settle();
-    expect(older.send).not.toHaveBeenCalled();
-    expect(away.send).not.toHaveBeenCalled();
+    expect(window.trifold.joined.send).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('notes a picture sent only when it went, and sends it again at the next connection', async () => {
+    // The link dropped while the picture was being fitted.
+    vi.mocked(window.trifold.joined.send).mockResolvedValueOnce(false);
+    const { rerender } = renderHook(({ c }) => usePictureSync(c), { initialProps: { c: conn() } });
+    await settle();
+    expect(window.trifold.joined.send).toHaveBeenCalledTimes(1);
+    expect(window.trifold.joined.pictureSent).not.toHaveBeenCalled();
+    rerender({ c: conn({ link: 'reconnecting' }) });
+    rerender({ c: conn() });
+    await settle();
+    expect(window.trifold.joined.send).toHaveBeenCalledTimes(2);
+    expect(window.trifold.joined.pictureSent).toHaveBeenCalledTimes(1);
   });
 
   it('does not try again a picture that could not be fitted, but tries a new one', async () => {
@@ -112,7 +128,7 @@ describe('a player’s character picture sent to the table (ADR 0101)', () => {
     rerender();
     await settle();
     expect(fit).toHaveBeenCalledTimes(1);
-    expect(c.send).not.toHaveBeenCalled();
+    expect(window.trifold.joined.send).not.toHaveBeenCalled();
 
     fit.mockResolvedValue(fitted);
     act(() =>
@@ -120,6 +136,6 @@ describe('a player’s character picture sent to the table (ADR 0101)', () => {
     );
     rerender();
     await settle();
-    expect(c.send).toHaveBeenCalledTimes(1);
+    expect(window.trifold.joined.send).toHaveBeenCalledTimes(1);
   });
 });
