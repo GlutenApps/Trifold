@@ -106,6 +106,73 @@ describe('Messages (ADR 0103)', () => {
     expect((box as HTMLTextAreaElement).value).toBe('');
   });
 
+  it('keeps a reader scrolled up in place, and marks read only while the page is in sight', () => {
+    const props: MessagesProps = {
+      list: [direct],
+      party,
+      readers: ['brannoc'],
+      offline: null,
+      send: vi.fn(),
+      start: vi.fn(),
+      edit: vi.fn(),
+      read: vi.fn(),
+      more: vi.fn(),
+      pictureUrl: () => '',
+      variant: 'console',
+    };
+    const { rerender } = render(<Messages {...props} />);
+    fireEvent.click(screen.getByText('Your GM'));
+    const list = screen.getByRole('list', { name: 'Messages' });
+    let height = 1000;
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => height });
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 200 });
+    list.scrollTop = 100;
+    fireEvent.scroll(list);
+    const say = (id: string, from: string, more = false): TableConversation => ({
+      ...direct,
+      more,
+      messages: [...direct.messages, { id, at: `2026-12-13T09:00:${id}.000Z`, from, text: id }],
+    });
+    // Someone else writes: the reader stays where they were.
+    height = 1100;
+    rerender(<Messages {...props} list={[say('10', 'gm')]} />);
+    expect(list.scrollTop).toBe(100);
+    // The reader's own message brings the end into sight.
+    height = 1200;
+    rerender(<Messages {...props} list={[say('11', 'brannoc')]} />);
+    expect(list.scrollTop).toBe(1200);
+    // Older messages loaded above keep the place.
+    list.scrollTop = 0;
+    fireEvent.scroll(list);
+    height = 1500;
+    const older = say('11', 'brannoc');
+    rerender(
+      <Messages
+        {...props}
+        list={[
+          {
+            ...older,
+            messages: [
+              { id: '00', at: '2026-12-13T08:59:00.000Z', from: 'gm', text: 'Earlier' },
+              ...older.messages,
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(list.scrollTop).toBe(300);
+    // A page out of sight marks nothing read.
+    const read = props.read as ReturnType<typeof vi.fn>;
+    read.mockClear();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    rerender(<Messages {...props} list={[say('12', 'gm')]} />);
+    expect(read).not.toHaveBeenCalled();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(read).toHaveBeenCalledWith('d1', 'brannoc', '12');
+  });
+
   it('puts a message that did not go back, before anything typed since', async () => {
     let refuse!: (err: Error) => void;
     renderMessages({

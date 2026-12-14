@@ -549,11 +549,13 @@ function Thread(
   const messages = c?.messages ?? [];
   const lastId = messages.at(-1)?.id;
 
-  // Opening a conversation, and every message while it is open, marks it read.
+  // Opening a conversation, and every message while it is open and the page is in sight, marks
+  // it read: a phone in a pocket on a thread reads nothing.
   const { read } = props;
-  const readKey = c ? `${c.id}:${lastId}:${JSON.stringify(c.read)}` : '';
+  const visible = usePageVisible();
+  const readKey = c && visible ? `${c.id}:${lastId}:${JSON.stringify(c.read)}` : '';
   useEffect(() => {
-    if (!c || !lastId) return;
+    if (!c || !lastId || !visible) return;
     for (const w of writers) {
       const mark = c.read[w];
       if (!mark || mark < lastId) read(c.id, w, lastId);
@@ -562,14 +564,35 @@ function Thread(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readKey]);
 
-  // The newest message in sight; older ones loaded above keep the place. A picture arrives
-  // after its message, so one that loads while the reader is at the end keeps them there.
+  // The newest message in sight when the thread opens, and when one arrives while the reader is
+  // at the end or it is their own; a reader scrolled up keeps their place. Older ones loaded
+  // above keep it too. A picture arrives after its message, so one that loads while the reader
+  // is at the end keeps them there.
   const atEnd = useRef(true);
+  const firstId = messages[0]?.id;
+  const shown = useRef<{
+    first?: string | undefined;
+    last?: string | undefined;
+    height: number;
+  } | null>(null);
+  const lastFrom = messages.at(-1)?.from;
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
-    atEnd.current = true;
-  }, [lastId]);
+    if (!el) return;
+    const before = shown.current;
+    if (
+      !before ||
+      (before.last !== lastId && (atEnd.current || writers.includes(lastFrom ?? '')))
+    ) {
+      el.scrollTop = el.scrollHeight;
+      atEnd.current = true;
+    } else if (before.first !== firstId && before.last === lastId) {
+      el.scrollTop += el.scrollHeight - before.height;
+    }
+    shown.current = { first: firstId, last: lastId, height: el.scrollHeight };
+    // writers follow from the conversation, as lastId does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId, firstId]);
   const followPicture = () => {
     const el = scroller.current;
     if (el && atEnd.current) el.scrollTop = el.scrollHeight;
@@ -1597,4 +1620,15 @@ function CrossIcon() {
       <path d="M6 6l12 12M18 6L6 18" />
     </svg>
   );
+}
+
+/** Whether the page is in sight (not a hidden tab, nor a phone in a pocket). */
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => document.visibilityState !== 'hidden');
+  useEffect(() => {
+    const changed = () => setVisible(document.visibilityState !== 'hidden');
+    document.addEventListener('visibilitychange', changed);
+    return () => document.removeEventListener('visibilitychange', changed);
+  }, []);
+  return visible;
 }
