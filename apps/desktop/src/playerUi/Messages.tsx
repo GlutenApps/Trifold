@@ -461,7 +461,7 @@ export function Messages(props: MessagesProps) {
         ))}
         {rows.map((c) => {
           const reader = readerIn(c);
-          const unread = reader ? unreadFor(c, reader) : 0;
+          const unread = reader ? unreadFor(c, reader, readers) : 0;
           const last = c.messages.at(-1);
           return (
             <button
