@@ -98,12 +98,27 @@ export function AddNpcPanel({
   mode: AddNpcMode;
   /** Back from a cancelled add: the compendium search as it was. */
   initialQuery?: string;
-  onCopy(campaignId: string, npcId: string): void;
+  /** Each resolves when its NPC is made: until then the other adds wait (no double click). */
+  onCopy(campaignId: string, npcId: string): Promise<unknown> | void;
   /** `query` is the search it was picked from, for coming back to it. */
-  onFromRecord(recordId: string, query: string): void;
+  onFromRecord(recordId: string, query: string): Promise<unknown> | void;
   onBack(): void;
 }) {
   const [query, setQuery] = useState(initialQuery);
+  // One NPC at a time: a double click on a plus makes one NPC and one stat block copy.
+  const making = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const once = (run: () => Promise<unknown> | void) => {
+    if (making.current) return;
+    making.current = true;
+    setBusy(true);
+    void Promise.resolve()
+      .then(run)
+      .finally(() => {
+        making.current = false;
+        setBusy(false);
+      });
+  };
   const [namedOnly, setNamedOnly] = useState(false);
   const npcs = useOtherCampaignRows('npc', currentCampaignId, mode === 'campaigns');
   const found = useCompendiumCreatures(query, namedOnly, mode === 'compendium');
@@ -147,7 +162,12 @@ export function AddNpcPanel({
         onChange={(e) => setQuery(e.target.value)}
       />
       {mode === 'campaigns' ? (
-        <OtherCampaignList rows={npcs} query={query} none="NPCs" onCopy={onCopy} />
+        <OtherCampaignList
+          rows={npcs}
+          query={query}
+          none="NPCs"
+          onCopy={(campaignId, id) => once(() => onCopy(campaignId, id))}
+        />
       ) : creatures === null ? (
         <p className="muted">Loading…</p>
       ) : creatures.length === 0 ? (
@@ -169,7 +189,8 @@ export function AddNpcPanel({
                 className="chrome-btn xs"
                 aria-label={`Add ${r.displayName} as an NPC`}
                 title="Make a named NPC with its own copy of this stat block"
-                onClick={() => onFromRecord(r.id, query)}
+                disabled={busy}
+                onClick={() => once(() => onFromRecord(r.id, query))}
               >
                 <Icon name="plus" />
               </button>

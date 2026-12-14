@@ -1,5 +1,6 @@
 import { campaignLabel } from '../../format';
-import { joinedChanged, useJoinedStore } from '../../stores/joinedStore';
+import { useJoinedStore } from '../../stores/joinedStore';
+import { savedJoined } from './sheetSync';
 
 /**
  * What the GM changed on the player's characters (ADR 0093), at the top of My characters and on
@@ -12,9 +13,7 @@ export function SyncNotices({ pcId }: { pcId?: string | undefined }) {
   const notices = (current?.notices ?? []).filter((n) => !pcId || n.pcId === pcId);
   if (!current || !notices.length) return null;
   const read = (id: string) =>
-    void window.trifold.joined
-      .setNotice(current.campaignId, id, null)
-      .then((s) => s && joinedChanged(s));
+    void savedJoined(window.trifold.joined.setNotice(current.campaignId, id, null));
   return (
     <ul className="sync-notices" aria-label="Your GM’s changes">
       {notices.map((n) => {

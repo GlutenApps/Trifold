@@ -6,7 +6,8 @@ import type { Character, SyncNotice } from '@trifold/schema';
 import type { Connection } from '../../../playerUi/connection';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
-import { syncRound, useSheetSync } from './sheetSync';
+import { useAppStore } from '../../stores/appStore';
+import { savedJoined, syncRound, useSheetSync } from './sheetSync';
 
 const pip = (numbers: Partial<Record<'level' | 'ac', number>> = {}) =>
   ({
@@ -306,5 +307,55 @@ describe('rounds that come before the last one’s base is saved (ADR 0093)', ()
     rerender(conn(at(at15, { ac: 13 })));
     expect(change).not.toHaveBeenCalled();
     expect(send.mock.calls.at(-1)![0].offer.numbers.ac).toBe(15);
+  });
+  it('keeps reading from the newest base through many rounds while saves do not land', () => {
+    const at15 = pip({ ac: 15 });
+    const inStep = sheetSyncValues(at15);
+    vi.mocked(window.trifold.joined.keepSynced).mockReturnValue(new Promise(() => undefined));
+    useJoinedStore.setState({
+      current: {
+        campaignId: 'c1',
+        sheets: [{ pcId: 'p1', characterId: 'K1', synced: { sheet: inStep, card: inStep } }],
+        notices: [],
+      } as unknown as JoinedSummary,
+    });
+    const send = vi.fn();
+    const change = vi.fn();
+    useCharacterStore.setState({ characters: [at15], loaded: true, change });
+    const conn = (card: SyncValues) =>
+      ({
+        link: 'open',
+        view: { mine: [{ ...pc(), card }] },
+        send,
+        sheetAnswer: null,
+      }) as unknown as Connection;
+    const { rerender } = renderHook((c: Connection) => useSheetSync(c), {
+      initialProps: conn(inStep),
+    });
+    // The player changes AC again and again; each change reaches the card before the next.
+    let card = inStep;
+    // Nine new bases while none is saved: more than the chain used to keep.
+    for (let ac = 16; ac < 25; ac += 1) {
+      const sheet = pip({ ac });
+      useCharacterStore.setState({ characters: [sheet] });
+      rerender(conn(card));
+      card = at(at15, { ac });
+      rerender(conn(card));
+    }
+    // In step at 24; the player puts it back to 15, the stored base's value. That is the
+    // player's change for the card, not the card's 24 to take back onto the sheet.
+    useCharacterStore.setState({ characters: [at15] });
+    rerender(conn(card));
+    expect(change).not.toHaveBeenCalled();
+    expect(send.mock.calls.at(-1)![0].offer.numbers.ac).toBe(15);
+  });
+});
+
+describe('a sync write that fails', () => {
+  it('shows in the console’s banner rather than going unhandled', async () => {
+    useAppStore.setState({ error: null });
+    await savedJoined(Promise.reject(new Error('The disk is full.')));
+    expect(useAppStore.getState().error).toContain('The disk is full.');
+    useAppStore.setState({ error: null });
   });
 });

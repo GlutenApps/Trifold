@@ -11,7 +11,7 @@ import {
 } from '@trifold/rules';
 import type { CharacterEdition, ConditionInstance, Sheet } from '@trifold/schema';
 import { formatTime } from '../../format';
-import { useRollLogStore } from '../../stores/rollLogStore';
+import { rolledBy, useRollLogStore } from '../../stores/rollLogStore';
 import { HeldConditions } from '../campaign/HeldConditions';
 import { HpChip, HpEditor, hpText } from '../campaign/HpBetweenFights';
 import { Icon } from '../shell/icons';
@@ -203,9 +203,9 @@ export function DeathPips({
  * Recent rolls (ADR 0090): this character's last rolls, newest first, as the roll log has them.
  * In memory, like the roll log: gone when Trifold restarts.
  */
-export function RecentRolls({ actor }: { actor: string }) {
+export function RecentRolls({ actor, actorId }: { actor: string; actorId?: string | undefined }) {
   const entries = useRollLogStore((s) => s.entries);
-  const mine = entries.filter((e) => e.actor === actor).slice(0, 10);
+  const mine = entries.filter(rolledBy(actor, actorId)).slice(0, 10);
   if (!mine.length) return <p className="muted small tb-recent">No rolls yet.</p>;
   return (
     <ol className="tb-recent" aria-label="Recent rolls" data-testid="recent-rolls">

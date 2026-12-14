@@ -99,6 +99,11 @@ interface CompendiumState {
 const EMPTY_FACETS: CompendiumFacets = { types: [], sizes: [], environments: [] };
 
 let searchSeq = 0;
+/**
+ * Opening a record (select, openRecord, openByKey, Back, another edition): the newest wins, so a
+ * slow answer for a row clicked earlier does not replace the one clicked since.
+ */
+let openSeq = 0;
 
 const RECORD_GONE = 'That record is no longer in an enabled source.';
 
@@ -218,21 +223,25 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
   },
 
   async select(recordId) {
+    const seq = (openSeq += 1);
     try {
       const found = await fetchRecord(recordId);
+      if (seq !== openSeq) return;
       if (!found) {
         set({ error: RECORD_GONE });
         return;
       }
       set({ selected: found.record, editions: found.editions, history: [] });
     } catch (err) {
-      set({ error: errorMessage(err) });
+      if (seq === openSeq) set({ error: errorMessage(err) });
     }
   },
 
   async openRecord(recordId) {
+    const seq = (openSeq += 1);
     try {
       const found = await fetchRecord(recordId);
+      if (seq !== openSeq) return false;
       if (!found) {
         set({ error: RECORD_GONE });
         return false;
@@ -252,14 +261,16 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
       }
       return true;
     } catch (err) {
-      set({ error: errorMessage(err) });
+      if (seq === openSeq) set({ error: errorMessage(err) });
       return false;
     }
   },
 
   async openByKey(kind, key) {
+    const seq = (openSeq += 1);
     try {
       const matches = await window.trifold.compendium.findByKey(kind, key);
+      if (seq !== openSeq) return false;
       const next = matches.find((m) => m.edition === get().selected?.edition) ?? matches[0];
       if (!next) return false;
       const current = get().selected;
@@ -270,12 +281,13 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
       });
       return true;
     } catch (err) {
-      set({ error: errorMessage(err) });
+      if (seq === openSeq) set({ error: errorMessage(err) });
       return false;
     }
   },
 
   switchEdition(record) {
+    openSeq += 1;
     set({ selected: record });
   },
 
@@ -283,10 +295,13 @@ export const useCompendiumStore = create<CompendiumState>((set, get) => ({
     const history = get().history;
     const previous = history[history.length - 1];
     if (!previous) return;
+    const seq = (openSeq += 1);
     set({ selected: previous, history: history.slice(0, -1) });
     void window.trifold.compendium
       .findByKey(previous.kind, previous.key)
-      .then((editions) => set({ editions }))
+      .then((editions) => {
+        if (seq === openSeq) set({ editions });
+      })
       .catch(() => undefined);
   },
 

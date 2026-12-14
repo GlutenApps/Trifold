@@ -27,7 +27,7 @@ import { spellFacts, useSpellFacts } from './spellFacts';
 /** Rolling from the sheet (ADR 0075): who rolls, and at the table, whose initiative it is. */
 export type SheetRolls = Pick<
   SheetRollOptions,
-  'actor' | 'initiative' | 'onInitiative' | 'private' | 'as'
+  'actor' | 'actorId' | 'initiative' | 'onInitiative' | 'private' | 'as'
 >;
 
 /** Resources to track at the table (ADR 0074): saves the sheet, and sends a hit die's healing. */
@@ -89,6 +89,7 @@ export function useSheetActions({
         setProblem(
           rollFromSheet(label, expression, {
             actor: rolls.actor,
+            ...(rolls.actorId ? { actorId: rolls.actorId } : {}),
             mode,
             ...(initiative && rolls.initiative ? { initiative: rolls.initiative } : {}),
             ...(initiative && rolls.onInitiative ? { onInitiative: rolls.onInitiative } : {}),

@@ -15,7 +15,7 @@ import {
   type CampaignCounter,
 } from '@trifold/schema';
 import { bundleList, openCampaignId as campaignId } from './bundleList';
-import { cancelSave, flushSave, scheduleSave } from './pendingSaves';
+import { cancelSave, flushSave, hasPendingSave, scheduleSave } from './pendingSaves';
 import { useShellStore } from './shellStore';
 import { summonable, type Summonable } from './summonable';
 
@@ -74,6 +74,18 @@ export const useCountersStore = create<CountersState>((set, get) => {
     }
   };
 
+  /**
+   * A counter as it was before a change the file refused, with the value pressed since. A value
+   * that was waiting to be written when the change took its save (`rewrite`) is written again.
+   */
+  const snapBack = (owner: string, before: CampaignCounter, rewrite: boolean) => {
+    put(
+      owner,
+      list().map((c) => (c.id === before.id ? { ...before, value: c.value } : c)),
+    );
+    if (rewrite) scheduleSave(counterSlot(before.id), () => write(owner, before.id), VALUE_SAVE_MS);
+  };
+
   return {
     error: null,
     clearError: () => set({ error: null }),
@@ -113,6 +125,7 @@ export const useCountersStore = create<CountersState>((set, get) => {
       const counter = list().find((c) => c.id === id);
       if (!owner || !counter) return;
       const next = applyCounterFields(counter, fields);
+      const waiting = hasPendingSave(counterSlot(id));
       cancelSave(counterSlot(id));
       put(
         owner,
@@ -127,10 +140,7 @@ export const useCountersStore = create<CountersState>((set, get) => {
         );
       } catch (err) {
         // The panel goes back to what the file holds; a press meanwhile keeps its value.
-        put(
-          owner,
-          list().map((c) => (c.id === id ? { ...counter, value: c.value } : c)),
-        );
+        snapBack(owner, counter, waiting);
         fail(err);
       }
     },
@@ -185,6 +195,7 @@ export const useCountersStore = create<CountersState>((set, get) => {
       if (on) next.showOnTv = true;
       else delete next.showOnTv;
       // The whole counter is written now, so a value still waiting goes with it.
+      const waiting = hasPendingSave(counterSlot(id));
       cancelSave(counterSlot(id));
       put(
         owner,
@@ -193,6 +204,7 @@ export const useCountersStore = create<CountersState>((set, get) => {
       try {
         await window.trifold.counters.save(next);
       } catch (err) {
+        snapBack(owner, counter, waiting);
         fail(err);
       }
     },
@@ -203,6 +215,7 @@ export const useCountersStore = create<CountersState>((set, get) => {
       const changed = moveCounter(list(), id, index);
       if (!changed.length) return;
       const byId = new Map(changed.map((c) => [c.id, c]));
+      const before = list();
       put(
         owner,
         list().map((c) => byId.get(c.id) ?? c),
@@ -218,6 +231,12 @@ export const useCountersStore = create<CountersState>((set, get) => {
           saved.map((c) => ({ ...c, value: live.get(c.id) ?? c.value })),
         );
       } catch (err) {
+        // The order goes back to the files'; values pressed meanwhile stay.
+        const live = new Map(list().map((c) => [c.id, c.value]));
+        put(
+          owner,
+          before.map((c) => ({ ...c, value: live.get(c.id) ?? c.value })),
+        );
         fail(err);
       }
     },

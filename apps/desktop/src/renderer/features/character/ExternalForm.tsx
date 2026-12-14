@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { ABILITY_NAMES } from '@trifold/rules';
-import { ABILITIES, SheetUrl, type Character, type TableNumbers } from '@trifold/schema';
+import {
+  ABILITIES,
+  CHARACTER_NOTES_MAX,
+  SheetUrl,
+  type Character,
+  type TableNumbers,
+} from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { NumField } from './fields';
@@ -188,6 +194,7 @@ export function ExternalForm({ character }: { character: Character }) {
         <textarea
           aria-label="Notes"
           rows={4}
+          maxLength={CHARACTER_NOTES_MAX}
           value={character.notes}
           onChange={(e) => change(id, { notes: e.target.value })}
         />

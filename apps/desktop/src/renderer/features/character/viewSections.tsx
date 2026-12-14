@@ -24,6 +24,7 @@ import {
   type SheetItem,
   type TableNumbers,
 } from '@trifold/schema';
+import { listFull } from './editorParts';
 import { useState } from 'react';
 import { Icon } from '../shell/icons';
 import { SheetRow } from './LinkedRow';
@@ -70,13 +71,16 @@ export interface ViewApi extends SheetActions {
 
 /** The tab's Add button, in its header (UI guidelines §9). */
 export function AddButton({ api, kind }: { api: ViewApi; kind: 'spell' | 'item' }) {
-  const { save, adding, setAdding } = api;
+  const { save, adding, setAdding, sheet } = api;
   if (!save) return null;
+  const full = sheet && listFull(sheet, kind === 'spell' ? 'spells' : 'equipment');
   return (
     <button
       type="button"
       className="btn small"
-      aria-expanded={adding === kind}
+      disabled={!!full}
+      title={full}
+      aria-expanded={adding === kind && !full}
       onClick={() => setAdding(adding === kind ? null : kind)}
     >
       <Icon name="plus" />
@@ -296,8 +300,15 @@ export function ViewActions({ api }: { api: ViewApi }) {
           {...(resources.onHeal ? { onHeal: resources.onHeal } : {})}
           // Away from a table, a hit die and a long rest change the sheet's own HP (ADR 0090).
           {...(away && !away.heldAt ? { hpAway: t.maxHp } : {})}
+          // Held at a table, HP is the table's: a hit die spent here would heal nothing.
+          {...(away?.heldAt && !resources.onHeal
+            ? {
+                spendOff: `Spend hit dice from the campaign’s Sheets tab while at the table in ${away.heldAt}`,
+              }
+            : {})}
           onSaid={say}
           actor={rolls?.actor ?? character.name}
+          {...(rolls?.actorId ? { actorId: rolls.actorId } : {})}
           {...(dieOf ? { dieOf } : {})}
         />
       )}
@@ -514,7 +525,7 @@ export function ViewEquipment({ api, sheet }: { api: ViewApi; sheet: Sheet }) {
         </>
       }
     >
-      {adding === 'item' && (
+      {adding === 'item' && !listFull(sheet, 'equipment') && (
         <AddPanel kind="item" onAdd={addItem} onClose={() => setAdding(null)} />
       )}
       {sheet.equipment.length === 0 && (

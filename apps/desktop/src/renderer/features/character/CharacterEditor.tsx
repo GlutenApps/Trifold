@@ -157,7 +157,7 @@ export function CharacterEditor({ character, onBack }: { character: Character; o
           resources={{ onChange: (next) => change(id, { sheet: next }) }}
           // Played from the Library (ADR 0090): rolls stay on this computer, and HP and
           // conditions are the sheet's own unless a connected table holds the character.
-          rolls={{ actor: character.name, private: true }}
+          rolls={{ actor: character.name, actorId: character.id, private: true }}
           away={{ heldAt }}
         />
       )}

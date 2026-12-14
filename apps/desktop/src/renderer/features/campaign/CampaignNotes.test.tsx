@@ -329,6 +329,35 @@ describe('CampaignNotes', () => {
     expect(await screen.findByTestId('template-notice')).toHaveTextContent('1 picture left out');
   });
 
+  it('saves what was typed a moment before into the template', async () => {
+    render(<Harness />);
+    await userEvent.click(row('Gate'));
+    const pane = screen.getByTestId('note-pane');
+    await userEvent.type(within(pane).getByLabelText('Title'), ' of bone');
+    await userEvent.click(screen.getByRole('button', { name: 'New note from template' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Save open note as template' }));
+    await waitFor(() =>
+      expect(window.trifold.noteTemplates.save).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Gate of bone' }),
+      ),
+    );
+  });
+
+  it('ends a drag of the tree’s edge when the pointer is cancelled', () => {
+    const capture = HTMLElement.prototype.setPointerCapture;
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    try {
+      render(<Harness />);
+      const edge = screen.getByRole('separator', { name: 'Resize notes tree' });
+      fireEvent.pointerDown(edge, { pointerId: 1 });
+      expect(document.body).toHaveClass('resizing');
+      fireEvent(edge, new Event('pointercancel'));
+      expect(document.body).not.toHaveClass('resizing');
+    } finally {
+      HTMLElement.prototype.setPointerCapture = capture;
+    }
+  });
+
   it('keeps the open note as a template and opens it for a rename', async () => {
     render(<Harness />);
     await userEvent.click(row('Gate'));

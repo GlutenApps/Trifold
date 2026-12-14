@@ -54,7 +54,7 @@ beforeEach(() => {
     listeners.set(event, listener);
     return () => undefined;
   }) as never;
-  window.trifold.joined.send = vi.fn(async () => undefined);
+  window.trifold.joined.send = vi.fn(async () => true);
   vi.mocked(window.trifold.joined.lastView).mockResolvedValue(null);
   table = {
     link: (link) =>

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Scene, Token } from '@trifold/schema';
-import { hasPendingSave, sceneSlot, scheduleSave } from './pendingSaves';
+import { cancelSave, hasPendingSave, sceneSlot, scheduleSave } from './pendingSaves';
 import { useCampaignStore } from './campaignStore';
 import { useMusicStore } from './musicStore';
 import { usePresenterStore } from './presenterStore';
@@ -48,6 +48,14 @@ export const useSceneStore = create<SceneState>((set, get) => ({
   draft: null,
 
   select(id) {
+    // The scene being left writes its waiting edits now: the campaign's copy takes them at once,
+    // so a patch to it in the next moment (a player's drop, the tracker) starts from them and a
+    // late draft save cannot write over that patch.
+    const left = get().draft;
+    if (left && hasPendingSave(sceneSlot(left.id))) {
+      cancelSave(sceneSlot(left.id));
+      void useCampaignStore.getState().saveScene(left);
+    }
     const scene = useCampaignStore.getState().current?.scenes.find((s) => s.id === id) ?? null;
     set({ selectedId: scene ? id : null, draft: scene });
     // A map opens in the TV tab (in its own group; the other group is not disturbed).

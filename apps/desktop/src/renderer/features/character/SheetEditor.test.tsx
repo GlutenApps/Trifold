@@ -124,6 +124,26 @@ describe('the edit bar', () => {
     expect(sheet().attacks.map((a) => a.name)).toEqual(['Shortsword']);
   });
 
+  it('stops Add an attack at the most a sheet holds, saying why', () => {
+    const attacks = Array.from({ length: 100 }, (_, i) => ({
+      id: `a${i}`,
+      name: `Blade ${i}`,
+      ability: 'str' as const,
+      proficient: true,
+      bonus: 0,
+      damage: '1d6',
+    }));
+    setup(make({ attacks }));
+    const add = screen.getByRole('button', { name: 'Add an attack' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute('title', 'A sheet holds at most 100 attacks.');
+  });
+
+  it('stops a feature’s text and the notes at what a sheet keeps', () => {
+    setup(make({ features: [{ id: 'f1', name: 'Second Wind', from: '', text: '' }] }));
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveAttribute('maxLength', '50000');
+  });
+
   it('finishes with Done', async () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Done' }));

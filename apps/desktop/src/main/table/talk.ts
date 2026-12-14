@@ -81,6 +81,12 @@ export class TableTalk {
   private sends = new Map<string, number[]>();
   /** Older messages: a page scrolling back asks now and then, never many times a second. */
   private history = new Pace(5, 1_000);
+  /**
+   * Pages whose list is being read: changes for them wait here and go right after the list, so a
+   * message kept while the list was read is not sent first, to a page without its conversation.
+   * `token` is the newest read; an older one finishing leaves the waiting changes to it.
+   */
+  private reading = new WeakMap<Client, { token: object; waiting: ServerMessage[] }>();
   private stopListening: (() => void) | null = null;
 
   constructor(private readonly host: TableTalkHost) {
@@ -122,6 +128,8 @@ export class TableTalk {
     held: string[],
     party: TalkMember[],
   ): Promise<void> {
+    const token = {};
+    this.reading.set(client, { token, waiting: this.reading.get(client)?.waiting ?? [] });
     try {
       const all = (await this.host.talk?.list(campaignId)) ?? [];
       if (this.host.campaignId() !== campaignId) return;
@@ -136,7 +144,20 @@ export class TableTalk {
     } catch (err) {
       this.sentFor.delete(client);
       this.host.logger.warn(`table server: could not read messages (${String(err)})`);
+    } finally {
+      const now = this.reading.get(client);
+      if (now?.token === token) {
+        this.reading.delete(client);
+        for (const msg of now.waiting) this.host.send(client, msg);
+      }
     }
+  }
+
+  /** A change for a page, now or, while its list is being read, right after it. */
+  private deliver(client: Client, msg: ServerMessage): void {
+    const read = this.reading.get(client);
+    if (read) read.waiting.push(msg);
+    else this.host.send(client, msg);
   }
 
   /** A change the GM or a player made: to every page holding one of its members. */
@@ -149,7 +170,7 @@ export class TableTalk {
       const member = c.members.some((m) => held.includes(m));
       if (change.kind === 'message' || change.kind === 'changed') {
         if (member) {
-          this.host.send(client, {
+          this.deliver(client, {
             type: 'messageNew',
             conversationId: c.id,
             message: pageMessage(change.message),
@@ -167,7 +188,7 @@ export class TableTalk {
   }
 
   private sendOne(client: Client, c: Conversation, held: string[]): void {
-    this.host.send(client, { type: 'conversation', conversation: tableConversation(c, held) });
+    this.deliver(client, { type: 'conversation', conversation: tableConversation(c, held) });
   }
 
   /**

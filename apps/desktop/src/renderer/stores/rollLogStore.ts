@@ -18,6 +18,8 @@ export interface RollLogEntry {
   /** Faces rolled, formatted for display (`2d6: 4, 2`). */
   faces: string;
   actor?: string;
+  /** Who rolled, when a sheet knows it: the character's id, as names can be shared or change. */
+  actorId?: string;
   note?: string;
   /** A natural 20 or natural 1 on the d20, for the reveal's flourish. */
   outcome?: 'crit' | 'fumble';
@@ -37,6 +39,15 @@ export interface RollLogEntry {
 
 /** Whether a roll belongs in the Dice pop-up's Mine tab: everything but other people's. */
 export const isMyRoll = (e: RollLogEntry): boolean => e.source !== 'table' || !!e.mine;
+
+/**
+ * A character's own rolls: by its id where the roll has one, else by name (a roll made at the
+ * table comes back with the name alone).
+ */
+export const rolledBy =
+  (actor: string, actorId?: string) =>
+  (e: RollLogEntry): boolean =>
+    actorId !== undefined && e.actorId !== undefined ? e.actorId === actorId : e.actor === actor;
 
 const LIMIT = 500;
 let seq = 0;

@@ -20,7 +20,8 @@ import {
   type SyncField,
   type SyncValues,
 } from '@trifold/rules';
-import type { Character } from '@trifold/schema';
+import { errorMessage, type Character } from '@trifold/schema';
+import { useAppStore } from '../../stores/appStore';
 import { useCharacterStore } from '../../stores/characterStore';
 import { joinedChanged, useJoinedStore } from '../../stores/joinedStore';
 import type { Connection } from '../../../playerUi/connection';
@@ -109,7 +110,11 @@ export function useSheetSync(conn: Connection): void {
       if (next) {
         bases.current.set(pc.id, {
           character: character.id,
-          chain: ahead ? [...kept!.chain.slice(-8), next] : [stored, next],
+          // From the stored base on: it stays until a save lands past it, however many rounds
+          // that takes, so a round never falls back to it while newer bases are unsaved.
+          chain: ahead
+            ? [...kept!.chain.slice(kept!.chain.findIndex((b) => sameOrNone(stored, b))), next]
+            : [stored, next],
         });
       }
     }
@@ -177,9 +182,9 @@ export function syncRound(o: {
       return { ...c, picked: pick };
     });
     if (picks.some((c, i) => c !== n.conflicts[i])) {
-      void window.trifold.joined
-        .setNotice(campaignId, n.id, { ...n, conflicts: picks })
-        .then((s) => s && joinedChanged(s));
+      void savedJoined(
+        window.trifold.joined.setNotice(campaignId, n.id, { ...n, conflicts: picks }),
+      );
     }
   }
 
@@ -209,8 +214,8 @@ export function syncRound(o: {
   const shown = fresh ? [] : plan.toSheet.filter((f) => o.first || NUMBER_FIELDS.includes(f));
   const choosing = [...pending].filter((f) => !told.has(f));
   if (shown.length || choosing.length) {
-    void window.trifold.joined
-      .addNotice(campaignId, {
+    void savedJoined(
+      window.trifold.joined.addNotice(campaignId, {
         pcId: pc.id,
         name: card.name,
         from: '',
@@ -221,8 +226,8 @@ export function syncRound(o: {
           sheet: fieldText(sheet, field),
           card: fieldText(card, field),
         })),
-      })
-      .then((s) => s && joinedChanged(s));
+      }),
+    );
   }
 
   // The sheet's changes to the table: what only it changed, and what both changed for the GM.
@@ -253,10 +258,25 @@ export function syncRound(o: {
   // the sheet holds it differently.
   if (!took) o.taken?.delete(pc.id);
   if (!sentNow) o.sent.delete(pc.id);
-  void window.trifold.joined
-    .keepSynced(campaignId, pc.id, character.id, next)
-    .then((s) => s && joinedChanged(s));
+  void savedJoined(window.trifold.joined.keepSynced(campaignId, pc.id, character.id, next));
   return next;
+}
+
+/**
+ * A write to joined.json for the sync: the summary it leaves, or the failure in the console's
+ * banner (a full disk, a held file, a newer joined.json), never an unhandled rejection.
+ */
+export function savedJoined(write: Promise<JoinedSummary | null>): Promise<void> {
+  return write.then(
+    (s) => {
+      if (s) joinedChanged(s);
+    },
+    (err: unknown) => {
+      useAppStore.setState({
+        error: `Your character’s link to the table was not saved: ${errorMessage(err)}`,
+      });
+    },
+  );
 }
 
 const withoutStatus = ({ status: _status, ...rest }: SyncValues): SheetOffer => rest;

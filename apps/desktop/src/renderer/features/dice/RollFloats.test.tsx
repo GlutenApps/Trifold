@@ -72,6 +72,12 @@ describe('RollFloats (ADR 0099)', () => {
     expect(screen.getByTestId('roll-float-said')).toHaveTextContent(
       'Wren Ashby rolled 17: Stealth check: 1d20+7',
     );
+    // The same roll again is said again: the live region gets a new node.
+    const first = screen.getByTestId('roll-float-said').firstChild;
+    act(() => logTableRoll(roll('Wren Ashby', 17, 'Stealth check: 1d20+7')));
+    const second = screen.getByTestId('roll-float-said').firstChild;
+    expect(second).toHaveTextContent('Wren Ashby rolled 17: Stealth check: 1d20+7');
+    expect(second).not.toBe(first);
     pass(FLOAT_MS - 400);
     expect(screen.getByTestId('roll-float')).toHaveClass('fading');
     pass(600);

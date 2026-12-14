@@ -192,7 +192,12 @@ export function SheetView({
     endConc,
   } = actions;
   const readout = (
-    <Readout actor={rolls?.actor ?? character.name} event={actions.event} onUndo={actions.undo} />
+    <Readout
+      actor={rolls?.actor ?? character.name}
+      actorId={rolls?.actorId}
+      event={actions.event}
+      onUndo={actions.undo}
+    />
   );
 
   const groups: SubTab<Group>[] = [{ id: 'actions', label: 'Actions' }];
@@ -425,7 +430,9 @@ export function SheetView({
             ) : (
               readout
             )}
-            {away && recent && <RecentRolls actor={rolls?.actor ?? character.name} />}
+            {away && recent && (
+              <RecentRolls actor={rolls?.actor ?? character.name} actorId={rolls?.actorId} />
+            )}
             {problem && (
               <div className="banner error wraps tb-problem" role="alert">
                 <span>{problem}</span>

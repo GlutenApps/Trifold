@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { normalizeKey } from '@trifold/rules';
 import type { CompendiumRecord } from '@trifold/schema';
 import { applyScope } from '../encounters/creatureEdits';
@@ -107,13 +107,21 @@ export function CreatureEditor({
     };
   }, [pending, toLibrary, name, chosenHome]);
 
+  const written = useRef<{ key: string; saved: CompendiumRecord } | null>(null);
   const confirm = async () => {
     if (!pending || !name.trim() || conflict) return;
     setSaving(true);
     setError(null);
     try {
       const named = { ...pending, name: name.trim(), displayName: name.trim() };
-      const saved = await window.trifold.homebrew.save(rehome(named, chosenHome, campaign));
+      // A record written by a Confirm whose next step failed is not written again under a new id:
+      // Confirm only retries applying it.
+      const key = JSON.stringify([named, chosenHome]);
+      const saved =
+        written.current?.key === key
+          ? written.current.saved
+          : await window.trifold.homebrew.save(rehome(named, chosenHome, campaign));
+      written.current = { key, saved };
       // Save as new from one of the DM's own records replaces that record where it is used.
       const from: Original | null =
         chosenHome === 'new'
