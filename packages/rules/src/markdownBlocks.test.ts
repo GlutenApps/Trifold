@@ -155,13 +155,15 @@ describe('markdownBlocks (ADR 0103 handouts)', () => {
 /**
  * Text another person sent (a record in a conversation, ADR 0103) must not hold up the window
  * that shows it, nor throw: the inputs the 2026-12-13 audit measured, each in well under a
- * second. Before the fix the heading took 49 s at 8,000 spaces, and deep nesting threw.
+ * second (about 0.2 s here). Before the fix the heading took 49 s at 8,000 spaces, and deep
+ * nesting threw. The bound leaves room for a slow CI runner (1.5 s seen on macOS) and still
+ * fails long before the old behaviour would finish.
  */
 describe('markdownBlocks on crafted text', () => {
   const quick = (run: () => unknown) => {
     const start = Date.now();
     run();
-    expect(Date.now() - start).toBeLessThan(1500);
+    expect(Date.now() - start).toBeLessThan(5000);
   };
 
   it('reads a heading full of spaces in linear time', () => {
@@ -181,7 +183,7 @@ describe('markdownBlocks on crafted text', () => {
     }
   });
 
-  it('reads many paragraphs, each just short enough to mark, in well under a second', () => {
+  it('reads many paragraphs, each just short enough to mark, quickly', () => {
     quick(() => markdownBlocks(('!['.repeat(3_950) + '\n\n').repeat(12)));
     const long = ('['.repeat(7_000) + '\n\n').repeat(40);
     quick(() => expect(markdownBlocks(long)).toHaveLength(40));
