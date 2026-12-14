@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ServerMessage } from '@trifold/api';
 import { sharedSourceId } from '@trifold/rules';
-import { JOINED_MESSAGES_SCHEMA_VERSION } from '@trifold/schema';
+import { JOINED_MESSAGES_SCHEMA_VERSION, TALK_UPDATE_MESSAGES_MAX } from '@trifold/schema';
 import { LibraryStore } from '../library/LibraryStore';
 import {
   formatTableAddress,
@@ -295,6 +295,34 @@ describe('JoinedStore', () => {
     expect(await joined.handoffs('c1')).toEqual([]);
     await Promise.all(['a', 'b', 'c', 'd'].map((k) => joined.noteHandoffs('c1', [`${k}:in`])));
     expect((await joined.handoffs('c1')).sort()).toEqual(['a:in', 'b:in', 'c:in', 'd:in']);
+    // A key the file would not read back is refused, and the file stays readable.
+    await expect(joined.noteHandoffs('c1', ['x'.repeat(81)])).rejects.toThrow();
+    expect(await joined.handoffs('c1')).toHaveLength(4);
+  });
+
+  it('keeps only the latest messages of a long conversation, as a table sends them (ADR 0103)', async () => {
+    await joined.join({ campaignId: 'c1', campaignName: 'A', displayName: '', now: T });
+    const messages = Array.from({ length: 250 }, (_, i) => ({
+      id: `01JF${String(i).padStart(22, '0')}`,
+      at: T.toISOString(),
+      from: 'gm',
+      text: `Line ${i}`,
+    }));
+    const conversation = {
+      id: 'd1',
+      kind: 'direct' as const,
+      members: ['brannoc'],
+      startedBy: 'gm',
+      createdAt: T.toISOString(),
+      messages,
+      read: {},
+      more: false,
+    };
+    await joined.saveMessages('c1', { party: [], list: [conversation] });
+    const kept = (await joined.messages('c1'))!.list[0]!;
+    expect(kept.messages).toHaveLength(TALK_UPDATE_MESSAGES_MAX);
+    expect(kept.messages.at(-1)?.text).toBe('Line 249');
+    expect(kept.more).toBe(true);
   });
 
   it('never reads a handoffs file it cannot open as nothing done (ADR 0103)', async () => {

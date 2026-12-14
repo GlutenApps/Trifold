@@ -12,6 +12,9 @@ import {
   JOINED_MESSAGES_SCHEMA_VERSION,
   JoinedHandoffs,
   JoinedMessages,
+  HandoffKey,
+  TALK_UPDATE_CONVERSATIONS_MAX,
+  TALK_UPDATE_MESSAGES_MAX,
   Note,
   nowIso,
   PinnedRoll,
@@ -323,8 +326,21 @@ export class JoinedStore {
     talk: Omit<JoinedMessages, 'schemaVersion'>,
   ): Promise<void> {
     await this.mustBeJoined(campaignId);
+    // Kept to what a table sends at once: the latest messages of each conversation, more of them
+    // a page of history away. Scrolling back or a long session must not grow the file for good.
+    const list = talk.list
+      .slice(0, TALK_UPDATE_CONVERSATIONS_MAX)
+      .map((c) =>
+        c.messages.length > TALK_UPDATE_MESSAGES_MAX
+          ? { ...c, messages: c.messages.slice(-TALK_UPDATE_MESSAGES_MAX), more: true }
+          : c,
+      );
     // Checked as it will be read back: a file that would not read is not written over a good one.
-    const file = JoinedMessages.parse({ schemaVersion: JOINED_MESSAGES_SCHEMA_VERSION, ...talk });
+    const file = JoinedMessages.parse({
+      schemaVersion: JOINED_MESSAGES_SCHEMA_VERSION,
+      ...talk,
+      list,
+    });
     await this.store.writeJson(this.messagesFile(campaignId), file);
   }
 
@@ -348,7 +364,9 @@ export class JoinedStore {
     // One at a time: two notes close together would each add to the same list, and one be lost.
     return this.inHandoffQueue(campaignId, async () => {
       await this.mustBeJoined(campaignId);
-      const done = [...new Set([...(await this.readHandoffs(campaignId)), ...keys])];
+      // Checked before they are kept: one the schema refuses would make the file unreadable.
+      const fresh = keys.map((k) => HandoffKey.parse(k));
+      const done = [...new Set([...(await this.readHandoffs(campaignId)), ...fresh])];
       await this.writeHandoffs(campaignId, done);
     });
   }
