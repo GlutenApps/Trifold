@@ -188,7 +188,8 @@ export class ConversationStore {
 
   /**
    * A group's name or members changed. The GM may rename it and set its members; the player
-   * who started it may add members.
+   * who started it may add members while still in it (a starter the GM took out is not let
+   * back in by their own hand).
    */
   edit(
     id: string,
@@ -199,6 +200,7 @@ export class ConversationStore {
       const c = this.byId.get(id);
       if (!c) throw new TalkError('That conversation is gone.');
       if (c.kind !== 'group') throw new TalkError('Only a group can change its name or members.');
+      mayWrite(c, by);
       const gm = by === 'gm';
       if (!gm && (c.startedBy !== by || change.title !== undefined)) {
         throw new TalkError('Only your GM can change this conversation.');

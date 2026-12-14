@@ -21,6 +21,15 @@ export const TALK_RECENT = 200;
  * like a character picture (ADR 0101), so the message stays inside the socket's limit.
  */
 export const TALK_PICTURE_EDGE = 1024;
+/**
+ * The most the messages of one list, conversation or page of history the table sends may come
+ * to, in bytes: half of what a player's Trifold takes in one message (8 MiB), so a campaign with
+ * many large records and handouts still reaches it. Older messages wait for `messageHistory`.
+ */
+export const TALK_SEND_BYTES = 4 * 1024 * 1024;
+/** The most a record a player sends in a message may come to, in bytes (the largest SRD's ~21 KB). */
+export const TALK_RECORD_BYTES = 64 * 1024;
+
 /** A device may send this many messages in `TALK_WINDOW_MS`. */
 export const TALK_SENDS = 10;
 export const TALK_WINDOW_MS = 10_000;
@@ -49,10 +58,17 @@ export interface TalkMember {
 
 /**
  * A stored conversation as a page or the console gets it: its latest messages, and the read
- * marks of `readers` only (all of them when absent).
+ * marks of `readers` only (all of them when absent). A page's messages keep within `bytes`.
  */
-export function tableConversation(c: Conversation, readers?: readonly string[]): TableConversation {
-  const recent = c.messages.slice(-TALK_RECENT).map((m) => (readers ? pageMessage(m) : m));
+export function tableConversation(
+  c: Conversation,
+  readers?: readonly string[],
+  bytes: number = readers ? TALK_SEND_BYTES : Infinity,
+): TableConversation {
+  const recent = latestWithin(
+    c.messages.slice(-TALK_RECENT).map((m) => (readers ? pageMessage(m) : m)),
+    bytes,
+  );
   const read = readers
     ? Object.fromEntries(Object.entries(c.read).filter(([who]) => readers.includes(who)))
     : { ...c.read };
@@ -67,6 +83,45 @@ export function tableConversation(c: Conversation, readers?: readonly string[]):
     more: c.messages.length > recent.length,
     read,
   };
+}
+
+/**
+ * The latest of `messages` (oldest first) that fit in `bytes` as JSON, oldest first; with
+ * `atLeastOne`, the latest even when it alone does not fit, so a page of history always moves on.
+ */
+export function latestWithin(
+  messages: readonly Message[],
+  bytes: number,
+  atLeastOne = false,
+): Message[] {
+  let used = 0;
+  let from = messages.length;
+  while (from > 0) {
+    const size = utf8Bytes(JSON.stringify(messages[from - 1]));
+    if (used + size > bytes && !(atLeastOne && from === messages.length)) break;
+    used += size;
+    from -= 1;
+  }
+  return messages.slice(from);
+}
+
+/** What `messages` come to as JSON, in bytes. */
+export function messagesBytes(messages: readonly Message[]): number {
+  return messages.reduce((n, m) => n + utf8Bytes(JSON.stringify(m)), 0);
+}
+
+/** A string's length in UTF-8 bytes. */
+export function utf8Bytes(text: string): number {
+  let n = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    // A surrogate pair is one 4-byte character: 2 for each half.
+    else if (c >= 0xd800 && c <= 0xdfff) n += 2;
+    else n += 3;
+  }
+  return n;
 }
 
 /**

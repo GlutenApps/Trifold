@@ -77,12 +77,15 @@ export function SheetView({
   sharedBy,
   picture,
   onGive,
+  giveLeft,
 }: {
   /**
    * Gives an item to someone in a conversation (ADR 0103): while the character is held at a
    * table that keeps messages. The item leaves the sheet only when it is taken.
    */
   onGive?(item: SheetItem): void;
+  /** How many of a row can be given still: what it has, less what is on offer already. */
+  giveLeft?(item: SheetItem): number;
   character: Character;
   /** The character's picture, before its name: on the player's own sheet, not a shared one. */
   picture?: ReactNode;
@@ -235,6 +238,7 @@ export function SheetView({
     dieOf,
     swaps,
     give: onGive,
+    giveLeft,
   };
   // The preparation count, once the books' classes are read (CHARACTER-SHEET.md 16).
   const prepared =

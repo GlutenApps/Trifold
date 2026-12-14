@@ -5,6 +5,11 @@ import {
   TALK_WINDOW_MS,
   conversationsOf,
   latestFirst,
+  latestWithin,
+  messagesBytes,
+  TALK_RECORD_BYTES,
+  TALK_SEND_BYTES,
+  utf8Bytes,
   tableConversation,
   type TalkMember,
   pageMessage,
@@ -43,6 +48,8 @@ export interface TableTalkHost {
   held(client: Client): string[];
   /** The campaign's PCs, for a player to name and to add to a group. */
   party(): TalkMember[];
+  /** The player's character a PC's card is for (ADR 0093), when the card has learned it. */
+  characterOf(pcId: string): string | undefined;
   send(client: Client, msg: ServerMessage): void;
   reject(client: Client, message: string): void;
   labelOf(client: Client): string;
@@ -113,7 +120,13 @@ export class TableTalk {
     try {
       const all = (await this.host.talk?.list(campaignId)) ?? [];
       if (this.host.campaignId() !== campaignId) return;
-      const list = latestFirst(conversationsOf(all, held)).map((c) => tableConversation(c, held));
+      // One budget across the list: it goes as one message, which a player's Trifold must take.
+      let left = TALK_SEND_BYTES;
+      const list = latestFirst(conversationsOf(all, held)).map((c) => {
+        const sent = tableConversation(c, held, Math.max(0, left));
+        left -= messagesBytes(sent.messages);
+        return sent;
+      });
       this.host.send(client, { type: 'conversations', party, list });
     } catch (err) {
       this.sentFor.delete(client);
@@ -165,12 +178,13 @@ export class TableTalk {
       const store = await talk.of(campaignId);
       const c = store.get(msg.conversationId);
       if (!c || !c.members.some((m) => held.includes(m))) return;
-      const { messages, more } = store.history(msg.conversationId, msg.before, TALK_RECENT);
+      const page = store.history(msg.conversationId, msg.before, TALK_RECENT);
+      const messages = latestWithin(page.messages.map(pageMessage), TALK_SEND_BYTES, true);
       this.host.send(client, {
         type: 'messageHistory',
         conversationId: msg.conversationId,
-        messages: messages.map(pageMessage),
-        more,
+        messages,
+        more: page.more || messages.length < page.messages.length,
       });
       return;
     }
@@ -216,11 +230,16 @@ export class TableTalk {
               ? messageRoll(table, 'table')
               : messageRoll({ ...own, by }, 'private');
           } else if (msg.record) {
-            // A record the player can open (ADR 0103), as it is: the message keeps it.
+            // A record the player can open (ADR 0103), as it is: the message keeps it, and every
+            // page in the conversation is sent it again, so it is held to a size.
+            if (utf8Bytes(JSON.stringify(msg.record)) > TALK_RECORD_BYTES) {
+              return this.host.reject(client, 'That record is too large to send in a message.');
+            }
             attachment = messageRecord(msg.record);
           } else if (msg.item) {
-            // An item from the player's sheet (ADR 0103): offered, whatever the page said.
-            attachment = offeredItem(msg.item);
+            // An item from the player's sheet (ADR 0103): offered, whatever the page said, and
+            // from a row of the sender's own character only.
+            attachment = offeredItem(msg.item, this.host.characterOf(msg.as));
           } else if (msg.picture) {
             const bytes = Buffer.from(msg.picture.data, 'base64');
             // Checked as a character picture is (ADR 0101): its first bytes must say what it is.
@@ -272,7 +291,7 @@ export class TableTalk {
             msg.messageId,
             msg.as,
             msg.action,
-            msg.action === 'take' ? msg.characterId : undefined,
+            msg.action === 'take' ? this.ownCharacter(msg.as, msg.characterId) : undefined,
           );
           return;
       }
@@ -281,6 +300,16 @@ export class TableTalk {
       this.host.logger.warn(`table server: a message was not kept (${String(err)})`);
       this.host.reject(client, 'Your message was not kept. Try again.');
     }
+  }
+
+  /**
+   * The character a page says a PC's item goes onto, when it can be that PC's: a card that knows
+   * its character (ADR 0093) settles it, and one that does not leaves it to the player's own
+   * Trifold, which acts only for the PC paired with it (`handoffsDue`).
+   */
+  private ownCharacter(pcId: string, stated: string | undefined): string | undefined {
+    const known = this.host.characterOf(pcId);
+    return stated && (!known || known === stated) ? stated : undefined;
   }
 
   private allowSend(deviceId: string): boolean {
@@ -302,9 +331,11 @@ export class TableTalk {
 
 /**
  * An item a player gives, as the table keeps it: offered, with nothing of who took it, and no
- * record (a player's item names its record by `ref`).
+ * record (a player's item names its record by `ref`). The row it came from stays only when it
+ * can be the sender's: not when their card knows another character (`character`).
  */
-function offeredItem(item: MessageItem): MessageItem {
-  const { taken: _taken, returnedAt: _returnedAt, record: _record, ...kept } = item;
-  return { ...kept, state: 'offered' };
+function offeredItem(item: MessageItem, character: string | undefined): MessageItem {
+  const { taken: _taken, returnedAt: _returnedAt, record: _record, from, ...kept } = item;
+  const own = from && (!character || from.characterId === character);
+  return { ...kept, ...(own ? { from } : {}), state: 'offered' };
 }
