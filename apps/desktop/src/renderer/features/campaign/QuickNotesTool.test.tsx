@@ -157,6 +157,17 @@ describe('QuickNotesTool', () => {
     off();
   });
 
+  it('leaves its pane when the note is opened in Notes, so one editor has it', async () => {
+    const older = note('a', 'Older', 'qn', { capture: { at: '2026-11-09T10:00:00.000Z' } });
+    useCampaignStore.setState({ current: bundle([folder, older]) });
+    render(<QuickNotesTool />);
+    await userEvent.click(screen.getByTestId('quick-note-row'));
+    expect(screen.getByTestId('note-pane')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open Older in Notes' }));
+    expect(screen.queryByTestId('note-pane')).not.toBeInTheDocument();
+    expect(screen.getByTestId('quick-note-row')).toBeInTheDocument();
+  });
+
   it('lists only notes inside the folder, newest first, and drops one moved out', async () => {
     const older = note('a', 'Older', 'qn', { capture: { at: '2026-11-09T10:00:00.000Z' } });
     const newer = note('b', 'Newer', 'qn', { capture: { at: '2026-11-09T11:00:00.000Z' } });

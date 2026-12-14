@@ -74,8 +74,9 @@ type Editable = Pick<Note, 'title' | 'body' | 'tags'>;
 
 /**
  * A draft of a note's editable fields that saves itself shortly after the last change (and at
- * once on unmount) through useAutosavedDraft. Each save writes the whole draft onto the note as
- * the store holds it now.
+ * once on unmount) through useAutosavedDraft. Each save lays only the fields edited since the last
+ * one onto the note as the store holds it now, so a title or tag edit in one pane does not write
+ * back the body it opened with over what another pane on the same note saved since.
  */
 function useDraft(note: Note) {
   const saveNote = useNotesSource().save;
@@ -85,14 +86,14 @@ function useDraft(note: Note) {
     tags: note.tags,
   });
   const latestDraft = useRef(draft);
-  const autosave = useAutosavedDraft<Note, Editable>({
+  const autosave = useAutosavedDraft<Note, Partial<Editable>>({
     item: note,
     exists: noteExists,
     save: saveNote,
     merge: (latest, patch) => ({
       ...latest,
       ...patch,
-      title: patch.title.trim() || latest.title,
+      title: patch.title?.trim() || latest.title,
     }),
   });
 
@@ -100,7 +101,7 @@ function useDraft(note: Note) {
     const next = { ...latestDraft.current, ...patch };
     latestDraft.current = next;
     setDraft(next);
-    autosave.update(next);
+    autosave.update(patch);
   };
 
   return {
