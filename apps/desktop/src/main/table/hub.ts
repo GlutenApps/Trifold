@@ -524,6 +524,11 @@ export class TableHub {
     this.approvals = [];
     this.desk.clear();
     this.talk.clear();
+    // A roll or a picture time belongs to the table that was on; the next one starts afresh.
+    this.recentRolls.clear();
+    this.pictureAt.clear();
+    this.rollPace.clear();
+    this.renamePace.clear();
     this.pinTries.clear();
     this.grace.clear();
     this.drags.clear();
