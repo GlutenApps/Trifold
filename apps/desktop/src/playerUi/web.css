@@ -2415,10 +2415,12 @@ span.talk-attached-head:hover {
   gap: 4px;
 }
 
-/* A console's picker for a record or a note to send (ADR 0103). */
-.talk-pick {
+/* A console's picker for a record or a note to send (ADR 0103). Its own class: .talk-pick is a
+   member checkbox in New conversation and Edit. */
+.talk-picker {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 6px;
   min-height: 0;
 }
