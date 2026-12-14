@@ -12,6 +12,7 @@ export function Stepper({
   min,
   max,
   small = false,
+  disabled = false,
   lowerLabel = `Lower ${label}`,
   raiseLabel = `Raise ${label}`,
   children,
@@ -22,6 +23,7 @@ export function Stepper({
   min: number;
   max: number;
   small?: boolean;
+  disabled?: boolean;
   lowerLabel?: string;
   raiseLabel?: string;
   children?: ReactNode;
@@ -32,6 +34,7 @@ export function Stepper({
         type="button"
         className="pc-step"
         aria-label={lowerLabel}
+        disabled={disabled}
         onClick={() => onChange(Math.max(min, value - 1))}
       >
         −
@@ -41,6 +44,7 @@ export function Stepper({
         type="button"
         className="pc-step"
         aria-label={raiseLabel}
+        disabled={disabled}
         onClick={() => onChange(Math.min(max, value + 1))}
       >
         +
