@@ -1,5 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { asError, reportBoundaryError } from '../../reportUncaught';
+import { flushPendingSaves } from '../../stores/pendingSaves';
+
+/** Saves still waiting (a note, a layout) are written before the page goes. */
+function reload(): void {
+  void flushPendingSaves().finally(() => window.location.reload());
+}
 
 /**
  * The safety net around a whole window (ADR 0079), outside every `PanelBoundary`. An error thrown
@@ -43,7 +49,7 @@ export class WindowBoundary extends Component<Props, State> {
             <span className="panel-crash-detail">{error.message}</span>
           </span>
           <span className="row">
-            <button type="button" className="btn" onClick={() => window.location.reload()}>
+            <button type="button" className="btn" onClick={reload}>
               Reload
             </button>
             <button
