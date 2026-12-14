@@ -442,6 +442,43 @@ describe('the fight and the map (ADR 0012)', () => {
   });
 });
 
+describe('death saves', () => {
+  const down = (deathSaves: Combatant['deathSaves']) =>
+    useCombatStore.setState({
+      state: {
+        ...useCombatStore.getState().state!,
+        combatants: [
+          combatant('thora', {
+            ref: { kind: 'pc', pcId: 'p', name: 'Thora' },
+            role: 'ally',
+            hp: { current: 0, max: 20, temp: 0 },
+            deathSaves,
+          }),
+        ],
+      },
+    });
+  const thora = () => useCombatStore.getState().state!.combatants[0]!;
+
+  it('keeps a third success as stable and rolls no more saves', () => {
+    down({ successes: 2, failures: 1 });
+    const roll = vi.spyOn(Math, 'random').mockReturnValue(0.6); // a 13
+    useCombatStore.getState().deathSave('thora');
+    expect(thora().deathSaves).toEqual({ successes: 3, failures: 1 });
+    useCombatStore.getState().deathSave('thora');
+    expect(roll).toHaveBeenCalledTimes(1);
+    roll.mockRestore();
+  });
+
+  it('counts damage at 0 HP as a failure, ending stable, and a third as death', () => {
+    down({ successes: 3, failures: 1 });
+    useCombatStore.getState().damage('thora', 4, 'slashing');
+    expect(thora().deathSaves).toEqual({ successes: 0, failures: 1 });
+    useCombatStore.getState().damage('thora', 4, 'slashing');
+    useCombatStore.getState().damage('thora', 4, 'slashing');
+    expect(thora()).toMatchObject({ dead: true, deathSaves: null });
+  });
+});
+
 describe('adding to a running fight', () => {
   beforeEach(() => {
     useCampaignStore.setState({
