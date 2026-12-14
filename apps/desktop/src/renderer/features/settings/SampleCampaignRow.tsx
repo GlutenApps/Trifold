@@ -6,7 +6,7 @@ import { flushPendingSaves } from '../../stores/pendingSaves';
 import { InlineConfirm } from '../shell/InlineConfirm';
 import { campaignRewritten } from '../shell/campaignFlow';
 import { SettingRow } from './SettingsLayout';
-import { errorMessage } from '@trifold/schema';
+import { done, failed, ResultMessage, type Result } from '../shell/ResultMessage';
 
 /**
  * Settings › Library › Sample campaign (ADR 0016). Every Library is given the sample once; this row is
@@ -19,14 +19,14 @@ export function SampleCampaignRow() {
   const [status, setStatus] = useState<SampleCampaignStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [message, setMessage] = useState<{ text: string; warn: boolean } | null>(null);
+  const [message, setMessage] = useState<Result | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       setStatus(await window.trifold.campaigns.sample());
     } catch (err) {
       setStatus(null);
-      setMessage({ text: errorMessage(err), warn: true });
+      setMessage(failed(err));
     }
   }, []);
 
@@ -44,17 +44,17 @@ export function SampleCampaignRow() {
       const result = await window.trifold.campaigns.addSample();
       // The open sample put back as it ships: its fight and what the TV showed are of the old one.
       if (result.campaign.id === open) campaignRewritten();
-      setMessage({
-        text:
+      setMessage(
+        done(
           result.mode === 'replace'
             ? `${result.campaign.name} is back as it ships. A backup of the Library was saved first.`
             : `Added ${result.campaign.name}. Open it from Campaigns.`,
-        warn: false,
-      });
+        ),
+      );
       await reloadCampaign();
       await refresh();
     } catch (err) {
-      setMessage({ text: errorMessage(err), warn: true });
+      setMessage(failed(err));
     } finally {
       setBusy(false);
     }
@@ -77,19 +77,7 @@ export function SampleCampaignRow() {
                   ? `${name} is in this Library.`
                   : `${name} is not in this Library.`}
           </p>
-          {message &&
-            (message.warn ? (
-              <div className="banner error wraps" role="alert">
-                <span>{message.text}</span>
-                <button type="button" className="btn small" onClick={() => setMessage(null)}>
-                  Dismiss
-                </button>
-              </div>
-            ) : (
-              <p className="muted small" role="status">
-                {message.text}
-              </p>
-            ))}
+          <ResultMessage result={message} onDismiss={() => setMessage(null)} />
         </>
       }
     >

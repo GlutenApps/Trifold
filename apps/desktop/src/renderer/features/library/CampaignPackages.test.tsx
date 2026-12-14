@@ -75,6 +75,15 @@ describe('Export campaign (ADR 0015)', () => {
     expect(await screen.findByText('Exported to D:\\Sunken Keep.trifold-campaign')).toBeVisible();
   });
 
+  it('shows a failed export as an error banner', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.trifold.campaigns.exportTo).mockRejectedValueOnce(new Error('Access denied'));
+    render(<CampaignsPage />);
+    await user.click(screen.getByRole('button', { name: 'Export Sunken Keep…' }));
+    await user.click(await screen.findByRole('button', { name: 'Export…' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Access denied');
+  });
+
   it("hides the creatures' XML export for a campaign with none of its own", async () => {
     const user = userEvent.setup();
     render(<CampaignsPage />);
@@ -145,6 +154,20 @@ describe('Import campaign (ADR 0015)', () => {
     expect(await screen.findByTestId('campaign-package-result')).toHaveTextContent(
       'Imported Sunken Keep · 3 homebrew records added · 2 creature pictures added · 23 records this Library does not have',
     );
+  });
+
+  it('shows a failed import as an error banner', async () => {
+    const user = userEvent.setup();
+    vi.mocked(window.trifold.campaigns.choosePackage).mockResolvedValue(file(null));
+    vi.mocked(window.trifold.campaigns.importPackage).mockRejectedValueOnce(
+      new Error('The file is damaged'),
+    );
+    render(<CampaignsPage />);
+    await user.click(screen.getByRole('button', { name: 'Create campaign' }));
+    await user.click(screen.getByRole('radio', { name: 'Trifold campaign file' }));
+    await user.click(screen.getByRole('button', { name: 'Choose Trifold file…' }));
+    await user.click(await screen.findByRole('button', { name: 'Import' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The file is damaged');
   });
 
   it('asks to replace or copy a campaign the Library already has', async () => {
