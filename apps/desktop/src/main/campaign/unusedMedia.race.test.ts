@@ -1,4 +1,4 @@
-import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,6 +38,20 @@ afterEach(async () => {
 });
 
 describe('sweepUnusedMedia while a note changes', () => {
+  it('removes nothing when a file in the campaign cannot be read', async () => {
+    const store = await LibraryStore.open(root);
+    const campaign = join(root, 'campaigns', SLUG);
+    await store.writeBytes(`campaigns/${SLUG}/${PICTURE}`, new Uint8Array(10));
+    const old = (NOW - UNUSED_AFTER_MS - 60_000) / 1000;
+    await utimes(join(campaign, PICTURE), old, old);
+    await store.writeJson(`campaigns/${SLUG}/notes/a.json`, { body: 'Nothing here.' });
+    onRead = async (path) => {
+      if (path.endsWith('a.json')) throw Object.assign(new Error('locked'), { code: 'EBUSY' });
+    };
+    await expect(sweepUnusedMedia(store, SLUG, NOW)).rejects.toThrow('locked');
+    expect(await readdir(join(campaign, 'images'))).toHaveLength(1);
+  });
+
   it('keeps a picture whose mention moved to a note the walk had already read', async () => {
     const store = await LibraryStore.open(root);
     const campaign = join(root, 'campaigns', SLUG);
