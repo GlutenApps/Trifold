@@ -265,6 +265,34 @@ export function createCharactersApi(
   const repo = () => {
     return new CharactersRepository(session.requireStore(), logger);
   };
+  // One write at a time for each character: the pairing patch below re-reads the file after a
+  // save from the console has landed, so it never writes back what that save replaced.
+  const writing = new Map<string, Promise<unknown>>();
+  const oneAtATime = <T>(id: string, run: () => Promise<T>): Promise<T> => {
+    const next = (writing.get(id) ?? Promise.resolve()).catch(() => undefined).then(run);
+    writing.set(id, next);
+    const done = () => {
+      if (writing.get(id) === next) writing.delete(id);
+    };
+    next.then(done, done);
+    return next;
+  };
+  /** Moves a character into the campaign it is paired in, from its file as it is now. */
+  const moveTo = (character: Character, campaign: { campaignId: string; name: string }) =>
+    oneAtATime(character.id, async () => {
+      const now = await repo().get(character.id);
+      // Removed meanwhile: nothing to move, and nothing to write back.
+      if (!now) return { ...character, campaign };
+      if (now.campaign?.campaignId === campaign.campaignId) return now;
+      logger.info(`characters: ${character.id} moved to the campaign it is paired in`);
+      return repo().save({ ...now, campaign });
+    }).catch((err: unknown) => {
+      // Listed as paired all the same; the move is tried again at the next listing.
+      logger.warn(
+        `characters: could not move ${character.id} to its campaign: ${errorMessage(err)}`,
+      );
+      return { ...character, campaign };
+    });
   return {
     characters: {
       async list() {
@@ -282,8 +310,7 @@ export function createCharactersApi(
             if (!campaign || character.campaign?.campaignId === campaign.campaignId) {
               return character;
             }
-            logger.info(`characters: ${character.id} moved to the campaign it is paired in`);
-            return repo().save({ ...character, campaign });
+            return moveTo(character, campaign);
           }),
         );
       },
@@ -291,12 +318,12 @@ export function createCharactersApi(
         return repo().skipped();
       },
       async save(character) {
-        const saved = await repo().save(character);
+        const saved = await oneAtATime(character.id, () => repo().save(character));
         onSaved(saved.id);
         return saved;
       },
       async remove(id) {
-        await repo().remove(id);
+        await oneAtATime(id, () => repo().remove(id));
       },
       async exportFile(id) {
         const character = await repo().exported(id);

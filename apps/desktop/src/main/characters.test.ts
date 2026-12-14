@@ -6,7 +6,7 @@ import { CHARACTER_SCHEMA_VERSION, type Character } from '@trifold/schema';
 
 vi.mock('electron', () => ({ dialog: {} }));
 
-import { CharactersRepository, readCharacterFile } from './characters';
+import { CharactersRepository, createCharactersApi, readCharacterFile } from './characters';
 import { LibraryStore } from './library/LibraryStore';
 import { testLogger } from './test/support';
 
@@ -25,10 +25,11 @@ const aria = (extra: Partial<Character> = {}) =>
 
 let dir: string;
 let repo: CharactersRepository;
+let store: LibraryStore;
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'trifold-characters-'));
-  const store = await LibraryStore.open(join(dir, 'Library'));
+  store = await LibraryStore.open(join(dir, 'Library'));
   repo = new CharactersRepository(store, logger);
 });
 
@@ -206,5 +207,42 @@ describe('a character’s picture and Duplicate', () => {
     // A path from another Library is dropped, not kept dangling.
     const stray = await repo.adopt(JSON.stringify(aria({ id: 'C9', portrait: 'tokens/x.png' })));
     expect(stray.portrait).toBeUndefined();
+  });
+});
+
+describe('createCharactersApi: the pairing move (ADR 0091)', () => {
+  const marsh = { campaignId: 'c2', name: 'Marsh' };
+  const api = (paired: Map<string, { campaignId: string; name: string }>) =>
+    createCharactersApi(
+      { requireStore: () => store } as never,
+      logger,
+      () => undefined,
+      async () => paired,
+    ).characters;
+
+  it('moves a paired character from its file as it is now, after a save in flight', async () => {
+    await repo.save(aria());
+    const characters = api(new Map([['C1', marsh]]));
+    // The console saves a new name while the list is being read.
+    const [listed] = await Promise.all([
+      characters.list(),
+      characters.save(aria({ name: 'Aria Vell' })),
+    ]);
+    expect(listed.find((c) => c.id === 'C1')).toMatchObject({ campaign: marsh });
+    expect(await repo.get('C1')).toMatchObject({ name: 'Aria Vell', campaign: marsh });
+  });
+
+  it('lists every character when one move cannot be written', async () => {
+    await repo.save(aria());
+    await repo.save(aria({ id: 'C2', name: 'Bren' }));
+    const characters = api(new Map([['C1', marsh]]));
+    const write = vi.spyOn(store, 'writeJson').mockRejectedValueOnce(new Error('disk full'));
+    const listed = await characters.list();
+    expect(listed.map((c) => c.name)).toEqual(['Aria', 'Bren']);
+    expect(listed[0]).toMatchObject({ campaign: marsh });
+    write.mockRestore();
+    // Tried again at the next listing.
+    await characters.list();
+    expect(await repo.get('C1')).toMatchObject({ campaign: marsh });
   });
 });
