@@ -331,8 +331,13 @@ export const LibrarySettings = z.object({
   /**
    * The bundled sample campaign (ADR 0016) is added once per Library; `added` records that it
    * was, so deleting it is final. Settings › Sample campaign adds it again on request.
+   * `campaignId` is this Library's own copy (ADR 0104), so putting it back never picks another
+   * campaign made from the sample. Optional: an older build drops it, and the copy is then found
+   * by its id's time as before.
    */
-  sampleCampaign: z.object({ added: z.boolean().default(false) }).prefault({}),
+  sampleCampaign: z
+    .object({ added: z.boolean().default(false), campaignId: z.string().optional() })
+    .prefault({}),
   /**
    * How this Library is used (ADR 0077), asked once of a new Library:
    * a game master gets the sample campaign, a player gets Join a campaign first. Null for a
