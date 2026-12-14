@@ -103,3 +103,63 @@ describe('scene-linked music', () => {
     expect(setLoop).toHaveBeenLastCalledWith(false);
   });
 });
+
+describe('the loudness pass', () => {
+  const track = (id: string, durationSec: number) => ({
+    id,
+    path: `C:/music/${id}.mp3`,
+    title: id,
+    durationSec,
+    gainDb: null as number | null,
+    tags: [],
+    kind: 'music' as const,
+    addedAt: '2026-11-20T00:00:00.000Z',
+    available: true,
+  });
+  let fetched: string[];
+
+  beforeEach(() => {
+    fetched = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        fetched.push(url);
+        return { arrayBuffer: async () => new ArrayBuffer(8) };
+      }),
+    );
+    window.trifold.music.updateTrack = vi.fn(async (id: string, patch: { gainDb: number }) => ({
+      ...track(id, 60),
+      gainDb: patch.gainDb,
+    })) as never;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('leaves a long file and one that will not decode unmeasured, and measures the rest', async () => {
+    const silence = {
+      numberOfChannels: 1,
+      sampleRate: 48000,
+      getChannelData: () => new Float32Array(48000),
+    };
+    vi.spyOn(AudioEngine.prototype, 'decode')
+      .mockRejectedValueOnce(new Error('Unable to decode audio data'))
+      .mockResolvedValue(silence as unknown as AudioBuffer);
+    useMusicStore.setState({
+      unmeasured: {},
+      library: { tracks: [track('broken', 120), track('hour', 3600), track('song', 180)] } as never,
+    });
+    await useMusicStore.getState().measureLoudness();
+    // Only the song is written; nothing is saved as 0 for the others.
+    expect(window.trifold.music.updateTrack).toHaveBeenCalledTimes(1);
+    expect(window.trifold.music.updateTrack).toHaveBeenCalledWith('song', { gainDb: 0 });
+    // The hour-long file is never fetched to be decoded.
+    expect(fetched.some((u) => u.includes('hour'))).toBe(false);
+    expect(useMusicStore.getState().unmeasured).toEqual({
+      broken: 'Not measured: Unable to decode audio data',
+      hour: 'Not measured: longer than 15 minutes',
+    });
+    expect(useMusicStore.getState().measuring).toBeNull();
+  });
+});

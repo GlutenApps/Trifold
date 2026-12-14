@@ -63,6 +63,11 @@ export interface MusicState {
   /** Loudness pass: track being measured now, and how many remain. */
   measuring: { trackId: string; remaining: number } | null;
   /**
+   * Tracks the loudness pass left alone this session, with why: too long to decode whole, or a
+   * file that would not decode. They stay unmeasured on disk and are tried again next session.
+   */
+  unmeasured: Record<string, string>;
+  /**
    * Where the table's music comes from (ADR 0007). With the phone chosen, Trifold's player is
    * paused and every transport action, hotkey and scene link is inert.
    */
@@ -112,6 +117,9 @@ export interface MusicState {
 }
 
 const engine = new AudioEngine();
+
+/** The longest track the loudness pass decodes; a longer one is played at its own level. */
+export const MEASURE_MAX_SEC = 15 * 60;
 
 export function newPlaylist(name: string): Playlist {
   return {
@@ -238,6 +246,7 @@ export const useMusicStore = create<MusicState>((set, get) => {
     playlistLoop: null,
     position: { current: 0, duration: 0 },
     measuring: null,
+    unmeasured: {},
     source: 'computer',
 
     async load() {
@@ -509,12 +518,22 @@ export const useMusicStore = create<MusicState>((set, get) => {
       if (measuringRun) return measuringRun;
       measuringRun = (async () => {
         for (;;) {
+          const skip = get().unmeasured;
           const pending =
-            get().library?.tracks.filter((t) => t.gainDb === null && t.available) ?? [];
+            get().library?.tracks.filter(
+              (t) => t.gainDb === null && t.available && !(t.id in skip),
+            ) ?? [];
           const track = pending[0];
           if (!track) break;
+          const leave = (why: string) =>
+            set({ unmeasured: { ...get().unmeasured, [track.id]: why } });
+          // Decoded whole, an hour of ambience is gigabytes: long files keep their own level.
+          if (track.durationSec > MEASURE_MAX_SEC) {
+            leave(`Not measured: longer than ${MEASURE_MAX_SEC / 60} minutes`);
+            continue;
+          }
           set({ measuring: { trackId: track.id, remaining: pending.length } });
-          let gainDb = 0;
+          let gainDb: number;
           try {
             const data = await fetch(trackUrl(track.id)).then((r) => r.arrayBuffer());
             const buffer = await engine.decode(data);
@@ -522,8 +541,10 @@ export const useMusicStore = create<MusicState>((set, get) => {
               buffer.getChannelData(i),
             );
             gainDb = gainToTarget(integratedLoudness(channels, buffer.sampleRate));
-          } catch {
-            gainDb = 0;
+          } catch (err) {
+            // Maybe for now only (a drive asleep, memory short): left unmeasured, not saved as 0.
+            leave(`Not measured: ${errorMessage(err)}`);
+            continue;
           }
           await get().updateTrack(track.id, { gainDb });
           if (get().library?.tracks.find((t) => t.id === track.id)?.gainDb === null) break;

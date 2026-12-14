@@ -116,6 +116,7 @@ function TrackRow({
   playlists: Playlist[];
   onPlay(): void;
 }) {
+  const unmeasured = useMusicStore((s) => s.unmeasured[track.id]);
   return (
     <tr data-testid="track-row" className={track.available ? '' : 'unavailable'}>
       <td className="tt-play">
@@ -142,9 +143,11 @@ function TrackRow({
       <td className="tt-lists">
         {playlists.length > 0 && <TrackPlaylists track={track} playlists={playlists} />}
       </td>
-      <td className="tt-gain muted small">
+      <td className="tt-gain muted small" title={unmeasured}>
         {track.gainDb === null
-          ? '…'
+          ? unmeasured
+            ? '—'
+            : '…'
           : `${track.gainDb > 0 ? '+' : ''}${track.gainDb.toFixed(1)} dB`}
       </td>
     </tr>
