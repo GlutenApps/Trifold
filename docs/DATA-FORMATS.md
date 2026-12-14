@@ -375,7 +375,7 @@ Both folders are virtual sources: the index treats each as one source whose hash
 | `creatures/<id>.json`                 | The campaign's own creatures (§5.3)                                                             |
 | `images/<id>.<ext>`                   | Scene art as imported (PNG, JPG or WebP), with `images/<id>.display.jpg` beside it: a JPEG copy for the player window, long edge at most 4096 px. Also a note's pictures, each one file, long edge at most 2048 px (PNG when it has transparency, else JPEG), which the note's markdown names by this path (`![alt](images/<id>.jpg)`) |
 | `tokens/<id>.png`                     | Art for one token, and PC and NPC portraits, fitted inside 512 × 512; a PC portrait from a player's character picture (ADR 0101) may be `.webp` or `.jpg`, as the player's Trifold sent it |
-|                                       | Files in `images/` and `tokens/` that nothing in the campaign names are removed when it opens, once they are a day old and only when Trifold gave the name (ADR 0100) |
+|                                       | Files in `images/`, `tokens/` and `messages/pictures/` that nothing in the campaign names are removed when it opens, once they are a day old and only when Trifold gave the name (ADR 0100) |
 | `players.json`                        | The table server's devices and claims (below)                                                   |
 | `sheet-notices.json`                  | What players changed on their PCs, for the GM to read (below)                                   |
 | `messages/<id>.json`                  | One conversation between the GM and one or more PCs (ADR 0103, below); left out of campaign export |

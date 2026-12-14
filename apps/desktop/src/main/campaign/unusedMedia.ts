@@ -1,11 +1,13 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { MESSAGE_PICTURE_FOLDER } from '@trifold/schema';
 import type { LibraryStore } from '../library/LibraryStore';
 
 /**
  * Pictures nothing uses (ADR 0100). A campaign's `images/` and `tokens/` keep every picture
  * Trifold copied in: scene art and its TV copy, token art, portraits, the card picture and
- * pictures in notes. Replacing or removing one in the app leaves its file behind, and a
+ * pictures in notes; `messages/pictures/` keeps the pictures of messages (ADR 0103), copied in
+ * as one is added to the composer, so one never sent is named by no conversation. Replacing or removing one in the app leaves its file behind, and a
  * duplicated scene or note shares its files, so no single change can tell whether a file is
  * still wanted. When a campaign opens, `sweepUnusedMedia` removes the files nothing in it names.
  *
@@ -21,7 +23,7 @@ import type { LibraryStore } from '../library/LibraryStore';
  *   one of them; and a file that cannot be read stops the sweep before anything is removed.
  */
 
-export const MEDIA_FOLDERS = ['images', 'tokens'] as const;
+export const MEDIA_FOLDERS = ['images', 'tokens', MESSAGE_PICTURE_FOLDER] as const;
 
 /** How long a file is kept after it was last written, used or not. */
 export const UNUSED_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -78,17 +80,18 @@ async function namesIn(dir: string): Promise<string[]> {
 }
 
 /**
- * Every place the campaign's own files mention `images/` or `tokens/`, each as the text that
- * follows, for a path to be matched against its start. The two media folders are not read.
+ * Every place the campaign's own files mention a media folder, each as the text that follows,
+ * for a path to be matched against its start. The media folders themselves are not read.
  */
 async function mentions(root: string): Promise<string[]> {
   const out: string[] = [];
-  const walk = async (dir: string, top: boolean): Promise<void> => {
+  const walk = async (dir: string, relative: string): Promise<void> => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const at = join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (top && (MEDIA_FOLDERS as readonly string[]).includes(entry.name)) continue;
-        await walk(at, false);
+        const inside = relative ? `${relative}/${entry.name}` : entry.name;
+        if ((MEDIA_FOLDERS as readonly string[]).includes(inside)) continue;
+        await walk(at, inside);
       } else if (entry.isFile()) {
         const text = await readFile(at, 'utf8');
         for (const folder of MEDIA_FOLDERS) {
@@ -100,7 +103,7 @@ async function mentions(root: string): Promise<string[]> {
       }
     }
   };
-  await walk(root, true);
+  await walk(root, '');
   return out;
 }
 

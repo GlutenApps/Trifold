@@ -12,12 +12,12 @@ Removing the file at the moment it stops being used does not work. Duplicating a
 
 ## Decision
 
-- **When a campaign opens,** once per run of the app, Trifold removes the files in its `images/` and `tokens/` that nothing in the campaign names. It runs in the background, so opening never waits for it. What it removed, and any failure, goes to the log only.
+- **When a campaign opens,** once per run of the app, Trifold removes the files in its `images/` and `tokens/`, and in `messages/pictures/` (ADR 0103: a picture added to a message and never sent), that nothing in the campaign names. It runs in the background, so opening never waits for it. What it removed, and any failure, goes to the log only.
 - **What counts as named:** every other file in the campaign folder is read as text, and any mention of the file's path counts as a use. That covers every field that holds a path (scene art and its TV copy, art variants, token art, portraits, the card picture) and the pictures in a note's markdown, and any field added later. A file that cannot be read stops the sweep before anything is removed.
 - **What is never removed:**
   - A file written in the last day, so a picture just made is never caught before the scene, card or note that uses it is saved.
   - A file whose name Trifold did not give it. Trifold's names are a ULID, with `.display` for a scene's TV copy or `cover-` for the card picture. A file the GM put in the folder by hand stays.
-  - Anything outside those two folders, and anything in another campaign or the Library's own folders. Library characters' portraits and creature art clean up after themselves already.
+  - Anything outside those three folders, and anything in another campaign or the Library's own folders. Library characters' portraits and creature art clean up after themselves already.
 - **Recovery:** a removed file is in the backups taken before the sweep.
 
 ## Consequences

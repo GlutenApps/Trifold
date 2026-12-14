@@ -46,7 +46,7 @@ Product-level choices that come from `DESIGN.md` itself.
 | [0016](0016-bundled-sample-campaign.md) | Amended | A sample campaign built from `samples/greyford/` ships in the package and is added once to a game master's Library; Settings adds it back or resets it. Each Library's copy has ids of its own (ADR 0104). |
 | [0024](0024-library-search-tray-and-create.md) | Amended | The Library searches every campaign, keeps a fixed VTT, Music and Dice tray, and one Create campaign holds blank, Trifold file and Game Master XML starts. |
 | [0077](0077-first-run-choice.md) | In force | A new Library asks Game master or Player (`role` in `library.json`): a game master's gets the sample campaign, a player's opens on Join a campaign; Settings › Appearance changes it. |
-| [0100](0100-unused-pictures-removed.md) | In force | When a campaign opens, files in its `images/` and `tokens/` that nothing in it names are removed: Trifold-named only, a day old at least, any mention in any campaign file counting as a use. |
+| [0100](0100-unused-pictures-removed.md) | In force | When a campaign opens, files in its `images/`, `tokens/` and `messages/pictures/` that nothing in it names are removed: Trifold-named only, a day old at least, any mention in any campaign file counting as a use. |
 | [0104](0104-sample-campaign-ids-per-library.md) | In force | Each Library adds the sample campaign with ids of its own: its campaign id has the shipped id's time and a random tail, every other id follows from both; the app knows its copy by that time, and Settings' reset keeps the ids (a copy added before moves to its own then). |
 
 ## Compendium and sources
