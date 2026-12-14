@@ -39,6 +39,11 @@ import {
 } from '@trifold/rules';
 import { CONVERSATION_TITLE_MAX, MESSAGE_TEXT_MAX } from '@trifold/schema';
 
+/** How long Roll waits after a roll before it rolls again. */
+const ROLL_PAUSE_MS = 1500;
+/** How long an item's Take or Take back waits for the table before it may be pressed again. */
+const ITEM_WAIT_MS = 5000;
+
 /**
  * Messages (ADR 0103): the conversations one reader sees, a thread with its composer, and a new
  * conversation's form. The same view in three places: the GM console's dock tool, the player
@@ -606,9 +611,13 @@ function Thread(
   const roll = () => {
     const expression = dice.trim();
     if (!expression || props.offline || writers.length === 0) return;
+    // A second tap (or Enter) just after the first is not a second roll.
+    if (Date.now() - rolledAt.current < ROLL_PAUSE_MS) return;
     const problem = tableRollProblem(expression);
     setRollProblem(problem);
     if (problem) return;
+    rolledAt.current = Date.now();
+    setRollPause(true);
     const body = text;
     setText('');
     void Promise.resolve(
@@ -618,8 +627,19 @@ function Thread(
         text: body.trim(),
         roll: expression,
       }),
-    ).catch(() => setText((now) => joinText(body, now)));
+    ).catch(() => {
+      rolledAt.current = 0;
+      setRollPause(false);
+      setText((now) => joinText(body, now));
+    });
   };
+  const rolledAt = useRef(0);
+  const [rollPause, setRollPause] = useState(false);
+  useEffect(() => {
+    if (!rollPause) return;
+    const t = window.setTimeout(() => setRollPause(false), ROLL_PAUSE_MS);
+    return () => window.clearTimeout(t);
+  }, [rollPause]);
   const { preparePicture } = props;
   const addPicture = (file: Blob) => {
     if (!preparePicture) return;
@@ -847,7 +867,7 @@ function Thread(
               setRollProblem(null);
             }}
           />
-          <button type="submit" className={btn} disabled={closed || !dice.trim()}>
+          <button type="submit" className={btn} disabled={closed || !dice.trim() || rollPause}>
             Roll
           </button>
           <span className={`small talk-rollbar-note${rollProblem ? ' problem' : ' muted'}`}>
@@ -1174,7 +1194,17 @@ function ItemCard({
   btn: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Busy from a tap until the item's state changes, the table refuses, or a while passes: a
+  // second tap before the table answers is not a second take.
+  const [busyAt, setBusyAt] = useState<string | null>(null);
+  const busy = busyAt === item.state;
+  const acting = useRef(false);
+  useEffect(() => {
+    acting.current = busy;
+    if (!busy) return;
+    const t = window.setTimeout(() => setBusyAt(null), ITEM_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [busy]);
   const who = (s: Speaker) => (s === 'gm' ? 'the GM' : nameOf(s));
   const state = itemStateText(item, who, hands?.readers ?? []);
   const writers = hands?.writers ?? [];
@@ -1182,11 +1212,13 @@ function ItemCard({
   const taker = writers.find((w) => w !== from);
   const hand = hands?.hand;
   const act = (as: Speaker, action: 'take' | 'return') => {
-    if (!hand) return;
-    setBusy(true);
-    void Promise.resolve(hand(as, action))
-      .catch(() => undefined)
-      .finally(() => setBusy(false));
+    if (!hand || acting.current) return;
+    acting.current = true;
+    setBusyAt(item.state);
+    void Promise.resolve(hand(as, action)).catch(() => {
+      acting.current = false;
+      setBusyAt(null);
+    });
   };
   const toSheet = !!taker && !!hands?.toSheet?.(taker);
   const record = item.record;
@@ -1334,11 +1366,19 @@ function NewConversation(props: MessagesProps & { btn: string; gm: boolean; onDo
   const group = gm ? members.length > 1 : members.length > 0;
   // A player's group needs its first message to start; the GM may start one empty.
   const ready = !props.offline && members.length > 0 && (gm || text.trim().length > 0);
+  const [starting, setStarting] = useState(false);
+  const startingNow = useRef(false);
   const submit = () => {
-    if (!ready) return;
+    if (!ready || startingNow.current) return;
+    // One conversation for a double click on Start.
+    startingNow.current = true;
+    setStarting(true);
     void Promise.resolve(
       props.start({ as, members, title: group ? title.trim() : '', text: text.trim() }),
-    ).then(props.onDone, () => undefined);
+    ).then(props.onDone, () => {
+      startingNow.current = false;
+      setStarting(false);
+    });
   };
   return (
     <section className="talk-new" aria-label="New conversation">
@@ -1398,7 +1438,12 @@ function NewConversation(props: MessagesProps & { btn: string; gm: boolean; onDo
         <button type="button" className={btn} onClick={props.onDone}>
           Cancel
         </button>
-        <button type="button" className={`${btn} primary`} disabled={!ready} onClick={submit}>
+        <button
+          type="button"
+          className={`${btn} primary`}
+          disabled={!ready || starting}
+          onClick={submit}
+        >
           Start
         </button>
       </div>
