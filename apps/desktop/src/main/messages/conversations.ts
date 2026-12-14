@@ -121,7 +121,7 @@ export class ConversationStore {
       }
       mayWrite(c, input.from);
       const message: Message = {
-        id: ulid(),
+        id: messageIdAfter(c.messages.at(-1)?.id),
         at: nowIso(),
         from: input.from,
         ...(input.deviceLabel ? { deviceLabel: input.deviceLabel.slice(0, 60) } : {}),
@@ -169,7 +169,7 @@ export class ConversationStore {
       let message: Message | null = null;
       if (text) {
         message = {
-          id: ulid(),
+          id: messageIdAfter(c.messages.at(-1)?.id),
           at: nowIso(),
           from: input.from,
           ...(input.deviceLabel ? { deviceLabel: input.deviceLabel.slice(0, 60) } : {}),
@@ -323,4 +323,26 @@ function mayWrite(c: Conversation, from: Speaker): void {
   if (from !== 'gm' && !c.members.includes(from)) {
     throw new TalkError('That conversation isn’t yours.');
   }
+}
+
+const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/**
+ * A new message's id, always above the conversation's last: pages order messages and count them
+ * unread by id, and a plain ulid() is not ordered within a millisecond, nor after the computer's
+ * clock is set back. When a fresh id is not above the last, the last's random part goes up one.
+ */
+export function messageIdAfter(last: string | undefined): string {
+  const fresh = ulid();
+  if (!last || fresh > last) return fresh;
+  const chars = last.split('');
+  for (let i = chars.length - 1; i >= 10; i -= 1) {
+    const v = CROCKFORD.indexOf(chars[i]!);
+    if (v < CROCKFORD.length - 1) {
+      chars[i] = CROCKFORD[v + 1]!;
+      return chars.join('');
+    }
+    chars[i] = '0';
+  }
+  return fresh;
 }

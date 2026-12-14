@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
-import { ConversationStore, TalkError } from './conversations';
+import { ConversationStore, messageIdAfter, TalkError } from './conversations';
 
 const DIR = 'campaigns/greyford/messages';
 
@@ -46,6 +46,25 @@ describe('ConversationStore (ADR 0103)', () => {
     expect(reread.list()).toHaveLength(1);
     expect(reread.get(first.conversation.id)?.messages.map((m) => m.text)).toEqual(['Hello', 'Hi']);
     expect(await readdir(store.resolvePath(DIR))).toEqual([`${first.conversation.id}.json`]);
+  });
+
+  it('gives each new message an id above the last, though the clock went back', async () => {
+    const talk = await open();
+    const first = await talk.send({ from: 'brannoc', text: 'One' });
+    const now = Date.now;
+    // The computer's clock is set back an hour.
+    Date.now = () => now() - 3_600_000;
+    try {
+      const second = await talk.send({ from: 'gm', pcId: 'brannoc', text: 'Two' });
+      const third = await talk.send({ from: 'gm', pcId: 'brannoc', text: 'Three' });
+      expect(second.message.id > first.message.id).toBe(true);
+      expect(third.message.id > second.message.id).toBe(true);
+    } finally {
+      Date.now = now;
+    }
+    expect(messageIdAfter('01ARZ3NDEKTSV4RRFFQ69G5FAV')).toMatch(/^[0-9A-Z]{26}$/);
+    expect(messageIdAfter('7ZZZZZZZZZZZZZZZZZZZZZZZZY')).toBe('7ZZZZZZZZZZZZZZZZZZZZZZZZZ');
+    expect(messageIdAfter('7ZZZZZZZZZ0000000000000ZZZ')).toBe('7ZZZZZZZZZ0000000000001000');
   });
 
   it('lets only members write, and refuses empty or long text', async () => {
