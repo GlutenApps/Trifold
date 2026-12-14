@@ -23,6 +23,7 @@ import { PlayerStrip } from '../joined/PlayerStrip';
 import { PlayerTableProvider } from '../joined/PlayerTable';
 import { installTableSync } from '../players/tableSync';
 import { installMessagesFeed } from '../../stores/messagesStore';
+import { installTableForgetting } from '../../stores/tableLeft';
 import { LibraryView } from '../library/LibraryView';
 import { useBackupEvents } from '../settings/useBackupEvents';
 import { useUpdateEvents } from '../settings/Updates';
@@ -60,6 +61,7 @@ export function AppShell() {
   useEffect(() => installTableSync(), []);
   // Messages between the GM and the players (ADR 0103): the badge counts with the tool closed.
   useEffect(() => installMessagesFeed(), []);
+  useEffect(() => installTableForgetting(), []);
 
   // A modifier combo pressed inside a web tab's page reaches the hotkeys as if typed here
   // (ADR 0011). The page keeps its copy; only combos the console knows do anything.

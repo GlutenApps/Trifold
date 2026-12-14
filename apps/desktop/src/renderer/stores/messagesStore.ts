@@ -56,20 +56,27 @@ interface MessagesState extends Summonable {
 }
 
 export const useMessagesStore = create<MessagesState>((set, get) => {
-  /** Runs a change; a refusal is shown, and rethrown so the composer keeps its text. */
-  const attempt = async (run: () => Promise<unknown>) => {
-    try {
-      await run();
-      set({ error: null });
-    } catch (err) {
-      set({ error: errorMessage(err) });
-      throw err;
-    }
-  };
   const upsert = (conversation: TableConversation) =>
     set((s) => ({
       list: applyTalk({ party: [], list: s.list }, { type: 'conversation', conversation }).list,
     }));
+  /**
+   * Runs a change and puts main's answer in the list; a refusal is shown, and rethrown so the
+   * composer keeps its text. An answer that comes after another campaign opened is not this
+   * list's: the next load reads it from that campaign.
+   */
+  const attempt = async (run: () => Promise<TableConversation>) => {
+    const asked = get().campaignId;
+    try {
+      const conversation = await run();
+      if (get().campaignId !== asked) return;
+      upsert(conversation);
+      set({ error: null });
+    } catch (err) {
+      if (get().campaignId === asked) set({ error: errorMessage(err) });
+      throw err;
+    }
+  };
   return {
     campaignId: null,
     list: [],
@@ -90,7 +97,8 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
     cancelShare: () => set({ sharing: null }),
     clearError: () => set({ error: null }),
     async load(campaignId) {
-      set({ campaignId, list: [], error: null });
+      // What waited to go into a conversation was the last campaign's.
+      set({ campaignId, list: [], error: null, sharing: null, giving: null });
       if (!campaignId) return;
       try {
         const list = await window.trifold.messages.list();
@@ -99,23 +107,19 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
         if (get().campaignId === campaignId) set({ error: errorMessage(err) });
       }
     },
-    send: (input) => attempt(async () => upsert(await window.trifold.messages.send(input))),
+    send: (input) => attempt(() => window.trifold.messages.send(input)),
     handItem: (conversationId, messageId, action) =>
-      attempt(async () =>
-        upsert(await window.trifold.messages.handItem(conversationId, messageId, action)),
-      ),
+      attempt(() => window.trifold.messages.handItem(conversationId, messageId, action)),
     start: (input) =>
-      attempt(async () =>
-        upsert(
-          await window.trifold.messages.start({
-            members: input.members,
-            ...(input.title ? { title: input.title } : {}),
-            ...(input.text ? { text: input.text } : {}),
-          }),
-        ),
+      attempt(() =>
+        window.trifold.messages.start({
+          members: input.members,
+          ...(input.title ? { title: input.title } : {}),
+          ...(input.text ? { text: input.text } : {}),
+        }),
       ),
     edit: (conversationId, change) =>
-      attempt(async () => upsert(await window.trifold.messages.edit(conversationId, change))),
+      attempt(() => window.trifold.messages.edit(conversationId, change)),
     read(conversationId, upTo) {
       set((s) => ({
         list: markTalkRead({ party: [], list: s.list }, conversationId, 'gm', upTo).list,
@@ -123,8 +127,10 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
       void window.trifold.messages.read(conversationId, upTo).catch(() => undefined);
     },
     async more(conversationId, before) {
+      const asked = get().campaignId;
       try {
         const { messages, more } = await window.trifold.messages.history(conversationId, before);
+        if (get().campaignId !== asked) return;
         set((s) => ({
           list: applyTalk(
             { party: [], list: s.list },
@@ -132,7 +138,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
           ).list,
         }));
       } catch (err) {
-        set({ error: errorMessage(err) });
+        if (get().campaignId === asked) set({ error: errorMessage(err) });
       }
     },
     receive(campaignId, conversation) {
