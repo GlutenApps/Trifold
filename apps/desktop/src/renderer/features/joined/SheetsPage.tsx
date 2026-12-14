@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CreatureView, TableIntent } from '@trifold/api';
-import { messageItemFromSheet, statBlockRecordId } from '@trifold/rules';
+import { itemOnOffer, messageItemFromSheet, statBlockRecordId } from '@trifold/rules';
 import type { CompendiumRecord } from '@trifold/schema';
 import { RecordBody } from '../compendium/RecordDetail';
 import { useCharacterStore } from '../../stores/characterStore';
@@ -290,13 +290,19 @@ export function SheetsPage() {
             // The GM's answers to the rules check (ADR 0086) come with the PC the player holds.
             approvals={me?.approvals}
             // Give to… (ADR 0103): into one of this PC's conversations, at a table that keeps them.
+            // A row gives only what is not on offer already in one of its conversations.
             {...(view && me && conn.messages
               ? {
+                  giveLeft: (item) =>
+                    item.quantity - itemOnOffer(conn.talk?.list ?? [], character.id, item.id),
                   onGive: (item) =>
                     useMessagesStore.getState().give({
                       name: item.name || 'Item',
                       quantity: 1,
-                      max: Math.max(1, item.quantity),
+                      max: Math.max(
+                        1,
+                        item.quantity - itemOnOffer(conn.talk?.list ?? [], character.id, item.id),
+                      ),
                       sheet: { item: messageItemFromSheet(item, 1, character.id), as: me.id },
                     }),
                 }

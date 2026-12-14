@@ -9,6 +9,7 @@ import {
 import { blankSheet } from '../character/derive';
 import {
   handoffsDue,
+  itemOnOffer,
   itemLine,
   itemQuantity,
   itemStateText,
@@ -162,6 +163,29 @@ describe('items given in messages', () => {
     ]);
     expect(sheetWithoutItem(had, 't', 3).equipment).toEqual([]);
     expect(sheetWithoutItem(had, 'gone', 1)).toBe(had);
+  });
+
+  it('counts what a row has on offer still, not what was taken or taken back', () => {
+    const torch = { id: 't', name: 'Torch', quantity: 3 };
+    const offered = given(messageItemFromSheet(torch, 2, 'mine-a'), 'brannoc', 'm1');
+    const again = given(messageItemFromSheet(torch, 1, 'mine-a'), 'brannoc', 'm2');
+    const taken = withItemTaken(
+      given(messageItemFromSheet(torch, 1, 'mine-a'), 'brannoc', 'm3'),
+      'pip',
+      'x',
+    );
+    const back = withItemReturned(
+      given(messageItemFromSheet(torch, 1, 'mine-a'), 'brannoc', 'm4'),
+      'x',
+    );
+    const otherRow = given(
+      messageItemFromSheet({ ...torch, id: 'u' }, 1, 'mine-a'),
+      'brannoc',
+      'm5',
+    );
+    const list = [{ messages: [offered, taken, back] }, { messages: [again, otherRow] }];
+    expect(itemOnOffer(list, 'mine-a', 't')).toBe(3);
+    expect(itemOnOffer(list, 'mine-b', 't')).toBe(0);
   });
 
   it('finds what this Library still has to do: items taken onto, and given from, its sheets', () => {
