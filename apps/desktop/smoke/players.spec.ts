@@ -12,6 +12,7 @@ import {
   requireLan,
   settledBox,
   tempDir,
+  firstWindow,
 } from './launch';
 
 /**
@@ -80,7 +81,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
 
   // First run: the Library gets the sample campaign (ADR 0016). Then set the table up on disk.
   let app = await launch(userData, library);
-  await chooseGameMaster(await app.firstWindow());
+  await chooseGameMaster(await firstWindow(app));
   const dir = await sampleDir(library);
   await app.close();
 
@@ -166,7 +167,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
 
   app = await launch(userData, library);
   try {
-    const page = await app.firstWindow();
+    const page = await firstWindow(app);
     const rendererErrors = collectRendererErrors(page);
     await page
       .getByRole('navigation', { name: 'Library' })

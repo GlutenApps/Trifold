@@ -6,7 +6,13 @@ import { expect, test } from '@playwright/test';
 import type { TrifoldBridge } from '@trifold/api';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster } from './firstRun';
-import { collectRendererErrors, launchTrifold, tempDir, openCampaignTab } from './launch';
+import {
+  collectRendererErrors,
+  launchTrifold,
+  tempDir,
+  openCampaignTab,
+  firstWindow,
+} from './launch';
 import { tvOnPrimary } from './tv';
 
 // Page-side callbacks in `evaluate` run in the renderer, where the preload exposes window.trifold.
@@ -41,7 +47,7 @@ test('console, Library, import, search, stat block and player window all work en
   test.slow();
 
   try {
-    const console_ = await app.firstWindow({ timeout: 90_000 });
+    const console_ = await firstWindow(app);
     /** Library nav rows, stage tabs and dock tool toggles, by their exact names. */
     const libNav = (name: string) =>
       console_

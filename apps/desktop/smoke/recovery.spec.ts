@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { keepLogs } from './keepLogs';
 import { chooseGameMaster } from './firstRun';
-import { appDir, exe, launchEnv, launchTrifold, tempDir } from './launch';
+import { appDir, exe, launchEnv, launchTrifold, tempDir, firstWindow } from './launch';
 
 /**
  * Startup and console recovery (ADR 0079) inside real Electron: a console that was hidden is
@@ -57,7 +57,7 @@ test('a hidden console comes back on a second launch, and a stopped console page
   const app = await launchTrifold(userData, library);
 
   try {
-    const page = await app.firstWindow();
+    const page = await firstWindow(app);
     await chooseGameMaster(page);
     // Every launch starts on Library › Campaigns (ADR 0079).
     await expect(page.getByRole('button', { name: 'Create campaign' })).toBeVisible();
