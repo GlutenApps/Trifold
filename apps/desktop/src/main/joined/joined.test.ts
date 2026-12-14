@@ -283,6 +283,11 @@ describe('JoinedStore', () => {
       ...talk,
     });
     expect(await readdir(join(root, 'joined', 'c1'))).toContain('messages.json');
+    // What would not read back is not written over what would.
+    await expect(
+      joined.saveMessages('c1', { party: [], list: [{ id: '' }] } as never),
+    ).rejects.toThrow();
+    expect((await joined.messages('c1'))?.list).toEqual(talk.list);
   });
 
   it('keeps what a GM shared as one read-only source in the joined campaign', async () => {
@@ -446,6 +451,62 @@ describe('LanClient', () => {
     expect(h.tokens).toEqual([]);
     raw({ type: 'state', mine: [], picker: [] });
     expect(h.messages.slice(before)).toEqual(['state']);
+  });
+
+  it('reads the conversations as their schema says, and drops the rest (ADR 0103)', () => {
+    const h = harness();
+    h.client.start();
+    h.sockets[0]!.open();
+    h.sockets[0]!.receive(h.campaign());
+    const before = h.messages.length;
+    const raw = (msg: object) => h.sockets[0]!.receive(JSON.stringify(msg));
+    const at = '2026-12-13T10:00:00.000Z';
+    const conversation = {
+      id: 'd1',
+      kind: 'direct',
+      members: ['brannoc'],
+      startedBy: 'gm',
+      createdAt: at,
+      messages: [{ id: '01', at, from: 'gm', text: 'Hi' }],
+      more: false,
+      read: {},
+    };
+    raw({ type: 'conversations' });
+    raw({ type: 'conversation' });
+    raw({ type: 'messageNew', conversationId: 'd1', message: null });
+    raw({ type: 'messageHistory', conversationId: 'd1', messages: 'x', more: false });
+    raw({ type: 'state', mine: [null], picker: [] });
+    // More messages in one conversation than a table sends at once.
+    raw({
+      type: 'conversation',
+      conversation: {
+        ...conversation,
+        messages: Array.from({ length: 201 }, (_, i) => ({
+          id: String(i).padStart(3, '0'),
+          at,
+          from: 'gm',
+          text: 'Hi',
+        })),
+      },
+    });
+    expect(h.messages.length).toBe(before);
+    raw({ type: 'conversations', party: [], list: [conversation] });
+    raw({ type: 'conversation', conversation });
+    expect(h.messages.slice(before)).toEqual(['conversations', 'conversation']);
+  });
+
+  it('drops a message whose handling fails, and says so, rather than throwing in main', () => {
+    const warned: string[] = [];
+    const h = harness({
+      onMessage: () => {
+        throw new Error('boom');
+      },
+      warn: (m) => warned.push(m),
+    });
+    h.client.start();
+    h.sockets[0]!.open();
+    expect(() => h.sockets[0]!.receive(h.campaign())).not.toThrow();
+    expect(warned).toEqual(['a message from the table was dropped: boom']);
   });
 
   it('keeps a new token, and uses it after a reconnect', () => {

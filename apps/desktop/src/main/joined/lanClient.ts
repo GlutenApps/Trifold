@@ -1,6 +1,7 @@
 import { WebSocket } from 'ws';
 import { tableUrl, cleanAppVersion, isPrivateAddress, whoMustUpdate } from '@trifold/rules';
 import type { ClientMessage, PlayerLink, ServerMessage } from '@trifold/api';
+import { errorMessage, TalkUpdateMessage } from '@trifold/schema';
 
 /**
  * A player's Trifold as a device at a GM's table (docs/PLAYER-MODE.md, "Connection"): one
@@ -157,10 +158,26 @@ export function peekTable(
 }
 
 /**
- * Whether a message has the parts this app reads for its type. What a table sends is network
+ * A message with the parts this app reads for its type, or null. What a table sends is network
  * input: anything on the network can answer at a table's address, so a message that is not
- * shaped like its type is dropped here, before the service or the console reads into it.
+ * shaped like its type is dropped here, before the service or the console reads into it. The
+ * conversations (ADR 0103) are read as their schema says, and held to what a table sends at once.
  */
+function checked(msg: ServerMessage): ServerMessage | null {
+  switch (msg.type) {
+    case 'conversations':
+    case 'conversation':
+    case 'messageNew':
+    case 'messageHistory': {
+      const talk = TalkUpdateMessage.safeParse(msg);
+      return talk.success ? (talk.data as ServerMessage) : null;
+    }
+    default:
+      return wellFormed(msg) ? msg : null;
+  }
+}
+
+/** Whether a message other than the conversations has the parts this app reads for its type. */
 function wellFormed(msg: ServerMessage): boolean {
   const m = msg as unknown as Record<string, unknown>;
   switch (msg.type) {
@@ -174,7 +191,17 @@ function wellFormed(msg: ServerMessage): boolean {
         m['token'].length <= 512
       );
     case 'state':
-      return Array.isArray(m['mine']) && Array.isArray(m['picker']);
+      return (
+        Array.isArray(m['mine']) &&
+        m['mine'].every(
+          (c: unknown) =>
+            !!c &&
+            typeof c === 'object' &&
+            typeof (c as Record<string, unknown>)['id'] === 'string' &&
+            typeof (c as Record<string, unknown>)['kind'] === 'string',
+        ) &&
+        Array.isArray(m['picker'])
+      );
     case 'shared':
       return typeof m['hash'] === 'string';
     default:
@@ -198,6 +225,8 @@ export interface LanClientOptions {
    * `rules` only from a table on this protocol that knows the setting.
    */
   onCampaign?(campaignName: string, appVersion?: string, rules?: unknown): void;
+  /** A message that could not be taken in, dropped: for the log. */
+  warn?(message: string): void;
   open?: (url: string, origin: string) => LanSocket;
   /** Tests replace the timers' clock. */
   setTimer?: (run: () => void, ms: number) => unknown;
@@ -260,46 +289,13 @@ export class LanClient {
     });
     socket.onMessage((text) => {
       if (this.socket !== socket) return;
-      let msg: ServerMessage;
+      // Whatever a message holds, it is dropped rather than thrown out of the socket's listener,
+      // where nothing in main would catch it.
       try {
-        msg = JSON.parse(text) as ServerMessage;
-      } catch {
-        return;
+        this.take(socket, text);
+      } catch (err) {
+        this.opts.warn?.(`a message from the table was dropped: ${errorMessage(err)}`);
       }
-      if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;
-      if (!wellFormed(msg)) return;
-      if (msg.type === 'campaign') {
-        if (msg.campaignId !== this.opts.campaignId) {
-          // The GM's table is up with another campaign: say nothing to it, and look again later.
-          this.waiting = 'otherCampaign';
-          socket.close();
-          return;
-        }
-        // Another protocol (ADR 0076): say nothing to it either, and say who has to update.
-        const update = whoMustUpdate(msg.protocol);
-        if (update) {
-          this.waiting = update === 'gm' ? 'gmUpdate' : 'playerUpdate';
-          this.opts.onCampaign?.(msg.campaignName, cleanAppVersion(msg.appVersion));
-          socket.close();
-          return;
-        }
-        this.waiting = null;
-        this.ready = true;
-        socket.send(
-          JSON.stringify({ type: 'hello', ...(this.token ? { token: this.token } : {}) }),
-        );
-        this.opts.onLink('open');
-        this.opts.onCampaign?.(msg.campaignName, cleanAppVersion(msg.appVersion), msg.rules);
-      } else if (!this.ready) {
-        return;
-      } else if (msg.type === 'token') {
-        if (msg.campaignId !== this.opts.campaignId) return;
-        this.token = msg.token;
-        this.opts.onToken(msg.token);
-      } else if (msg.type === 'closed') {
-        this.waiting = 'stopped';
-      }
-      this.opts.onMessage(msg);
     });
     socket.onClose(() => {
       if (this.socket !== socket) return;
@@ -317,5 +313,48 @@ export class LanClient {
             : Math.min(5000, 500 * 2 ** Math.min(this.attempt, 4));
       this.timer = (this.opts.setTimer ?? setTimeout)(() => this.connect(), delay);
     });
+  }
+
+  /** One message from the table, read and passed on, or dropped. */
+  private take(socket: LanSocket, text: string): void {
+    let parsed: ServerMessage;
+    try {
+      parsed = JSON.parse(text) as ServerMessage;
+    } catch {
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.type !== 'string') return;
+    const msg = checked(parsed);
+    if (!msg) return;
+    if (msg.type === 'campaign') {
+      if (msg.campaignId !== this.opts.campaignId) {
+        // The GM's table is up with another campaign: say nothing to it, and look again later.
+        this.waiting = 'otherCampaign';
+        socket.close();
+        return;
+      }
+      // Another protocol (ADR 0076): say nothing to it either, and say who has to update.
+      const update = whoMustUpdate(msg.protocol);
+      if (update) {
+        this.waiting = update === 'gm' ? 'gmUpdate' : 'playerUpdate';
+        this.opts.onCampaign?.(msg.campaignName, cleanAppVersion(msg.appVersion));
+        socket.close();
+        return;
+      }
+      this.waiting = null;
+      this.ready = true;
+      socket.send(JSON.stringify({ type: 'hello', ...(this.token ? { token: this.token } : {}) }));
+      this.opts.onLink('open');
+      this.opts.onCampaign?.(msg.campaignName, cleanAppVersion(msg.appVersion), msg.rules);
+    } else if (!this.ready) {
+      return;
+    } else if (msg.type === 'token') {
+      if (msg.campaignId !== this.opts.campaignId) return;
+      this.token = msg.token;
+      this.opts.onToken(msg.token);
+    } else if (msg.type === 'closed') {
+      this.waiting = 'stopped';
+    }
+    this.opts.onMessage(msg);
   }
 }

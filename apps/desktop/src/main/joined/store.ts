@@ -322,7 +322,8 @@ export class JoinedStore {
     talk: Omit<JoinedMessages, 'schemaVersion'>,
   ): Promise<void> {
     await this.mustBeJoined(campaignId);
-    const file: JoinedMessages = { schemaVersion: JOINED_MESSAGES_SCHEMA_VERSION, ...talk };
+    // Checked as it will be read back: a file that would not read is not written over a good one.
+    const file = JoinedMessages.parse({ schemaVersion: JOINED_MESSAGES_SCHEMA_VERSION, ...talk });
     await this.store.writeJson(this.messagesFile(campaignId), file);
   }
 
