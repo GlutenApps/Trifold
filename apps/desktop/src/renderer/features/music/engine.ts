@@ -52,6 +52,8 @@ export class AudioEngine {
   private wantedSink: string | null = null;
   private appliedSink: string | null = null;
   onEnded: ((trackId: string) => void) | null = null;
+  /** The playing track failed after it started (its file went away, or it would not decode). */
+  onFailed: ((trackId: string, err: unknown) => void) | null = null;
   /** The chosen output device could not be used; audio stays on the one it had. */
   onSinkError: ((err: unknown) => void) | null = null;
 
@@ -213,6 +215,15 @@ export class AudioEngine {
     el.onended = () => {
       if (this.current === voice) this.onEnded?.(trackId);
     };
+    // Before play() settles, a failure is play()'s rejection below; after, it is this.
+    let started = false;
+    el.onerror = () => {
+      if (!started || this.current !== voice) return;
+      this.current = null;
+      source.disconnect();
+      gain.disconnect();
+      this.onFailed?.(trackId, new Error(el.error?.message || 'the file could not be read'));
+    };
     const previous = this.current;
     this.current = voice;
     const fade = previous ? fadeSec : Math.min(fadeSec, 1);
@@ -229,6 +240,7 @@ export class AudioEngine {
       gain.disconnect();
       throw err;
     }
+    started = true;
     // Skipped past while it was starting: it is fading out already and must not come back up.
     if (this.current !== voice) return;
     this.ramp(gain.gain, dbToGain(gainDb), fade);
@@ -245,6 +257,7 @@ export class AudioEngine {
       () => {
         voice.el.pause();
         voice.el.onended = null;
+        voice.el.onerror = null;
         voice.source.disconnect();
         voice.gain.disconnect();
         voice.el.src = '';

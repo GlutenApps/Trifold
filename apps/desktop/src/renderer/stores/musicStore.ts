@@ -132,6 +132,14 @@ export function useNowPlayingTitle(): string | null {
   return useMusicStore((s) => s.library?.tracks.find((t) => t.id === id)?.title ?? null);
 }
 
+/** The banner for tracks that would not play, with or without something else playing after them. */
+function couldNotPlay(failed: string[], playingOn: boolean): string {
+  const list = failed.join('; ');
+  return playingOn
+    ? `Skipped what would not play: ${list}.`
+    : `Nothing in the queue would play: ${list}.`;
+}
+
 export const useMusicStore = create<MusicState>((set, get) => {
   const fail = (err: unknown) => set({ error: errorMessage(err) });
   /** Whether the playing playlist loops: a scene's override, else its saved setting. */
@@ -155,38 +163,64 @@ export const useMusicStore = create<MusicState>((set, get) => {
     }, 500);
   };
 
+  /**
+   * Plays the track at `index`, walking on past tracks that are missing, no longer in the
+   * library or will not start, at most once round the order. Missing files are skipped quietly
+   * as before; a file that would not play, or a walk that found nothing to play, is said in one
+   * banner.
+   */
   const startAt = async (index: number): Promise<void> => {
     const { order, playlistId } = get();
-    const id = order[index];
-    const track = id ? trackById(id) : undefined;
-    if (!track) return;
-    if (!track.available) {
-      // Skip missing files rather than stopping the session.
-      const following = nextIndex({
-        order,
-        index,
-        loop: playlistLoops(playlistId) ?? true,
+    const loop = playlistLoops(playlistId) ?? true;
+    const failed: string[] = [];
+    let missing = 0;
+    let at: number | null = index;
+    for (let tries = 0; at !== null && tries < order.length; tries += 1) {
+      const id = order[at];
+      const track = id ? trackById(id) : undefined;
+      if (!track || !track.available) {
+        missing += 1;
+      } else {
+        set({ index: at, playing: true });
+        try {
+          await engine.play(
+            track.id,
+            trackUrl(track.id),
+            track.gainDb ?? 0,
+            fadeFor(playlistId),
+            get().loopTrack,
+          );
+          startTicker();
+          if (failed.length) set({ error: couldNotPlay(failed, true) });
+          const upcoming = nextIndex({ order, index: at, loop: true });
+          const upcomingId = upcoming !== null ? order[upcoming] : undefined;
+          if (upcomingId && upcomingId !== track.id) engine.preload(trackUrl(upcomingId));
+          return;
+        } catch (err) {
+          failed.push(`${track.title} (${errorMessage(err)})`);
+        }
+      }
+      const following = nextIndex({ order, index: at, loop });
+      at = following === index ? null : following;
+    }
+    set({ playing: false });
+    if (failed.length) set({ error: couldNotPlay(failed, false) });
+    else if (missing > 0 && order.length > 0)
+      set({
+        error:
+          missing === 1
+            ? 'Nothing played: the track is missing. Is its drive or folder connected?'
+            : `Nothing played: all ${missing} tracks are missing. Is their drive or folder connected?`,
       });
-      if (following !== null && following !== index) return startAt(following);
-      return;
-    }
-    set({ index, playing: true });
-    try {
-      await engine.play(
-        track.id,
-        trackUrl(track.id),
-        track.gainDb ?? 0,
-        fadeFor(playlistId),
-        get().loopTrack,
-      );
-      startTicker();
-      const upcoming = nextIndex({ order, index, loop: true });
-      const upcomingId = upcoming !== null ? order[upcoming] : undefined;
-      if (upcomingId && upcomingId !== track.id) engine.preload(trackUrl(upcomingId));
-    } catch (err) {
-      set({ playing: false });
-      fail(err);
-    }
+  };
+
+  /** A track that went wrong part-way (a drive pulled out): say so and go on to the next. */
+  engine.onFailed = (trackId, err) => {
+    const { order, index, playlistId } = get();
+    const title = trackById(trackId)?.title ?? 'A track';
+    set({ playing: false, error: `${title} stopped part-way (${errorMessage(err)}).` });
+    const following = nextIndex({ order, index, loop: playlistLoops(playlistId) ?? false });
+    if (following !== null && following !== index) void startAt(following);
   };
 
   engine.onSinkError = (err) =>
