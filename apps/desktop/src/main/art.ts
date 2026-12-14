@@ -16,7 +16,9 @@ import type { LibrarySession } from './library/session';
  * `tokens/`. Every write goes through the LibraryStore.
  */
 export const ART_EDGE = 512;
-const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
+// Not WebP: Electron's nativeImage reads PNG and JPEG only (tried on Electron 42: a WebP comes
+// back empty), and these pictures are decoded in main.
+const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg'];
 const IMAGE = new Set(IMAGE_EXTENSIONS.map((e) => `.${e}`));
 /** A campaign cover this API wrote, and so may delete: never a token or portrait. */
 const COVER = /^tokens\/cover-[0-9A-Z]{26}\.png$/;
@@ -24,7 +26,7 @@ const COVER = /^tokens\/cover-[0-9A-Z]{26}\.png$/;
 /** The picture as Trifold keeps it: fitted inside 512 × 512, PNG. */
 export function fitArt(file: string): Buffer {
   if (!IMAGE.has(extname(file).toLowerCase())) {
-    throw new Error('Supported images are PNG, JPG and WebP');
+    throw new Error('Supported images are PNG and JPG');
   }
   const image = nativeImage.createFromPath(file);
   if (image.isEmpty()) throw new Error('That file could not be read as an image');
