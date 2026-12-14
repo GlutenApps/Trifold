@@ -8,7 +8,9 @@ import { errorMessage } from '@trifold/schema';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { Markdown } from '@tiptap/markdown';
+import { TextSelection } from '@tiptap/pm/state';
 import { hk } from '../../platform';
+import { useCampaignStore } from '../../stores/campaignStore';
 import { Icon, type IconName } from '../shell/icons';
 import { SearchHighlight } from './searchHighlight';
 
@@ -92,11 +94,18 @@ const NoteImage = Image.extend<ImageOptions & { campaignSlug: string | null }>({
   },
 });
 
-/** The pictures among pasted or dropped files. */
-function pictureFiles(files: FileList | null | undefined): File[] {
-  return Array.from(files ?? []).filter((f) =>
-    ['image/png', 'image/jpeg', 'image/webp'].includes(f.type),
-  );
+const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+/** A picture larger than this is not read at all: it would only be shrunk to 2048 px. */
+const PICTURE_MAX_BYTES = 64 * 1024 * 1024;
+const PICTURE_TYPES_SENTENCE = 'Pictures can be PNG, JPG or WebP.';
+
+/** Among pasted or dropped files: the pictures a note takes, and pictures of another kind. */
+function pictureFiles(files: FileList | null | undefined): { pictures: File[]; others: File[] } {
+  const all = Array.from(files ?? []);
+  return {
+    pictures: all.filter((f) => PICTURE_TYPES.includes(f.type)),
+    others: all.filter((f) => f.type.startsWith('image/') && !PICTURE_TYPES.includes(f.type)),
+  };
 }
 
 /**
@@ -120,18 +129,38 @@ export function NoteEditor({
   /** The open campaign the note belongs to: shows its pictures and lets the DM add one. */
   campaignSlug?: string | null;
 }) {
-  const [pictureBusy, setPictureBusy] = useState(false);
+  // Pictures on their way to the campaign: paste, drop and Insert picture can overlap.
+  const [uploads, setUploads] = useState(0);
+  const pictureBusy = uploads > 0;
   const [pictureError, setPictureError] = useState<string | null>(null);
+  // The editor is destroyed a moment after the note closes; this says at once that it has.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // Paste and drop are set up with the editor; they reach the current way to add a picture here.
   const addPictureRef = useRef<
-    ((input?: { bytes: Uint8Array; name?: string }, at?: number) => Promise<void>) | null
+    ((input?: { bytes: Uint8Array; name?: string }) => Promise<void>) | null
   >(null);
-  const addFiles = (files: File[], at?: number) => {
+  /** Pasted or dropped files, added one after another where the cursor is, in their order. */
+  const addFiles = ({ pictures, others }: { pictures: File[]; others: File[] }) => {
     const add = addPictureRef.current;
     if (!add) return;
+    setPictureError(others.length ? PICTURE_TYPES_SENTENCE : null);
     void (async () => {
-      for (const file of files) {
-        await add({ bytes: new Uint8Array(await file.arrayBuffer()), name: file.name }, at);
+      for (const file of pictures) {
+        if (file.size > PICTURE_MAX_BYTES) {
+          setPictureError(`${file.name || 'That picture'} is over 64 MB, too large to add.`);
+          continue;
+        }
+        try {
+          await add({ bytes: new Uint8Array(await file.arrayBuffer()), name: file.name });
+        } catch (err) {
+          setPictureError(errorMessage(err));
+        }
       }
     })();
   };
@@ -158,16 +187,24 @@ export function NoteEditor({
       attributes: { class: 'note-body prose', 'aria-label': 'Body', role: 'textbox' },
       handlePaste: (_view, event) => {
         const files = pictureFiles(event.clipboardData?.files);
-        if (files.length === 0 || !addPictureRef.current) return false;
+        if (files.pictures.length + files.others.length === 0) return false;
+        if (!addPictureRef.current) return false;
         event.preventDefault();
         addFiles(files);
         return true;
       },
       handleDrop: (view, event, _slice, moved) => {
         const files = pictureFiles(event.dataTransfer?.files);
-        if (moved || files.length === 0 || !addPictureRef.current) return false;
+        if (moved || files.pictures.length + files.others.length === 0) return false;
+        if (!addPictureRef.current) return false;
         event.preventDefault();
-        addFiles(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
+        // The cursor goes where they were dropped, and each picture goes in after the last.
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+        if (at !== undefined) {
+          const { doc, tr } = view.state;
+          view.dispatch(tr.setSelection(TextSelection.near(doc.resolve(at))));
+        }
+        addFiles(files);
         return true;
       },
     },
@@ -211,19 +248,25 @@ export function NoteEditor({
   const chain = () => editor.chain().focus();
 
   addPictureRef.current = campaignSlug
-    ? async (input, at) => {
-        setPictureBusy(true);
-        setPictureError(null);
+    ? async (input) => {
+        setUploads((n) => n + 1);
         try {
           const picture = await window.trifold.notes.addPicture(input);
           if (!picture) return;
+          // Another note was opened while the picture was shrunk: this editor has gone.
+          if (!mounted.current || editor.isDestroyed) {
+            useCampaignStore.setState({
+              error:
+                'The note was closed before its picture was ready. Open it and add the picture again.',
+            });
+            return;
+          }
           const image = { type: 'image', attrs: { src: picture.path, alt: picture.alt || null } };
-          if (at === undefined) chain().insertContent(image).run();
-          else chain().insertContentAt(at, image).run();
+          chain().insertContent(image).run();
         } catch (err) {
           setPictureError(errorMessage(err));
         } finally {
-          setPictureBusy(false);
+          setUploads((n) => n - 1);
         }
       }
     : null;
@@ -311,7 +354,10 @@ export function NoteEditor({
             title="Insert picture: or paste or drop one into the note"
             disabled={pictureBusy}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => void addPictureRef.current?.()}
+            onClick={() => {
+              setPictureError(null);
+              void addPictureRef.current?.();
+            }}
           >
             <Icon name="image" />
           </button>
