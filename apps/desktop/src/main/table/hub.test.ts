@@ -1348,6 +1348,26 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect((await sam.take('error')).message).toBe('That character is not in this campaign.');
   });
 
+  it('answers a send that names itself: kept, or refused by that name', async () => {
+    const sam = await phone();
+    expect(sam.got[0]).toMatchObject({ type: 'campaign', confirmsSends: true });
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    sam.send({ ...say('brannoc', 'Hello'), clientId: 'one' });
+    expect(await sam.take('messageSent')).toEqual({ type: 'messageSent', clientId: 'one' });
+    sam.send({ ...say('wren', 'Hi'), clientId: 'two' });
+    expect(await sam.take('error')).toEqual({
+      type: 'error',
+      message: 'You no longer hold that character.',
+      clientId: 'two',
+    });
+    // A page that names nothing is answered as before.
+    sam.send(say('brannoc', 'Unnamed'));
+    await sam.take('messageNew', (m) => m.message.text === 'Unnamed');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sam.got.filter((m) => m.type === 'messageSent')).toHaveLength(1);
+  });
+
   it('refuses writing as a PC the device does not hold, and too many messages at once', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TableConversation } from '@trifold/rules';
 import { RECORD_SCHEMA_VERSION, type CompendiumRecord } from '@trifold/schema';
@@ -104,6 +104,21 @@ describe('Messages (ADR 0103)', () => {
       text: 'Rolling now',
     });
     expect((box as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('puts a message that did not go back, before anything typed since', async () => {
+    let refuse!: (err: Error) => void;
+    renderMessages({
+      send: vi.fn(() => new Promise<void>((_resolve, reject) => (refuse = reject))),
+    });
+    fireEvent.click(screen.getByText('Your GM'));
+    const box = screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'Rolling now' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(box.value).toBe('');
+    fireEvent.change(box, { target: { value: 'and again' } });
+    await act(async () => refuse(new Error('Your message was not kept. Try again.')));
+    expect(box.value).toBe('Rolling now\nand again');
   });
 
   it('shows a message’s picture, and sends one with or without text', async () => {

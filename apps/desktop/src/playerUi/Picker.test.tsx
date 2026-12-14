@@ -32,6 +32,7 @@ const connection = (
   seedTalk: () => undefined,
   markRead: () => undefined,
   send,
+  sendMessage: vi.fn(async () => undefined),
 });
 
 describe('Picker', () => {

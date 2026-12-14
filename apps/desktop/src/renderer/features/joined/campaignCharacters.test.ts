@@ -58,6 +58,7 @@ const conn = (over: Partial<Connection> = {}): Connection => ({
   seedTalk: () => undefined,
   markRead: () => undefined,
   send: vi.fn(),
+  sendMessage: vi.fn(async () => undefined),
   ...over,
 });
 

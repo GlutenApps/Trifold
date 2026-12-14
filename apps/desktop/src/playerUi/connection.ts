@@ -165,6 +165,17 @@ export interface Connection {
   /** `as` has read a conversation up to `upTo`: shown at once and told to the table. */
   markRead(conversationId: string, as: string, upTo: string): void;
   send(msg: ClientMessage): void;
+  /**
+   * Sends a message (ADR 0103). With a table that `confirmsSends`, it settles when the table
+   * has kept it, and fails when the table refuses it or the link drops first, so the page can
+   * put the text back; with an older table it settles at once.
+   */
+  sendMessage(msg: Extract<ClientMessage, { type: 'messageSend' }>): Promise<void>;
+}
+
+/** A send's name for the table's answer: unique on this page, no secure context needed. */
+function sendId(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /**
@@ -193,6 +204,14 @@ export function useConnection(
   const [addsCharacters, setAddsCharacters] = useState(false);
   const [takesPictures, setTakesPictures] = useState(false);
   const [messages, setMessages] = useState(false);
+  const confirmsSends = useRef(false);
+  /** Sends waiting for the table's answer, by their `clientId`. */
+  const sending = useRef(new Map<string, { done(): void; failed(reason: Error): void }>());
+  const failSending = (reason: string) => {
+    const waiting = [...sending.current.values()];
+    sending.current.clear();
+    for (const s of waiting) s.failed(new Error(reason));
+  };
   const [talk, setTalk] = useState<TalkState | null>(null);
   // What the device held at the last state, to see a creature newly held.
   const held = useRef<ReadonlySet<string>>(new Set());
@@ -204,6 +223,8 @@ export function useConnection(
           setLink(next);
           // The table forgets a request for approval when the socket closes; so does the page.
           if (next !== 'open') setWaiting(null);
+          // A send with no answer yet may not have arrived: the page offers it again.
+          if (next !== 'open') failSending('The link to the table dropped.');
         },
         onMessage: (msg) => {
           if (isTalkUpdate(msg)) {
@@ -221,6 +242,7 @@ export function useConnection(
               setAddsCharacters(!!msg.addsCharacters);
               setTakesPictures(!!msg.takesPictures);
               setMessages(!!msg.messages);
+              confirmsSends.current = !!msg.confirmsSends;
               break;
             case 'token':
               break;
@@ -237,6 +259,14 @@ export function useConnection(
             case 'error':
               setError(msg.message);
               setWaiting(null);
+              if (msg.clientId) {
+                sending.current.get(msg.clientId)?.failed(new Error(msg.message));
+                sending.current.delete(msg.clientId);
+              }
+              break;
+            case 'messageSent':
+              sending.current.get(msg.clientId)?.done();
+              sending.current.delete(msg.clientId);
               break;
             case 'waiting':
               setWaiting(msg.creatureName);
@@ -253,6 +283,7 @@ export function useConnection(
             case 'closed':
               setLink('stopped');
               setWaiting(null);
+              failSending('The GM closed the table.');
               break;
             case 'rolled':
               onRolled.current?.(msg.roll, !!msg.mine);
@@ -296,6 +327,18 @@ export function useConnection(
       // Cancel ends the wait here: the table drops the request and does not answer.
       if (msg.type === 'cancel') setWaiting(null);
       client.send(msg);
+    },
+    sendMessage: (msg) => {
+      if (!confirmsSends.current) {
+        client.send(msg);
+        return Promise.resolve();
+      }
+      if (link !== 'open') return Promise.reject(new Error('Not connected to the table.'));
+      const clientId = sendId();
+      return new Promise<void>((done, failed) => {
+        sending.current.set(clientId, { done, failed });
+        client.send({ ...msg, clientId });
+      });
     },
   };
 }

@@ -157,7 +157,7 @@ function PlayerMessages() {
       error={conn.error}
       clearError={conn.clearError}
       focusKey={focusKey}
-      send={(input) => conn.send(tableMessageSend(input))}
+      send={(input) => conn.sendMessage(tableMessageSend(input))}
       {...(live ? { preparePicture: prepareTablePicture } : {})}
       rolls={!!live}
       {...(live ? { pickers: PLAYER_PICKERS } : {})}
