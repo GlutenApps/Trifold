@@ -55,6 +55,12 @@ export interface MessagesProps {
   list: readonly TableConversation[];
   /** The campaign's PCs: names, and who a conversation can be started with. */
   party: readonly TalkMember[];
+  /**
+   * Who a conversation can be started with or have added, when fewer than `party`: the GM's
+   * console leaves out PCs that left the campaign or are not on the table, whose names old
+   * conversations still show.
+   */
+  pickable?: readonly TalkMember[];
   readers: readonly Speaker[];
   /** Why nothing can be sent now, or null when it can. */
   offline: string | null;
@@ -291,6 +297,7 @@ const timeText = (at: string) => {
 
 export function Messages(props: MessagesProps) {
   const { list, party, readers, variant } = props;
+  const pickable = props.pickable ?? party;
   const gm = readers.includes('gm');
   const [open, setOpen] = useState<Open>({ kind: 'list' });
   // A shared roll or a given item, once a conversation is picked for it, goes into that
@@ -418,8 +425,8 @@ export function Messages(props: MessagesProps) {
           type="button"
           className={`${btn} primary`}
           onClick={() => setOpen({ kind: 'new' })}
-          disabled={gm ? party.length === 0 : party.length < 2}
-          title={!gm && party.length < 2 ? 'There is nobody else in the party yet' : undefined}
+          disabled={gm ? pickable.length === 0 : pickable.length < 2}
+          title={!gm && pickable.length < 2 ? 'There is nobody else in the party yet' : undefined}
         >
           New conversation
         </button>
@@ -738,6 +745,7 @@ function Thread(
         <GroupEdit
           conversation={c}
           party={props.party}
+          pickable={props.pickable ?? props.party}
           gm={gm}
           btn={btn}
           offline={props.offline}
@@ -1396,7 +1404,8 @@ const toggled = (set: ReadonlySet<string>, id: string) => {
 };
 
 function NewConversation(props: MessagesProps & { btn: string; gm: boolean; onDone(): void }) {
-  const { party, readers, btn, gm } = props;
+  const { readers, btn, gm } = props;
+  const party = props.pickable ?? props.party;
   const [chosen, setAs] = useState<Speaker>(gm ? 'gm' : (readers[0] ?? 'gm'));
   const as: Speaker = gm ? 'gm' : readers.includes(chosen) ? chosen : (readers[0] ?? 'gm');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -1496,6 +1505,7 @@ function NewConversation(props: MessagesProps & { btn: string; gm: boolean; onDo
 function GroupEdit({
   conversation: c,
   party,
+  pickable,
   gm,
   btn,
   offline,
@@ -1504,6 +1514,7 @@ function GroupEdit({
 }: {
   conversation: TableConversation;
   party: readonly TalkMember[];
+  pickable: readonly TalkMember[];
   gm: boolean;
   btn: string;
   offline: string | null;
@@ -1532,7 +1543,11 @@ function GroupEdit({
         </label>
       )}
       <Picks
-        party={party}
+        party={[
+          ...pickable,
+          // A member who can no longer be picked stays listed, so the GM can take them off.
+          ...party.filter((p) => c.members.includes(p.id) && !pickable.some((q) => q.id === p.id)),
+        ]}
         picked={picked}
         {...(fixed ? { fixed } : {})}
         onToggle={(id) => setPicked((s) => toggled(s, id))}

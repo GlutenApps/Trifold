@@ -165,16 +165,33 @@ describe('message pickers (ADR 0103)', () => {
   });
 
   it('shares a book or a record through the campaign’s settings', async () => {
-    const update = vi.fn(async () => undefined);
-    useCampaignStore.setState({ current: campaign(), update });
+    const update = vi.fn(async (change: { settings: object }) => {
+      const current = useCampaignStore.getState().current!;
+      useCampaignStore.setState({
+        current: { ...current, campaign: { ...current.campaign, ...change } } as never,
+      });
+    });
+    useCampaignStore.setState({ current: campaign(), update } as never);
     await shareForMessage({ kind: 'book', key: 'lantern lore', name: 'Lantern Lore' }, book);
     expect(update).toHaveBeenLastCalledWith({
       settings: { shared: { ...shared, bookKeys: ['lantern lore'] } },
     });
     await shareForMessage({ kind: 'record' }, spell('homebrew:x', 'homebrew'));
     expect(update).toHaveBeenLastCalledWith({
-      settings: { shared: { ...shared, homebrewIds: ['homebrew:x'] } },
+      settings: { shared: { ...shared, bookKeys: ['lantern lore'], homebrewIds: ['homebrew:x'] } },
     });
+  });
+
+  it('refuses to go on when sharing the book was not saved', async () => {
+    // The campaign store's update puts the failure in its banner and resolves.
+    const update = vi.fn(async () => {
+      useCampaignStore.setState({ error: 'The disk is full.' });
+    });
+    useCampaignStore.setState({ current: campaign(), update, error: null });
+    await expect(
+      shareForMessage({ kind: 'book', key: 'lantern lore', name: 'Lantern Lore' }, book),
+    ).rejects.toThrow('The disk is full.');
+    useCampaignStore.setState({ error: null });
   });
 
   it('finds a record sent to a player in their own Compendium, the same edition first', async () => {
