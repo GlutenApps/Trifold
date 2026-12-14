@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sheet, type CharacterBuild } from '@trifold/schema';
-import { castingByClass, spellAbility, withClassAbilities } from './classCasting';
+import { castingByClass, homeCastingClass, spellAbility, withClassAbilities } from './classCasting';
 import type { ClassOption } from './definitions';
 import { deriveSheet } from './derive';
 import { levelUpSheet } from './levelUp';
@@ -37,6 +37,26 @@ const sheetOf = (over: Partial<Sheet>) =>
   });
 
 describe('a spellcasting ability per casting class (ADR 0085 item 6)', () => {
+  it('names the class a spell with no class belongs to: the one casting with the sheet’s ability', () => {
+    const casts: Record<string, 'int' | 'cha' | null> = {
+      Fighter: null,
+      Sorcerer: 'cha',
+      Wizard: 'int',
+    };
+    const abilityOf = (r: { name: string }) => casts[r.name] ?? null;
+    const rows = [
+      { name: 'Fighter', level: 2 },
+      { name: 'Wizard', level: 1 },
+      { name: 'Sorcerer', level: 5 },
+    ];
+    const sheet = (spellcastingAbility: 'int' | 'cha' | null) =>
+      Sheet.parse({ classes: rows, spellcastingAbility });
+    expect(homeCastingClass(sheet('cha'), abilityOf)).toBe('Sorcerer');
+    // None casting with the sheet’s: the first that casts.
+    expect(homeCastingClass(sheet(null), abilityOf)).toBe('Wizard');
+    expect(homeCastingClass(Sheet.parse({ classes: [rows[0]] }), abilityOf)).toBeNull();
+  });
+
   it('gives each casting class its own spell attack and save DC once two cast', () => {
     const one = sheetOf({ classes: [{ name: 'Wizard', level: 3, subclass: '' }] });
     expect(castingByClass(one, deriveSheet(one))).toEqual([]);
