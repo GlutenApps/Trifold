@@ -404,8 +404,10 @@ export function MapView({
       onWheel={onWheel}
       // A long press is a drag or a pan here: never the browser's image menu.
       onContextMenu={(e) => e.preventDefault()}
-      aria-label={`Map: ${map.title}`}
-      role="img"
+      // A region, not an image: the buttons and the initiative form inside must stay reachable.
+      // The drawing alone is the image.
+      role="region"
+      aria-label="Map"
       aria-busy={loading || undefined}
     >
       {loading && (
@@ -417,6 +419,8 @@ export function MapView({
       {view && (
         <div
           className="pc-map-surface"
+          role="img"
+          aria-label={`Map: ${map.title}`}
           style={{
             width: map.width,
             height: map.height,

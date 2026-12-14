@@ -7,6 +7,7 @@ import { creatureKey, orderMine } from '../playerUi/creatures';
 import type { MeasureLine } from '../playerUi/MapView';
 import { TableStage, tvOverlays } from '../playerUi/TableStage';
 import { TvBottom, TvTop } from '../playerUi/TvOverlays';
+import { ToolBoundary } from './ToolBoundary';
 import { rulerLabel, squaresBetween } from '@trifold/rules';
 import {
   CompanionsTool,
@@ -375,7 +376,12 @@ export function Playing({
             <section className="pc-side-tool" aria-label={toolTitle} ref={holdTool} />
           </aside>
         )}
-        {createPortal(toolBody, toolHolder)}
+        {createPortal(
+          <ToolBoundary key={tool ?? ''} name={toolTitle}>
+            {toolBody}
+          </ToolBoundary>,
+          toolHolder,
+        )}
       </main>
     </OnlineContext.Provider>
   );

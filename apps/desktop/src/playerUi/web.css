@@ -81,6 +81,14 @@
   white-space: nowrap;
 }
 
+.pc-tool-crash {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
 .pc-banner {
   flex: none;
   display: flex;
@@ -2029,6 +2037,8 @@ main.pc-center,
 
 .talk-phone .talk-input,
 .talk-phone .talk-field input,
+.talk-phone .talk-rollbar input,
+.talk-phone .talk-qty input,
 .talk-phone select {
   min-height: var(--touch);
   padding: 8px 12px;
