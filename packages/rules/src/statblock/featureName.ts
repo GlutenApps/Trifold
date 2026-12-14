@@ -1,3 +1,4 @@
+import { own } from '../own';
 /** Feature-name conventions (DATA-FORMATS.md §2.3): uses, recharge, bonus action, variant, cost. */
 
 export type UsesPer = 'day' | 'turn' | 'shortRest' | 'longRest' | 'rest';
@@ -25,7 +26,7 @@ const PER: Readonly<Record<string, UsesPer>> = {
   long: 'longRest',
   rest: 'rest',
 };
-const perOf = (words: string): UsesPer | undefined => PER[words.toLowerCase().split(' ')[0]!];
+const perOf = (words: string): UsesPer | undefined => own(PER, words.toLowerCase().split(' ')[0]!);
 
 export function parseFeatureName(raw: string): ParsedFeatureName {
   let name = raw.trim();

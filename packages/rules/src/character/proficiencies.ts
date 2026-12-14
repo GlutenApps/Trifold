@@ -1,3 +1,4 @@
+import { own } from '../own';
 /**
  * Other proficiencies and languages, as the editor shows them (ADR 0084): one stored string
  * ("Armor: light, medium. Languages: Common, Dwarvish.") read into groups of entries and written
@@ -117,7 +118,7 @@ function proficiencySentences(raw: string): ProficiencySentence[] {
       continue;
     }
     const label = s.slice(0, at).trim();
-    const group = GROUP_OF[label.toLowerCase()];
+    const group = own(GROUP_OF, label.toLowerCase());
     out.push({
       ...(group ? { group } : {}),
       label,

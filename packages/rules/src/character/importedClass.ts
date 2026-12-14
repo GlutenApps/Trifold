@@ -374,7 +374,13 @@ export function classDefinitionsFrom(
   const seen = new Set<string>();
   for (const group of groups) {
     for (const record of group) {
-      const d = readClassDefinitions(record);
+      // One record that cannot be read drops only itself (CLAUDE.md ground rule 5).
+      let d: ClassDefinitions;
+      try {
+        d = readClassDefinitions(record);
+      } catch {
+        continue;
+      }
       for (const cls of d.classes) {
         if (seen.has(cls.key)) continue;
         seen.add(cls.key);
