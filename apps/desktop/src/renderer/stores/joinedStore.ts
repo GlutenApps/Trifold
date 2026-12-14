@@ -205,7 +205,15 @@ export const useJoinedStore = create<JoinedState>((set, get) => ({
       // player console never opens beside it.
       if (useCampaignStore.getState().current) return;
     }
-    set({ current: joined, notes: [], pins: [], sharedRecords: 0, error: null });
+    set({
+      current: joined,
+      notes: [],
+      pins: [],
+      sharedRecords: 0,
+      ownCopies: 0,
+      tableVersion: null,
+      error: null,
+    });
     shell.enterPlayerConsole(campaignId);
     try {
       const [notes, pins] = await Promise.all([
@@ -220,7 +228,7 @@ export const useJoinedStore = create<JoinedState>((set, get) => ({
 
   closeCampaign() {
     if (!get().current) return;
-    set({ current: null, notes: [], pins: [], sharedRecords: 0 });
+    set({ current: null, notes: [], pins: [], sharedRecords: 0, ownCopies: 0, tableVersion: null });
     useShellStore.getState().leaveCampaign();
   },
 
