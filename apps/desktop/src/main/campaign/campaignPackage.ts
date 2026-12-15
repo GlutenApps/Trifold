@@ -442,7 +442,10 @@ export class CampaignPackager {
         pcs: parts.pcs.map(({ playerSheet: _sheet, approvals: _answers, ...pc }) => pc),
       };
     }
-    parts = { ...parts, campaign: { ...parts.campaign, slug } };
+    // A campaign arrives in the list, archived where it came from or not (DESIGN.md §6.3): the
+    // GM who just imported or duplicated it is looking for it.
+    const { archived: _archived, ...campaign } = parts.campaign;
+    parts = { ...parts, campaign: { ...campaign, slug } };
     // References to the creatures follow the campaign to its folder's source id.
     const newSource = campaignSourceId(slug);
     if (newSource !== oldSource) parts = swapStrings(parts, new Map([[oldSource, newSource]]));

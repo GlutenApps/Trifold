@@ -318,6 +318,21 @@ describe('CampaignPackager', () => {
     }
   });
 
+  it('brings an archived campaign in unarchived, as an import or a duplicate', async () => {
+    const slug = await a.campaigns.slugFor(campaignId);
+    await a.campaigns.updateCampaignOf(slug, () => ({ archived: true }));
+    const file = join(out, 'archived.trifold-campaign');
+    await a.packager.exportTo(campaignId, options({ state: 'fresh' }), file);
+    const imported = await b.packager.importFrom(file, 'new');
+    const copied = await a.packager.importFrom(file, 'copy');
+    const duplicated = await a.packager.duplicate(campaignId);
+    for (const result of [imported, copied, duplicated]) {
+      expect(result.campaign.archived).toBeFalsy();
+    }
+    // The original stays archived.
+    expect((await a.campaigns.list()).find((c) => c.id === campaignId)?.archived).toBe(true);
+  });
+
   it('asks before touching a campaign the Library already has: replace or copy', async () => {
     const file = join(out, 'keep.trifold-campaign');
     await a.packager.exportTo(campaignId, options({ state: 'fresh' }), file);
