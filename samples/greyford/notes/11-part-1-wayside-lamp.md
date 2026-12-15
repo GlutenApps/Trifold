@@ -15,7 +15,7 @@ Show the title card, then the village map. Read or paraphrase:
 >
 > Tonight there's no light over the trees.
 
-Each character has a reason to be here (see their cards). Wren carries Hesper's letter; send it to the TV as a handout when she reads it.
+Each character has a reason to be here (see their cards). Wren carries Hesper's letter; send the *Hesper's letter* scene to the TV when she reads it, or give the players a copy: Messages, **Add a handout**, the *Hesper's letter* note.
 
 ## The Wayside Lamp
 

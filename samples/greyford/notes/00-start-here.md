@@ -15,7 +15,7 @@ This is a sample campaign: a complete one-session adventure for four level-3 cha
 
 **Encounters tab.** Four fights are already built. Open one to see its difficulty against the party's budget. Starting a fight turns this tab into the combat tracker.
 
-**Scenes, in the dock on the right.** This is what your players see. Click a scene to select it, and send it to the TV to show it. Try the title card first, then the village map. The TV tab shows the selected scene with every control for the screen: grid, camera, overlays, blackout and handouts.
+**Scenes, in the dock on the right.** This is what your players see. Click a scene to select it, and send it to the TV to show it. Try the title card first, then the village map. The TV tab shows the selected scene with every control for the screen: grid, camera, overlays and blackout.
 
 **Live strip, along the bottom.** What's on the TV right now, the round and turn, music, and dice. It only mirrors controls that also live in their own tools.
 
