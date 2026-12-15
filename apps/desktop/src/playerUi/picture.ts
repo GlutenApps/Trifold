@@ -3,8 +3,9 @@ import { PICTURE_BYTES, PICTURE_EDGE, type PictureType, type TablePicture } from
 /**
  * A picture made ready to send to the GM's table (ADR 0101): drawn no larger than
  * `PICTURE_EDGE` on its long edge, as a PNG when that fits in `PICTURE_BYTES`, else as WebP,
- * which keeps transparency at a fraction of the size, smaller still if it must. Null when it
- * cannot be read or made small enough. A player's Trifold sends its character's picture this
+ * which keeps transparency at a fraction of the size, else as JPEG for a browser that cannot
+ * write WebP (Safari on iPhone and iPad), smaller still if it must. Null when it cannot be read
+ * or made small enough. A player's Trifold sends its character's picture this
  * way; the phone page can fit a photo the same way before it sends one.
  */
 export async function fitTablePicture(
@@ -16,14 +17,26 @@ export async function fitTablePicture(
   try {
     bitmap = await createImageBitmap(picture);
   } catch {
-    return null;
+    // A camera photo decoded at full size can be more than a phone will hold: decoded at twice
+    // the edge instead, it is still larger than anything drawn from it.
+    try {
+      bitmap = await createImageBitmap(picture, {
+        resizeWidth: longEdge * 2,
+        resizeQuality: 'high',
+      });
+    } catch {
+      return null;
+    }
   }
   try {
     const tries: Array<[PictureType, number, number?]> = [
       ['image/png', longEdge],
       ['image/webp', longEdge, 0.85],
       ['image/webp', longEdge, 0.7],
+      // A browser that cannot write WebP hands back a PNG for it; JPEG every browser writes.
+      ['image/jpeg', longEdge, 0.85],
       ['image/webp', longEdge / 2, 0.8],
+      ['image/jpeg', longEdge / 2, 0.8],
     ];
     for (const [type, edge, quality] of tries) {
       const drawn = await draw(bitmap, edge, type, quality);
