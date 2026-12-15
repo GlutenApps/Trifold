@@ -13,6 +13,8 @@ export interface Client {
   sheetSharedAt: number;
   /** When this browser last sent homebrew (ADR 0086), for HOMEBREW_OFFER_MS. */
   homebrewSentAt?: number;
+  /** When this browser was last told a message was too large to send it, for HELD_BACK_MS. */
+  heldBackAt?: number;
 }
 
 /** Whether a page's socket can still be written to. */

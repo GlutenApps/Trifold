@@ -68,7 +68,8 @@ export interface PeekedTable {
 export interface LanSocket {
   onOpen(listener: () => void): void;
   onMessage(listener: (text: string) => void): void;
-  onClose(listener: () => void): void;
+  /** `tooLarge` when the table sent more than one message may hold (`MAX_MESSAGE_BYTES`). */
+  onClose(listener: (why?: 'tooLarge') => void): void;
   send(text: string): void;
   close(): void;
   /** The address the socket is connected to, once open. */
@@ -86,15 +87,23 @@ function openSocket(url: string, origin: string): LanSocket {
     maxPayload: MAX_MESSAGE_BYTES,
     followRedirects: false,
   });
-  // A refused or dropped connection ends in `close`; the error itself needs no handling.
-  ws.on('error', () => undefined);
+  // A refused or dropped connection ends in `close`, and so does a message over the limit, which
+  // `ws` refuses with this error and the close code 1009: that one is told apart, so the player
+  // is not left reconnecting in silence to a table that sends the same thing again.
+  let tooLarge = false;
+  ws.on('error', (err: Error & { code?: string }) => {
+    if (err.code === 'WS_ERR_UNSUPPORTED_MESSAGE_LENGTH') tooLarge = true;
+  });
   return {
     onOpen: (listener) => void ws.on('open', listener),
     onMessage: (listener) =>
       void ws.on('message', (data, isBinary) => {
         if (!isBinary) listener(String(data));
       }),
-    onClose: (listener) => void ws.on('close', listener),
+    onClose: (listener) =>
+      void ws.on('close', (code: number) =>
+        listener(tooLarge || code === 1009 ? 'tooLarge' : undefined),
+      ),
     send: (text) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(text);
     },
@@ -304,16 +313,22 @@ export class LanClient {
         this.opts.warn?.(`a message from the table was dropped: ${errorMessage(err)}`);
       }
     });
-    socket.onClose(() => {
+    socket.onClose((why) => {
       if (this.socket !== socket) return;
       this.socket = null;
       this.ready = false;
       if (!this.started) return;
-      this.opts.onLink(this.waiting ?? 'reconnecting');
+      if (why === 'tooLarge') {
+        this.opts.warn?.(
+          `the table sent a message over ${MAX_MESSAGE_BYTES / 1024 / 1024} MiB; dropped the link`,
+        );
+      }
+      this.opts.onLink(why ?? this.waiting ?? 'reconnecting');
       this.attempt += 1;
-      // An update takes a while: look again less often until one side has it.
+      // An update takes a while, and so does the GM changing what is too large to send: look
+      // again less often until then.
       const delay =
-        this.waiting === 'gmUpdate' || this.waiting === 'playerUpdate'
+        why === 'tooLarge' || this.waiting === 'gmUpdate' || this.waiting === 'playerUpdate'
           ? 30_000
           : this.waiting
             ? 5000

@@ -84,6 +84,19 @@ const BROADCAST_DELAY_MS = 30;
 const RECENT_ROLLS = 500;
 /** The least time between two pictures for one PC (ADR 0101). */
 const PICTURE_MS = 5_000;
+/**
+ * The most one message to a device may hold: under the 8 MiB a player's Trifold takes
+ * (`joined/lanClient.ts`), which closes the link on anything larger (audit 2026-12-13).
+ */
+export const MAX_SEND_BYTES = 7.5 * 1024 * 1024;
+/** The least time between two notices to a device that something was held back. */
+const HELD_BACK_MS = 60_000;
+
+/** Whether a message's text is more than a device may be sent in one go. */
+export function tooLargeToSend(text: string): boolean {
+  // A UTF-16 unit is at most 3 bytes in UTF-8: short text needs no count.
+  return text.length * 3 > MAX_SEND_BYTES && Buffer.byteLength(text) > MAX_SEND_BYTES;
+}
 
 /** A device waiting for the DM in Approval mode (held in memory only). */
 interface ApprovalRequest {
@@ -1511,7 +1524,30 @@ export class TableHub {
   }
 
   private send(client: Client, msg: ServerMessage): void {
-    if (client.socket.readyState === client.socket.OPEN) client.socket.send(JSON.stringify(msg));
+    this.deliver(client, JSON.stringify(msg), msg.type);
+  }
+
+  /**
+   * One message on its way to a device. One too large for a player's Trifold to take is not
+   * sent: the device would drop the link and hear the same again when it came back. The GM's
+   * log says what it was, and the device is told something was held back, at most once a minute.
+   */
+  private deliver(client: Client, text: string, type: string): void {
+    if (client.socket.readyState !== client.socket.OPEN) return;
+    if (!tooLargeToSend(text)) {
+      client.socket.send(text);
+      return;
+    }
+    const now = Date.now();
+    if (client.heldBackAt !== undefined && now - client.heldBackAt < HELD_BACK_MS) return;
+    client.heldBackAt = now;
+    const mib = (Buffer.byteLength(text) / 1024 / 1024).toFixed(1);
+    this.opts.logger.warn(
+      `table server: a ${type} message of ${mib} MiB for ${this.labelOf(client)} was too large to send`,
+    );
+    const message =
+      'Your GM’s table had something too large to send you. Ask your GM to remove the large handout or record.';
+    client.socket.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage));
   }
 
   private claimList(): Claim[] {
@@ -1600,7 +1636,7 @@ export class TableHub {
     const text = JSON.stringify({ type: 'state', ...view } satisfies ServerMessage);
     if (text === client.last) return;
     client.last = text;
-    if (client.socket.readyState === client.socket.OPEN) client.socket.send(text);
+    this.deliver(client, text, 'state');
   }
 
   private scheduleBroadcast(delay = BROADCAST_DELAY_MS): void {
