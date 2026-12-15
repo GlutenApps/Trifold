@@ -158,6 +158,7 @@ async function main(): Promise<void> {
     },
     onPlayerChanged: (open) => windows.sendToConsole(EVENT_CHANNELS.playerWindowChanged, { open }),
     onPlayerReady: () => presenter.sync(),
+    onRefusedFile: (url) => logger.warn(`refused a request for a file outside the app: ${url}`),
     // The console's page failed or is slow (ADR 0079): log it, recover where we can, and never
     // leave the DM with a splash that does not end or an app with no window to close.
     onConsoleTrouble: (trouble, shown) => {
