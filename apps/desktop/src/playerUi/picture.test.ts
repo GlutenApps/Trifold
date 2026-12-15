@@ -62,6 +62,29 @@ describe('fitTablePicture (ADR 0101)', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it('sends a JPEG from a browser that cannot write WebP, as Safari on an iPhone', async () => {
+    // A photo: far over the cap as PNG, and the browser hands back a PNG for WebP.
+    size = (type) => (type === 'image/jpeg' ? 90_000 : PICTURE_BYTES * 4);
+    answer = (type) => (type === 'image/webp' ? 'image/png' : type);
+    const picture = await fitTablePicture(new Blob(['x']), 1024);
+    expect(picture).toMatchObject({ type: 'image/jpeg', width: 1024, height: 512 });
+  });
+
+  it('decodes a photo too large to hold at full size at twice the edge instead', async () => {
+    const decode = vi.fn(async (_blob: Blob, options?: ImageBitmapOptions) => {
+      if (!options) throw new Error('out of memory');
+      return bitmap(options.resizeWidth!, options.resizeWidth! / 2);
+    });
+    vi.stubGlobal('createImageBitmap', decode);
+    size = () => 1000;
+    const picture = await fitTablePicture(new Blob(['x']), 512);
+    expect(decode).toHaveBeenLastCalledWith(expect.any(Blob), {
+      resizeWidth: 1024,
+      resizeQuality: 'high',
+    });
+    expect(picture).toMatchObject({ type: 'image/png', width: 512, height: 256 });
+  });
+
   it('gives nothing for a file it cannot read', async () => {
     vi.stubGlobal(
       'createImageBitmap',
