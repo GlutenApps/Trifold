@@ -423,6 +423,12 @@ const PROPERTY_CODE: Record<string, string> = {
   versatile: 'V',
 };
 
+/**
+ * Weapons the SRD's tables list as ranged though they have no Ammunition property, which is
+ * all the API's fields can tell apart: a thrown melee weapon (a dagger, a javelin) looks the same.
+ */
+const RANGED_WITHOUT_AMMUNITION: ReadonlySet<string> = new Set(['dart', 'net']);
+
 export function normalizeItem(raw: O5eItem, ctx: Open5eContext): CompendiumRecord {
   const category = (raw.category?.key ?? '').toLowerCase();
   let typeCode = CATEGORY_CODE[category] ?? 'G';
@@ -444,7 +450,9 @@ export function normalizeItem(raw: O5eItem, ctx: Open5eContext): CompendiumRecor
       if ((name === 'ammunition' || name === 'thrown') && p.detail) range = p.detail;
     }
     if (raw.weapon.is_martial) properties.push('M');
-    if (properties.includes('A')) typeCode = 'R';
+    if (properties.includes('A') || RANGED_WITHOUT_AMMUNITION.has(normalizeKey(raw.name ?? ''))) {
+      typeCode = 'R';
+    }
   }
   if (raw.armor) {
     const kind = (raw.armor.category ?? '').toLowerCase();

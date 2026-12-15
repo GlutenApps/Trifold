@@ -169,6 +169,34 @@ describe('normalizeOpen5e', () => {
     expect(potion.data).toMatchObject({ typeCode: 'P', magic: true });
   });
 
+  it('types the Dart and the 2014 Net as ranged, though only Thrown says they are thrown', () => {
+    const thrown = (key: string, name: string, extra: string[] = []) =>
+      normalizeOpen5e(
+        'items',
+        {
+          key,
+          name,
+          document: { key: 'srd-2024' },
+          category: { key: 'weapon' },
+          weapon: {
+            damage_dice: '1d4',
+            properties: [...extra, 'Thrown'].map((p) => ({
+              property: { name: p },
+              ...(p === 'Thrown' ? { detail: 'Range 20/60' } : {}),
+            })),
+            is_martial: false,
+          },
+        } as unknown as O5eBase,
+        ctx2024,
+      );
+    const dart = thrown('srd-2024_dart', 'Dart', ['Finesse']);
+    const dagger = thrown('srd-2024_dagger', 'Dagger', ['Finesse', 'Light']);
+    if (dart.kind !== 'item' || dagger.kind !== 'item') throw new Error('kind');
+    expect(dart.data.typeCode).toBe('R');
+    expect(dart.data.range).toBe('Range 20/60');
+    expect(dagger.data.typeCode).toBe('M');
+  });
+
   it('maps a condition to one record per document from its shared descriptions', () => {
     const raw = sample.conditions[0] as O5eCondition;
     expect(describesDocument(raw, 'srd-2024')).toBe(true);
