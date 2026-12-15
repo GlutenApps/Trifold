@@ -20,7 +20,6 @@ import {
   useGmPickers,
 } from './Pickers';
 import { errorMessage } from '@trifold/schema';
-import '../../../playerUi/web.css';
 
 /**
  * Messages (ADR 0103): the dock tool of both consoles. The GM's reads and writes through main,

@@ -747,7 +747,7 @@ textarea.encounter-notes {
   position: sticky;
   bottom: 0;
   height: 0;
-  z-index: 30;
+  z-index: var(--z-pop);
 }
 
 .damage-popup {

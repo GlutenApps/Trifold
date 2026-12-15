@@ -38,7 +38,7 @@ apps/desktop/            Electron main + preload + renderer (hash routes #/conso
                          it imports. Nothing here or in src/web/ imports renderer/stores or renderer/features (ESLint)
   src/preload/           typed bridge → window.trifold (generated from packages/api)
   src/renderer/          React app: features/{shell,library,compendium,campaign,counters,timers,encounters,presenter,players,joined,messages,character,music,dice,settings},
-                         stores/ (Zustand), styles/ (global.css tokens, then in cascade order shell, sources, character, compendium, combat, tv, music, editors, notes, tools, map, responsive), hotkeys.ts, platform.ts,
+                         stores/ (Zustand), styles/ (global.css tokens, then in cascade order shell, sources, character, compendium, combat, tv, music, editors, notes, tools, map, then ../playerUi/web.css, then responsive), hotkeys.ts, platform.ts,
                          navigate.ts (deep links, ADR 0017: navigate/useNavTarget/landOn; see docs/DEEP-LINKS.md)
   smoke/                 Playwright specs that drive the real app (app.spec.ts, webtabs.spec.ts, players.spec.ts, …);
                          launch.ts starts the app for all of them

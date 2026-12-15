@@ -16,7 +16,6 @@ import { CreatureStatus, TurnBadge } from './CreatureStatus';
 import { lastSeenText, linkSentence, usePlayerTable } from './PlayerTable';
 import { SyncNotices } from './SyncNotices';
 import { AddCharacter, LeaveCampaign, LeavingNote, WaitingCharacters } from './WaitingCharacters';
-import '../../../playerUi/web.css';
 
 /**
  * My characters (docs/PLAYER-MODE.md, "My characters and Sheets"): the player console's quick

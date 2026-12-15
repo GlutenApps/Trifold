@@ -414,7 +414,7 @@
   color: var(--accent);
   font-weight: 600;
   pointer-events: none;
-  z-index: 20;
+  z-index: var(--z-overlay);
 }
 
 body.dragging-panel,
@@ -429,7 +429,7 @@ body.resizing {
 
 .drag-ghost {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-drag);
   pointer-events: none;
   padding: 5px 10px;
   border-radius: var(--radius);
@@ -604,7 +604,7 @@ body.resizing {
 /* Flyouts and hover previews */
 .fly {
   position: fixed;
-  z-index: 50;
+  z-index: var(--z-flyout);
   width: 384px;
   max-width: calc(100vw - 24px);
   max-height: 70vh;
@@ -833,7 +833,7 @@ body.resizing {
   width: 280px;
   padding: 8px;
   pointer-events: none;
-  z-index: 45;
+  z-index: var(--z-float);
 }
 
 .fly.preview .preview-image {
@@ -1961,7 +1961,7 @@ body.resizing {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: var(--z-modal);
   background: var(--scrim);
   display: flex;
   align-items: center;
@@ -2138,7 +2138,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 20;
+  z-index: var(--z-overlay);
   min-width: 220px;
   max-width: 320px;
   padding: 4px;
@@ -2436,7 +2436,7 @@ button.chrome-btn:disabled:not(.primary, .tally) {
    bottom, each fading through its last moments. They take the pointer but never the focus. */
 .roll-floats {
   position: fixed;
-  z-index: 45;
+  z-index: var(--z-float);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -2453,7 +2453,8 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  transition: opacity 600ms ease-in;
+  /* Its duration is the store's FADE_MS, set on the element by RollFloats. */
+  transition: opacity ease-in;
 }
 
 .roll-float:hover {
@@ -2524,6 +2525,10 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   .reveal-detail,
   .roll-float {
     transition: none;
+  }
+
+  .nav-flash {
+    animation: none;
   }
 }
 

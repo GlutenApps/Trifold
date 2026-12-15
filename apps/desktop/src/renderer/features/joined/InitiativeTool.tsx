@@ -3,7 +3,6 @@ import { creatureKey } from '../../../playerUi/creatures';
 import { InitiativeCard } from '../../../playerUi/InitiativeCard';
 import { TurnBadge } from './CreatureStatus';
 import { linkSentence, usePlayerTable } from './PlayerTable';
-import '../../../playerUi/web.css';
 
 /**
  * Initiative (docs/PLAYER-MODE.md, "Panels"): the player console's view of the fight's order.

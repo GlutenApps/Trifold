@@ -99,6 +99,7 @@ export function RollFloats() {
               key={f.by}
               className={`roll-float${f.left <= FADE_MS && !held.has(f.by) ? ' fading' : ''}${f.outcome ? ` ${f.outcome}` : ''}`}
               data-testid="roll-float"
+              style={{ transitionDuration: `${FADE_MS}ms` }}
               title="Show in the roll log"
               onMouseEnter={() => hold(f.by, true)}
               onMouseLeave={() => hold(f.by, false)}

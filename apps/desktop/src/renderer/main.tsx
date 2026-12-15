@@ -15,6 +15,8 @@ import './styles/editors.css';
 import './styles/notes.css';
 import './styles/tools.css';
 import './styles/map.css';
+// What the phone page and the player console share, after global and map as on the phone page.
+import '../playerUi/web.css';
 import './styles/responsive.css';
 
 /**

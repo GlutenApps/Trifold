@@ -1836,14 +1836,13 @@ main.pc-center,
   min-width: 0;
 }
 
-.talk-error {
-  display: flex;
-  align-items: center;
+/* A banner (.banner.error gives its colours), made compact for the narrow messages column. */
+.banner.talk-error {
+  margin: 0;
+  max-width: none;
   gap: 8px;
   padding: 6px 10px;
-  border: 1px solid var(--danger);
   border-radius: var(--radius-control);
-  color: var(--text);
 }
 
 .talk-error > span {
