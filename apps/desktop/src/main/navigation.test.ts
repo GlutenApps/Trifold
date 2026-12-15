@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isAppPage } from './navigation';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { isAppFile, isAppPage } from './navigation';
 
 describe('isAppPage', () => {
   const built = 'file:///C:/Program%20Files/Trifold/resources/app/out/renderer/index.html';
@@ -23,5 +25,32 @@ describe('isAppPage', () => {
     expect(isAppPage('data:text/html,hello', built)).toBe(false);
     expect(isAppPage('', built)).toBe(false);
     expect(isAppPage('not a url', built)).toBe(false);
+  });
+});
+
+describe('isAppFile', () => {
+  const root = process.platform === 'win32' ? 'C:\\Trifold' : '/opt/Trifold';
+  const folder = join(root, 'resources', 'app.asar', 'out', 'renderer');
+  const inside = (...parts: string[]): string => pathToFileURL(join(folder, ...parts)).href;
+
+  it('lets the built renderer load its own page and assets', () => {
+    expect(isAppFile(inside('index.html'), folder)).toBe(true);
+    expect(isAppFile(`${inside('index.html')}#/console`, folder)).toBe(true);
+    expect(isAppFile(inside('assets', 'index-abc.js'), folder)).toBe(true);
+    expect(isAppFile(inside('assets', 'font name.woff2'), folder)).toBe(true);
+  });
+
+  it('refuses any other file, a network share, and what does not parse', () => {
+    expect(isAppFile(pathToFileURL(join(root, 'secret.png')).href, folder)).toBe(false);
+    expect(isAppFile(pathToFileURL(join(folder, '..', 'main', 'index.js')).href, folder)).toBe(
+      false,
+    );
+    expect(isAppFile(pathToFileURL(folder).href, folder)).toBe(false);
+    expect(isAppFile(`${inside('assets')}/../../../secret.png`, folder)).toBe(false);
+    expect(isAppFile(`${inside('assets')}/%2e%2e/%2e%2e/secret.png`, folder)).toBe(false);
+    expect(isAppFile('file://some-host/share/a.png', folder)).toBe(false);
+    expect(isAppFile('file:////some-host/share/a.png', folder)).toBe(false);
+    expect(isAppFile('https://example.com/a.png', folder)).toBe(false);
+    expect(isAppFile('not an address', folder)).toBe(false);
   });
 });

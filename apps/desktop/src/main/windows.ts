@@ -5,7 +5,7 @@ import { EVENT_CHANNELS, type DisplayInfo } from '@trifold/api';
 import type { WindowBounds } from '@trifold/schema';
 import { CONSOLE_READY_LIMIT_MS, STARTUP_ERROR_LINES, type ConsoleTrouble } from './consoleHealth';
 import { describeDisplays, IDENTIFY_MS, identifyPage } from './displays';
-import { isAppPage } from './navigation';
+import { isAppFile, isAppPage } from './navigation';
 import { TITLE_BAR_OVERLAY, TV_BG, WINDOW_BG, type Theme } from './palette';
 import {
   forwardableInput,
@@ -33,6 +33,8 @@ export interface WindowHooks {
    * on screen yet: before that, the DM is still looking at the splash.
    */
   onConsoleTrouble(trouble: ConsoleTrouble, shown: boolean): void;
+  /** A `file:` request outside the app's own files was refused (`refuseOutsideFiles`). */
+  onRefusedFile(url: string): void;
 }
 
 function boundsOf(win: BrowserWindow): WindowBounds {
@@ -63,7 +65,30 @@ export class WindowManager {
   private theme: Theme = 'dark';
   private consoleZoom = 1;
 
-  constructor(private readonly hooks: WindowHooks) {}
+  constructor(private readonly hooks: WindowHooks) {
+    WindowManager.refuseOutsideFiles(hooks);
+  }
+
+  /**
+   * The app's windows load files only from the built renderer they came from. The console's
+   * notes already refuse a picture address that is not the campaign's own, so this is the
+   * second guard: any `file:` request elsewhere, a network share included, is cancelled before
+   * it leaves, whatever asked for it. Web tabs have their own session and their own rules.
+   * Main's own reads pass: `trifold-media://` serves a Library file by fetching it here once
+   * `media.ts` has checked its path, and such a request comes from no window.
+   */
+  private static refuseOutsideFiles(hooks: WindowHooks): void {
+    const folder = join(__dirname, '../renderer');
+    session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+      const fromWindow = details.webContentsId !== undefined;
+      if (!fromWindow || !details.url.startsWith('file:') || isAppFile(details.url, folder)) {
+        callback({});
+        return;
+      }
+      hooks.onRefusedFile(details.url);
+      callback({ cancel: true });
+    });
+  }
 
   /** Repaints the Windows window controls for the Library's theme (no-op on macOS). */
   setTheme(theme: Theme): void {
