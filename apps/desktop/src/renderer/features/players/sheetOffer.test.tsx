@@ -9,6 +9,7 @@ import { TABLE_OFF } from '../../test/setup';
 import { blankPc } from '../campaign/CharacterEditors';
 import { PlayerDevicesPop } from './PlayerDevices';
 import { applyTablePicture, applyTableSheet, withSheetOffer } from './sheetOffer';
+import { pcSyncValues } from './snapshot';
 
 const brannoc: PCCard = {
   ...blankPc(),
@@ -371,5 +372,68 @@ describe('players’ changes in the Player devices pop-up (ADR 0093)', () => {
     expect(notice).toHaveTextContent('Wren’s laptop brought Wren');
     expect(notice).toHaveTextContent('Fighter · AC 16 · 24 HP');
     expect(within(notice).getAllByRole('button')).toHaveLength(1);
+  });
+});
+
+describe('a sheet change and the GM’s own change at the same moment (audit 2026-12-13)', () => {
+  // Main planned from its copy of the card (`seen`); the GM changed the card before it arrived.
+  const seen = pcSyncValues(brannoc);
+  const gmChanged: PCCard = {
+    ...brannoc,
+    ac: 18,
+    currentHp: 20,
+    conditions: [...brannoc.conditions!, { id: 'g', name: 'Grappled', appliedRound: 0 }],
+  };
+  const offer: SheetOffer = {
+    ...withSheetOffer(brannoc, levelUp),
+    numbers: { ...seen.numbers, level: 5, classText: 'Fighter 5' },
+    status: { currentHp: 25, tempHp: 0, conditions: [{ name: 'Poisoned' }] },
+  };
+  const fields = ['classText', 'level', 'currentHp', 'conditions'] as const;
+
+  const savedFrom = (card: PCCard, fighter?: Combatant) => {
+    const savePc = vi.fn(async (pc: PCCard) => pc);
+    useCampaignStore.setState({
+      current: { campaign: { id: 'c1' }, pcs: [card], scenes: [] } as never,
+      savePc: savePc as never,
+    });
+    useCombatStore.setState({
+      encounterId: fighter ? 'e' : null,
+      state: fighter
+        ? { round: 1, turnIndex: 0, combatants: [fighter], log: [], startedAt: card.createdAt }
+        : null,
+      pendingDamage: [],
+    } as never);
+    void applyTableSheet({
+      deviceLabel: 'Sam',
+      pcId: 'brannoc',
+      offer: { ...offer, name: offer.name },
+      fields: [...fields],
+      seen,
+    });
+    return savePc.mock.calls[0]![0];
+  };
+
+  it('writes only the sheet’s changes, keeping what the GM changed meanwhile', () => {
+    const saved = savedFrom(gmChanged);
+    expect(saved).toMatchObject({ level: 5, classText: 'Fighter 5', ac: 18, currentHp: 15 });
+    expect(saved.conditions!.map((c) => c.name)).toEqual(['Grappled', 'Poisoned']);
+    // The condition the GM added keeps its own id.
+    expect(saved.conditions![0]!.id).toBe('g');
+  });
+
+  it('in a fight, moves the combatant by the sheet’s HP change from where it is now', () => {
+    const fighter = Combatant.parse({
+      id: 'k',
+      name: 'Brannoc Hale',
+      maskedName: 'Brannoc Hale',
+      ref: { kind: 'pc', pcId: 'brannoc', name: 'Brannoc Hale' },
+      role: 'ally',
+      hp: { current: 12, max: 31, temp: 0 },
+      ac: 16,
+    });
+    savedFrom(brannoc, fighter);
+    // The sheet took 5 off the 30 main saw; the fight had already brought it to 12.
+    expect(useCombatStore.getState().state!.combatants[0]!.hp.current).toBe(7);
   });
 });

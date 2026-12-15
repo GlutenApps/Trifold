@@ -813,7 +813,14 @@ describe.skipIf(!LAN)('a player’s sheet', () => {
     expect((await alex.take('error')).message).toBe('That character isn’t yours on this device.');
     sam.send({ type: 'sheetOffer', creatureId: 'brannoc', offer: offer(17), base });
     await until(() => expect(sheets).toHaveLength(1));
-    expect(sheets[0]).toEqual({ deviceLabel: 'Sam', pcId: 'brannoc', offer: offer(17) });
+    expect(sheets[0]).toEqual({
+      deviceLabel: 'Sam',
+      pcId: 'brannoc',
+      offer: offer(17),
+      // The console writes only these, onto the card as it is then (audit 2026-12-13).
+      fields: ['ac'],
+      seen: values(16),
+    });
     await until(() => expect(notices()).toHaveLength(1));
     expect(notices()[0]).toMatchObject({
       from: 'Sam',
