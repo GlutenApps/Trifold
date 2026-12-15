@@ -291,7 +291,8 @@ export function asHorde(member: Combatant, size: number): Combatant {
 
 /** The template as seen by its i-th creature: that creature's own token when one was placed. */
 function forToken(template: CombatantTemplate, i: number): CombatantTemplate {
-  const tokenId = template.tokenIds?.[i] ?? template.tokenId;
+  // An empty slot is one never linked (or unlinked): it does not hide the row's own token.
+  const tokenId = template.tokenIds?.[i] || template.tokenId;
   const { tokenId: _shared, ...rest } = template;
   return tokenId ? { ...rest, tokenId } : rest;
 }

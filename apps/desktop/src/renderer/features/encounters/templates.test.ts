@@ -41,6 +41,34 @@ describe('withTokenLink', () => {
     expect(untied[1]!.tokenId).toBeUndefined();
   });
 
+  it('files a creature in a second row of the same kind by its place in that row', () => {
+    const front: CombatantTemplate = { ...goblins, id: 'a', quantity: 2, tokenIds: [] };
+    const back: CombatantTemplate = { ...goblins, id: 'b', quantity: 2, tokenIds: [] };
+    // Across both rows they are Goblin 1 to 4: Goblin 3 is the first of the second row.
+    const linked = withTokenLink([front, back], { templateId: 'b', name: 'Goblin 3' }, 't3');
+    expect(linked[1]!.tokenIds).toEqual(['t3']);
+    const both = withTokenLink(linked, { templateId: 'b', name: 'Goblin 4' }, 't4');
+    expect(both[1]!.tokenIds).toEqual(['t3', 't4']);
+    expect(both[0]!.tokenIds).toEqual([]);
+  });
+
+  it('keeps a horde’s one token, though its row has more than one creature', () => {
+    const horde: CombatantTemplate = {
+      ...goblins,
+      id: 'h',
+      ref: {
+        kind: 'record',
+        ref: { recordId: 'srd:goblin', sourceId: 'srd', key: 'goblin', edition: '2024' },
+        name: 'Goblin',
+      },
+      quantity: 6,
+      horde: true,
+      tokenIds: undefined,
+    };
+    const linked = withTokenLink([horde], { templateId: 'h', name: 'Goblin horde' }, 'th');
+    expect(linked[0]).toMatchObject({ tokenId: 'th' });
+  });
+
   it('leaves templates alone for a combatant it cannot place', () => {
     expect(withTokenLink([goblins], { name: 'Goblin 1' }, 'x')).toEqual([goblins]);
     expect(withTokenLink([goblins], { templateId: 'g', name: 'Grak' }, 'x')).toEqual([goblins]);
