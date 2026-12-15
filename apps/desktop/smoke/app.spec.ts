@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib';
 import { existsSync } from 'node:fs';
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, utimes, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { TrifoldBridge } from '@trifold/api';
@@ -809,6 +809,37 @@ test('console, Library, import, search, stat block and player window all work en
       'false',
     );
 
+    // The player camera (ADR 0097): Fit tokens with its own zoom, then Mirror my view, which
+    // has the TV follow the GM's zoom. Each is kept in the scene's file.
+    const scenesDir = join(library, 'campaigns', 'smoke-campaign', 'scenes');
+    const gridCamera = async () => {
+      for (const name of await readdir(scenesDir)) {
+        if (!name.endsWith('.json')) continue;
+        const scene = JSON.parse(await readFile(join(scenesDir, name), 'utf8'));
+        if (scene.title === 'Blank grid') {
+          return scene.playerCamera as { mode: string; zoom: number; fitZoom?: number };
+        }
+      }
+      return null;
+    };
+    await console_.getByRole('button', { name: 'Camera', exact: true }).click();
+    const cameraPop = console_.getByRole('dialog', { name: 'Player camera' });
+    await cameraPop.getByRole('button', { name: 'Fit tokens' }).click();
+    await cameraPop.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(async () => (await gridCamera())?.fitZoom ?? 1).toBeGreaterThan(1);
+    expect((await gridCamera())?.mode).toBe('fitTokens');
+    await cameraPop.getByRole('button', { name: 'Mirror my view' }).click();
+    await expect.poll(async () => (await gridCamera())?.mode).toBe('manual');
+    const mirrored = (await gridCamera())!.zoom;
+    await console_.keyboard.press('Escape');
+    await console_.mouse.move(mid.x, mid.y);
+    await console_.mouse.wheel(0, -400);
+    await expect.poll(async () => (await gridCamera())?.zoom).not.toBe(mirrored);
+    await console_.getByRole('button', { name: 'Camera', exact: true }).click();
+    await cameraPop.getByRole('button', { name: 'Fit map' }).click();
+    await expect.poll(async () => (await gridCamera())?.mode).toBe('fitMap');
+    await console_.keyboard.press('Escape');
+
     // Session log (ADR 0040): the fight that ended and the scenes sent to the TV filled one
     // session on their own; the recap is the DM's, saved to the session's file.
     await tab('Campaign').click();
@@ -893,6 +924,19 @@ test('console, Library, import, search, stat block and player window all work en
     );
     expect(await readdir(join(copyDir, 'pcs'))).toEqual([]);
 
+    // Archive (DESIGN.md §6.3) takes the copy out of the list until Show archived.
+    const copyCard = console_
+      .getByTestId('campaign-card')
+      .filter({ hasText: 'Smoke Campaign (copy)' });
+    const archivedOnDisk = async () =>
+      JSON.parse(await readFile(join(copyDir, 'campaign.json'), 'utf8')).archived === true;
+    await copyCard.getByRole('button', { name: 'Archive Smoke Campaign (copy)' }).click();
+    await expect(copyCard).toHaveCount(0);
+    expect(await archivedOnDisk()).toBe(true);
+    await console_.getByRole('checkbox', { name: 'Show archived' }).check();
+    await copyCard.getByRole('button', { name: 'Unarchive Smoke Campaign (copy)' }).click();
+    await expect.poll(archivedOnDisk).toBe(false);
+
     // Deleting a book (ADR 0065) asks for DELETE, then takes its records out of the file and
     // remembers it, so Re-parse leaves it out. Last, since the steps above use the test file.
     await libNav('Compendium').click();
@@ -953,6 +997,43 @@ test('console, Library, import, search, stat block and player window all work en
       expect(await loads('trifold-media://icons/position-marker.svg')).toBe(true);
       expect(await loads('trifold-media://icons/no-such-glyph.svg')).toBe(false);
     }
+
+    // A character a newer Trifold saved is left out of the list, said so, and never written
+    // over (DATA-FORMATS.md §5).
+    const newerFile = join(library, 'characters', `01J${'0'.repeat(22)}C.json`);
+    const newerText = JSON.stringify({ schemaVersion: 999, id: `01J${'0'.repeat(22)}C` });
+    await mkdir(join(library, 'characters'), { recursive: true });
+    await writeFile(newerFile, newerText);
+    await libNav('Characters').click();
+    await expect(
+      console_.getByText('1 character was saved by a newer version of Trifold and isn’t shown.', {
+        exact: false,
+      }),
+    ).toBeVisible();
+    expect(await readFile(newerFile, 'utf8')).toBe(newerText);
+
+    // Opening a campaign removes the pictures nothing in it names (ADR 0100): only a name
+    // Trifold gives, and only a file older than a day. The copy has not been opened yet; last, as
+    // switching campaigns ends live.
+    const images = join(copyDir, 'images');
+    await mkdir(images, { recursive: true });
+    const unused = `01J${'0'.repeat(22)}A.png`;
+    const recent = `01J${'0'.repeat(22)}B.png`;
+    const byHand = 'map.png';
+    const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    for (const name of [unused, recent, byHand]) await writeFile(join(images, name), 'x');
+    await utimes(join(images, unused), lastWeek, lastWeek);
+    await utimes(join(images, byHand), lastWeek, lastWeek);
+    await libNav('Campaigns').click();
+    await copyCard.getByRole('button', { name: 'Open', exact: true }).click();
+    await console_.getByRole('button', { name: 'End live and close' }).click();
+    await expect(console_.getByRole('heading', { name: 'Smoke Campaign (copy)' })).toBeVisible();
+    await expect.poll(() => existsSync(join(images, unused))).toBe(false);
+    // The copy’s own scene picture, named by its scene, stays too.
+    const left = await readdir(images);
+    expect(left).toEqual(expect.arrayContaining([recent, byHand]));
+    expect(left).not.toContain(unused);
+    expect(left.length).toBeGreaterThan(2);
 
     expect(rendererErrors).toEqual([]);
   } catch (err) {

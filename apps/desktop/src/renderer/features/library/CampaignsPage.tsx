@@ -446,6 +446,7 @@ export function CampaignsPage() {
                 key={c.id}
                 name={c.name}
                 live={isCurrent}
+                testId="campaign-card"
                 // A campaign not opened since this was recorded shows when it changed.
                 when={
                   <>
