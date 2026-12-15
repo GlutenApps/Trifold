@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayerLink, ServerMessage } from '@trifold/api';
-import { CHARACTER_SCHEMA_VERSION, TableNumbers, type PlayerSheet } from '@trifold/schema';
+import {
+  CHARACTER_SCHEMA_VERSION,
+  TableNumbers,
+  TALK_UPDATE_CONVERSATIONS_MAX,
+  type PlayerSheet,
+} from '@trifold/schema';
 import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
 import type { FoundTable } from '../table/mdns';
@@ -675,6 +680,100 @@ describe('JoinedService: an open campaign', () => {
     expect(fetchShared).toHaveBeenCalledOnce();
     expect(await store.sharedHash('c1')).toBe('');
     expect(shared).toEqual(['c1:0']);
+  });
+
+  describe('the table’s conversations (ADR 0103)', () => {
+    const conversation = (id: string, messages: Array<{ id: string; text: string }> = []) => ({
+      id,
+      kind: 'direct' as const,
+      members: ['p1'],
+      startedBy: 'gm',
+      createdAt: '2026-12-13T09:00:00.000Z',
+      messages: messages.map((m) => ({ ...m, at: '2026-12-13T09:00:01.000Z', from: 'gm' })),
+      more: false,
+      read: {},
+    });
+    const party = [{ id: 'p1', name: 'Brannoc' }];
+    const texts = (talk: { list: Array<{ messages: Array<{ text?: string }> }> } | null) =>
+      talk?.list.map((c) => c.messages.map((m) => m.text));
+
+    it('applies each update to the list it started with, and keeps it for when the table is down', async () => {
+      const { service, net } = await setup();
+      await service.open('c1');
+      const ws = net.all[0]!;
+      ws.receive(campaign);
+      // Before the whole list, an update has nothing to apply to.
+      ws.receive({
+        type: 'messageNew',
+        conversationId: 'd1',
+        message: { id: '00', at: '2026-12-13T09:00:00.000Z', from: 'gm', text: 'Too soon' },
+      });
+      expect(await service.messages('c1')).toBeNull();
+
+      ws.receive({
+        type: 'conversations',
+        party,
+        list: [conversation('d1', [{ id: '01', text: 'The bridge creaks.' }])],
+      });
+      ws.receive({
+        type: 'messageNew',
+        conversationId: 'd1',
+        message: { id: '02', at: '2026-12-13T09:00:02.000Z', from: 'p1', text: 'I cross.' },
+      });
+      ws.receive({ type: 'conversation', conversation: conversation('d2') });
+      expect(texts(await service.messages('c1'))).toEqual([['The bridge creaks.', 'I cross.'], []]);
+
+      // Closing writes what is waiting; a new run of the app reads it with no table.
+      service.close('c1');
+      await service.settled();
+      const again = await setup();
+      const kept = await again.service.messages('c1');
+      expect(kept?.party).toEqual(party);
+      expect(texts(kept)).toEqual([['The bridge creaks.', 'I cross.'], []]);
+    });
+
+    it('drops an update or a view that is not shaped as its type, without throwing', async () => {
+      const { service, net } = await setup();
+      await service.open('c1');
+      const ws = net.all[0]!;
+      ws.receive(campaign);
+      ws.receive({ type: 'conversations', party, list: [conversation('d1')] });
+      messages.length = 0;
+
+      const junk = [
+        { type: 'conversations' },
+        { type: 'conversations', party, list: 'everything' },
+        { type: 'conversation' },
+        { type: 'conversation', conversation: { id: 'd9' } },
+        { type: 'messageNew', conversationId: 'd1', message: { id: '03', from: 'gm' } },
+        { type: 'messageNew', conversationId: 'd1' },
+        { type: 'messageHistory', conversationId: 'd1', messages: null, more: false },
+        { type: 'state', mine: [null], picker: [] },
+        { type: 'state', mine: 'Brannoc', picker: [] },
+      ];
+      for (const message of junk) {
+        expect(() => ws.receive(message as unknown as ServerMessage)).not.toThrow();
+      }
+      expect(messages).toEqual([]);
+      expect((await service.messages('c1'))?.list.map((c) => c.id)).toEqual(['d1']);
+      // The link is still good for what comes next.
+      ws.receive({ type: 'conversation', conversation: conversation('d2') });
+      expect((await service.messages('c1'))?.list.map((c) => c.id)).toEqual(['d1', 'd2']);
+    });
+
+    it('refuses a list longer than a table sends at once', async () => {
+      const { service, net } = await setup();
+      await service.open('c1');
+      const ws = net.all[0]!;
+      ws.receive(campaign);
+      const many = Array.from({ length: TALK_UPDATE_CONVERSATIONS_MAX + 1 }, (_, i) =>
+        conversation(`d${i}`),
+      );
+      ws.receive({ type: 'conversations', party, list: many });
+      expect(await service.messages('c1')).toBeNull();
+      ws.receive({ type: 'conversations', party, list: many.slice(1) });
+      expect((await service.messages('c1'))?.list).toHaveLength(TALK_UPDATE_CONVERSATIONS_MAX);
+    });
   });
 
   it('keeps what the table last showed, for the next time the table is not up', async () => {
