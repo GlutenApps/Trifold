@@ -277,7 +277,7 @@ Spell, item, feat, species, background, class, condition and rule records keep t
 
 One **Encounters** tab holds the list and the builder; while a fight is loaded, the combat tracker takes its place. **Back** pauses the fight, and any number of fights can wait in progress, for a split party (ADR 0022).
 
-**Encounter builder.** Add PCs (all or some) and creatures from the compendium. Quantity, label, role and hidden flag per row. Creatures of the same name are numbered across the encounter (Goblin 1, Goblin 2), and the numbers follow them onto tokens and into the tracker. Difficulty uses the **2024 XP budget** (§7.4): creature XP is summed (no multiplier) and set against the party's Low, Moderate and High budgets, with Trifold's own Trivial below Low and **Impossible** from twice High; a horde counts the XP of the CR it fights like (ADR 0052). One row at the top of the builder shows the band, XP per PC and a meter against the budgets. **Scale** there gives each compendium creature a CR picker; the band follows the picks, and Apply saves same-named scaled copies to the campaign. An **encounter assistant** that suggests a group for a budget is **(not built, §10 item 44)**.
+**Encounter builder.** Add PCs (all or some) and creatures from the compendium. Quantity, label, role and hidden flag per row. Creatures of the same name are numbered across the encounter (Goblin 1, Goblin 2), and the numbers follow them onto tokens and into the tracker. Difficulty uses the **2024 XP budget** (§7.4): creature XP is summed (no multiplier) and set against the party's Low, Moderate and High budgets, with Trifold's own Trivial below Low and **Impossible** from twice High; a horde counts the XP of the CR it fights like (ADR 0052). One row at the top of the builder shows the band, XP per PC and a meter against the budgets. **Scale** there gives each compendium creature a CR picker; the band follows the picks, and Apply saves same-named scaled copies to the campaign. An encounter assistant that suggests a group for a budget was planned and then decided against (2026-12-15): quick scale covers what it was for.
 
 **Starting combat.** Every creature rolls its own initiative, and a horde one for all its members (ADR 0047). PCs prompt for their rolled initiative or roll from the card's bonus; a player connected from a phone gets a box for it instead. Surprise gives a combatant disadvantage on its initiative roll. A "Lair" entry joins at initiative 20 when any combatant has lair actions. Ties go to Dexterity, then to the DM's drag. The fight is whoever is here (ADR 0044): from a map, the party on it plus any PCs the encounter names; from the Encounters tab, the PCs it names; the whole party when that would leave nobody.
 
@@ -595,7 +595,6 @@ Built in this order: small, independent items first, then messages. Pictures in 
 - **40. The Fight Club GM export** checked against a real file (`DATA-FORMATS.md` §3.3). The importer reads a `<campaign>` with one `<pc>` and merges by name, tested on a synthetic file only.
 - **42. Mixed-DPI displays for the player window on macOS**, checked by hand as Windows was (ADR 0006).
 - **43. Manual PDF field matching**, if real sheets fail to import (`PLAYER-MODE.md` schedule item 14). M
-- **44. The encounter assistant** (§6.4), if quick scale turns out not to be enough.
 
 **10. Large, and later**
 
