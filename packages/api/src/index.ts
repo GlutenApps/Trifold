@@ -56,6 +56,8 @@ import type {
   SummonMode,
   SheetOffer,
   SharedRoll,
+  SyncField,
+  SyncValues,
   TableConversation,
   TalkState,
 } from '@trifold/rules';
@@ -1109,6 +1111,13 @@ export interface TableSheetEvent {
   requestId?: string;
   /** The player's character the card is for (ADR 0093), kept on the card. */
   character?: string;
+  /**
+   * The values to write, and the card's values as main last saw them (audit 2026-12-13): the
+   * console puts only those changes on the card as it is now (`sheetChangesOnto`), so a change
+   * the GM made since main's copy is not undone. Without them, every value in `offer` is written.
+   */
+  fields?: SyncField[];
+  seen?: SyncValues;
 }
 
 /**

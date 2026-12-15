@@ -56,7 +56,7 @@ The player's Trifold compares, value by value, the sheet now, the card now (the 
 | changed | changed, to the same value | nothing; the synced value moves on |
 | changed | changed, differently | **a conflict**: the GM picks |
 
-- **The sheet's changes** travel as today's `sheetOffer`, now with the synced values beside them (`base`). The GM's Trifold checks them against the card and writes them, with no Accept.
+- **The sheet's changes** travel as today's `sheetOffer`, now with the synced values beside them (`base`). The GM's Trifold checks them against the card and writes them, with no Accept. It writes only what the sheet changed, onto the card as it is when the write lands (audit 2026-12-13): HP moves by the sheet's change, conditions are added or taken off one by one, and any other value is written only if the card still shows what the table compared against, so a change the GM made in that moment stands.
 - **The card's changes** are written to the sheet by the player's Trifold.
 - **A conflict.** The card keeps its value until the GM picks. The GM's notice shows both, "HP: Sam's sheet 38 · the table 30", with **Use 38** and **Keep 30**. The player's notice says "Your GM is choosing between 38 and 30" until then, and what was kept after.
 - **At the table**, changes flow as they do now: the sheet follows the card's HP and conditions live (ADR 0090), and a change on the sheet is sent at once.

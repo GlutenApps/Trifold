@@ -374,6 +374,8 @@ export class SheetDesk {
       pcId,
       offer: status ? values : numbers,
       ...(character ? { character } : {}),
+      fields: [...fields],
+      seen: card,
     });
   }
 

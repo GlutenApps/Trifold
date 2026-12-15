@@ -225,6 +225,47 @@ export function withFields(
   return { name, numbers, ...(sheetUrl ? { sheetUrl } : {}), status };
 }
 
+/**
+ * A sheet's changes put on the card as it is now (audit 2026-12-13). Main plans them from its last
+ * copy of the card, `seen`, and the GM may have changed the card since: so current HP moves by
+ * what the sheet changed, the conditions the sheet added or took off are added or taken off, and
+ * any other value is written only where the card still shows what main saw. A change the GM made
+ * in between stands.
+ */
+export function sheetChangesOnto(
+  now: SyncValues,
+  seen: SyncValues,
+  sheet: SyncValues,
+  fields: readonly SyncField[],
+): SyncValues {
+  const plain = fields.filter(
+    (f) => f !== 'currentHp' && f !== 'conditions' && fieldValue(now, f) === fieldValue(seen, f),
+  );
+  const merged = withFields(now, sheet, plain);
+  const status = { ...merged.status };
+  if (fields.includes('currentHp')) {
+    const change = sheet.status.currentHp - seen.status.currentHp;
+    status.currentHp = Math.max(0, now.status.currentHp + change);
+  }
+  if (fields.includes('conditions')) {
+    const had = new Set(seen.status.conditions.map(conditionText));
+    const wanted = new Set(sheet.status.conditions.map(conditionText));
+    const added = sheet.status.conditions.filter((c) => !had.has(conditionText(c)));
+    // The sheet's new condition replaces one of the same name (another Exhaustion level).
+    const kept = now.status.conditions.filter(
+      (c) =>
+        (!had.has(conditionText(c)) || wanted.has(conditionText(c))) &&
+        !added.some((a) => a.name === c.name && conditionText(a) !== conditionText(c)),
+    );
+    const keptText = new Set(kept.map(conditionText));
+    status.conditions = [
+      ...kept.map((c) => ({ ...c })),
+      ...added.filter((c) => !keptText.has(conditionText(c))).map((c) => ({ ...c })),
+    ];
+  }
+  return { ...merged, status };
+}
+
 /** What a round of keeping in step does, field by field. */
 export interface SyncPlan {
   /** Changed on the sheet only: the card takes the sheet's value. */

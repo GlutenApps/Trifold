@@ -5,6 +5,7 @@ import {
   freshBase,
   NUMBER_FIELDS,
   sameBase,
+  sheetChangesOnto,
   syncPlan,
   withFields,
   type SyncValues,
@@ -118,5 +119,49 @@ describe('changeLines and withFields', () => {
     expect(next.numbers.ac).toBe(18);
     expect(next.numbers.level).toBe(4);
     expect(next.name).toBe('Pip');
+  });
+});
+
+describe('sheetChangesOnto (audit 2026-12-13)', () => {
+  // Main planned from `seen`; the GM changed the card to `now` before the console wrote it.
+  const seen = values({ hp: 31, conditions: ['Prone'] });
+
+  it('moves HP by what the sheet changed, on top of the GM’s own change', () => {
+    const sheet = values({ hp: 25, conditions: ['Prone'] });
+    const now = values({ hp: 20, conditions: ['Prone'] });
+    expect(sheetChangesOnto(now, seen, sheet, ['currentHp']).status.currentHp).toBe(14);
+    expect(sheetChangesOnto(values({ hp: 3 }), seen, sheet, ['currentHp']).status.currentHp).toBe(
+      0,
+    );
+  });
+
+  it('adds and takes off the sheet’s conditions, keeping one the GM added', () => {
+    const sheet = values({ conditions: ['Poisoned'] });
+    const now = values({ conditions: ['Prone', 'Grappled'] });
+    const merged = sheetChangesOnto(now, seen, sheet, ['conditions']);
+    expect(merged.status.conditions.map((c) => c.name)).toEqual(['Grappled', 'Poisoned']);
+  });
+
+  it('lets a new Exhaustion level from the sheet replace the card’s', () => {
+    const tired = (level: number): SyncValues => ({
+      ...seen,
+      status: { ...seen.status, conditions: [{ name: 'Exhaustion', level }] },
+    });
+    const merged = sheetChangesOnto(tired(1), tired(1), tired(2), ['conditions']);
+    expect(merged.status.conditions).toEqual([{ name: 'Exhaustion', level: 2 }]);
+  });
+
+  it('writes any other value only where the card still shows what main saw', () => {
+    const sheet = values({ level: 5, ac: 16 });
+    const now = values({ ac: 18 });
+    const merged = sheetChangesOnto(now, values(), sheet, ['classText', 'level', 'ac']);
+    expect(merged.numbers).toMatchObject({ level: 5, classText: 'Rogue 5', ac: 18 });
+  });
+
+  it('leaves the card it was given as it was', () => {
+    const now = values({ hp: 20, conditions: ['Prone'] });
+    const before = JSON.parse(JSON.stringify(now)) as SyncValues;
+    sheetChangesOnto(now, seen, values({ hp: 25 }), ['currentHp', 'conditions', 'ac']);
+    expect(now).toEqual(before);
   });
 });

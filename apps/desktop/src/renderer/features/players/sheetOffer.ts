@@ -11,15 +11,17 @@ import {
   checkSheet,
   combatantFor,
   hpUnderMax,
+  sheetChangesOnto,
   type Finding,
   type SheetOfferStatus,
 } from '@trifold/rules';
-import type { Character, ConditionInstance, PCCard } from '@trifold/schema';
+import type { Character, Combatant, ConditionInstance, PCCard } from '@trifold/schema';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { blankPc } from '../campaign/CharacterEditors';
 import { bringBack } from '../campaign/pcLeaving';
 import { classDefinitions } from '../character/classDefinitions';
+import { pcSyncValues } from './snapshot';
 
 /**
  * A player's changes on the GM's side (docs/PLAYER-MODE.md, Sheet updates; ADR 0071, ADR 0093):
@@ -119,16 +121,17 @@ export async function applyTableSheet(event: TableSheetEvent): Promise<void> {
   }
   const pc = campaign.current?.pcs.find((p) => p.id === event.pcId);
   if (!pc) return;
+  const combat = useCombatStore.getState();
+  const fighter = combatantFor(combat.state?.combatants ?? [], 'pc', event.pcId);
+  const offer = onTheCardNow(pc, fighter, event);
   const next = {
-    ...withSheetOffer(pc, event.offer),
+    ...withSheetOffer(pc, offer),
     // The card learns which character it is for (ADR 0093).
     ...(event.character ? { character: event.character } : {}),
   };
   void campaign.savePc(next);
-  const combat = useCombatStore.getState();
-  const fighter = combatantFor(combat.state?.combatants ?? [], 'pc', event.pcId);
   if (!fighter) return;
-  const status = event.offer.status;
+  const status = offer.status;
   combat.fromDevice(event.deviceLabel, () => {
     if (fighter.hp.max !== next.maxHp) combat.setMaxHp(fighter.id, next.maxHp);
     if (fighter.ac !== next.ac) combat.setAc(fighter.id, next.ac);
@@ -151,6 +154,25 @@ export async function applyTableSheet(event: TableSheetEvent): Promise<void> {
     for (const c of status.conditions)
       if (!have.has(conditionText(c))) combat.addCondition(fighter.id, c.name, undefined, c.level);
   });
+}
+
+/**
+ * The offer to write over the card as it is now: with the fields main planned and the card it
+ * planned them from, only those changes, so whatever the GM changed since stands
+ * (`sheetChangesOnto`). In a fight the card's play state is its combatant's.
+ */
+function onTheCardNow(
+  pc: PCCard,
+  fighter: Combatant | undefined,
+  event: TableSheetEvent,
+): SheetOffer {
+  const { offer, fields, seen } = event;
+  if (!fields || !seen) return offer;
+  const sheet = { ...offer, status: offer.status ?? seen.status };
+  const merged = sheetChangesOnto(pcSyncValues(pc, fighter), seen, sheet, fields);
+  if (offer.status) return merged;
+  const { status: _status, ...numbers } = merged;
+  return numbers;
 }
 
 /**
