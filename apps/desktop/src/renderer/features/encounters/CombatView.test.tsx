@@ -290,6 +290,35 @@ describe('CombatView', () => {
     expect(hp('Thora')).toBe(20);
   });
 
+  it('sets a downed PC’s death saves from the pips: a roll made at the table, or a correction', async () => {
+    const state = useCombatStore.getState().state!;
+    useCombatStore.setState({
+      selectedId: 'Thora',
+      state: {
+        ...state,
+        combatants: state.combatants.map((c) =>
+          c.id === 'Thora'
+            ? {
+                ...c,
+                hp: { current: 0, max: 20, temp: 0 },
+                deathSaves: { successes: 0, failures: 0 },
+              }
+            : c,
+        ),
+      },
+    });
+    render(<CombatView />);
+    const saves = () =>
+      useCombatStore.getState().state!.combatants.find((c) => c.id === 'Thora')!.deathSaves;
+    await userEvent.click(screen.getByRole('button', { name: 'Success 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Failure 2' }));
+    expect(saves()).toEqual({ successes: 1, failures: 2 });
+    // Pressing the last lit pip takes it back.
+    await userEvent.click(screen.getByRole('button', { name: 'Failure 2' }));
+    expect(saves()).toEqual({ successes: 1, failures: 1 });
+    expect(screen.getByRole('button', { name: 'Death save' })).toBeInTheDocument();
+  });
+
   it('dismisses with Escape', async () => {
     render(<CombatView />);
     act(() =>

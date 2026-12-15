@@ -188,6 +188,11 @@ interface CombatStoreState {
   dismissConcentration(combatantId: string): void;
   dismissSavePrompt(index: number): void;
   deathSave(id: string): void;
+  /**
+   * Sets a downed PC's tally by hand: a save the player rolled at the table, or a correction.
+   * Three successes is stable, three failures dead.
+   */
+  setDeathSaves(id: string, saves: { successes: number; failures: number }): void;
   /** Hidden and dead also reach the combatant's map token, so both views agree (ADR 0012). */
   toggleHidden(id: string): void;
   /** Shows the players the real name, or masks it again with `revealed: false`. */
@@ -242,6 +247,8 @@ interface CombatStoreState {
     targets: DamageTarget[],
     parts: Array<{ amount: number; type?: string }>,
     source?: string,
+    /** A critical hit: a PC at 0 HP fails two death saves. */
+    crit?: boolean,
   ): void;
   applyPendingDamage(pendingId: string, targets: DamageTarget[]): void;
   dismissPendingDamage(pendingId: string): void;
@@ -562,6 +569,8 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     caught: number,
     /** Whether this part may count as the hit's failed death save (one per hit, not per part). */
     mayFailSave: boolean,
+    /** A critical hit, which counts as two failures. */
+    crit = false,
   ): Hit | null => {
     const c = find(id);
     if (!c || amount <= 0) return null;
@@ -585,7 +594,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     // Damage to a PC already down is a failed death save, and ends being stable.
     const hitWhileDown =
       mayFailSave && isPc && !c.dead && c.hp.current === 0 && outcome.adjusted > 0;
-    const downSaves = hitWhileDown ? failedOnce(c.deathSaves) : null;
+    const downSaves = hitWhileDown ? failedOnce(c.deathSaves, crit ? 2 : 1) : null;
     patchCombatant(id, (x) => ({
       ...x,
       hp: outcome.hp,
@@ -985,6 +994,24 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       );
     },
 
+    setDeathSaves(id, saves) {
+      const c = find(id);
+      if (!c || c.dead || !c.deathSaves) return;
+      const successes = Math.max(0, Math.min(3, Math.round(saves.successes)));
+      const failures = Math.max(0, Math.min(3, Math.round(saves.failures)));
+      const dead = failures >= 3;
+      patchCombatant(id, (x) => ({
+        ...x,
+        deathSaves: dead ? null : { successes, failures },
+        ...(dead ? { dead: true, concentrating: null } : {}),
+      }));
+      log(
+        'death',
+        `${c.name} death saves set by hand: ${dead ? 'dead' : successes >= 3 ? 'stable' : `${successes} successes, ${failures} failures`}`,
+        id,
+      );
+    },
+
     toggleHidden(id) {
       patchCombatant(id, (x) => ({ ...x, hidden: !x.hidden }));
     },
@@ -1321,7 +1348,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
       });
     },
 
-    damageTargets(targets, parts, source) {
+    damageTargets(targets, parts, source, crit = false) {
       const names: string[] = [];
       for (const t of targets) {
         const target = find(t.id);
@@ -1331,7 +1358,7 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
           const amount = t.share === 'half' ? Math.floor(part.amount / 2) : part.amount;
           // One failed death save for the hit, and none for a PC its first part dropped.
           const mayFailSave = target.hp.current === 0 && !hits.some((h) => h.failedSave);
-          const hit = hurt(t.id, amount, part.type, t.caught ?? 1, mayFailSave);
+          const hit = hurt(t.id, amount, part.type, t.caught ?? 1, mayFailSave, crit);
           if (hit) hits.push(hit);
         }
         promptConcentration(t.id, hits);
@@ -1344,7 +1371,12 @@ export const useCombatStore = create<CombatStoreState>((set, get) => {
     applyPendingDamage(pendingId, targets) {
       const pending = get().pendingDamage.find((p) => p.id === pendingId);
       if (!pending) return;
-      get().damageTargets(targets, pending.parts, `${pending.sourceName}'s ${pending.featureName}`);
+      get().damageTargets(
+        targets,
+        pending.parts,
+        `${pending.sourceName}'s ${pending.featureName}`,
+        !!pending.hit?.crit,
+      );
       set({ pendingDamage: get().pendingDamage.filter((p) => p.id !== pendingId) });
     },
 

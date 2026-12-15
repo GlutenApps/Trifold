@@ -660,6 +660,41 @@ describe('death saves', () => {
     expect(thora()).toMatchObject({ dead: true, deathSaves: null });
   });
 
+  it('counts a critical hit on a PC at 0 HP as two failures', () => {
+    down({ successes: 1, failures: 0 });
+    useCombatStore.setState({
+      pendingDamage: [
+        {
+          id: 'pd',
+          sourceId: 'x',
+          sourceName: 'Goblin',
+          featureName: 'Scimitar',
+          label: 'Scimitar',
+          hit: { total: 25, natural: 20, crit: true, fumble: false },
+          parts: [{ amount: 9, type: 'slashing' }],
+        },
+      ],
+    });
+    useCombatStore.getState().applyPendingDamage('pd', [{ id: 'thora', share: 'full' }]);
+    expect(thora().deathSaves).toEqual({ successes: 1, failures: 2 });
+  });
+
+  it('sets the tally by hand: a save rolled at the table, a correction, stable and dead', () => {
+    down({ successes: 0, failures: 0 });
+    const store = () => useCombatStore.getState();
+    store().setDeathSaves('thora', { successes: 1, failures: 0 });
+    store().setDeathSaves('thora', { successes: 1, failures: 2 });
+    store().setDeathSaves('thora', { successes: 1, failures: 1 });
+    expect(thora().deathSaves).toEqual({ successes: 1, failures: 1 });
+    store().setDeathSaves('thora', { successes: 3, failures: 1 });
+    expect(thora().deathSaves).toEqual({ successes: 3, failures: 1 });
+    store().setDeathSaves('thora', { successes: 3, failures: 3 });
+    expect(thora()).toMatchObject({ dead: true, deathSaves: null });
+    // A dead PC's tally is not set again.
+    store().setDeathSaves('thora', { successes: 0, failures: 0 });
+    expect(thora()).toMatchObject({ dead: true, deathSaves: null });
+  });
+
   it('counts one failure for a hit of two damage types, and none for the hit that dropped them', () => {
     down({ successes: 0, failures: 0 });
     useCombatStore.getState().damageTargets(

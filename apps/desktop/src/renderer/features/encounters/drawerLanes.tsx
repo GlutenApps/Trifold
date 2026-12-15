@@ -13,6 +13,7 @@ import { navigate } from '../../navigate';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { Icon } from '../shell/icons';
+import { DeathPips } from '../character/AwayStatus';
 import { hk } from '../../platform';
 import { conditionDuration, DAMAGE_TYPES, type DurationKind } from './combatParts';
 
@@ -39,7 +40,10 @@ async function openConditionRules(name: string): Promise<string | null> {
   return null;
 }
 
-/** Damage, healing and temp HP by a typed amount, Damage several, and a death save at 0 HP. */
+/**
+ * Damage, healing and temp HP by a typed amount, Damage several, and at 0 HP the death saves:
+ * rolled here, or set by hand from the pips for a save rolled at the table or a correction.
+ */
 export function HpLane({
   c,
   onAssign,
@@ -130,12 +134,33 @@ export function HpLane({
             <Icon name="fanout" />
           </button>
         </span>
-        {c.deathSaves && !isStable(c.deathSaves) && (
-          <button type="button" className="btn" onClick={() => store.deathSave(c.id)}>
-            Death save
-          </button>
-        )}
       </div>
+      {c.deathSaves && !c.dead && (
+        <>
+          <span className="lane-label">Death saves</span>
+          <div className="lane-line">
+            <DeathPips
+              label="Success"
+              count={c.deathSaves.successes}
+              onSet={(successes) =>
+                store.setDeathSaves(c.id, { successes, failures: c.deathSaves!.failures })
+              }
+            />
+            <DeathPips
+              label="Failure"
+              count={c.deathSaves.failures}
+              onSet={(failures) =>
+                store.setDeathSaves(c.id, { successes: c.deathSaves!.successes, failures })
+              }
+            />
+            {!isStable(c.deathSaves) && (
+              <button type="button" className="btn" onClick={() => store.deathSave(c.id)}>
+                Death save
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </>
   );
 }

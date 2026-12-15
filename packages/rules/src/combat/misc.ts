@@ -54,9 +54,13 @@ export function isStable(saves: DeathSaves | null | undefined): boolean {
  * The tally after damage at 0 HP: one failure. A stable creature starts again from none, since
  * becoming stable cleared its tally.
  */
-export function failedOnce(saves: DeathSaves | null | undefined): DeathSaves {
-  if (!saves || isStable(saves)) return { successes: 0, failures: 1 };
-  return { successes: saves.successes, failures: Math.min(3, saves.failures + 1) };
+export function failedOnce(
+  saves: DeathSaves | null | undefined,
+  /** Two for a critical hit (SRD: damage from a critical hit is two failures). */
+  count: 1 | 2 = 1,
+): DeathSaves {
+  if (!saves || isStable(saves)) return { successes: 0, failures: count };
+  return { successes: saves.successes, failures: Math.min(3, saves.failures + count) };
 }
 
 /** Nat 20 regains 1 HP, nat 1 counts as two failures, 10+ succeeds (DESIGN.md §6.4). */
