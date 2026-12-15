@@ -264,8 +264,11 @@ export const JOINED_HANDOFFS_MAX = 2000;
  * (ADR 0103), `joined/<campaignId>/handoffs.json`: each item taken onto a sheet (`<message id>:in`)
  * and each given away from one (`<message id>:out`), so neither is done twice.
  */
+/** One handoff key: `<message id>:in` or `<message id>:out`. */
+export const HandoffKey = z.string().min(1).max(80);
+
 export const JoinedHandoffs = z.object({
   schemaVersion: z.literal(JOINED_HANDOFFS_SCHEMA_VERSION),
-  done: z.array(z.string().min(1).max(80)).max(JOINED_HANDOFFS_MAX).default([]),
+  done: z.array(HandoffKey).max(JOINED_HANDOFFS_MAX).default([]),
 });
 export type JoinedHandoffs = z.infer<typeof JoinedHandoffs>;

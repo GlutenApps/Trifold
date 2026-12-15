@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createMigrator,
+  CURRENT_SCHEMA_VERSION,
   migrate,
   MigrationError,
   NewerFileError,
@@ -69,6 +70,13 @@ const registry: MigrationRegistry = {
 const run = createMigrator(registry, versions);
 
 describe('migrate', () => {
+  it('brings a version 1 file of every kind to its current version, with no step missing', () => {
+    for (const [kind, version] of Object.entries(CURRENT_SCHEMA_VERSION)) {
+      const doc = migrate(kind as keyof typeof CURRENT_SCHEMA_VERSION, { schemaVersion: 1 });
+      expect([kind, doc['schemaVersion']]).toEqual([kind, version]);
+    }
+  });
+
   it('returns a current document unchanged, as a copy', () => {
     const doc = { schemaVersion: 1, libraryPath: null };
     expect(migrate('appConfig', doc)).toEqual(doc);

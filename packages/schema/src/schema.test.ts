@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AppConfig, defaultAppConfig } from './appConfig';
 import { SheetRef, Sheet as SheetSchema } from './character';
-import { Message } from './messages';
+import { Conversation, CONVERSATION_SCHEMA_VERSION, Message, MessagePicture } from './messages';
 import {
   defaultLibrarySettings,
   isWebTabKey,
@@ -639,5 +639,43 @@ describe('what comes from another device stays in bounds (audit 2026-12-13)', ()
     expect(ref.key).toHaveLength(500);
     const sheet = SheetSchema.parse({ saves: ['wis', 'cha', 'wis', 'wis'] });
     expect(sheet.saves).toEqual(['wis', 'cha']);
+  });
+});
+
+describe('messages (ADR 0103)', () => {
+  const ULID = '01JF0000000000000000000000';
+  it('keeps a message picture inside messages/pictures/, named by Trifold', () => {
+    const ok = (path: string) => MessagePicture.safeParse({ kind: 'picture', path }).success;
+    expect(ok(`messages/pictures/${ULID}.png`)).toBe(true);
+    expect(ok(`messages/pictures/${ULID}.webp`)).toBe(true);
+    expect(ok(`messages/pictures/../${ULID}.png`)).toBe(false);
+    expect(ok(`images/${ULID}.png`)).toBe(false);
+    expect(ok(`messages/pictures/${ULID}.gif`)).toBe(false);
+    expect(ok(`messages/pictures/${ULID.toLowerCase()}.png`)).toBe(false);
+  });
+
+  it('takes a message with text, an attachment or both, never an empty one', () => {
+    const base = { id: ULID, at: '2026-12-14T00:00:00.000Z', from: 'gm' };
+    expect(Message.safeParse({ ...base, text: 'Hello' }).success).toBe(true);
+    expect(Message.safeParse({ ...base, attachment: { kind: 'picture' } }).success).toBe(true);
+    expect(Message.safeParse(base).success).toBe(false);
+    expect(Message.safeParse({ ...base, text: '' }).success).toBe(false);
+  });
+
+  it('holds a conversation to 1 to 20 members', () => {
+    const conversation = (members: string[]) =>
+      Conversation.safeParse({
+        schemaVersion: CONVERSATION_SCHEMA_VERSION,
+        id: ULID,
+        kind: 'group',
+        members,
+        startedBy: 'gm',
+        createdAt: '2026-12-14T00:00:00.000Z',
+      }).success;
+    const pcs = (n: number) => Array.from({ length: n }, (_, i) => `pc${i}`);
+    expect(conversation(pcs(1))).toBe(true);
+    expect(conversation(pcs(20))).toBe(true);
+    expect(conversation([])).toBe(false);
+    expect(conversation(pcs(21))).toBe(false);
   });
 });
