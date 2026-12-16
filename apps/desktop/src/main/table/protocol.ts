@@ -236,7 +236,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     conversationId: Id,
     members: z.array(Id).min(1).max(CONVERSATION_MEMBERS_MAX),
   }),
-  z.object({ type: z.literal('messageHistory'), conversationId: Id, before: Id }),
+  z.object({ type: z.literal('messageHistory'), conversationId: Id, before: Id.optional() }),
   z.object({
     type: z.literal('messageItem'),
     as: Id,

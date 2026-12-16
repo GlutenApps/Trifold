@@ -89,7 +89,13 @@ describe('tableConversation', () => {
     expect(sent.messages.length).toBe(7);
     expect(sent.more).toBe(true);
     expect(tableConversation(stored({ messages })).messages).toHaveLength(12);
+    // Past the budget, the newest message still goes when it is small, not when it is large.
     expect(tableConversation(stored({ messages }), ['brannoc'], 0).messages).toEqual([]);
+    const small = [...messages, msg('12', 'gm')];
+    expect(tableConversation(stored({ messages: small }), ['brannoc'], 0)).toMatchObject({
+      messages: [msg('12', 'gm')],
+      more: true,
+    });
   });
 });
 

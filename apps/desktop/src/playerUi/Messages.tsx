@@ -128,7 +128,8 @@ export interface MessagesProps {
   /** A group renamed or its members set (GM), or members added (the player who started it). */
   edit?(conversationId: string, change: { title?: string | null; members?: string[] }): void;
   read(conversationId: string, as: Speaker, upTo: string): void;
-  more(conversationId: string, before: string): void;
+  /** Older messages than `before`; without it, the latest, for a conversation sent empty. */
+  more(conversationId: string, before?: string): void;
   error?: string | null;
   clearError?(): void;
   variant: 'console' | 'phone';
@@ -791,12 +792,12 @@ function Thread(
         }}
         onLoadCapture={followPicture}
       >
-        {c?.more && messages[0] && (
+        {c?.more && (
           <li className="talk-more">
             <button
               type="button"
               className={`${btn} small`}
-              onClick={() => props.more(c.id, messages[0]!.id)}
+              onClick={() => props.more(c.id, messages[0]?.id)}
             >
               Show older messages
             </button>

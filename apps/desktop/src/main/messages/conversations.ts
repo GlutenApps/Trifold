@@ -339,8 +339,14 @@ export class ConversationStore {
   }
 
   /** Messages before `before`, the latest `count` of them, oldest first. */
-  history(id: string, before: string, count: number): { messages: Message[]; more: boolean } {
-    const older = (this.byId.get(id)?.messages ?? []).filter((m) => m.id < before);
+  /** The `count` messages before `before`, or the latest `count` without it. */
+  history(
+    id: string,
+    before: string | undefined,
+    count: number,
+  ): { messages: Message[]; more: boolean } {
+    const all = this.byId.get(id)?.messages ?? [];
+    const older = before === undefined ? all : all.filter((m) => m.id < before);
     const messages = older.slice(-count);
     return { messages, more: older.length > messages.length };
   }
