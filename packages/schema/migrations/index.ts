@@ -13,6 +13,7 @@ import {
   CONVERSATION_SCHEMA_VERSION,
   JOINED_HANDOFFS_SCHEMA_VERSION,
   JOINED_MESSAGES_SCHEMA_VERSION,
+  MESSAGE_ATTACHMENT_SCHEMA_VERSION,
 } from '../src/messages';
 
 /**
@@ -43,6 +44,7 @@ export type FileKind =
   | 'joined'
   | 'sheetNotices'
   | 'conversation'
+  | 'messageAttachment'
   | 'joinedMessages'
   | 'joinedHandoffs'
   | 'character';
@@ -93,6 +95,7 @@ export const CURRENT_SCHEMA_VERSION: VersionTable = {
   joined: JOINED_SCHEMA_VERSION,
   sheetNotices: SHEET_NOTICES_SCHEMA_VERSION,
   conversation: CONVERSATION_SCHEMA_VERSION,
+  messageAttachment: MESSAGE_ATTACHMENT_SCHEMA_VERSION,
   joinedMessages: JOINED_MESSAGES_SCHEMA_VERSION,
   joinedHandoffs: JOINED_HANDOFFS_SCHEMA_VERSION,
   character: CHARACTER_SCHEMA_VERSION,
@@ -237,7 +240,12 @@ export const MIGRATIONS: MigrationRegistry = {
     { from: 2, to: 3, migrate: (doc) => doc },
     { from: 3, to: 4, migrate: (doc) => doc },
     { from: 4, to: 5, migrate: (doc) => doc },
+    // A record, a handout's text and an item's record copy move to their own files (ADR 0105).
+    // That move needs the file system, so `ConversationStore.open` makes it; an older build would
+    // read the stubs left behind as messages it does not know, so it refuses the file instead.
+    { from: 5, to: 6, migrate: (doc) => doc },
   ],
+  messageAttachment: [],
   joinedMessages: [
     { from: 1, to: 2, migrate: (doc) => doc },
     { from: 2, to: 3, migrate: (doc) => doc },

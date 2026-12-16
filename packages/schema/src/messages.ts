@@ -14,8 +14,9 @@ import { CompendiumRecord } from './compendium';
  * 3: or a roll (PR 3).
  * 4: or a compendium record, or a note as a handout (PR 4).
  * 5: or an item, given and taken (PR 5).
+ * 6: a record, a handout's text and an item's record copy are kept apart from the file (ADR 0105).
  */
-export const CONVERSATION_SCHEMA_VERSION = 5;
+export const CONVERSATION_SCHEMA_VERSION = 6;
 
 /** The longest a message's text may be. */
 export const MESSAGE_TEXT_MAX = 2000;
@@ -194,6 +195,98 @@ export const Conversation = z.object({
   read: z.record(z.string(), z.string()).default({}),
 });
 export type Conversation = z.infer<typeof Conversation>;
+
+/**
+ * Where a message's record, handout text or item's record copy is kept (ADR 0105): apart from its
+ * conversation, written once when the message is, in `messages/attachments/<conversation>/<message>.json`.
+ * The conversation file keeps what changes or is shown closed (a record's name, a handout's title
+ * and pictures, an item's quantity and who took it), so a message, a read mark or an item taken
+ * rewrites a small file.
+ */
+export const MESSAGE_ATTACHMENT_FOLDER = 'messages/attachments';
+export const MESSAGE_ATTACHMENT_SCHEMA_VERSION = 1;
+
+/** What a message's attachment file holds: a record (or an item's record copy), or a handout's text. */
+export const MessageAttachmentFile = z.object({
+  schemaVersion: z.literal(MESSAGE_ATTACHMENT_SCHEMA_VERSION),
+  record: CompendiumRecord.optional(),
+  body: z.string().max(HANDOUT_TEXT_MAX).optional(),
+});
+export type MessageAttachmentFile = z.infer<typeof MessageAttachmentFile>;
+
+/** A message's attachment file, campaign-relative. */
+export function messageAttachmentPath(conversationId: string, messageId: string): string {
+  return `${MESSAGE_ATTACHMENT_FOLDER}/${conversationId}/${messageId}.json`;
+}
+
+/**
+ * A message as its conversation file keeps it, and the attachment file beside it when it has one
+ * (ADR 0105): a record keeps its name, kind and key inline; a handout its title and pictures; an
+ * item everything but its record copy. `apart` marks what was taken out. Anything else is kept
+ * whole, with no file.
+ */
+export function storedMessage(m: Message): { stored: unknown; file: MessageAttachmentFile | null } {
+  const a = m.attachment;
+  const file = (part: Omit<MessageAttachmentFile, 'schemaVersion'>): MessageAttachmentFile => ({
+    schemaVersion: MESSAGE_ATTACHMENT_SCHEMA_VERSION,
+    ...part,
+  });
+  if (a?.kind === 'record') {
+    const { record } = a;
+    return {
+      stored: {
+        ...m,
+        attachment: {
+          kind: 'record',
+          apart: true,
+          name: record.displayName || record.name,
+          recordKind: record.kind,
+          key: record.key,
+        },
+      },
+      file: file({ record }),
+    };
+  }
+  if (a?.kind === 'handout') {
+    const { body, ...rest } = a;
+    return { stored: { ...m, attachment: { ...rest, apart: true } }, file: file({ body }) };
+  }
+  if (a?.kind === 'item' && a.record) {
+    const { record, ...rest } = a;
+    return { stored: { ...m, attachment: { ...rest, apart: true } }, file: file({ record }) };
+  }
+  return { stored: m, file: null };
+}
+
+/** Whether a message read from a conversation file has its attachment kept apart. */
+export function isApart(raw: unknown): boolean {
+  const a = (raw as { attachment?: { apart?: unknown } } | null)?.attachment;
+  return !!a && a.apart === true;
+}
+
+/**
+ * A stored message put back together from its attachment file (ADR 0105), as the message it was
+ * sent as. One without a file to read (`file` null) is given back as it is, for `readMessages` to
+ * keep aside, as one that does not read.
+ */
+export function joinedMessage(raw: unknown, file: MessageAttachmentFile | null): unknown {
+  if (!isApart(raw) || !file) return raw;
+  const m = raw as { attachment: Record<string, unknown> } & Record<string, unknown>;
+  const { apart: _apart, ...rest } = m.attachment;
+  switch (rest['kind']) {
+    case 'record':
+      // The stub's name, kind and key are the record's own: the record replaces them.
+      return file.record ? { ...m, attachment: { kind: 'record', record: file.record } } : raw;
+    case 'handout':
+      return file.body !== undefined ? { ...m, attachment: { ...rest, body: file.body } } : raw;
+    case 'item':
+      return file.record
+        ? { ...m, attachment: { ...rest, record: file.record } }
+        : { ...m, attachment: rest };
+    default:
+      return raw;
+  }
+}
 
 /** A conversation as the table sends it: its latest messages, and whether older ones are kept. */
 export const SharedConversation = Conversation.omit({ schemaVersion: true }).extend({
