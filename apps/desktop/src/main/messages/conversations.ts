@@ -6,13 +6,21 @@ import {
   CONVERSATION_SCHEMA_VERSION,
   CONVERSATION_TITLE_MAX,
   Conversation,
+  ConversationEnvelope,
+  errorMessage,
   MESSAGE_TEXT_MAX,
   nowIso,
   PC_GROUPS_MAX,
+  readConversation,
   type Message,
   type MessageAttachment,
   type Speaker,
+  type UnreadMessage,
 } from '@trifold/schema';
+
+/** What stands in a conversation for a message this Trifold could not read. */
+export const UNREADABLE_MESSAGE_TEXT =
+  'This message could not be read. What it held is kept beside the conversation’s file.';
 import {
   messageTextProblem,
   returnProblem,
@@ -76,15 +84,46 @@ export class ConversationStore {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     }
     for (const name of names.filter((n) => n.endsWith('.json')).sort()) {
-      const read = await store.readJsonOrSetAside(
-        `${dir}/${name}`,
-        Conversation,
+      const path = `${dir}/${name}`;
+      const envelope = await store.readJsonOrSetAside(
+        path,
+        ConversationEnvelope,
         'conversation',
         warn,
       );
-      if (read && `${read.id}.json` === name) out.byId.set(read.id, read);
+      if (!envelope || `${envelope.id}.json` !== name) continue;
+      const read = readConversation(envelope, UNREADABLE_MESSAGE_TEXT);
+      if (!read) continue;
+      if (read.unread.length) await out.keepUnread(path, read.conversation, read.unread, warn);
+      out.byId.set(read.conversation.id, read.conversation);
     }
     return out;
+  }
+
+  /**
+   * Messages of a conversation that no longer read (audit msg-gm#1): each is kept as it was,
+   * beside the conversation as `<id>.json.unread-<time>`, where the unused-media sweep still sees
+   * a picture it names, and the conversation is written again with a placeholder in its place.
+   */
+  private async keepUnread(
+    path: string,
+    conversation: Conversation,
+    unread: readonly UnreadMessage[],
+    warn: (message: string) => void,
+  ): Promise<void> {
+    const aside = `${path}.unread-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    const why = unread.map((u) => u.why).join('; ');
+    try {
+      await this.store.writeJson(aside, { from: path, messages: unread });
+      await this.store.writeJson(path, conversation);
+      warn(
+        `${unread.length} message(s) in ${path} could not be read and were kept as ${aside}: ${why}`,
+      );
+    } catch (err) {
+      warn(
+        `${unread.length} message(s) in ${path} could not be read (${why}) or kept aside: ${errorMessage(err)}`,
+      );
+    }
   }
 
   list(): Conversation[] {
@@ -332,6 +371,15 @@ export class ConversationStore {
   }
 
   private async save(c: Conversation): Promise<void> {
+    // Checked before it is written (audit msg-gm#1): a value the schema refuses would otherwise
+    // be written and only fail when the file is next read, taking the conversation with it.
+    const checked = Conversation.safeParse(c);
+    if (!checked.success) {
+      const issue = checked.error.issues[0];
+      throw new Error(
+        `A conversation that would not read back was not saved (${issue?.path.join('.')}: ${issue?.message})`,
+      );
+    }
     await this.store.writeJson(`${this.dir}/${c.id}.json`, c);
     this.byId.set(c.id, c);
   }

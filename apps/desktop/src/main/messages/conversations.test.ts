@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { messagePicturePath } from '@trifold/rules';
 import {
   CAMPAIGN_CONVERSATIONS_MAX,
@@ -10,7 +10,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
-import { ConversationStore, messageIdAfter, TalkError } from './conversations';
+import {
+  ConversationStore,
+  messageIdAfter,
+  TalkError,
+  UNREADABLE_MESSAGE_TEXT,
+} from './conversations';
 
 const DIR = 'campaigns/greyford/messages';
 
@@ -351,5 +356,66 @@ describe('ConversationStore (ADR 0103)', () => {
     const reread = await ConversationStore.open(store, DIR, (m) => warnings.push(m));
     expect(reread.list().map((c) => c.id)).toEqual([conversation.id]);
     expect(warnings).toHaveLength(1);
+  });
+
+  it('keeps a conversation whose one message no longer reads, with that message kept aside (audit msg-gm#1)', async () => {
+    const talk = await open();
+    const { conversation } = await talk.send({ from: 'brannoc', text: 'Before' });
+    const after = await talk.send({ from: 'gm', pcId: 'brannoc', text: 'After' });
+    const path = join(store.resolvePath(DIR), `${conversation.id}.json`);
+    const file = JSON.parse(await readFile(path, 'utf8')) as { messages: unknown[] };
+    // A message a newer Trifold wrote, carrying a kind this one does not know, between the two.
+    const odd = {
+      id: 'odd-message',
+      at: conversation.messages[0]!.at,
+      from: 'gm',
+      attachment: { kind: 'map', path: 'messages/pictures/01J00000000000000000000000.png' },
+    };
+    // And one with not even an id.
+    file.messages.splice(1, 0, odd, { text: 'nameless' });
+    await writeFile(path, JSON.stringify(file), 'utf8');
+
+    const warnings: string[] = [];
+    const reread = await ConversationStore.open(store, DIR, (m) => warnings.push(m));
+    const kept = reread.get(conversation.id)!;
+    expect(kept.messages.map((m) => m.text)).toEqual(['Before', UNREADABLE_MESSAGE_TEXT, 'After']);
+    expect(kept.messages[1]).toMatchObject({ id: odd.id, from: 'gm' });
+    expect(kept.messages[2]!.id).toBe(after.message.id);
+    expect(warnings).toHaveLength(1);
+
+    // The originals are kept beside it, where the media sweep reads them, and the file now reads.
+    const names = await readdir(store.resolvePath(DIR));
+    const aside = names.find((n) => n.startsWith(`${conversation.id}.json.unread-`))!;
+    const keptAside = JSON.parse(await readFile(join(store.resolvePath(DIR), aside), 'utf8'));
+    expect(keptAside.messages.map((u: { raw: unknown }) => u.raw)).toEqual([
+      odd,
+      { text: 'nameless' },
+    ]);
+    expect(JSON.stringify(keptAside)).toContain('01J00000000000000000000000.png');
+    const again: string[] = [];
+    await ConversationStore.open(store, DIR, (m) => again.push(m));
+    expect(again).toEqual([]);
+  });
+
+  it('refuses to write a conversation that would not read back', async () => {
+    const talk = await open();
+    await expect(
+      talk.send({
+        from: 'gm',
+        pcId: 'brannoc',
+        text: '',
+        // A roll whose total is not a whole number: the schema refuses it.
+        attachment: {
+          kind: 'roll',
+          by: 'GM',
+          label: 'Odd',
+          expression: '1d4',
+          total: 1.5,
+          faces: '',
+          made: 'table',
+        },
+      }),
+    ).rejects.toThrow('would not read back');
+    expect(talk.list()).toEqual([]);
   });
 });

@@ -30,6 +30,10 @@ import type { TalkService } from '../messages/service';
 import type { Client } from './client';
 import { Pace } from './pace';
 
+/** How many of a device's sends the table remembers, and for how long (audit msg-gm#9). */
+export const SENT_REMEMBERED = 100;
+export const SENT_REMEMBERED_MS = 10 * 60_000;
+
 type TalkMessage = Extract<
   ClientMessage,
   {
@@ -83,6 +87,12 @@ export class TableTalk {
   private sends = new Map<string, number[]>();
   /** Each device's message pictures, when and how large, for `PICTURE_BUDGET_BYTES`. */
   private pictureBytes = new Map<string, Array<{ at: number; bytes: number }>>();
+  /**
+   * Each device's recent sends by the `clientId` its page gave them (audit msg-gm#9): whether
+   * each was kept, settled once the table is done with it. A page whose answer was lost sends the
+   * same message again under the same id, and is answered without a second copy being kept.
+   */
+  private sent = new Map<string, Map<string, { at: number; kept: Promise<boolean> }>>();
   /** Older messages: a page scrolling back asks now and then, never many times a second. */
   private history = new Pace(5, 1_000);
   /**
@@ -104,6 +114,7 @@ export class TableTalk {
 
   clear(): void {
     this.sends.clear();
+    this.sent.clear();
     this.pictureBytes.clear();
     this.history.clear();
   }
@@ -215,7 +226,14 @@ export class TableTalk {
   async receive(client: Client, msg: TalkMessage): Promise<void> {
     const talk = this.host.talk;
     const campaignId = this.host.campaignId();
-    if (!talk || !campaignId || !client.deviceId) return;
+    if (!talk || !campaignId || !client.deviceId) {
+      // A send that names itself waits for its answer (audit msg-gm#8): it gets one.
+      if (msg.type === 'messageSend' && msg.clientId) {
+        this.host.reject(client, 'Messages are not open at this table.', msg.clientId);
+      }
+      return;
+    }
+    const deviceId = client.deviceId;
     const held = this.host.held(client);
     if (msg.type === 'messageHistory') {
       if (!this.history.allow(client.deviceId)) return;
@@ -257,77 +275,20 @@ export class TableTalk {
         case 'messageRead':
           return await talk.read(campaignId, msg.conversationId, msg.as, msg.upTo);
         case 'messageSend': {
-          if (!this.allowSend(client.deviceId)) return this.slowDown(client, sentAs);
-          if (msg.conversationId) {
-            const c = (await talk.of(campaignId)).get(msg.conversationId);
-            if (!c) return reject('That conversation is gone.');
-            if (!c.members.includes(msg.as)) {
-              return reject('That character is not in this conversation.');
-            }
+          // The same send again, its answer lost: kept once, answered again.
+          const before = sentAs ? this.sentBefore(deviceId, sentAs) : undefined;
+          if (before && sentAs && (await before)) {
+            return this.host.send(client, { type: 'messageSent', clientId: sentAs });
           }
-          if (
-            [msg.picture, msg.roll, msg.sharedRoll, msg.record, msg.item].filter(Boolean).length > 1
-          ) {
-            return reject('A message carries one thing beside its text.');
-          }
-          const by = this.host.party().find((p) => p.id === msg.as)?.name ?? 'Someone';
-          let attachment: MessageAttachment | undefined;
-          if (msg.roll) {
-            // Made here, as a table roll is (ADR 0059), and shown only in the conversation.
-            const made = rollForTable(msg.roll);
-            if (!made.ok) return reject(made.problem);
-            attachment = messageRoll({ ...made.roll, by }, 'table');
-          } else if (msg.sharedRoll) {
-            // A table roll this device made is shared as the table made it; anything else is the
-            // player's own roll, and its card says so.
-            const { tableId, ...own } = msg.sharedRoll;
-            const table = tableId ? this.host.tableRoll(client, tableId) : undefined;
-            attachment = table
-              ? messageRoll(table, 'table')
-              : messageRoll({ ...own, by }, 'private');
-          } else if (msg.record) {
-            // A record the player can open (ADR 0103), as it is: the message keeps it, and every
-            // page in the conversation is sent it again, so it is held to a size.
-            if (recordBytes(msg.record) > TALK_RECORD_BYTES) {
-              return reject('That record is too large to send in a message.');
-            }
-            attachment = messageRecord(msg.record);
-          } else if (msg.item) {
-            // An item from the player's sheet (ADR 0103): offered, whatever the page said, and
-            // from a row of the sender's own character only.
-            attachment = offeredItem(msg.item, this.host.characterOf(msg.as));
-          } else if (msg.picture) {
-            const bytes = Buffer.from(msg.picture.data, 'base64');
-            // Checked as a character picture is (ADR 0101): its first bytes must say what it is.
-            if (bytes.length > PICTURE_BYTES || pictureTypeOf(bytes) !== msg.picture.type) {
-              return reject('That picture can’t be used.');
-            }
-            if (!this.allowPicture(client.deviceId, bytes.length)) {
-              return reject('That is a lot of pictures for now. Send more in a while.');
-            }
-            const path = await this.host.pictures.keep(bytes, PICTURE_TYPES[msg.picture.type]);
-            attachment = {
-              kind: 'picture',
-              path,
-              ...(msg.picture.width ? { width: msg.picture.width } : {}),
-              ...(msg.picture.height ? { height: msg.picture.height } : {}),
-            };
-          }
+          if (!this.allowSend(deviceId)) return this.slowDown(client, sentAs);
+          const settle = sentAs ? this.sending(deviceId, sentAs) : undefined;
+          let kept = false;
           try {
-            await talk.send(campaignId, {
-              from: msg.as,
-              text: msg.text,
-              ...(attachment ? { attachment } : {}),
-              deviceLabel: this.host.labelOf(client),
-              ...(msg.conversationId ? { conversationId: msg.conversationId } : { pcId: msg.as }),
-            });
-            if (sentAs) this.host.send(client, { type: 'messageSent', clientId: sentAs });
-          } catch (err) {
-            if (attachment?.kind === 'picture' && attachment.path) {
-              await this.host.pictures.forget(attachment.path).catch(() => {});
-            }
-            throw err;
+            kept = await this.keepMessage(talk, client, msg, campaignId, reject);
+          } finally {
+            settle?.(kept);
           }
+          if (kept && sentAs) this.host.send(client, { type: 'messageSent', clientId: sentAs });
           return;
         }
         case 'conversationStart':
@@ -364,6 +325,87 @@ export class TableTalk {
   }
 
   /**
+   * A player's message, checked and kept: true once it is kept, false when `reject` said why
+   * not. A failure to keep it throws.
+   */
+  private async keepMessage(
+    talk: TalkService,
+    client: Client,
+    msg: Extract<TalkMessage, { type: 'messageSend' }>,
+    campaignId: string,
+    reject: (message: string) => void,
+  ): Promise<boolean> {
+    const no = (message: string) => {
+      reject(message);
+      return false;
+    };
+    if (msg.conversationId) {
+      const c = (await talk.of(campaignId)).get(msg.conversationId);
+      if (!c) return no('That conversation is gone.');
+      if (!c.members.includes(msg.as)) return no('That character is not in this conversation.');
+    }
+    if ([msg.picture, msg.roll, msg.sharedRoll, msg.record, msg.item].filter(Boolean).length > 1) {
+      return no('A message carries one thing beside its text.');
+    }
+    const by = this.host.party().find((p) => p.id === msg.as)?.name ?? 'Someone';
+    let attachment: MessageAttachment | undefined;
+    if (msg.roll) {
+      // Made here, as a table roll is (ADR 0059), and shown only in the conversation.
+      const made = rollForTable(msg.roll);
+      if (!made.ok) return no(made.problem);
+      attachment = messageRoll({ ...made.roll, by }, 'table');
+    } else if (msg.sharedRoll) {
+      // A table roll this device made is shared as the table made it; anything else is the
+      // player's own roll, and its card says so.
+      const { tableId, ...own } = msg.sharedRoll;
+      const table = tableId ? this.host.tableRoll(client, tableId) : undefined;
+      attachment = table ? messageRoll(table, 'table') : messageRoll({ ...own, by }, 'private');
+    } else if (msg.record) {
+      // A record the player can open (ADR 0103), as it is: the message keeps it, and every
+      // page in the conversation is sent it again, so it is held to a size.
+      if (recordBytes(msg.record) > TALK_RECORD_BYTES) {
+        return no('That record is too large to send in a message.');
+      }
+      attachment = messageRecord(msg.record);
+    } else if (msg.item) {
+      // An item from the player's sheet (ADR 0103): offered, whatever the page said, and
+      // from a row of the sender's own character only.
+      attachment = offeredItem(msg.item, this.host.characterOf(msg.as));
+    } else if (msg.picture) {
+      const bytes = Buffer.from(msg.picture.data, 'base64');
+      // Checked as a character picture is (ADR 0101): its first bytes must say what it is.
+      if (bytes.length > PICTURE_BYTES || pictureTypeOf(bytes) !== msg.picture.type) {
+        return no('That picture can’t be used.');
+      }
+      if (client.deviceId && !this.allowPicture(client.deviceId, bytes.length)) {
+        return no('That is a lot of pictures for now. Send more in a while.');
+      }
+      const path = await this.host.pictures.keep(bytes, PICTURE_TYPES[msg.picture.type]);
+      attachment = {
+        kind: 'picture',
+        path,
+        ...(msg.picture.width ? { width: msg.picture.width } : {}),
+        ...(msg.picture.height ? { height: msg.picture.height } : {}),
+      };
+    }
+    try {
+      await talk.send(campaignId, {
+        from: msg.as,
+        text: msg.text,
+        ...(attachment ? { attachment } : {}),
+        deviceLabel: this.host.labelOf(client),
+        ...(msg.conversationId ? { conversationId: msg.conversationId } : { pcId: msg.as }),
+      });
+    } catch (err) {
+      if (attachment?.kind === 'picture' && attachment.path) {
+        await this.host.pictures.forget(attachment.path).catch(() => {});
+      }
+      throw err;
+    }
+    return true;
+  }
+
+  /**
    * The character a page says a PC's item goes onto, when it can be that PC's: a card that knows
    * its character (ADR 0093) settles it, and one that does not leaves it to the player's own
    * Trifold, which acts only for the PC paired with it (`handoffsDue`).
@@ -371,6 +413,32 @@ export class TableTalk {
   private ownCharacter(pcId: string, stated: string | undefined): string | undefined {
     const known = this.host.characterOf(pcId);
     return stated && (!known || known === stated) ? stated : undefined;
+  }
+
+  /** Whether this device's send `clientId` was kept, while the table remembers it. */
+  private sentBefore(deviceId: string, clientId: string): Promise<boolean> | undefined {
+    const one = this.sent.get(deviceId)?.get(clientId);
+    return one && Date.now() - one.at < SENT_REMEMBERED_MS ? one.kept : undefined;
+  }
+
+  /**
+   * Notes that this device's send `clientId` is being kept; the function given back says whether
+   * it was. A device's last `SENT_REMEMBERED` sends are remembered, for `SENT_REMEMBERED_MS`.
+   */
+  private sending(deviceId: string, clientId: string): (kept: boolean) => void {
+    let settle: (kept: boolean) => void = () => undefined;
+    const kept = new Promise<boolean>((resolve) => (settle = resolve));
+    const now = Date.now();
+    const mine =
+      this.sent.get(deviceId) ?? new Map<string, { at: number; kept: Promise<boolean> }>();
+    mine.delete(clientId);
+    mine.set(clientId, { at: now, kept });
+    for (const [id, one] of mine) {
+      if (mine.size <= SENT_REMEMBERED && now - one.at < SENT_REMEMBERED_MS) break;
+      mine.delete(id);
+    }
+    this.sent.set(deviceId, mine);
+    return settle;
   }
 
   /** Whether a device may send a picture this large, within its hour's budget (audit msg-gm#11). */
