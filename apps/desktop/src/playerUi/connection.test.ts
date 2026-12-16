@@ -4,6 +4,7 @@ import type { ClientMessage, ClientView, ServerMessage } from '@trifold/api';
 import {
   createWebSocketClient,
   removeCompanion,
+  SEND_ANSWER_MS,
   sendIntent,
   sendSummon,
   useConnection,
@@ -156,6 +157,23 @@ describe('useConnection', () => {
       fake.link('reconnecting');
       expect(await sent).toBe('failed: The link to the table dropped.');
       expect(await settled(conn().sendMessage(say))).toBe('failed: Not connected to the table.');
+    });
+
+    it('fails when no answer comes in time, and keeps a name it is given', async () => {
+      vi.useFakeTimers();
+      try {
+        const { fake, conn } = table(true);
+        const sent = settled(conn().sendMessage({ ...say, clientId: 'mine' }));
+        expect(lastId(fake)).toBe('mine');
+        vi.advanceTimersByTime(SEND_ANSWER_MS - 1);
+        fake.message({ type: 'messageSent', clientId: 'other' });
+        vi.advanceTimersByTime(1);
+        expect(await sent).toBe('failed: No answer from the table. Try again.');
+        // A late answer changes nothing.
+        expect(() => fake.message({ type: 'messageSent', clientId: 'mine' })).not.toThrow();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('settles at once, naming nothing, with an older table', async () => {

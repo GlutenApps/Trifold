@@ -4,7 +4,7 @@ import type { CompendiumSuggestion } from '@trifold/api';
 import { RECORD_SCHEMA_VERSION, type CompendiumRecord } from '@trifold/schema';
 import type { Picked } from '../../../playerUi/Messages';
 import { useCampaignStore } from '../../stores/campaignStore';
-import { findPlayerRecord, shareForMessage, useGmPickers } from './Pickers';
+import { findPlayerRecord, PLAYER_PICKERS, shareForMessage, useGmPickers } from './Pickers';
 
 const spell = (id: string, sourceId: string, sourceBook?: string): CompendiumRecord => ({
   schemaVersion: RECORD_SCHEMA_VERSION,
@@ -106,6 +106,34 @@ describe('message pickers (ADR 0103)', () => {
     expect(pick).toHaveBeenCalledWith({
       record: { record: book, share: { kind: 'book', key: 'lantern lore', name: 'Lantern Lore' } },
     });
+  });
+
+  it('shows a record too large to send as such, and does not pick it (audit msg-player#10)', async () => {
+    const huge = {
+      ...srd,
+      id: 'hb:long',
+      name: 'Long spell',
+      displayName: 'Long spell',
+      data: { ...(srd.data as object), text: 'x'.repeat(70 * 1024) },
+    } as CompendiumRecord;
+    vi.mocked(window.trifold.compendium.suggest).mockResolvedValue([
+      row(srd, 'SRD 5.2'),
+      row(huge, 'Homebrew'),
+    ]);
+    vi.mocked(window.trifold.compendium.get).mockImplementation(async (id) =>
+      id === huge.id ? huge : id === srd.id ? srd : null,
+    );
+    const pick = vi.fn();
+    render(<>{PLAYER_PICKERS[0]!.render({ pick, close: () => undefined })}</>);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the compendium' }), {
+      target: { value: 'li' },
+    });
+    const long = await screen.findByRole('button', { name: /^Long spell.*too large to send/ });
+    expect((long as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(long);
+    expect(pick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^Light/ }));
+    expect(pick).toHaveBeenCalledTimes(1);
   });
 
   it('gives an item from the compendium, only items, or one by name', async () => {

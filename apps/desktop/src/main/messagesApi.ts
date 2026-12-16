@@ -1,7 +1,12 @@
 import { stat } from 'node:fs/promises';
 import { dialog } from 'electron';
 import type { TrifoldApi } from '@trifold/api';
-import { MESSAGE_PICTURE_FOLDER, MessagePicture, type MessageAttachment } from '@trifold/schema';
+import {
+  MESSAGE_PICTURE_FOLDER,
+  MessagePicture,
+  type CompendiumRecord,
+  type MessageAttachment,
+} from '@trifold/schema';
 import { importNotePicture, type PictureInput } from './campaign/pictures';
 import { makeHandout } from './messages/handout';
 import { pickedPath } from './dialogs';
@@ -11,6 +16,9 @@ import {
   messageItemByName,
   messageItemFromRecord,
   messageRecord,
+  GM_RECORD_BYTES,
+  TALK_PICTURE_EDGE,
+  recordBytes,
   messageRoll,
   rollForTable,
   tableConversation,
@@ -60,12 +68,14 @@ export function createMessagesApi(
           // The record as the Library holds it now: the message keeps it as it is.
           const record = await session.require().index.get(input.recordId);
           if (!record) throw new TalkError('That record is gone.');
+          tooLarge(record);
           attachment = messageRecord(record);
         } else if (input.item) {
           // A compendium item as the Library holds it now, or one by name (ADR 0103).
           if (input.item.recordId) {
             const record = await session.require().index.get(input.item.recordId);
             if (!record) throw new TalkError('That item is gone from the compendium.');
+            tooLarge(record);
             attachment = messageItemFromRecord(record, input.item.quantity);
           } else {
             const byName = messageItemByName(input.item.name ?? '', input.item.quantity);
@@ -141,12 +151,25 @@ export function createMessagesApi(
           if (!path) return null;
           source = { path };
         }
-        const { path, width, height } = await importNotePicture(
-          session.requireStore(),
-          slug,
-          source,
-          MESSAGE_PICTURE_FOLDER,
-        );
+        const store = session.requireStore();
+        let picture = await importNotePicture(store, slug, source, MESSAGE_PICTURE_FOLDER);
+        // Every member's device fetches it (audit msg-gm#11): one still large once fitted, a
+        // transparent map say, is fitted again at the edge a player's picture is.
+        if (picture.bytes > GM_PICTURE_BYTES) {
+          await store.removeFile(`campaigns/${slug}/${picture.path}`);
+          picture = await importNotePicture(
+            store,
+            slug,
+            source,
+            MESSAGE_PICTURE_FOLDER,
+            TALK_PICTURE_EDGE,
+          );
+          if (picture.bytes > GM_PICTURE_BYTES) {
+            await store.removeFile(`campaigns/${slug}/${picture.path}`);
+            throw new TalkError('That picture is too large to send, even made smaller.');
+          }
+        }
+        const { path, width, height } = picture;
         return { path, width, height };
       },
       async start(input) {
@@ -171,4 +194,19 @@ export function createMessagesApi(
       },
     },
   };
+}
+
+/**
+ * Refuses a record too large to send (audit msg-gm#11): it rides in every list and resend of its
+ * conversation, to every member's device.
+ */
+/** The most a picture the GM sends in a message may come to once fitted. */
+export const GM_PICTURE_BYTES = 4 * 1024 * 1024;
+
+function tooLarge(record: CompendiumRecord): void {
+  if (recordBytes(record) > GM_RECORD_BYTES) {
+    throw new TalkError(
+      `That record is too large to send in a message (over ${GM_RECORD_BYTES / 1024} KB).`,
+    );
+  }
 }

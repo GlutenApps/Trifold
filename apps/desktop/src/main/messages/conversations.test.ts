@@ -1,6 +1,11 @@
 import { mkdtemp, readdir, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { messagePicturePath } from '@trifold/rules';
-import { CONVERSATION_SCHEMA_VERSION, RECORD_SCHEMA_VERSION } from '@trifold/schema';
+import {
+  CAMPAIGN_CONVERSATIONS_MAX,
+  CONVERSATION_SCHEMA_VERSION,
+  PC_GROUPS_MAX,
+  RECORD_SCHEMA_VERSION,
+} from '@trifold/schema';
 import { ulid } from 'ulid';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -72,6 +77,48 @@ describe('ConversationStore (ADR 0103)', () => {
     expect(messageIdAfter('01ARZ3NDEKTSV4RRFFQ69G5FAV')).toMatch(/^[0-9A-Z]{26}$/);
     expect(messageIdAfter('7ZZZZZZZZZZZZZZZZZZZZZZZZY')).toBe('7ZZZZZZZZZZZZZZZZZZZZZZZZZ');
     expect(messageIdAfter('7ZZZZZZZZZ0000000000000ZZZ')).toBe('7ZZZZZZZZZ0000000000001000');
+  });
+
+  it('keeps at most so many conversations, and groups a PC starts (audit msg-gm#11)', async () => {
+    const dir = store.resolvePath(DIR);
+    await mkdir(dir, { recursive: true });
+    const at = '2026-12-14T09:00:00.000Z';
+    const seed = async (n: number, over: (i: number) => object) => {
+      for (let i = 0; i < n; i++) {
+        const id = `c${String(i).padStart(4, '0')}`;
+        const c = {
+          schemaVersion: CONVERSATION_SCHEMA_VERSION,
+          id,
+          kind: 'group',
+          members: ['brannoc', 'wren'],
+          startedBy: 'gm',
+          createdAt: at,
+          messages: [],
+          read: {},
+          ...over(i),
+        };
+        await writeFile(join(dir, `${id}.json`), JSON.stringify(c), 'utf8');
+      }
+    };
+    // Brannoc has started as many groups as a PC may.
+    await seed(PC_GROUPS_MAX, () => ({ startedBy: 'brannoc' }));
+    let talk = await open();
+    await expect(talk.start({ from: 'brannoc', members: ['wren'] })).rejects.toThrow(
+      `A character can start up to ${PC_GROUPS_MAX} groups.`,
+    );
+    // Wren may, and the GM may.
+    await talk.start({ from: 'wren', members: ['brannoc'] });
+    await talk.start({ from: 'gm', members: ['brannoc', 'wren'] });
+    // A campaign at its most keeps no new one, not even a PC’s first direct message.
+    await rm(dir, { recursive: true, force: true });
+    await mkdir(dir, { recursive: true });
+    await seed(CAMPAIGN_CONVERSATIONS_MAX, () => ({}));
+    talk = await open();
+    await expect(talk.send({ from: 'brannoc', text: 'Hello' })).rejects.toThrow(
+      'the most it keeps',
+    );
+    // A conversation it has still takes messages.
+    await talk.send({ from: 'gm', conversationId: 'c0000', text: 'Still here' });
   });
 
   it('lets only members write, and refuses empty or long text', async () => {

@@ -4,18 +4,73 @@ import { handoffsDue, sheetAfterHandoff } from '@trifold/rules';
 import { errorMessage } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
 import { useJoinedStore } from '../../stores/joinedStore';
+import { characterSlot, hasPendingSave } from '../../stores/pendingSaves';
 import type { Connection } from '../../../playerUi/connection';
 import { useLibraryCharacters } from './CharacterLink';
 
-/** How long before what was done is read again, after a read failed. */
+/** How long before what was done is read again, after a read failed; and noted again. */
 const HANDOFFS_RETRY_MS = 15_000;
+
+/**
+ * Handoffs done on a sheet here and not yet noted in `handoffs.json` (audit msg-player#7): each by
+ * its key, with its campaign and the character whose sheet changed (none when it had no sheet).
+ * One is noted only once that sheet's change is written, so a quit in between leaves the item to
+ * be done again on the sheet as it was, never done twice. Kept outside any component, so leaving
+ * the table does not lose one waiting for its note.
+ */
+const toNote = new Map<string, { campaignId: string; characterId: string | null }>();
+let noting = false;
+let retry: ReturnType<typeof setTimeout> | undefined;
+
+/** Notes every handoff whose sheet is written; one that fails is tried again in a while. */
+async function noteWritten(): Promise<void> {
+  if (noting) return;
+  noting = true;
+  clearTimeout(retry);
+  retry = undefined;
+  try {
+    const byCampaign = new Map<string, string[]>();
+    for (const [key, h] of toNote) {
+      // A sheet whose change is not written yet (its save failed and waits): not yet.
+      if (h.characterId && hasPendingSave(characterSlot(h.characterId))) continue;
+      byCampaign.set(h.campaignId, [...(byCampaign.get(h.campaignId) ?? []), key]);
+    }
+    for (const [campaignId, keys] of byCampaign) {
+      try {
+        await window.trifold.joined.noteHandoffs(campaignId, keys);
+        for (const key of keys) toNote.delete(key);
+      } catch (err) {
+        // Not noted, the next launch would do these again: said where the sheets are, and tried
+        // again in a while.
+        useCharacterStore.setState({
+          error: `Items given in messages could not be noted as done, and may be added again the next time Trifold opens: ${errorMessage(err)}`,
+        });
+        void window.trifold.app
+          .reportError('items in messages', `could not note what was done: ${errorMessage(err)}`)
+          .catch(() => undefined);
+      }
+    }
+  } finally {
+    noting = false;
+    if (toNote.size > 0) retry = setTimeout(() => void noteWritten(), HANDOFFS_RETRY_MS);
+  }
+}
+
+/** For tests: forgets what waits to be noted. */
+export function resetHandoffNotes(): void {
+  toNote.clear();
+  clearTimeout(retry);
+  retry = undefined;
+  noting = false;
+}
 
 /**
  * Items given in messages, on this Library's own sheets (ADR 0103): an item taken onto one of its
  * characters is added to that sheet, and an item one of them gave leaves its sheet once someone
  * took it. The table says what was taken and onto which character; only a character paired here
  * with the PC that gave or took the item changes (`handoffsDue`). `joined/<id>/handoffs.json`
- * keeps what was done here, so each is done once, whenever this Trifold next hears of it.
+ * keeps what was done here, so each is done once, whenever this Trifold next hears of it; a
+ * handoff is noted there only once its sheet is written (`noteWritten`).
  */
 export function useItemHandoffs(conn: Connection): void {
   const campaignId = useJoinedStore((s) => s.current?.campaignId ?? null);
@@ -39,7 +94,9 @@ export function useItemHandoffs(conn: Connection): void {
         .handoffs(campaignId)
         .then((keys) => {
           if (stale) return;
-          done.current = { campaignId, keys: new Set(keys) };
+          // What waits to be noted was done too, though the file does not say so yet.
+          const waiting = [...toNote].filter(([, h]) => h.campaignId === campaignId);
+          done.current = { campaignId, keys: new Set([...keys, ...waiting.map(([k]) => k)]) };
           setReady(campaignId);
         })
         .catch((err: unknown) => {
@@ -88,20 +145,16 @@ export function useItemHandoffs(conn: Connection): void {
       // The sheet as it is after the handoffs before this one.
       const character = useCharacterStore.getState().characters.find((c) => c.id === h.characterId);
       kept.keys.add(h.key);
-      if (!character?.sheet) continue;
+      if (!character?.sheet) {
+        toNote.set(h.key, { campaignId, characterId: null });
+        continue;
+      }
       change(character.id, { sheet: sheetAfterHandoff(character.sheet, h, ulid()) });
       changed.add(character.id);
+      toNote.set(h.key, { campaignId, characterId: character.id });
     }
-    for (const id of changed) void flush(id);
-    void window.trifold.joined
-      .noteHandoffs(
-        campaignId,
-        due.map((h) => h.key),
-      )
-      .catch((err: unknown) => {
-        void window.trifold.app
-          .reportError('items in messages', `could not note what was done: ${errorMessage(err)}`)
-          .catch(() => undefined);
-      });
+    // Each sheet is written first, then what was done is noted: never noted before it is on the
+    // sheet, so a quit between the two does it again on the sheet as it was.
+    void Promise.all([...changed].map((id) => flush(id))).then(noteWritten, noteWritten);
   }, [talk, characters, pairings, loaded, ready, campaignId, change, flush]);
 }
