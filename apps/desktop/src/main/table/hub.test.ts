@@ -35,7 +35,7 @@ import type { IconResources } from '../icons';
 import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
 import { sampleXml, testLogger } from '../test/support';
-import { TableHub } from './hub';
+import { MAX_SEND_BYTES, TableHub, tooLargeToSend } from './hub';
 import { TalkService } from '../messages/service';
 import type { TalkChange } from '../messages/conversations';
 import { SHEET_TOO_NEW } from './sheets';
@@ -1851,5 +1851,16 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     await sam.take('messageNew');
     await hub.release({ kind: 'pc', id: 'brannoc' });
     await sam.take('conversations', (m) => m.list.length === 0);
+  });
+});
+
+describe('a message too large for a player’s Trifold (audit 2026-12-13)', () => {
+  it('is counted in UTF-8 bytes, under the 8 MiB a player’s Trifold takes', () => {
+    expect(MAX_SEND_BYTES).toBeLessThan(8 * 1024 * 1024);
+    expect(tooLargeToSend('{"type":"state"}')).toBe(false);
+    expect(tooLargeToSend('x'.repeat(MAX_SEND_BYTES))).toBe(false);
+    expect(tooLargeToSend('x'.repeat(MAX_SEND_BYTES + 1))).toBe(true);
+    // Fewer characters than the limit, but two bytes each.
+    expect(tooLargeToSend('é'.repeat(MAX_SEND_BYTES / 2 + 1))).toBe(true);
   });
 });

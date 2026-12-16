@@ -244,6 +244,8 @@ export function linkText(link: Connection['link']): string {
       return 'Your GM’s Trifold needs an update before you can play';
     case 'playerUpdate':
       return 'Update Trifold to play at your GM’s table';
+    case 'tooLarge':
+      return 'Your GM’s table sent more than this Trifold can take at once. Ask your GM to update, or to remove the large handout or record';
   }
 }
 

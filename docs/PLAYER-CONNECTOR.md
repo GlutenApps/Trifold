@@ -163,7 +163,11 @@ Each browser holds one WebSocket. On connect the server sends `campaign` (id, na
 clock); the page answers `hello` with the token it stored for that campaign, if any. After that
 the server sends `state` (the device's `ClientView`) whenever it changes, and the page sends
 requests. A dropped connection retries with backoff while the page is open, and the page shows
-a connection dot.
+a connection dot. No message to a device is larger than 7.5 MiB: a player's Trifold takes at
+most 8 MiB in one and drops the link on more, so the server logs one that would be larger and
+sends the device an `error` instead, at most once a minute. A player's Trifold that gets one
+anyway, from an older table, logs it and shows that the table sent more than it can take,
+trying again every 30 seconds (audit 2026-12-13).
 
 | Page sends | Meaning |
 | --- | --- |

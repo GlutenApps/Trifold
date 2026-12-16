@@ -2253,7 +2253,8 @@ export interface FoundTableSummary {
 /**
  * A player console's link to its GM's table. The first four are the phone page's; then a table
  * that is up with another campaign, an address that is not one to connect to, and a table on
- * another protocol (ADR 0076): the GM's Trifold or this one needs an update.
+ * another protocol (ADR 0076): the GM's Trifold or this one needs an update; and a table that
+ * sent more than one message may hold, so the link dropped (audit 2026-12-13).
  */
 export type PlayerLink =
   | 'connecting'
@@ -2263,7 +2264,8 @@ export type PlayerLink =
   | 'otherCampaign'
   | 'refused'
   | 'gmUpdate'
-  | 'playerUpdate';
+  | 'playerUpdate'
+  | 'tooLarge';
 
 /** A joined campaign's table as this player last saw it, and when (PLAYER-MODE.md, "Not live"). */
 export interface LastTableView {

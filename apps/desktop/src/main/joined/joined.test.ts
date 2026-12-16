@@ -446,6 +446,7 @@ describe('LanClient', () => {
       open(): void;
       receive(msg: ServerMessage | string): void;
       drop(): void;
+      tooLarge(): void;
     }> = [];
     const links: LanLink[] = [];
     const messages: string[] = [];
@@ -462,7 +463,7 @@ describe('LanClient', () => {
       open: (url, origin) => {
         let onOpen = () => undefined as void;
         let onMessage = (_text: string) => undefined as void;
-        let onClose = () => undefined as void;
+        let onClose = (_why?: 'tooLarge') => undefined as void;
         const record = {
           url,
           origin,
@@ -472,6 +473,7 @@ describe('LanClient', () => {
           receive: (msg: ServerMessage | string) =>
             onMessage(typeof msg === 'string' ? msg : JSON.stringify(msg)),
           drop: () => onClose(),
+          tooLarge: () => onClose('tooLarge'),
         };
         sockets.push(record);
         const socket: LanSocket = {
@@ -499,6 +501,18 @@ describe('LanClient', () => {
     });
     return { client, sockets, links, messages, tokens, timers, campaign };
   }
+
+  it('says so when the table sent too much at once, logs it, and tries again slowly', () => {
+    const warnings: string[] = [];
+    const h = harness({ warn: (m) => warnings.push(m) });
+    h.client.start();
+    h.sockets[0]!.open();
+    h.sockets[0]!.receive(h.campaign());
+    h.sockets[0]!.tooLarge();
+    expect(h.links).toEqual(['open', 'tooLarge']);
+    expect(warnings).toEqual(['the table sent a message over 8 MiB; dropped the link']);
+    expect(h.timers[0]?.ms).toBe(30_000);
+  });
 
   it('connects as the table’s own page would, and greets with its token', () => {
     const h = harness({ token: 'secret' });
