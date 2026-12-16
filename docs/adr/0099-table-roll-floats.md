@@ -1,6 +1,6 @@
 # ADR 0099 · Table rolls float from the Dice button
 
-**Status:** accepted, 2026-12-12 (Ian, DESIGN §10 item 7). In force.
+**Status:** accepted, 2026-12-12 (Ian, DESIGN §10 item 7). In force. Amended 2026-12-16: floats keyed by the roller's id.
 
 - **Amends:** ADR 0059 (table rolls gain a tab and floats in both consoles, and a GM setting that can keep each player's rolls to them), and `DESIGN.md` §9's "no toasts" for this one case (§6.7 now names the floats).
 
@@ -16,7 +16,7 @@ Floats break the rule that Trifold has no toasts. The rule is there so that a fa
 
 - **A Table tab in the roll log.** The Dice pop-up's roll log has two tabs. **Mine** holds the rolls made on this computer. **Table** holds the rolls made at the table that this console hears. A player's own table rolls are in both. Each tab is cleared separately. The tab lasts the session. A roll made from the pop-up while Table shows switches it to Mine, so the roll's reveal is seen. Table rolls that arrive while the pop-up shows Mine are counted on the Table tab.
 - **Floats.** A table roll also rises from the strip's Dice button as a float: the total, the character's name and what the roll was. It stays 8 seconds, then fades. A device may roll at the table 10 times in any 5 seconds; more is refused, so floats cannot cover the GM's screen (amended 2026-12-14). The time is the same on both consoles, and Ian may change it after play.
-  - **One float per roller,** keyed by the character's name. A new roll from the same character replaces its float where it stands, restarts its time, and shows **+1** (or +2, and so on) for the rolls it covered. Floats keep their places. A new roller's float joins at the bottom, next to the button. At most six show; past that, the one closest to going goes without a fade.
+  - **One float per roller,** keyed by who the table says rolled (`TableRoll.byId`, `pc:<id>` or `npc:<id>`), so two characters of one name get a float each and a rename mid-session keeps its float (amended 2026-12-16, message audit). From an older table, which sends no `byId`, by the character's name. A new roll from the same character replaces its float where it stands, restarts its time, and shows **+1** (or +2, and so on) for the rolls it covered. Floats keep their places. A new roller's float joins at the bottom, next to the button. At most six show; past that, the one closest to going goes without a fade.
   - **Holding a float.** The pointer on a float holds it. On the GM's console the time runs only while Trifold is the window in front, since a GM may be reading something else. A player's floats always run.
   - **Opening the rolls.** A click on a float opens the Dice pop-up on the Table tab with that roll picked out. Opening the pop-up any way clears the floats, because its Table tab has them all. While the pop-up is open, nothing floats.
   - **Which rolls float.** On the GM's console, every player's table roll; the GM's own rolls never go through the table. On a player's console, the other players' rolls, and the player's own rolls made somewhere other than an open Dice pop-up (from the sheet, say, or the strip's pool).
