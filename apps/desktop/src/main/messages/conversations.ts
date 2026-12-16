@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import { ulid } from 'ulid';
 import {
+  CAMPAIGN_CONVERSATIONS_MAX,
   CONVERSATION_MEMBERS_MAX,
   CONVERSATION_SCHEMA_VERSION,
   CONVERSATION_TITLE_MAX,
@@ -9,6 +10,7 @@ import {
   errorMessage,
   MESSAGE_TEXT_MAX,
   nowIso,
+  PC_GROUPS_MAX,
   readConversation,
   type Message,
   type MessageAttachment,
@@ -343,7 +345,19 @@ export class ConversationStore {
     return { messages, more: older.length > messages.length };
   }
 
+  /** A new conversation, within what a campaign keeps and a PC may start (audit msg-gm#11). */
   private fresh(kind: Conversation['kind'], members: string[], from: Speaker): Conversation {
+    if (this.byId.size >= CAMPAIGN_CONVERSATIONS_MAX) {
+      throw new TalkError(
+        `This campaign has ${CAMPAIGN_CONVERSATIONS_MAX} conversations, the most it keeps.`,
+      );
+    }
+    if (kind === 'group' && from !== 'gm') {
+      const started = this.list().filter((c) => c.kind === 'group' && c.startedBy === from);
+      if (started.length >= PC_GROUPS_MAX) {
+        throw new TalkError(`A character can start up to ${PC_GROUPS_MAX} groups.`);
+      }
+    }
     return {
       schemaVersion: CONVERSATION_SCHEMA_VERSION,
       id: ulid(),
