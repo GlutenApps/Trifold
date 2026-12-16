@@ -10,6 +10,10 @@ import {
   MESSAGE_TEXT_MAX,
   nowIso,
   readConversation,
+  isApart,
+  joinedMessage,
+  MessageAttachmentFile,
+  storedMessage,
   type Message,
   type MessageAttachment,
   type Speaker,
@@ -17,6 +21,9 @@ import {
 } from '@trifold/schema';
 
 /** What stands in a conversation for a message this Trifold could not read. */
+/** A message id that is safe as a file name, as `SafeId` says. */
+const SAFE_ID = /^[0-9A-Za-z_-]{1,64}$/;
+
 export const UNREADABLE_MESSAGE_TEXT =
   'This message could not be read. What it held is kept beside the conversation’s file.';
 import {
@@ -59,6 +66,11 @@ function notTheGm(members: readonly string[]): void {
  */
 export class ConversationStore {
   private readonly byId = new Map<string, Conversation>();
+  /**
+   * Messages whose attachment file is written (ADR 0105), as `<conversation>/<message>`: what a
+   * message keeps apart never changes once sent, so it is written once.
+   */
+  private readonly apart = new Set<string>();
   /** Changes, one at a time, in the order they came. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -90,9 +102,21 @@ export class ConversationStore {
         warn,
       );
       if (!envelope || `${envelope.id}.json` !== name) continue;
-      const read = readConversation(envelope, UNREADABLE_MESSAGE_TEXT);
+      const messages = await out.joined(envelope.id, envelope.messages, warn);
+      const read = readConversation({ ...envelope, messages }, UNREADABLE_MESSAGE_TEXT);
       if (!read) continue;
-      if (read.unread.length) await out.keepUnread(path, read.conversation, read.unread, warn);
+      if (read.unread.length) {
+        await out.keepUnread(path, read.conversation, read.unread, warn);
+      } else if (out.holdsInline(read.conversation)) {
+        // Written before attachments were kept apart (ADR 0105): moved out now, files first.
+        try {
+          await out.write(read.conversation);
+        } catch (err) {
+          warn(
+            `${path}: its attachments could not be moved to their own files: ${errorMessage(err)}`,
+          );
+        }
+      }
       out.byId.set(read.conversation.id, read.conversation);
     }
     return out;
@@ -113,7 +137,7 @@ export class ConversationStore {
     const why = unread.map((u) => u.why).join('; ');
     try {
       await this.store.writeJson(aside, { from: path, messages: unread });
-      await this.store.writeJson(path, conversation);
+      await this.write(conversation);
       warn(
         `${unread.length} message(s) in ${path} could not be read and were kept as ${aside}: ${why}`,
       );
@@ -366,8 +390,70 @@ export class ConversationStore {
         `A conversation that would not read back was not saved (${issue?.path.join('.')}: ${issue?.message})`,
       );
     }
-    await this.store.writeJson(`${this.dir}/${c.id}.json`, c);
+    await this.write(c);
     this.byId.set(c.id, c);
+  }
+
+  /**
+   * Writes a conversation (ADR 0105): each message's attachment file first, once, then the
+   * conversation with what it keeps inline. A crash in between leaves a file nothing names yet,
+   * never a message naming a file that is not there.
+   */
+  private async write(c: Conversation): Promise<void> {
+    const stored: unknown[] = [];
+    for (const m of c.messages) {
+      const split = storedMessage(m);
+      if (split.file) {
+        const key = `${c.id}/${m.id}`;
+        if (!this.apart.has(key)) {
+          await this.store.writeJson(this.attachmentFile(c.id, m.id), split.file);
+          this.apart.add(key);
+        }
+      }
+      stored.push(split.stored);
+    }
+    await this.store.writeJson(`${this.dir}/${c.id}.json`, { ...c, messages: stored });
+  }
+
+  /** Whether a conversation holds an attachment not yet in its own file. */
+  private holdsInline(c: Conversation): boolean {
+    return c.messages.some((m) => storedMessage(m).file && !this.apart.has(`${c.id}/${m.id}`));
+  }
+
+  /** `messages/attachments/<conversation>/<message>.json`, in this store's terms. */
+  private attachmentFile(conversationId: string, messageId: string): string {
+    return `${this.dir}/attachments/${conversationId}/${messageId}.json`;
+  }
+
+  /**
+   * A conversation file's messages with what each keeps apart read back in (ADR 0105). One whose
+   * file cannot be read is left as it is stored, for `readConversation` to keep aside as a
+   * message that does not read; an item's record copy is only dropped.
+   */
+  private async joined(
+    conversationId: string,
+    raw: unknown,
+    warn: (message: string) => void,
+  ): Promise<unknown> {
+    if (!Array.isArray(raw)) return raw;
+    const out: unknown[] = [];
+    for (const m of raw) {
+      const id = (m as { id?: unknown } | null)?.id;
+      if (!isApart(m) || typeof id !== 'string' || !SAFE_ID.test(id)) {
+        out.push(m);
+        continue;
+      }
+      const path = this.attachmentFile(conversationId, id);
+      try {
+        const file = await this.store.readJson(path, MessageAttachmentFile, 'messageAttachment');
+        this.apart.add(`${conversationId}/${id}`);
+        out.push(joinedMessage(m, file));
+      } catch (err) {
+        warn(`${path} could not be read: ${errorMessage(err)}`);
+        out.push(joinedMessage(m, null));
+      }
+    }
+    return out;
   }
 
   private run<T>(task: () => Promise<T>): Promise<T> {

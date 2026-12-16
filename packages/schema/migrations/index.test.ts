@@ -33,6 +33,7 @@ const versions = {
   sheetNotices: 1,
   character: 1,
   conversation: 1,
+  messageAttachment: 1,
   joinedMessages: 1,
   joinedHandoffs: 1,
 };
@@ -64,6 +65,7 @@ const registry: MigrationRegistry = {
   sheetNotices: [],
   character: [],
   conversation: [],
+  messageAttachment: [],
   joinedMessages: [],
   joinedHandoffs: [],
 };

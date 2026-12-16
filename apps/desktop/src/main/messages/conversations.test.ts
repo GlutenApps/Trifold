@@ -1,9 +1,9 @@
 import { mkdtemp, readdir, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { messagePicturePath } from '@trifold/rules';
-import { RECORD_SCHEMA_VERSION } from '@trifold/schema';
+import { CONVERSATION_SCHEMA_VERSION, RECORD_SCHEMA_VERSION } from '@trifold/schema';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LibraryStore } from '../library/LibraryStore';
 import {
   ConversationStore,
@@ -226,6 +226,112 @@ describe('ConversationStore (ADR 0103)', () => {
     expect(messagePicturePath((await open()).list()[0]!.messages[1]!)).toBe(
       handout.pictures[0]!.path,
     );
+  });
+
+  describe('attachments kept apart (ADR 0105)', () => {
+    const alert = {
+      schemaVersion: RECORD_SCHEMA_VERSION as typeof RECORD_SCHEMA_VERSION,
+      id: 'srd-2024:alert',
+      key: 'alert',
+      name: 'Alert',
+      displayName: 'Alert',
+      sourceId: 'srd-2024',
+      edition: '2024' as const,
+      tags: [],
+      kind: 'feat' as const,
+      data: { text: 'Always ready.', rolls: [], modifiers: [], extra: {} },
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a file read as it lies on disk
+    type Stored = Record<string, any>;
+    const readRaw = async (path: string) =>
+      JSON.parse(await readFile(join(store.resolvePath(DIR), path), 'utf8')) as Stored;
+
+    it('writes a record, a handout’s text and an item’s record once, beside the conversation', async () => {
+      const talk = await open();
+      const first = await talk.send({
+        from: 'gm',
+        pcId: 'brannoc',
+        text: '',
+        attachment: { kind: 'record', record: alert },
+      });
+      const id = first.conversation.id;
+      const handout = await talk.send({
+        from: 'gm',
+        conversationId: id,
+        text: '',
+        attachment: { kind: 'handout', title: 'Letter', body: 'Meet at dusk.', pictures: [] },
+      });
+      const item = await talk.send({
+        from: 'gm',
+        conversationId: id,
+        text: '',
+        attachment: { kind: 'item', name: 'Alert', quantity: 1, record: alert, state: 'offered' },
+      });
+      const file = await readRaw(`${id}.json`);
+      expect(file['schemaVersion']).toBe(CONVERSATION_SCHEMA_VERSION);
+      expect(file['messages'].map((m: { attachment: unknown }) => m.attachment)).toEqual([
+        { kind: 'record', apart: true, name: 'Alert', recordKind: 'feat', key: 'alert' },
+        { kind: 'handout', title: 'Letter', pictures: [], apart: true },
+        { kind: 'item', name: 'Alert', quantity: 1, state: 'offered', apart: true },
+      ]);
+      expect((await readRaw(`attachments/${id}/${first.message.id}.json`))['record']).toEqual(
+        alert,
+      );
+      expect((await readRaw(`attachments/${id}/${handout.message.id}.json`))['body']).toBe(
+        'Meet at dusk.',
+      );
+      // Taken: the conversation changes, the item's record file is not written again.
+      const writes = vi.spyOn(store, 'writeJson');
+      await talk.handItem(id, item.message.id, 'brannoc', 'take');
+      expect(writes.mock.calls.map(([path]) => path)).toEqual([`${DIR}/${id}.json`]);
+      writes.mockRestore();
+      const reread = (await open()).get(id)!;
+      expect(reread.messages.map((m) => m.attachment?.kind)).toEqual(['record', 'handout', 'item']);
+      expect(reread.messages[0]!.attachment).toEqual({ kind: 'record', record: alert });
+      expect(reread.messages[2]!.attachment).toMatchObject({ record: alert, state: 'taken' });
+    });
+
+    it('moves an older file’s attachments out when it opens, files first', async () => {
+      const dir = store.resolvePath(DIR);
+      await mkdir(dir, { recursive: true });
+      const at = '2026-12-14T09:00:00.000Z';
+      await writeFile(
+        join(dir, 'old.json'),
+        JSON.stringify({
+          schemaVersion: 5,
+          id: 'old',
+          kind: 'direct',
+          members: ['brannoc'],
+          startedBy: 'gm',
+          createdAt: at,
+          messages: [{ id: 'm1', at, from: 'gm', attachment: { kind: 'record', record: alert } }],
+          read: {},
+        }),
+        'utf8',
+      );
+      const talk = await open();
+      expect(talk.get('old')!.messages[0]!.attachment).toEqual({ kind: 'record', record: alert });
+      const file = await readRaw('old.json');
+      expect(file['schemaVersion']).toBe(CONVERSATION_SCHEMA_VERSION);
+      expect(file['messages'][0].attachment).toMatchObject({ kind: 'record', apart: true });
+      expect((await readRaw('attachments/old/m1.json'))['record']).toEqual(alert);
+    });
+
+    it('keeps a record whose file is gone aside as a message that does not read', async () => {
+      const talk = await open();
+      const sent = await talk.send({
+        from: 'gm',
+        pcId: 'brannoc',
+        text: '',
+        attachment: { kind: 'record', record: alert },
+      });
+      const id = sent.conversation.id;
+      await rm(join(store.resolvePath(DIR), 'attachments', id), { recursive: true });
+      const warnings: string[] = [];
+      const reread = await ConversationStore.open(store, DIR, (m) => warnings.push(m));
+      expect(reread.get(id)!.messages[0]!.text).toBe(UNREADABLE_MESSAGE_TEXT);
+      expect(warnings.length).toBeGreaterThan(0);
+    });
   });
 
   it('keeps an item offered until someone else takes it, or its giver takes it back', async () => {
