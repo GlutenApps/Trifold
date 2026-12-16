@@ -183,13 +183,21 @@ export interface Connection {
   markRead(conversationId: string, as: string, upTo: string): void;
   send(msg: ClientMessage): void;
   /**
-   * Sends a message (ADR 0103). With a table that `confirmsSends`, it settles when the table
-   * has kept it, and fails when the table refuses it or the link drops first, so the page can
-   * put the text back; with an older table it settles at once. It fails too when no answer comes
-   * within `SEND_ANSWER_MS`. A `clientId` given is used, so a send tried again keeps its name.
+   * Sends a message (ADR 0103), or starts a group, adds to one, or takes or takes back an item.
+   * With a table that confirms it (`confirmsSends` for a message, `confirmsAll` for the rest),
+   * it settles when the table has done it, and fails when the table refuses it or the link drops
+   * first, so the page can keep what was typed; with an older table it settles at once. It fails
+   * too when no answer comes within `SEND_ANSWER_MS`. A `clientId` given is used, so a send
+   * tried again keeps its name.
    */
-  sendMessage(msg: Extract<ClientMessage, { type: 'messageSend' }>): Promise<void>;
+  sendMessage(msg: ConfirmedMessage): Promise<void>;
 }
+
+/** What a page sends and waits for the table's answer to. */
+export type ConfirmedMessage = Extract<
+  ClientMessage,
+  { type: 'messageSend' | 'conversationStart' | 'conversationAdd' | 'messageItem' }
+>;
 
 /** How long a send waits for the table's answer before its text comes back (audit msg-player#2). */
 export const SEND_ANSWER_MS = 15_000;
@@ -231,6 +239,7 @@ export function useConnection(
   const [messages, setMessages] = useState(false);
   const [tableVersion, setTableVersion] = useState<string | null>(null);
   const confirmsSends = useRef(false);
+  const confirmsAll = useRef(false);
   /** Sends waiting for the table's answer, by their `clientId`. */
   const sending = useRef(new Map<string, { done(): void; failed(reason: Error): void }>());
   const failSending = (reason: string) => {
@@ -270,6 +279,7 @@ export function useConnection(
               setMessages(!!msg.messages);
               setTableVersion(cleanAppVersion(msg.appVersion) ?? null);
               confirmsSends.current = !!msg.confirmsSends;
+              confirmsAll.current = !!msg.confirmsAll;
               break;
             case 'token':
               break;
@@ -357,7 +367,7 @@ export function useConnection(
       client.send(msg);
     },
     sendMessage: (msg) => {
-      if (!confirmsSends.current) {
+      if (!(msg.type === 'messageSend' ? confirmsSends : confirmsAll).current) {
         client.send(msg);
         return Promise.resolve();
       }

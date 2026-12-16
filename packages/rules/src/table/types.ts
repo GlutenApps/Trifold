@@ -460,6 +460,11 @@ export type ServerMessage =
        * a refusal only.
        */
       confirmsSends?: boolean;
+      /**
+       * The same for `conversationStart`, `conversationAdd` and `messageItem` (audit
+       * msg-player#9). Absent from older tables, which answer those with nothing on success.
+       */
+      confirmsAll?: boolean;
     }
   | ({ type: 'state' } & ClientView)
   /** A new device token, sent once right after a first claim. */
@@ -623,9 +628,23 @@ export type ClientMessage =
   /** `as` has read a conversation up to this message. */
   | { type: 'messageRead'; as: string; conversationId: string; upTo: string }
   /** A group started by a player (ADR 0103): `as` and `members`, the GM always in it. */
-  | { type: 'conversationStart'; as: string; members: string[]; title?: string; text: string }
+  | {
+      type: 'conversationStart';
+      as: string;
+      members: string[];
+      title?: string;
+      text: string;
+      /** The page's name for it: a table that `confirmsAll` answers as for `messageSend`. */
+      clientId?: string;
+    }
   /** The player who started a group adds members to it. */
-  | { type: 'conversationAdd'; as: string; conversationId: string; members: string[] }
+  | {
+      type: 'conversationAdd';
+      as: string;
+      conversationId: string;
+      members: string[];
+      clientId?: string;
+    }
   /** Older messages of a conversation, before the one named. */
   /** Older messages than `before`; without it, the latest (a conversation sent empty). */
   | { type: 'messageHistory'; conversationId: string; before?: string }
@@ -640,6 +659,7 @@ export type ClientMessage =
       messageId: string;
       action: 'take' | 'return';
       characterId?: string;
+      clientId?: string;
     };
 
 /** What main hands the console to do about summons. */

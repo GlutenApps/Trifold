@@ -777,7 +777,8 @@ export class TableHub {
         // And a character's picture becomes its PC's portrait (ADR 0101).
         takesPictures: true,
         // And keeps messages between the GM and the players (ADR 0103).
-        ...(this.opts.talk ? { messages: true, confirmsSends: true } : {}),
+        // And answers each send that names itself (`confirmsAll`: groups, members and items too).
+        ...(this.opts.talk ? { messages: true, confirmsSends: true, confirmsAll: true } : {}),
       });
     }
     this.emit();

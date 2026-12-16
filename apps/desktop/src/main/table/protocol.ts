@@ -80,6 +80,9 @@ const LooseSheet = z.looseObject({ schemaVersion: z.number().int().positive() })
 const SharedSheetSchema = z.custom<PlayerSheet | null>(
   (v) => v === null || LooseSheet.safeParse(v).success,
 );
+/** A page's own name for a send it waits on (`confirmsSends`, `confirmsAll`). */
+const SendId = z.string().min(1).max(64);
+
 export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('hello'),
@@ -197,7 +200,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     type: z.literal('messageSend'),
     as: Id,
     conversationId: Id.optional(),
-    clientId: z.string().min(1).max(64).optional(),
+    clientId: SendId.optional(),
     // Empty only beside a picture or a roll; the hub's store says so otherwise.
     text: z.string().max(MESSAGE_TEXT_MAX),
     // A roll the table makes into the conversation, or one shared from the device's roll log.
@@ -229,12 +232,14 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     members: z.array(Id).min(1).max(CONVERSATION_MEMBERS_MAX),
     title: z.string().max(CONVERSATION_TITLE_MAX).optional(),
     text: z.string().min(1).max(MESSAGE_TEXT_MAX),
+    clientId: SendId.optional(),
   }),
   z.object({
     type: z.literal('conversationAdd'),
     as: Id,
     conversationId: Id,
     members: z.array(Id).min(1).max(CONVERSATION_MEMBERS_MAX),
+    clientId: SendId.optional(),
   }),
   z.object({ type: z.literal('messageHistory'), conversationId: Id, before: Id.optional() }),
   z.object({
@@ -244,6 +249,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     messageId: Id,
     action: z.enum(['take', 'return']),
     characterId: Id.optional(),
+    clientId: SendId.optional(),
   }),
 ]);
 

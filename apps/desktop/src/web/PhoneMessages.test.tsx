@@ -105,13 +105,13 @@ describe('the phone’s Messages tool (ADR 0103)', () => {
     render(<PhoneMessages conn={conn} pcIds={['brannoc']} />);
     props().start({ as: 'brannoc', members: ['brannoc', 'wren'], title: '', text: 'Plan?' });
     props().start({ as: 'brannoc', members: ['brannoc', 'wren'], title: 'The heist', text: '' });
-    expect(conn.send).toHaveBeenNthCalledWith(1, {
+    expect(conn.sendMessage).toHaveBeenNthCalledWith(1, {
       type: 'conversationStart',
       as: 'brannoc',
       members: ['brannoc', 'wren'],
       text: 'Plan?',
     });
-    expect(conn.send).toHaveBeenNthCalledWith(2, {
+    expect(conn.sendMessage).toHaveBeenNthCalledWith(2, {
       type: 'conversationStart',
       as: 'brannoc',
       members: ['brannoc', 'wren'],
@@ -124,7 +124,7 @@ describe('the phone’s Messages tool (ADR 0103)', () => {
     const conn = phone();
     render(<PhoneMessages conn={conn} pcIds={['brannoc']} />);
     props().edit?.('g1', { members: ['brannoc', 'wren', 'tamsin'] });
-    expect(conn.send).toHaveBeenCalledWith({
+    expect(conn.sendMessage).toHaveBeenCalledWith({
       type: 'conversationAdd',
       as: 'brannoc',
       conversationId: 'g1',
@@ -132,11 +132,11 @@ describe('the phone’s Messages tool (ADR 0103)', () => {
     });
 
     // The GM started d1, and a phone that does not hold Brannoc started nothing.
-    vi.mocked(conn.send).mockClear();
+    vi.mocked(conn.sendMessage).mockClear();
     props().edit?.('d1', { members: ['brannoc', 'wren'] });
     render(<PhoneMessages conn={conn} pcIds={['wren']} />);
     props().edit?.('g1', { members: ['brannoc', 'wren', 'tamsin'] });
-    expect(conn.send).not.toHaveBeenCalled();
+    expect(conn.sendMessage).not.toHaveBeenCalled();
   });
 
   it('asks for older messages and takes an item, each as one table message', () => {
@@ -149,7 +149,7 @@ describe('the phone’s Messages tool (ADR 0103)', () => {
       conversationId: 'd1',
       before: '01',
     });
-    expect(conn.send).toHaveBeenCalledWith({
+    expect(conn.sendMessage).toHaveBeenCalledWith({
       type: 'messageItem',
       as: 'brannoc',
       conversationId: 'd1',

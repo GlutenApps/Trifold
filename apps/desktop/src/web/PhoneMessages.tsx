@@ -26,13 +26,22 @@ export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readon
         tablePaths.messagePicture(conversationId, m.id, index)
       }
       start={({ as, members, title, text }) =>
-        conn.send({ type: 'conversationStart', as, members, text, ...(title ? { title } : {}) })
+        conn.sendMessage({
+          type: 'conversationStart',
+          as,
+          members,
+          text,
+          ...(title ? { title } : {}),
+        })
       }
       edit={(conversationId, change) => {
         const startedBy = talk.list.find((c) => c.id === conversationId)?.startedBy;
         const as = pcIds.find((id) => id === startedBy);
         if (as && change.members) {
-          conn.send({ type: 'conversationAdd', as, conversationId, members: change.members });
+          // A refusal shows in the page's banner; the form has closed.
+          conn
+            .sendMessage({ type: 'conversationAdd', as, conversationId, members: change.members })
+            .catch(() => undefined);
         }
       }}
       read={(id, as, upTo) => {
@@ -43,7 +52,7 @@ export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readon
       }
       // An item is taken as written down: the phone keeps no sheet (ADR 0103).
       handItem={(conversationId, messageId, as, action) =>
-        conn.send({ type: 'messageItem', as, conversationId, messageId, action })
+        conn.sendMessage({ type: 'messageItem', as, conversationId, messageId, action })
       }
     />
   );
