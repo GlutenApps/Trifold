@@ -104,7 +104,7 @@ export class TalkService {
 
   async read(campaignId: string, id: string, who: Speaker, upTo: string): Promise<void> {
     const conversation = await (await this.of(campaignId)).read(id, who, upTo);
-    if (conversation) this.emit(campaignId, { kind: 'read', conversation });
+    if (conversation) this.emit(campaignId, { kind: 'read', conversation, who, upTo });
   }
 
   private emit(campaignId: string, change: TalkChange): void {

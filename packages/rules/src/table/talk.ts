@@ -299,8 +299,13 @@ export type TalkUpdate =
    * a group. Sent when what the device holds changes, and again when it loses a conversation.
    */
   | { type: 'conversations'; party: TalkMember[]; list: TableConversation[] }
-  /** A conversation was started or renamed, gained members, or was read. */
+  /** A conversation was started or renamed, or gained members. */
   | { type: 'conversation'; conversation: TableConversation }
+  /**
+   * A PC this device holds read up to a message, on this device or another page of it. Only the
+   * reader's devices are sent it: a page shows no one's read marks but its own PCs'.
+   */
+  | { type: 'conversationRead'; conversationId: string; reader: string; upTo: string }
   /**
    * A new message in a conversation of a PC this device holds, or one that changed (an item
    * taken or taken back), which replaces the page's copy.
@@ -312,6 +317,7 @@ export type TalkUpdate =
 const TALK_TYPES: ReadonlySet<string> = new Set([
   'conversations',
   'conversation',
+  'conversationRead',
   'messageNew',
   'messageHistory',
 ]);
@@ -349,6 +355,8 @@ export function applyTalk(state: TalkState, update: TalkUpdate): TalkState {
         list: state.list.map((c) => (c.id === next.id ? { ...next, messages, more } : c)),
       };
     }
+    case 'conversationRead':
+      return markTalkRead(state, update.conversationId, update.reader, update.upTo);
     case 'messageNew':
       return {
         ...state,

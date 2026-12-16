@@ -1376,15 +1376,34 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     await new Promise((r) => setTimeout(r, 100));
     expect(alex.got.some((m) => m.type === 'messageNew' || m.type === 'conversation')).toBe(false);
 
-    // What a player writes they have read; the GM's answer they read, and the mark comes back
-    // with the holder's marks only.
+    // What a player writes they have read; the GM's answer they read, and the mark comes back to
+    // the reader's own pages as a mark alone, never as the whole conversation again.
     expect(started.conversation.read).toEqual({ brannoc: got.message.id });
+    const talkSince = (from: number) =>
+      sam.got
+        .slice(from)
+        .filter((m) => m.type.startsWith('conversation') || m.type === 'messageNew')
+        .map((m) => m.type);
+    let before = sam.got.length;
     sam.send({ type: 'messageRead', as: 'brannoc', conversationId: id, upTo: answer.message.id });
-    const read = await sam.take(
-      'conversation',
-      (m) => m.conversation.read['brannoc'] === answer.message.id,
-    );
-    expect(read.conversation.read).toEqual({ brannoc: answer.message.id });
+    const read = await sam.take('conversationRead');
+    expect(read).toEqual({
+      type: 'conversationRead',
+      conversationId: id,
+      reader: 'brannoc',
+      upTo: answer.message.id,
+    });
+    expect(talkSince(before)).toEqual(['conversationRead']);
+
+    // The GM's own read mark is no page's to show: nothing is sent for it.
+    sam.send(say('brannoc', 'Thanks.'));
+    const thanks = await sam.take('messageNew', (m) => m.message.text === 'Thanks.');
+    before = sam.got.length;
+    await talk.read(CAMPAIGN, id, 'gm', thanks.message.id);
+    await until(() => expect(talked.some((c) => c.kind === 'read' && c.who === 'gm')).toBe(true));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(talkSince(before)).toEqual([]);
+    expect(alex.got.some((m) => m.type === 'conversationRead')).toBe(false);
   });
 
   it('starts a player’s group with the GM in it, and lets only its starter add to it', async () => {
