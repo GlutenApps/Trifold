@@ -504,7 +504,12 @@ export type ServerMessage =
   | TalkUpdate;
 
 export type ClientMessage =
-  | { type: 'hello'; token?: string }
+  /**
+   * `app` is the device's Trifold version and `accepts` the attachment kinds it shows
+   * (`MESSAGE_ATTACHMENT_KINDS`), both optional (ADR 0076): a table sends a kind a device does
+   * not name as text.
+   */
+  | { type: 'hello'; token?: string; app?: string; accepts?: string[] }
   /** A first claim, a reclaim or a takeover: the server decides which. */
   | {
       type: 'claim';

@@ -6,6 +6,7 @@ import {
   type Connection,
 } from '../playerUi/connection';
 import { Picker } from '../playerUi/Picker';
+import { PAGE_VERSION } from '../playerUi/version';
 import { Playing } from './Playing';
 import { useLayout } from './useLayout';
 
@@ -59,6 +60,7 @@ export function App() {
         </div>
       )}
       <ReleasedBanner conn={conn} />
+      <UpdatedBanner tableVersion={conn.tableVersion} />
       {!view ? (
         <Joining link={conn.link} />
       ) : playing ? (
@@ -94,6 +96,28 @@ function LinkDot({ link }: { link: Connection['link'] }) {
       <span className="pc-dot" aria-hidden="true" />
       {text}
     </span>
+  );
+}
+
+/**
+ * The GM's Trifold was updated while this page stayed open (audit msg-gm#3): the page still runs
+ * the code it loaded, which may not read what the table now sends, so it asks to be reloaded.
+ */
+export function UpdatedBanner({
+  tableVersion,
+  pageVersion = PAGE_VERSION,
+}: {
+  tableVersion: string | null;
+  pageVersion?: string;
+}) {
+  if (!tableVersion || !pageVersion || tableVersion === pageVersion) return null;
+  return (
+    <div className="pc-banner" role="status">
+      <span>Your GM’s Trifold was updated. Reload this page to keep up.</span>
+      <button type="button" className="pc-btn" onClick={() => location.reload()}>
+        Reload
+      </button>
+    </div>
   );
 }
 

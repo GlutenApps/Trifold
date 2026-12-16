@@ -171,7 +171,7 @@ trying again every 30 seconds (audit 2026-12-13).
 
 | Page sends | Meaning |
 | --- | --- |
-| `hello {token?}` | Identify this device |
+| `hello {token?, app?, accepts?}` | Identify this device. `app` is its Trifold version (a phone page sends the one it was built with), and `accepts` the attachment kinds it shows. The table sends any other kind as a line of text (ADR 0076). |
 | `claim {creatureKind, creatureId, label?, pin?}` | A first claim, reclaim or takeover; the server decides which |
 | `intent {creatureKind, creatureId, intent}` | A change to one of its creatures (see below) |
 | `switch`, `undo` | Switch character, and take it back |

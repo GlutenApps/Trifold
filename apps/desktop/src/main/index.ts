@@ -325,6 +325,7 @@ async function main(): Promise<void> {
     session: activeSession,
     logger,
     enabled: true,
+    appVersion: app.getVersion(),
     onTables: (tables) => windows.sendToConsole(EVENT_CHANNELS.joinedTables, tables),
     onLink: (event) => windows.sendToConsole(EVENT_CHANNELS.joinedLink, event),
     onMessage: (event) => windows.sendToConsole(EVENT_CHANNELS.joinedMessage, event),

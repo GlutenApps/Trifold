@@ -10,9 +10,17 @@ import type {
   TableIntent,
   TableRoll,
 } from '@trifold/api';
-import { applyTalk, isTalkUpdate, markTalkRead, type TalkState } from '@trifold/rules';
+import {
+  applyTalk,
+  cleanAppVersion,
+  isTalkUpdate,
+  markTalkRead,
+  type TalkState,
+} from '@trifold/rules';
+import { MESSAGE_ATTACHMENT_KINDS } from '@trifold/schema';
 import type { SummonOptions } from './AddCompanion';
 import { syncClock } from './clock';
+import { PAGE_VERSION } from './version';
 
 /**
  * A device's link to the DM's Trifold (docs/PLAYER-CONNECTOR.md, "Transport"). `TableClient` is
@@ -102,7 +110,14 @@ export function createWebSocketClient(): TableClient {
           }
           if (msg.type === 'campaign') {
             const token = readStorage(tokenKey(msg.campaignId));
-            ws.send(JSON.stringify({ type: 'hello', ...(token ? { token } : {}) }));
+            ws.send(
+              JSON.stringify({
+                type: 'hello',
+                ...(token ? { token } : {}),
+                ...(PAGE_VERSION ? { app: PAGE_VERSION } : {}),
+                accepts: [...MESSAGE_ATTACHMENT_KINDS],
+              }),
+            );
           } else if (msg.type === 'token') {
             writeStorage(tokenKey(msg.campaignId), msg.token);
           } else if (msg.type === 'closed') {
@@ -158,6 +173,8 @@ export interface Connection {
   takesPictures: boolean;
   /** The table keeps messages (ADR 0103); false for an older table, or before it has said. */
   messages: boolean;
+  /** The Trifold version the table said it is, when it says (ADR 0076). */
+  tableVersion: string | null;
   /** This device's conversations (ADR 0103); null until the table or a kept copy has said. */
   talk: TalkState | null;
   /** What a player's Trifold kept of its conversations, shown until the table sends its own. */
@@ -212,6 +229,7 @@ export function useConnection(
   const [addsCharacters, setAddsCharacters] = useState(false);
   const [takesPictures, setTakesPictures] = useState(false);
   const [messages, setMessages] = useState(false);
+  const [tableVersion, setTableVersion] = useState<string | null>(null);
   const confirmsSends = useRef(false);
   /** Sends waiting for the table's answer, by their `clientId`. */
   const sending = useRef(new Map<string, { done(): void; failed(reason: Error): void }>());
@@ -250,6 +268,7 @@ export function useConnection(
               setAddsCharacters(!!msg.addsCharacters);
               setTakesPictures(!!msg.takesPictures);
               setMessages(!!msg.messages);
+              setTableVersion(cleanAppVersion(msg.appVersion) ?? null);
               confirmsSends.current = !!msg.confirmsSends;
               break;
             case 'token':
@@ -325,6 +344,7 @@ export function useConnection(
     addsCharacters,
     takesPictures,
     messages,
+    tableVersion,
     talk,
     seedTalk: (kept) => setTalk((t) => t ?? kept),
     markRead: (conversationId, as, upTo) => {

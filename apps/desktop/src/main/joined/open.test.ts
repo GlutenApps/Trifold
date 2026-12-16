@@ -1,3 +1,4 @@
+import { MESSAGE_ATTACHMENT_KINDS } from '@trifold/schema';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -190,7 +191,10 @@ describe('JoinedService: an open campaign', () => {
     expect(messages.map((m) => m.type)).toEqual(['campaign']);
     service.send('c1', { type: 'switch' });
     service.send('other', { type: 'undo' });
-    expect(net.all[0]!.sent).toEqual([{ type: 'hello' }, { type: 'switch' }]);
+    expect(net.all[0]!.sent).toEqual([
+      { type: 'hello', accepts: [...MESSAGE_ATTACHMENT_KINDS] },
+      { type: 'switch' },
+    ]);
 
     service.close('c1');
     expect(net.all[0]!.closed).toBe(true);

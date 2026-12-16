@@ -28,6 +28,7 @@ const connection = (
   addsCharacters: false,
   takesPictures: false,
   messages: false,
+  tableVersion: null,
   talk: null,
   seedTalk: () => undefined,
   markRead: () => undefined,

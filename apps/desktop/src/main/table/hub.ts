@@ -19,6 +19,7 @@ import {
   PICTURE_TYPES,
   SHEET_SHARE_BYTES,
   TABLE_PROTOCOL,
+  cleanAppVersion,
   type TableRoll,
   type AnyCreatureKind,
   type SummonRequest,
@@ -169,6 +170,8 @@ export class TableHub {
   private servers = new Map<string, { server: Server; listener: BoundListener }>();
   private wss: WebSocketServer | null = null;
   private clients = new Set<Client>();
+  /** Device and version pairs already noted in the log, so a reconnecting page is noted once. */
+  private versionsSeen = new Set<string>();
   private players: PlayersStore | null = null;
   /** What players changed on their PCs, for the GM (ADR 0093). */
   private notices: SheetNoticesStore | null = null;
@@ -831,6 +834,16 @@ export class TableHub {
     if (msg.type === 'hello') {
       const device = msg.token ? players.deviceForToken(msg.token) : null;
       client.deviceId = device?.deviceId ?? null;
+      client.app = cleanAppVersion(msg.app);
+      if (msg.accepts) client.accepts = new Set(msg.accepts);
+      // Another version plays (ADR 0076), and the log says so once a device, for a problem report.
+      const versions = `${client.deviceId ?? 'new'}:${client.app ?? 'older'}`;
+      if (client.app !== this.opts.appVersion && !this.versionsSeen.has(versions)) {
+        this.versionsSeen.add(versions);
+        this.opts.logger.info(
+          `table server: a page from ${client.app ? `Trifold ${client.app}` : 'an older Trifold or phone page'} joined (this is ${this.opts.appVersion ?? 'a development build'})`,
+        );
+      }
       if (device) players.touch(device.deviceId);
       client.last = '';
       this.sendState(client);

@@ -13,6 +13,10 @@ export interface Client {
   sheetSharedAt: number;
   /** When this browser last sent homebrew (ADR 0086), for HOMEBREW_OFFER_MS. */
   homebrewSentAt?: number;
+  /** The Trifold version the page said it is (`hello.app`, ADR 0076), for the log. */
+  app?: string;
+  /** The attachment kinds the page said it shows (`hello.accepts`); unsaid, the kinds before it. */
+  accepts?: ReadonlySet<string>;
   /** When this browser was last told a message was too large to send it, for HELD_BACK_MS. */
   heldBackAt?: number;
 }

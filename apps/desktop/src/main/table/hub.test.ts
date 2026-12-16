@@ -207,8 +207,12 @@ class Phone {
   }
 
   /** Says hello, then picks a character and waits until the table says it is theirs. */
-  async join(creatureId: string, label: string): Promise<void> {
-    this.send({ type: 'hello' });
+  async join(
+    creatureId: string,
+    label: string,
+    hello: { app?: string; accepts?: string[] } = {},
+  ): Promise<void> {
+    this.send({ type: 'hello', ...hello });
     await this.take('state');
     this.send({ type: 'claim', creatureKind: 'pc', creatureId, label });
     await this.take('token');
@@ -1561,6 +1565,37 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
       () => [],
     );
     expect(pictures).toEqual([]);
+  });
+
+  it('sends a kind of attachment a page does not show as a line of text (ADR 0076)', async () => {
+    const older = await phone();
+    await older.join('brannoc', 'Sam', {
+      app: '0.4.0',
+      accepts: ['picture', 'roll', 'record', 'handout'],
+    });
+    await older.take('conversations');
+    const newer = await phone();
+    await newer.join('wren', 'Jo', { app: '0.0.0-test' });
+    await newer.take('conversations');
+    const conversation = await talk.start(CAMPAIGN, {
+      from: 'gm',
+      members: ['brannoc', 'wren'],
+    });
+    await talk.send(CAMPAIGN, {
+      from: 'gm',
+      conversationId: conversation.id,
+      text: 'For the climb',
+      attachment: { kind: 'item', name: 'Rope', quantity: 2, state: 'offered' },
+    });
+    const plain = (await older.take('messageNew')).message;
+    expect(plain).not.toHaveProperty('attachment');
+    expect(plain.text).toBe('For the climb\n\nItem: 2 × Rope (needs a newer Trifold to show)');
+    // A page that names no kinds is taken to show those there were before it could.
+    expect((await newer.take('messageNew')).message.attachment).toMatchObject({ kind: 'item' });
+    // The log notes a page on another version once.
+    const logged = vi.mocked(logger.info).mock.calls.map(([line]) => line);
+    expect(logged.filter((l) => l.includes('Trifold 0.4.0 joined'))).toHaveLength(1);
+    expect(logged.some((l) => l.includes('Trifold 0.0.0-test joined'))).toBe(false);
   });
 
   it('rolls into a conversation at the table, shown there and nowhere else', async () => {

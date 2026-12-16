@@ -54,6 +54,7 @@ const conn = (over: Partial<Connection> = {}): Connection => ({
   addsCharacters: true,
   takesPictures: false,
   messages: false,
+  tableVersion: null,
   talk: null,
   seedTalk: () => undefined,
   markRead: () => undefined,

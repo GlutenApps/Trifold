@@ -74,6 +74,8 @@ export interface JoinedServiceOptions {
   logger: Logger;
   /** Off (in tests), nothing here searches or connects. */
   enabled: boolean;
+  /** This app's version, which a table is told when this Trifold joins it (ADR 0076). */
+  appVersion?: string;
   /** The list of tables changed while Join a campaign is searching. */
   onTables(tables: FoundTableSummary[]): void;
   /** The open campaign's link changed. */
@@ -1018,6 +1020,7 @@ export class JoinedService {
     const address = formatTableAddress(endpoint);
     const client = new LanClient({
       endpoint,
+      ...(this.opts.appVersion ? { appVersion: this.opts.appVersion } : {}),
       campaignId: current.campaignId,
       ...(current.token ? { token: current.token } : {}),
       ...(this.opts.open ? { open: this.opts.open } : {}),

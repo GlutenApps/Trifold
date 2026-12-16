@@ -135,6 +135,22 @@ describe('pictures in messages', () => {
     expect(pageMessage(msg('1', 'gm'))).toEqual(msg('1', 'gm'));
   });
 
+  it('sends a kind a page does not show as a line of text, within a message’s length', () => {
+    const item = {
+      ...msg('2', 'gm'),
+      text: 'x'.repeat(2000),
+      attachment: { kind: 'item' as const, name: 'Rope', quantity: 1, state: 'offered' as const },
+    };
+    const plain = pageMessage(item, new Set(['picture']));
+    expect(plain).not.toHaveProperty('attachment');
+    expect(plain.text).toMatch(/^x+\n\nItem: Rope \(needs a newer Trifold to show\)$/);
+    expect(plain.text!.length).toBeLessThanOrEqual(2000);
+    // Unsaid, a page shows every kind there was before it could say.
+    expect(pageMessage(item).attachment).toEqual(item.attachment);
+    const sent = tableConversation(stored({ messages: [item] }), ['brannoc'], undefined, new Set());
+    expect(sent.messages[0]).not.toHaveProperty('attachment');
+  });
+
   it('sums a message up by its text, or as a picture', () => {
     expect(messageSummary(msg('1', 'gm'))).toBe('Message 1');
     expect(messageSummary(picture)).toBe('Picture');

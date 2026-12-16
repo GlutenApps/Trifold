@@ -152,7 +152,7 @@ export class TableTalk {
       // One budget across the list: it goes as one message, which a player's Trifold must take.
       let left = TALK_SEND_BYTES;
       const list = latestFirst(conversationsOf(all, held)).map((c) => {
-        const sent = tableConversation(c, held, Math.max(0, left));
+        const sent = tableConversation(c, held, Math.max(0, left), client.accepts);
         left -= messagesBytes(sent.messages);
         return sent;
       });
@@ -203,7 +203,7 @@ export class TableTalk {
           this.deliver(client, {
             type: 'messageNew',
             conversationId: c.id,
-            message: pageMessage(change.message),
+            message: pageMessage(change.message, client.accepts),
           });
         }
       } else if (change.kind === 'conversation') {
@@ -216,7 +216,10 @@ export class TableTalk {
   }
 
   private sendOne(client: Client, c: Conversation, held: string[]): void {
-    this.deliver(client, { type: 'conversation', conversation: tableConversation(c, held) });
+    this.deliver(client, {
+      type: 'conversation',
+      conversation: tableConversation(c, held, undefined, client.accepts),
+    });
   }
 
   /**
@@ -248,7 +251,11 @@ export class TableTalk {
       const c = store.get(msg.conversationId);
       if (!c || !c.members.some((m) => held.includes(m))) return;
       const page = store.history(msg.conversationId, msg.before, TALK_RECENT);
-      const messages = latestWithin(page.messages.map(pageMessage), TALK_SEND_BYTES, true);
+      const messages = latestWithin(
+        page.messages.map((m) => pageMessage(m, client.accepts)),
+        TALK_SEND_BYTES,
+        true,
+      );
       this.host.send(client, {
         type: 'messageHistory',
         conversationId: msg.conversationId,
