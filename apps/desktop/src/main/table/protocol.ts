@@ -102,6 +102,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     creatureKind: z.enum(['pc', 'npc', 'summon']),
     creatureId: z.string().min(1).max(64),
     intent: IntentSchema,
+    clientId: SendId.optional(),
   }),
   z.object({ type: z.literal('switch') }),
   z.object({ type: z.literal('undo') }),
@@ -186,6 +187,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     type: z.literal('picture'),
     creatureId: z.string().min(1).max(64),
     picture: PictureSchema,
+    clientId: SendId.optional(),
   }),
   // Take a character out of the campaign (ADR 0093).
   z.object({

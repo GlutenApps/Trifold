@@ -465,6 +465,11 @@ export type ServerMessage =
        * msg-player#9). Absent from older tables, which answer those with nothing on success.
        */
       confirmsAll?: boolean;
+      /**
+       * The table names an `intent`'s or a `picture`'s `clientId` in the `error` that refuses
+       * it, so a page can tell its own refusal from another's (audit player-ui-web#8).
+       */
+      confirmsEdits?: boolean;
     }
   | ({ type: 'state' } & ClientView)
   /** A new device token, sent once right after a first claim. */
@@ -523,7 +528,14 @@ export type ClientMessage =
       label?: string;
       pin?: string;
     }
-  | { type: 'intent'; creatureKind: AnyCreatureKind; creatureId: string; intent: TableIntent }
+  | {
+      type: 'intent';
+      creatureKind: AnyCreatureKind;
+      creatureId: string;
+      intent: TableIntent;
+      /** The page's name for it: a table that `confirmsEdits` names it in a refusal. */
+      clientId?: string;
+    }
   /** Switch character: release everything this device holds. */
   | { type: 'switch' }
   | { type: 'undo' }
@@ -588,7 +600,7 @@ export type ClientMessage =
    * The picture of the player's character, for the held PC's portrait and token art (ADR 0101):
    * sent when it changes, fitted by the sender to `PICTURE_EDGE` and `PICTURE_BYTES`.
    */
-  | { type: 'picture'; creatureId: string; picture: TablePicture }
+  | { type: 'picture'; creatureId: string; picture: TablePicture; clientId?: string }
   /**
    * The player took their character out of the campaign (ADR 0093): the PC leaves the party and
    * its card is kept for the GM under Left the campaign. From the device holding it, or naming

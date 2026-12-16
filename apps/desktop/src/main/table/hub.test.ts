@@ -1124,8 +1124,13 @@ describe.skipIf(!LAN)('a player’s character picture and name (ADR 0101, ADR 01
         creatureId: 'brannoc',
         intent: { kind: 'rename', name },
       }) as const;
-    alex.send(rename('Not yours'));
-    expect((await alex.take('error')).message).toBe('That character isn’t yours on this device.');
+    alex.send({ ...rename('Not yours'), clientId: 'save-1' });
+    // Named, so the page tells its Save's refusal from any other (audit player-ui-web#8).
+    expect(await alex.take('error')).toEqual({
+      type: 'error',
+      message: 'That character isn’t yours on this device.',
+      clientId: 'save-1',
+    });
     // The same name again is no change.
     sam.send(rename('Brannoc Hale'));
     sam.send(rename('  Brannoc the Bold '));
