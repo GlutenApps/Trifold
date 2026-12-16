@@ -46,3 +46,27 @@ Rain, no light over the trees, and then the door of the Wayside Lamp banging ope
 - **The keepers' rooms**: books and bones all over the library floor.
 - **The shrine hall**: shadows that don't match their owners.
 - **The gate rock**: an empty lantern housing swinging in the wind.
+
+## NPCs
+
+- **Oswin Barrow**, keeper of the Wayside Lamp: wants Gorm gone. Ashamed he's been paying him.
+- **Pell Marsh**, the sawyer: wants his son back. Says little, and knows every path to the gorge.
+- **Agatha Thorne**, the reeve: wants it solved quietly. Brisk, and frightened underneath.
+- **Gorm Tallow**, Mara's collector: wants his road money. Gives up Mara to save himself.
+- **Mara Venn**, the bandit captain: wants the rest of her pay. Runs at half HP.
+- **Brother Corvin Ashe**: wants his drowned sister back. Talks to the river and calls it Lissa.
+- **Hesper Quill**, the Lantern-keeper: wants the flame back on its gate. Furious, mostly at herself.
+- **Tobin Marsh**, the sawyer's son: wants to go home. Terrified, but unhurt.
+
+## Monsters
+
+- **The Wayside Lamp**: Gorm, three toughs and four bandits. An easy opener, and a fight only if the party wants one.
+- **The bridges**: Mara, two scouts, four bandits and three wolves, spread across the bridges and the statue rock.
+- **The keepers' rooms**: skeletons, zombies, rat swarms and a ghoul, already on the map and hidden.
+- **The shrine hall**: Corvin, two shadows and four cultists, placed when the party reaches the doors. Mara joins in round 2 if she got away.
+
+## Treasure
+
+- 60 gp in shrine silver from the bandits' packs, and Mara's 25 gp if she's caught: Corvin paid for the bridges with the shrine's own money.
+- Under the library floor, a _spell scroll of Lesser Restoration_ and a _potion of healing_: the keepers' emergency kit, which Hesper knows about.
+- Free board from Oswin, and a lantern charm each from Hesper if she lives: welcome in any home in the valley.

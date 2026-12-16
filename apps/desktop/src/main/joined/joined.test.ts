@@ -571,6 +571,8 @@ describe('LanClient', () => {
     raw({ type: 'conversation' });
     raw({ type: 'messageNew', conversationId: 'd1', message: null });
     raw({ type: 'messageHistory', conversationId: 'd1', messages: 'x', more: false });
+    raw({ type: 'conversationRead', conversationId: 'd1', reader: 'brannoc' });
+    raw({ type: 'conversationRead', conversationId: 'd1', reader: 'brannoc', upTo: '../x' });
     raw({ type: 'state', mine: [null], picker: [] });
     // More messages in one conversation than a table sends at once.
     raw({
@@ -588,7 +590,8 @@ describe('LanClient', () => {
     expect(h.messages.length).toBe(before);
     raw({ type: 'conversations', party: [], list: [conversation] });
     raw({ type: 'conversation', conversation });
-    expect(h.messages.slice(before)).toEqual(['conversations', 'conversation']);
+    raw({ type: 'conversationRead', conversationId: 'd1', reader: 'brannoc', upTo: '01' });
+    expect(h.messages.slice(before)).toEqual(['conversations', 'conversation', 'conversationRead']);
   });
 
   it('drops a message whose handling fails, and says so, rather than throwing in main', () => {

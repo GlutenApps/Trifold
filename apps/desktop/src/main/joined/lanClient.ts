@@ -176,6 +176,7 @@ function checked(msg: ServerMessage): ServerMessage | null {
   switch (msg.type) {
     case 'conversations':
     case 'conversation':
+    case 'conversationRead':
     case 'messageNew':
     case 'messageHistory': {
       const talk = TalkUpdateMessage.safeParse(msg);
