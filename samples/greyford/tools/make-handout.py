@@ -31,7 +31,7 @@ sign = ImageFont.truetype(font_path, 72)
 paragraphs = [
     'Wren,',
     'I am writing because I am old and you were the only student I had who listened. '
-    'Someone has been asking after the chapel records: a man with a priest\u2019s manners and '
+    'Someone has been asking after the shrine records: a man with a priest\u2019s manners and '
     'none of a priest\u2019s sense. I sent him away. He came back at night.',
     'If you are reading this and I have not written again, come to Greyford. Come quickly. '
     'Keep it lit. Keep it high.',
