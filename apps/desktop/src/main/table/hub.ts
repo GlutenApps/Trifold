@@ -1224,6 +1224,7 @@ export class TableHub {
       id: `table-${at}-${++this.rollSeq}`,
       at,
       by,
+      byId: `${held.creatureKind}:${held.creatureId}`,
       ...made.roll,
       // A roll from a sheet says what it was (ADR 0075): "Stealth check: 1d20+7".
       ...(what ? { label: `${what}: ${made.roll.label}` } : {}),

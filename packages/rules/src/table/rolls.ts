@@ -15,6 +15,11 @@ export interface TableRoll {
   at: number;
   /** Who rolled: the name of the character the player holds. */
   by: string;
+  /**
+   * Who rolled, as the table knows them: `pc:<id>` or `npc:<id>`, the creature held. A name can
+   * be shared or change mid-session; this cannot. Absent from an older table.
+   */
+  byId?: string;
   /** What the log calls it: the expression, with `(advantage)` or `(disadvantage)`. */
   label: string;
   expression: string;

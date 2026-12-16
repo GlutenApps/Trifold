@@ -42,6 +42,21 @@ describe('table roll floats (ADR 0099)', () => {
     expect(floats()[0]!.entryId).toBe(useRollLogStore.getState().entries[0]!.id);
   });
 
+  it('goes by who the table says rolled, not the name: two of a name, and a rename', () => {
+    logTableRoll({ ...roll('Ash', 12), byId: 'pc:ash-one' });
+    logTableRoll({ ...roll('Ash', 7), byId: 'pc:ash-two' });
+    expect(floats().map((f) => [f.by, f.total])).toEqual([
+      ['Ash', 12],
+      ['Ash', 7],
+    ]);
+    // Renamed mid-session: still the same roller's float, under the new name.
+    logTableRoll({ ...roll('Ash the Bold', 15), byId: 'pc:ash-one' });
+    expect(floats().map((f) => [f.by, f.total, f.more])).toEqual([
+      ['Ash the Bold', 15, 1],
+      ['Ash', 7, 0],
+    ]);
+  });
+
   it('goes after its time, waits while the pointer is on it, and shows at most six', () => {
     logTableRoll(roll('Brannoc Hale', 12));
     const held = new Set(['Brannoc Hale']);

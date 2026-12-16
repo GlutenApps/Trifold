@@ -35,6 +35,8 @@ export interface RollLogEntry {
   mine?: boolean;
   /** A table roll's id at the table, which knows it by that when it is shared (ADR 0103). */
   tableId?: string;
+  /** Who made a table roll, as the table knows them (`TableRoll.byId`): the floats go by it. */
+  tableBy?: string;
 }
 
 /** Whether a roll belongs in the Dice pop-up's Mine tab: everything but other people's. */
