@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TableConversation } from '@trifold/rules';
 import { RECORD_SCHEMA_VERSION, type CompendiumRecord } from '@trifold/schema';
-import { Messages, type AttachPicker, type MessagesProps } from './Messages';
+import { Messages, type AttachPicker, type MessageSend, type MessagesProps } from './Messages';
 
 const lantern = {
   schemaVersion: RECORD_SCHEMA_VERSION,
@@ -99,11 +99,36 @@ describe('Messages (ADR 0103)', () => {
     fireEvent.change(box, { target: { value: 'Rolling now' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(props.send).toHaveBeenCalledWith({
+      clientId: expect.any(String),
       conversationId: 'd1',
       as: 'brannoc',
       text: 'Rolling now',
     });
     expect((box as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('sends a failed message again under its name, and a changed one under a new name (audit msg-player#3)', async () => {
+    const props = renderMessages();
+    const send = props.send as ReturnType<typeof vi.fn>;
+    send.mockRejectedValueOnce(new Error('The link to the table dropped.'));
+    fireEvent.click(screen.getByText('Your GM'));
+    const box = screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'Once only' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(box.value).toBe('Once only');
+    const first = (send.mock.calls[0]![0] as MessageSend).clientId;
+    send.mockRejectedValueOnce(new Error('No answer from the table. Try again.'));
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect((send.mock.calls[1]![0] as MessageSend).clientId).toBe(first);
+    fireEvent.change(box, { target: { value: 'Once only, changed' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect((send.mock.calls[2]![0] as MessageSend).clientId).not.toBe(first);
   });
 
   it('keeps a reader scrolled up in place, and marks read only while the page is in sight', () => {
@@ -216,6 +241,7 @@ describe('Messages (ADR 0103)', () => {
     expect(preparePicture).toHaveBeenCalledWith(file);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(props.send).toHaveBeenCalledWith({
+      clientId: expect.any(String),
       conversationId: 'd1',
       as: 'brannoc',
       text: '',
@@ -290,6 +316,7 @@ describe('Messages (ADR 0103)', () => {
     fireEvent.submit(dice);
     expect(props.send).toHaveBeenCalledTimes(1);
     expect(props.send).toHaveBeenCalledWith({
+      clientId: expect.any(String),
       conversationId: 'd1',
       as: 'brannoc',
       text: 'Sneaking',
@@ -320,6 +347,7 @@ describe('Messages (ADR 0103)', () => {
     expect(document.querySelector('.talk-pending .talk-roll')?.textContent).toContain('19');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(props.send).toHaveBeenCalledWith({
+      clientId: expect.any(String),
       conversationId: 'd1',
       as: 'brannoc',
       text: '',
@@ -436,6 +464,7 @@ describe('Messages (ADR 0103)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Share this record and send' }));
     expect(props.send).toHaveBeenCalledWith({
+      clientId: expect.any(String),
       conversationId: 'd1',
       as: 'gm',
       text: '',
@@ -451,6 +480,7 @@ describe('Messages (ADR 0103)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pick a note' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(props.send).toHaveBeenLastCalledWith({
+      clientId: expect.any(String),
       conversationId: 'd1',
       as: 'gm',
       text: '',
@@ -571,6 +601,7 @@ describe('Messages (ADR 0103)', () => {
     expect((many as HTMLInputElement).value).toBe('3');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(props.send).toHaveBeenCalledWith({
+      clientId: expect.any(String),
       conversationId: 'g1',
       as: 'brannoc',
       text: '',
@@ -585,7 +616,11 @@ describe('Messages (ADR 0103)', () => {
       target: { value: 'Hello' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(props.send).toHaveBeenCalledWith({ as: 'brannoc', text: 'Hello' });
+    expect(props.send).toHaveBeenCalledWith({
+      as: 'brannoc',
+      text: 'Hello',
+      clientId: expect.any(String),
+    });
   });
 
   it('offers a given item once, though the first message to the GM opens the thread again', () => {
@@ -686,6 +721,7 @@ describe('Messages (ADR 0103)', () => {
     fireEvent.change(box, { target: { value: 'Still here' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(props.send).toHaveBeenCalledWith({
+      clientId: expect.any(String),
       conversationId: 'g1',
       as: 'brannoc',
       text: 'Still here',

@@ -795,23 +795,36 @@ export class TableHub {
     const now = Date.now();
     if (now - client.window.start >= 1000) client.window = { start: now, count: 0 };
     client.window.count += 1;
-    if (client.window.count > MESSAGES_PER_SECOND) return;
+    if (client.window.count > MESSAGES_PER_SECOND) {
+      // A sent message waits for its answer (audit msg-gm#8): it is told, not left waiting.
+      // Only the first few past the limit are answered, so a flood is not met with another.
+      const clientId = client.window.count <= MESSAGES_PER_SECOND * 2 ? sendIdIn(text) : undefined;
+      if (clientId)
+        this.reject(client, 'That is a lot at once. Wait a moment and send again.', clientId);
+      return;
+    }
     let raw: unknown;
     try {
       raw = JSON.parse(text);
     } catch {
       return this.reject(client, 'bad message');
     }
+    // What a refused message is answered with names a send's own id, so its page can say so.
+    const named = sendIdOf(raw);
     // Only the messages in LARGE_MESSAGES (a shared sheet, homebrew, a picture, a sent
     // message) may be larger than MESSAGE_BYTES.
     if (
       Buffer.byteLength(text) > MESSAGE_BYTES &&
       !LARGE_MESSAGES.has((raw as { type?: unknown } | null)?.type)
     ) {
-      return this.reject(client, 'bad message');
+      return this.reject(client, 'bad message', named);
     }
     const parsed = ClientMessageSchema.safeParse(raw);
-    if (!parsed.success) return this.reject(client, 'bad message');
+    if (!parsed.success) {
+      return named
+        ? this.reject(client, 'This message can’t be sent to this table.', named)
+        : this.reject(client, 'bad message');
+    }
     const msg = parsed.data;
     const players = this.players;
     if (!players) return;
@@ -1646,4 +1659,21 @@ export class TableHub {
       for (const c of this.clients) this.sendState(c);
     }, delay);
   }
+}
+
+/** A sent message's `clientId`, read before the message is checked: one a page could give. */
+function sendIdOf(raw: unknown): string | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const m = raw as { type?: unknown; clientId?: unknown };
+  return m.type === 'messageSend' &&
+    typeof m.clientId === 'string' &&
+    /^[\w-]{1,64}$/.test(m.clientId)
+    ? m.clientId
+    : undefined;
+}
+
+/** The same, from a message's text without reading it all: for one past the rate, kept cheap. */
+function sendIdIn(text: string): string | undefined {
+  if (!text.includes('"messageSend"')) return undefined;
+  return /"clientId":"([\w-]{1,64})"/.exec(text)?.[1];
 }
