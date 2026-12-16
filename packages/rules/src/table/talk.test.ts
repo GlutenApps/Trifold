@@ -12,6 +12,7 @@ import {
   conversationsOf,
   handoutPictureIndex,
   handoutPictureRef,
+  isTalkUpdate,
   latestFirst,
   latestWithin,
   markTalkRead,
@@ -375,5 +376,20 @@ describe('applyTalk', () => {
       '01',
       '02',
     ]);
+  });
+
+  it('takes a read mark from the table as a mark alone, forward only', () => {
+    const state = applyTalk(NO_TALK, {
+      type: 'conversation',
+      conversation: sent({ messages: [msg('05', 'gm')], read: { brannoc: '05' } }),
+    });
+    const read = (upTo: string, conversationId = 'c1') =>
+      applyTalk(state, { type: 'conversationRead', conversationId, reader: 'brannoc', upTo });
+    const moved = read('07').list[0]!;
+    expect(moved.read).toEqual({ brannoc: '07' });
+    expect(moved.messages).toBe(state.list[0]!.messages);
+    expect(read('03')).toEqual(state);
+    expect(read('07', 'zz')).toEqual(state);
+    expect(isTalkUpdate({ type: 'conversationRead' })).toBe(true);
   });
 });
