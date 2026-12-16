@@ -1,5 +1,6 @@
 import { ulid } from 'ulid';
 import type { CompendiumRow } from '@trifold/api';
+import { creatureGroupNames, isHorde } from './build';
 import type {
   Combatant,
   CombatantTemplate,
@@ -15,7 +16,9 @@ import type {
 
 /**
  * Records which map token a combatant is tied to, so the next time the encounter runs on that
- * map the link is already there. A numbered creature in a group writes its own slot.
+ * map the link is already there. A numbered creature in a group writes its own slot: its place
+ * in its row, found from the names the encounter gives that row, since the numbers count across
+ * every row of the same creature (Goblin 3 can be the first of its row). A horde is one creature.
  */
 export function withTokenLink(
   templates: readonly CombatantTemplate[],
@@ -25,13 +28,12 @@ export function withTokenLink(
   if (!combatant.templateId) return [...templates];
   return templates.map((t) => {
     if (t.id !== combatant.templateId) return t;
-    if (t.quantity <= 1) {
+    if (t.quantity <= 1 || isHorde(t)) {
       const { tokenId: _one, tokenIds: _many, ...rest } = t;
       return tokenId ? { ...rest, tokenId } : rest;
     }
-    const numbered = /\s(\d+)$/.exec(combatant.name);
-    if (!numbered) return t;
-    const index = Number(numbered[1]) - 1;
+    const index = creatureGroupNames(templates).get(t.id)?.indexOf(combatant.name) ?? -1;
+    if (index < 0) return t;
     const ids = [...(t.tokenIds ?? [])];
     while (ids.length <= index) ids.push('');
     ids[index] = tokenId ?? '';
