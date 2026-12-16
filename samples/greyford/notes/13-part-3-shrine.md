@@ -5,7 +5,7 @@ order: 3
 tags: [adventure, part-3]
 ---
 
-_Scene: Grey Gorge, east half._ Keep the map on **Low water** until the last fight.
+_Scene: Grey Gorge._ The first fight, the keepers' rooms (**G6**), is in the west half's key in _Part 2_; everything after it is in the east half below. Keep the map on **Low water** until the last fight.
 
 **Map (east half):**
 

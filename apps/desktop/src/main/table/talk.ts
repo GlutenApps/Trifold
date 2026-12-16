@@ -165,13 +165,27 @@ export class TableTalk {
     else this.host.send(client, msg);
   }
 
-  /** A change the GM or a player made: to every page holding one of its members. */
+  /**
+   * A change the GM or a player made: to every page holding one of its members. A read mark goes
+   * only to the reader's own pages, as a page shows no other read marks; the GM's goes to none.
+   */
   private changed(campaignId: string, change: TalkChange): void {
     if (campaignId !== this.host.campaignId()) return;
     const c = change.conversation;
     for (const client of this.host.clients()) {
       if (!client.deviceId) continue;
       const held = this.host.held(client);
+      if (change.kind === 'read') {
+        if (change.who !== 'gm' && held.includes(change.who)) {
+          this.deliver(client, {
+            type: 'conversationRead',
+            conversationId: c.id,
+            reader: change.who,
+            upTo: change.upTo,
+          });
+        }
+        continue;
+      }
       const member = c.members.some((m) => held.includes(m));
       if (change.kind === 'message' || change.kind === 'changed') {
         if (member) {
@@ -186,8 +200,6 @@ export class TableTalk {
         // A page that lost the conversation gets its list again, without it.
         if (was && !member) this.resend(client);
         else if (member) this.sendOne(client, c, held);
-      } else if (member) {
-        this.sendOne(client, c, held);
       }
     }
   }

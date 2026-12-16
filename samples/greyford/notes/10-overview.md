@@ -23,12 +23,12 @@ Corvin needed time and privacy, so he paid **Mara Venn's** bandits in old shrine
 
 ## How the night runs
 
-| Part | Where            | What happens                                                              | Fight                                                        |
-| ---- | ---------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| 1    | The Wayside Lamp | The party arrives in the rain, hears the news, and meets Gorm's shakedown | Trouble at the Wayside Lamp (just under Low)                 |
-| 2    | Grey Gorge, west | Mara's bandits hold the bridges                                           | Holding the bridges (Moderate)                               |
-| 3    | Grey Gorge, east | The keepers' rooms, the captives, Corvin and the flood                    | The keepers' rooms (Low); The still flame (Moderate to High) |
-| —    | Ending           | The lantern goes back on its gate, or it doesn't                          | —                                                            |
+| Part | Where                       | What happens                                                              | Fight                                                                  |
+| ---- | --------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 1    | The Wayside Lamp            | The party arrives in the rain, hears the news, and meets Gorm's shakedown | Trouble at the Wayside Lamp (Trivial, just under Low)                  |
+| 2    | Grey Gorge, west            | Mara's bandits hold the bridges                                           | Holding the bridges (Moderate)                                         |
+| 3    | Grey Gorge, G6 and the east | The keepers' rooms, the captives, Corvin and the flood                    | The keepers' rooms (Low); The still flame (Low, or Moderate with Mara) |
+| —    | Ending                      | The lantern goes back on its gate, or it doesn't                          | —                                                                      |
 
 Both gorge fights happen on the same map. Its **Flood** background is the river at its worst: switch to it during the last fight.
 

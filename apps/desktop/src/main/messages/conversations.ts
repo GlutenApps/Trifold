@@ -33,7 +33,7 @@ export type TalkChange =
   | { kind: 'message'; conversation: Conversation; message: Message }
   | { kind: 'changed'; conversation: Conversation; message: Message }
   | { kind: 'conversation'; conversation: Conversation; before: readonly string[] }
-  | { kind: 'read'; conversation: Conversation };
+  | { kind: 'read'; conversation: Conversation; who: Speaker; upTo: string };
 
 const unique = (ids: readonly string[]) => [...new Set(ids)];
 
