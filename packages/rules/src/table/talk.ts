@@ -1,8 +1,11 @@
 import {
+  ACCEPTED_BEFORE_HELLO,
   MESSAGE_ROLL_LABEL_MAX,
+  MESSAGE_TEXT_MAX,
   type CompendiumRecord,
   type Conversation,
   type Message,
+  type MessageAttachment,
   type MessageRecord,
   type MessageRoll,
   type Speaker,
@@ -72,9 +75,10 @@ export function tableConversation(
   c: Conversation,
   readers?: readonly string[],
   bytes: number = readers ? TALK_SEND_BYTES : Infinity,
+  accepts?: ReadonlySet<string>,
 ): TableConversation {
   const recent = latestWithin(
-    c.messages.slice(-TALK_RECENT).map((m) => (readers ? pageMessage(m) : m)),
+    c.messages.slice(-TALK_RECENT).map((m) => (readers ? pageMessage(m, accepts) : m)),
     bytes,
   );
   const read = readers
@@ -134,10 +138,20 @@ export function utf8Bytes(text: string): number {
 
 /**
  * A message as a page gets it: a picture's file, and a handout's, stay on the GM's Trifold, and
- * the page asks for each by the message (`tablePaths.messagePicture`).
+ * the page asks for each by the message (`tablePaths.messagePicture`). An attachment of a kind
+ * the page does not show (`accepts`, ADR 0076) goes as a line of text after its own.
  */
-export function pageMessage(m: Message): Message {
+export function pageMessage(
+  m: Message,
+  accepts: ReadonlySet<string> = ACCEPTED_BEFORE_HELLO,
+): Message {
   const a = m.attachment;
+  if (a && !accepts.has(a.kind)) {
+    const { attachment: _attachment, ...rest } = m;
+    const line = `${attachmentSummary(a)} (needs a newer Trifold to show)`;
+    const before = m.text ? `${m.text.slice(0, MESSAGE_TEXT_MAX - line.length - 2)}\n\n` : '';
+    return { ...rest, text: `${before}${line}` };
+  }
   if (a?.kind === 'picture' && a.path) {
     const { path: _path, ...attachment } = a;
     return { ...m, attachment };
@@ -171,13 +185,23 @@ export function handoutPictureIndex(src: string): number | undefined {
 /** What a message says in one line: its text, or what it carries. */
 export function messageSummary(m: Message): string {
   if (m.text) return m.text;
-  const a = m.attachment;
-  if (a?.kind === 'picture') return 'Picture';
-  if (a?.kind === 'roll') return `Rolled ${a.total}: ${a.label}`;
-  if (a?.kind === 'record') return a.record.displayName || a.record.name;
-  if (a?.kind === 'handout') return `Handout: ${a.title}`;
-  if (a?.kind === 'item') return `Item: ${a.quantity === 1 ? a.name : `${a.quantity} × ${a.name}`}`;
-  return '';
+  return m.attachment ? attachmentSummary(m.attachment) : '';
+}
+
+/** What an attachment is, in one line. */
+export function attachmentSummary(a: MessageAttachment): string {
+  switch (a.kind) {
+    case 'picture':
+      return 'Picture';
+    case 'roll':
+      return `Rolled ${a.total}: ${a.label}`;
+    case 'record':
+      return a.record.displayName || a.record.name;
+    case 'handout':
+      return `Handout: ${a.title}`;
+    case 'item':
+      return `Item: ${a.quantity === 1 ? a.name : `${a.quantity} × ${a.name}`}`;
+  }
 }
 
 /**

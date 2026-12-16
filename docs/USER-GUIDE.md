@@ -192,7 +192,7 @@ A phone in portrait shows the tools as a sheet over a tab bar, a phone on its si
 1. Every party member is offered to players unless you untick **Players can claim this character** on the PC card. An NPC is offered once you tick it, and only while it is not marked enemy on the live map or in the running fight. On the map, the phone button in a selected token's actions does the same for a PC or a non-enemy NPC.
 2. In the VTT tab, open **Player devices** (the phone icon in the TV tools) and press **Let players join**. The first time, your computer may ask whether Trifold can accept connections: allow it on private networks.
 3. Players scan the QR code, or type the address shown (`http://trifold.local`, or the number below it). **Copy link** puts both addresses on the clipboard for the group chat, and **Show join code on TV** puts the QR code on the TV until you untick it.
-4. Each player picks a character and can name their device. Next session the same browser lands straight back on it.
+4. Each player picks a character and can name their device. Next session the same browser lands straight back on it. A page left open while you update Trifold asks the player to reload it.
 
 The device list shows who holds which character and whether they are online. **Release** (or **Release all**) hands a character back to you without changing it, and **Stop** disconnects everyone. Trifold uses port 80 when it is free, otherwise one from 8130 to 8139, and keeps using the same one after that.
 

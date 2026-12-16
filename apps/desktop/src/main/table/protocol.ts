@@ -81,7 +81,12 @@ const SharedSheetSchema = z.custom<PlayerSheet | null>(
   (v) => v === null || LooseSheet.safeParse(v).success,
 );
 export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('hello'), token: z.string().min(1).max(64).optional() }),
+  z.object({
+    type: z.literal('hello'),
+    token: z.string().min(1).max(64).optional(),
+    app: z.string().max(40).optional(),
+    accepts: z.array(z.string().max(32)).max(32).optional(),
+  }),
   z.object({
     type: z.literal('claim'),
     creatureKind: CreatureKindSchema,

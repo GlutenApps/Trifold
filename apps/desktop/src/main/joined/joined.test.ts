@@ -1,3 +1,4 @@
+import { MESSAGE_ATTACHMENT_KINDS } from '@trifold/schema';
 import { mkdtemp, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -529,7 +530,9 @@ describe('LanClient', () => {
     });
     h.sockets[0]!.open();
     h.sockets[0]!.receive(h.campaign());
-    expect(h.sockets[0]!.sent).toEqual([{ type: 'hello', token: 'secret' }]);
+    expect(h.sockets[0]!.sent).toEqual([
+      { type: 'hello', token: 'secret', accepts: [...MESSAGE_ATTACHMENT_KINDS] },
+    ]);
     expect(h.links).toEqual(['open']);
     expect(h.client.send({ type: 'switch' })).toBe(true);
     expect(h.sockets[0]!.sent[1]).toEqual({ type: 'switch' });
@@ -653,7 +656,7 @@ describe('LanClient', () => {
     h.client.start();
     h.sockets[0]!.open();
     h.sockets[0]!.receive(h.campaign());
-    expect(h.sockets[0]!.sent).toEqual([{ type: 'hello' }]);
+    expect(h.sockets[0]!.sent).toEqual([{ type: 'hello', accepts: [...MESSAGE_ATTACHMENT_KINDS] }]);
     h.sockets[0]!.receive({ type: 'token', token: 'fresh', campaignId: 'c1' });
     // A token for some other campaign is not this one's claim.
     h.sockets[0]!.receive({ type: 'token', token: 'other', campaignId: 'c2' });
@@ -665,7 +668,9 @@ describe('LanClient', () => {
     h.timers[0]!.run();
     h.sockets[1]!.open();
     h.sockets[1]!.receive(h.campaign());
-    expect(h.sockets[1]!.sent).toEqual([{ type: 'hello', token: 'fresh' }]);
+    expect(h.sockets[1]!.sent).toEqual([
+      { type: 'hello', token: 'fresh', accepts: [...MESSAGE_ATTACHMENT_KINDS] },
+    ]);
   });
 
   it('says nothing to a table that is up with another campaign, and looks again later', () => {
@@ -742,6 +747,6 @@ describe('LanClient', () => {
     expect(h.timers).toEqual([]);
     expect(h.links).toEqual(['open']);
     h.client.send({ type: 'switch' });
-    expect(h.sockets[0]!.sent).toEqual([{ type: 'hello' }]);
+    expect(h.sockets[0]!.sent).toEqual([{ type: 'hello', accepts: [...MESSAGE_ATTACHMENT_KINDS] }]);
   });
 });

@@ -1,7 +1,7 @@
 import { WebSocket } from 'ws';
 import { tableUrl, cleanAppVersion, isPrivateAddress, whoMustUpdate } from '@trifold/rules';
 import type { ClientMessage, PlayerLink, ServerMessage } from '@trifold/api';
-import { errorMessage, readTalkUpdate } from '@trifold/schema';
+import { errorMessage, MESSAGE_ATTACHMENT_KINDS, readTalkUpdate } from '@trifold/schema';
 
 /**
  * A player's Trifold as a device at a GM's table (docs/PLAYER-MODE.md, "Connection"): one
@@ -229,6 +229,8 @@ export interface LanClientOptions {
   campaignId: string;
   /** The device token this Library holds for the campaign, if it has claimed before. */
   token?: string;
+  /** This app's version, which `hello` tells the table (ADR 0076). */
+  appVersion?: string;
   onLink(link: LanLink): void;
   /** Every server message, the token included, as the phone page's hook receives them. */
   onMessage(msg: ServerMessage): void;
@@ -377,7 +379,14 @@ export class LanClient {
       }
       this.waiting = null;
       this.ready = true;
-      socket.send(JSON.stringify({ type: 'hello', ...(this.token ? { token: this.token } : {}) }));
+      socket.send(
+        JSON.stringify({
+          type: 'hello',
+          ...(this.token ? { token: this.token } : {}),
+          ...(this.opts.appVersion ? { app: this.opts.appVersion } : {}),
+          accepts: [...MESSAGE_ATTACHMENT_KINDS],
+        }),
+      );
       this.opts.onLink('open');
       this.opts.onCampaign?.(msg.campaignName, cleanAppVersion(msg.appVersion), msg.rules);
     } else if (!this.ready) {

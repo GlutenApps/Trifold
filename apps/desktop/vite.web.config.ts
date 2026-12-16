@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -8,9 +9,15 @@ import { licenseCollector } from './licenseCollector';
  * from `out/web`. Built beside the Electron bundles, so its version always matches the app's.
  * `pnpm dev` runs this with `--watch`, so a phone reload picks up a change.
  */
+const { version } = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as {
+  version: string;
+};
+
 export default defineConfig({
   root: resolve(__dirname, 'src/web'),
   base: '/',
+  // The version the page says in its hello and compares with the table's (playerUi/version.ts).
+  define: { __TRIFOLD_VERSION__: JSON.stringify(version) },
   plugins: [react(), licenseCollector('web')],
   build: {
     outDir: resolve(__dirname, 'out/web'),

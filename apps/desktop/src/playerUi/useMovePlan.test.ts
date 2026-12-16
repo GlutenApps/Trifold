@@ -42,6 +42,7 @@ function setup(onBegin?: (tokenId: string) => void) {
     addsCharacters: false,
     takesPictures: false,
     messages: false,
+    tableVersion: null,
     talk: null,
     seedTalk: () => undefined,
     markRead: () => undefined,

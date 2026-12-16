@@ -1,3 +1,4 @@
+import { MESSAGE_ATTACHMENT_KINDS } from '@trifold/schema';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, ClientView, ServerMessage } from '@trifold/api';
@@ -295,12 +296,19 @@ describe('createWebSocketClient', () => {
     expect(links).toEqual(['open']);
 
     socket.receive({ type: 'campaign', campaignId: 'c1', campaignName: 'Greyford', now: 1 });
-    expect(JSON.parse(socket.sent[0]!)).toEqual({ type: 'hello' });
+    expect(JSON.parse(socket.sent[0]!)).toEqual({
+      type: 'hello',
+      accepts: [...MESSAGE_ATTACHMENT_KINDS],
+    });
 
     socket.receive({ type: 'token', token: 'secret', campaignId: 'c1' });
     expect(localStorage.getItem('trifold:c1')).toBe('secret');
     socket.receive({ type: 'campaign', campaignId: 'c1', campaignName: 'Greyford', now: 2 });
-    expect(JSON.parse(socket.sent[1]!)).toEqual({ type: 'hello', token: 'secret' });
+    expect(JSON.parse(socket.sent[1]!)).toEqual({
+      type: 'hello',
+      token: 'secret',
+      accepts: [...MESSAGE_ATTACHMENT_KINDS],
+    });
 
     client.send({ type: 'undo' });
     expect(JSON.parse(socket.sent[2]!)).toEqual({ type: 'undo' });

@@ -161,6 +161,28 @@ export const MessageAttachment = z.discriminatedUnion('kind', [
 ]);
 export type MessageAttachment = z.infer<typeof MessageAttachment>;
 
+/**
+ * The kinds of attachment this build shows, which a device names in its `hello` (`accepts`,
+ * ADR 0076): the table sends a kind a device does not name as a line of text instead, so a kind
+ * added later never makes an older device drop what it is sent (audit msg-gm#2).
+ */
+export const MESSAGE_ATTACHMENT_KINDS = [
+  'picture',
+  'roll',
+  'record',
+  'handout',
+  'item',
+] as const satisfies readonly MessageAttachment['kind'][];
+
+/** What a device that names none is taken to show: the kinds there were before `accepts`. */
+export const ACCEPTED_BEFORE_HELLO: ReadonlySet<string> = new Set([
+  'picture',
+  'roll',
+  'record',
+  'handout',
+  'item',
+]);
+
 export const Message = z
   .object({
     /** A ULID, so messages sort by when they were written; safe as a file or path part. */
