@@ -337,6 +337,20 @@ describe('applyTalk', () => {
     expect(applyTalk(state, { type: 'conversations', party: [], list: [] })).toEqual(NO_TALK);
   });
 
+  it('takes a new party alone, keeping the list', () => {
+    const state = applyTalk(NO_TALK, {
+      type: 'conversations',
+      party: [{ id: 'brannoc', name: 'Brannoc' }],
+      list: [sent()],
+    });
+    const next = applyTalk(state, {
+      type: 'talkParty',
+      party: [{ id: 'brannoc', name: 'Brannoc the Bold' }],
+    });
+    expect(next.party).toEqual([{ id: 'brannoc', name: 'Brannoc the Bold' }]);
+    expect(next.list).toBe(state.list);
+  });
+
   it('adds each message once, in order, and ignores one for a conversation it does not have', () => {
     let state = applyTalk(NO_TALK, { type: 'conversation', conversation: sent() });
     state = applyTalk(state, {

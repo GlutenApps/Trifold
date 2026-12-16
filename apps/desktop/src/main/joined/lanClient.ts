@@ -179,7 +179,8 @@ function checked(msg: ServerMessage, dropped: (what: string) => void): ServerMes
     case 'conversation':
     case 'conversationRead':
     case 'messageNew':
-    case 'messageHistory': {
+    case 'messageHistory':
+    case 'talkParty': {
       const talk = readTalkUpdate(msg);
       for (const what of talk.dropped) dropped(`${msg.type}: ${what}`);
       return talk.update as ServerMessage | null;
