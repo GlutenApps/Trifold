@@ -188,7 +188,7 @@
       "id": "enc-inn",
       "name": "Trouble at the Wayside Lamp",
       "scene": "scene-inn",
-      "notes": "Gorm and his crew come in out of the rain to collect. Starts as a shakedown; the party decides whether it's a fight. Gorm surrenders when bloodied and alone. 500 XP for four level-3 characters: just under Low, an easy opener.",
+      "notes": "Gorm and his crew come in out of the rain to collect. Starts as a shakedown; the party decides whether it's a fight. Gorm surrenders when bloodied and alone. 500 XP for four level-3 characters: Trivial, just under Low, an easy opener.",
       "combatants": [
         {
           "npc": "npc-gorm",
@@ -310,7 +310,7 @@
       "id": "enc-flame",
       "name": "The still flame",
       "scene": null,
-      "notes": "Not on the map in advance: use Place encounter… on the gorge map when the party reaches the shrine hall (G13). Switch the map to Flood at the start of round 2. 750 XP (Moderate) alone; if Mara escaped the bridges, add her with Add to fight in round 2 and it rises to 1,200 XP, between Moderate and High. If Hesper is free, add her as an ally.",
+      "notes": "Not on the map in advance: use Place encounter… on the gorge map when the party reaches the shrine hall (G13). Switch the map to Flood at the start of round 2. 750 XP alone: Low. If Mara escaped the bridges, add her with Add to fight in round 2 and it rises to 1,200 XP: Moderate. If Hesper is free, add her as an ally.",
       "combatants": [
         {
           "npc": "npc-corvin",

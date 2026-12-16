@@ -28,7 +28,7 @@ or licensed with the author's permission, before any release that is not free.
 | Note templates | "Session 1 prep" follows the seeded Session prep outline |
 | PC cards | Four ready-made characters |
 | NPCs with stat blocks, HP carried between fights | Mara Venn (can flee the bridges and turn up in the shrine hurt), Gorm Tallow, Brother Corvin |
-| Encounter builder and difficulty | Four encounters at just under Low, Moderate, Low and Moderate-to-High |
+| Encounter builder and difficulty | Four encounters at Trivial, Moderate, Low, and Low rising to Moderate if Mara joins |
 | Group initiative | Bandits, toughs, wolves, skeletons in groups |
 | Allies in the tracker | Hesper Quill joins the last fight if freed |
 | Add to fight mid-combat | Mara arriving in round 2 of the last fight |
