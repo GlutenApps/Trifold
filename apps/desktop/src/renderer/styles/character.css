@@ -353,12 +353,13 @@
   color: var(--danger);
 }
 
-.tb-death .sh-pips.ok > .sh-pip.on::before {
+/* Death saves, on the sheet’s turn bar and in the tracker’s drawer: green and red. */
+.sh-pips.death.ok > .sh-pip.on::before {
   background: var(--ok);
   border-color: var(--ok);
 }
 
-.tb-death .sh-pips.bad > .sh-pip.on::before {
+.sh-pips.death.bad > .sh-pip.on::before {
   background: var(--danger);
   border-color: var(--danger);
 }

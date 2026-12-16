@@ -244,6 +244,10 @@ describe('initiative order and death saves', () => {
     expect(failedOnce({ successes: 3, failures: 2 })).toEqual({ successes: 0, failures: 1 });
     expect(failedOnce({ successes: 1, failures: 1 })).toEqual({ successes: 1, failures: 2 });
     expect(failedOnce(null)).toEqual({ successes: 0, failures: 1 });
+    // A critical hit is two failures, still capped at three.
+    expect(failedOnce({ successes: 1, failures: 0 }, 2)).toEqual({ successes: 1, failures: 2 });
+    expect(failedOnce({ successes: 0, failures: 2 }, 2)).toEqual({ successes: 0, failures: 3 });
+    expect(failedOnce({ successes: 3, failures: 0 }, 2)).toEqual({ successes: 0, failures: 2 });
   });
 });
 
