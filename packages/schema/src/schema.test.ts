@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { AppConfig, defaultAppConfig } from './appConfig';
 import { SheetRef, Sheet as SheetSchema } from './character';
-import { Conversation, CONVERSATION_SCHEMA_VERSION, Message, MessagePicture } from './messages';
+import {
+  Conversation,
+  CONVERSATION_SCHEMA_VERSION,
+  Message,
+  MessagePicture,
+  NEWER_MESSAGE_TEXT,
+  readTalkUpdate,
+  TALK_UPDATE_CONVERSATIONS_MAX,
+} from './messages';
 import {
   defaultLibrarySettings,
   isWebTabKey,
@@ -677,5 +685,77 @@ describe('messages (ADR 0103)', () => {
     expect(conversation(pcs(20))).toBe(true);
     expect(conversation([])).toBe(false);
     expect(conversation(pcs(21))).toBe(false);
+  });
+});
+
+describe('reading a table’s conversations one message at a time (audit msg-player#5)', () => {
+  const ULID = '01JF0000000000000000000000';
+  const at = '2026-12-14T00:00:00.000Z';
+  const good = { id: ULID, at, from: 'gm', text: 'Hello' };
+  const newer = { id: 'newer', at, from: 'gm', attachment: { kind: 'map' } };
+  const conversation = (id: string, messages: unknown[]) => ({
+    id,
+    kind: 'direct',
+    members: ['brannoc'],
+    startedBy: 'gm',
+    createdAt: at,
+    messages,
+  });
+
+  it('keeps the rest of a list when one message is a shape this build does not know', () => {
+    const { update, dropped } = readTalkUpdate({
+      type: 'conversations',
+      party: [{ id: 'brannoc', name: 'Brannoc' }],
+      list: [conversation('a', [good, newer]), conversation('b', [good])],
+    });
+    expect(update?.type).toBe('conversations');
+    if (update?.type !== 'conversations') return;
+    expect(update.list.map((c) => c.messages.map((m) => m.text))).toEqual([
+      ['Hello', NEWER_MESSAGE_TEXT],
+      ['Hello'],
+    ]);
+    expect(update.list[0]!.messages[1]!.id).toBe('newer');
+    expect(dropped).toHaveLength(1);
+  });
+
+  it('leaves out a conversation that does not read, but refuses a list longer than a table sends', () => {
+    const list = [
+      { ...conversation('bad', [good]), members: [] },
+      ...Array.from({ length: TALK_UPDATE_CONVERSATIONS_MAX - 1 }, (_, i) =>
+        conversation(`c${i}`, []),
+      ),
+    ];
+    const { update, dropped } = readTalkUpdate({ type: 'conversations', party: [], list });
+    expect(update?.type === 'conversations' && update.list.length).toBe(
+      TALK_UPDATE_CONVERSATIONS_MAX - 1,
+    );
+    expect(dropped).toHaveLength(1);
+    const over = [...list, conversation('one-more', [])];
+    expect(readTalkUpdate({ type: 'conversations', party: [], list: over }).update).toBeNull();
+    expect(readTalkUpdate({ type: 'conversations', list: 'everything' }).update).toBeNull();
+  });
+
+  it('shows a new message it cannot read as a placeholder, and drops one with no id', () => {
+    const one = readTalkUpdate({ type: 'messageNew', conversationId: 'a', message: newer });
+    expect(one.update).toMatchObject({ message: { id: 'newer', text: NEWER_MESSAGE_TEXT } });
+    const none = readTalkUpdate({ type: 'messageNew', conversationId: 'a', message: { at } });
+    expect(none.update).toBeNull();
+    const history = readTalkUpdate({
+      type: 'messageHistory',
+      conversationId: 'a',
+      messages: [newer, good],
+      more: false,
+    });
+    expect(history.update?.type === 'messageHistory' && history.update.messages).toHaveLength(2);
+  });
+
+  it('still refuses what is not an update at all', () => {
+    expect(readTalkUpdate({ type: 'conversation' }).update).toBeNull();
+    expect(readTalkUpdate({ type: 'conversations' }).update).toBeNull();
+    expect(
+      readTalkUpdate({ type: 'messageHistory', conversationId: 'a', messages: null, more: false })
+        .update,
+    ).toBeNull();
+    expect(readTalkUpdate(null).update).toBeNull();
   });
 });
