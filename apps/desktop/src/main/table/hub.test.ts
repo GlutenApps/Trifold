@@ -1445,6 +1445,34 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect(sam.got.filter((m) => m.type === 'messageSent')).toHaveLength(1);
   });
 
+  it('keeps a send tried again under its name once, and answers it again (audit msg-gm#9)', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    sam.send({ ...say('brannoc', 'Once'), clientId: 'again' });
+    expect(await sam.take('messageSent')).toEqual({ type: 'messageSent', clientId: 'again' });
+    // The answer was lost; the page sends the same message under the same name.
+    sam.send({ ...say('brannoc', 'Once'), clientId: 'again' });
+    expect(await sam.take('messageSent')).toEqual({ type: 'messageSent', clientId: 'again' });
+    const kept = (await talk.list(CAMPAIGN))
+      .flatMap((c) => c.messages)
+      .filter((m) => m.text === 'Once');
+    expect(kept).toHaveLength(1);
+  });
+
+  it('names a send it cannot read in its refusal (audit msg-gm#8)', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    // A shape this table does not know, from a newer page.
+    sam.send({ ...say('brannoc', 'New'), clientId: 'odd', roll: 42 } as unknown as ClientMessage);
+    expect(await sam.take('error')).toEqual({
+      type: 'error',
+      message: 'This message can’t be sent to this table.',
+      clientId: 'odd',
+    });
+  });
+
   it('refuses writing as a PC the device does not hold, and too many messages at once', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');

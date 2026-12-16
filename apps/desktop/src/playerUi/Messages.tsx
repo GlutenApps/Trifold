@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { ClientMessage, MessagePictureFile } from '@trifold/api';
 import { fitTablePicture } from './picture';
+import { sendId } from './connection';
 import type {
   CompendiumRecord,
   Message,
@@ -138,6 +139,8 @@ export interface MessagesProps {
 /** What a message is sent with: its text, and at most one thing beside it. */
 export interface MessageSend {
   conversationId?: string;
+  /** The send's name for the table's answer: the same when a failed send is tried again. */
+  clientId?: string;
   as: Speaker;
   text: string;
   picture?: PendingPicture;
@@ -216,6 +219,7 @@ export function tableMessageSend(
     type: 'messageSend',
     as: input.as,
     text: input.text,
+    ...(input.clientId ? { clientId: input.clientId } : {}),
     ...(input.conversationId ? { conversationId: input.conversationId } : {}),
     ...(input.picture && 'table' in input.picture ? { picture: input.picture.table } : {}),
     ...(input.roll ? { roll: input.roll } : {}),
@@ -626,21 +630,35 @@ function Thread(
   /** What the campaign must share before the record or item waiting goes (the GM's). */
   const share = shareOf(pending);
   const picker = picking ? props.pickers?.find((p) => p.kind === picking) : undefined;
+  /**
+   * The last send that failed, by what it held (audit msg-player#3): sent again unchanged, it
+   * keeps its name, so a table that kept it already, its answer lost, does not keep it twice.
+   */
+  const failedSend = useRef<{ clientId: string; key: string; carried: unknown } | null>(null);
+  const nameFor = (key: string, carriedNow: unknown) => {
+    const last = failedSend.current;
+    failedSend.current = null;
+    return last && last.key === key && last.carried === carriedNow ? last.clientId : sendId();
+  };
   const submit = () => {
     if (!canSend) return;
     const body = text;
     const sent = pending;
+    const key = `text:${c?.id ?? ''}:${as}:${body.trim()}`;
+    const clientId = nameFor(key, sent);
     setText('');
     setPending(null);
     void Promise.resolve(
       props.send({
         ...(c ? { conversationId: c.id } : {}),
         as,
+        clientId,
         text: body.trim(),
         ...carried(sent),
       }),
     ).catch(() => {
       // Not sent: the text comes back, before anything typed since, and what it carried too.
+      failedSend.current = { clientId, key, carried: sent };
       setText((now) => joinText(body, now));
       setPending((now) => now ?? sent);
     });
@@ -657,15 +675,20 @@ function Thread(
     rolledAt.current = Date.now();
     setRollPause(true);
     const body = text;
+    // A roll tried again under the same name is not rolled again where it was already made.
+    const key = `roll:${c?.id ?? ''}:${as}:${expression}:${body.trim()}`;
+    const clientId = nameFor(key, null);
     setText('');
     void Promise.resolve(
       props.send({
         ...(c ? { conversationId: c.id } : {}),
         as,
+        clientId,
         text: body.trim(),
         roll: expression,
       }),
     ).catch(() => {
+      failedSend.current = { clientId, key, carried: null };
       rolledAt.current = 0;
       setRollPause(false);
       setText((now) => joinText(body, now));

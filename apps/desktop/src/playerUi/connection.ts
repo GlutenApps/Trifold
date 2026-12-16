@@ -168,13 +168,21 @@ export interface Connection {
   /**
    * Sends a message (ADR 0103). With a table that `confirmsSends`, it settles when the table
    * has kept it, and fails when the table refuses it or the link drops first, so the page can
-   * put the text back; with an older table it settles at once.
+   * put the text back; with an older table it settles at once. It fails too when no answer comes
+   * within `SEND_ANSWER_MS`. A `clientId` given is used, so a send tried again keeps its name.
    */
   sendMessage(msg: Extract<ClientMessage, { type: 'messageSend' }>): Promise<void>;
 }
 
-/** A send's name for the table's answer: unique on this page, no secure context needed. */
-function sendId(): string {
+/** How long a send waits for the table's answer before its text comes back (audit msg-player#2). */
+export const SEND_ANSWER_MS = 15_000;
+
+/**
+ * A send's name for the table's answer: unique on this page, no secure context needed. A page
+ * sending the same message again after it failed gives it the same name, so a table that kept it
+ * the first time does not keep it twice (audit msg-player#3).
+ */
+export function sendId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -334,9 +342,24 @@ export function useConnection(
         return Promise.resolve();
       }
       if (link !== 'open') return Promise.reject(new Error('Not connected to the table.'));
-      const clientId = sendId();
+      const clientId = msg.clientId ?? sendId();
       return new Promise<void>((done, failed) => {
-        sending.current.set(clientId, { done, failed });
+        const timer = setTimeout(() => {
+          if (sending.current.get(clientId)?.done !== settled) return;
+          sending.current.delete(clientId);
+          failed(new Error('No answer from the table. Try again.'));
+        }, SEND_ANSWER_MS);
+        const settled = () => {
+          clearTimeout(timer);
+          done();
+        };
+        sending.current.set(clientId, {
+          done: settled,
+          failed: (reason) => {
+            clearTimeout(timer);
+            failed(reason);
+          },
+        });
         client.send({ ...msg, clientId });
       });
     },
