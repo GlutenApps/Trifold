@@ -8,8 +8,10 @@ import {
   latestWithin,
   messagesBytes,
   TALK_RECORD_BYTES,
+  PICTURE_BUDGET_BYTES,
+  PICTURE_BUDGET_MS,
+  recordBytes,
   TALK_SEND_BYTES,
-  utf8Bytes,
   tableConversation,
   type TalkMember,
   pageMessage,
@@ -79,6 +81,8 @@ export class TableTalk {
   private sentFor = new WeakMap<Client, string>();
   /** Each device's recent sends, for `TALK_SENDS` in `TALK_WINDOW_MS`. */
   private sends = new Map<string, number[]>();
+  /** Each device's message pictures, when and how large, for `PICTURE_BUDGET_BYTES`. */
+  private pictureBytes = new Map<string, Array<{ at: number; bytes: number }>>();
   /** Older messages: a page scrolling back asks now and then, never many times a second. */
   private history = new Pace(5, 1_000);
   /**
@@ -100,6 +104,7 @@ export class TableTalk {
 
   clear(): void {
     this.sends.clear();
+    this.pictureBytes.clear();
     this.history.clear();
   }
 
@@ -271,7 +276,7 @@ export class TableTalk {
           } else if (msg.record) {
             // A record the player can open (ADR 0103), as it is: the message keeps it, and every
             // page in the conversation is sent it again, so it is held to a size.
-            if (utf8Bytes(JSON.stringify(msg.record)) > TALK_RECORD_BYTES) {
+            if (recordBytes(msg.record) > TALK_RECORD_BYTES) {
               return reject('That record is too large to send in a message.');
             }
             attachment = messageRecord(msg.record);
@@ -284,6 +289,9 @@ export class TableTalk {
             // Checked as a character picture is (ADR 0101): its first bytes must say what it is.
             if (bytes.length > PICTURE_BYTES || pictureTypeOf(bytes) !== msg.picture.type) {
               return reject('That picture can’t be used.');
+            }
+            if (!this.allowPicture(client.deviceId, bytes.length)) {
+              return reject('That is a lot of pictures for now. Send more in a while.');
             }
             const path = await this.host.pictures.keep(bytes, PICTURE_TYPES[msg.picture.type]);
             attachment = {
@@ -351,6 +359,22 @@ export class TableTalk {
   private ownCharacter(pcId: string, stated: string | undefined): string | undefined {
     const known = this.host.characterOf(pcId);
     return stated && (!known || known === stated) ? stated : undefined;
+  }
+
+  /** Whether a device may send a picture this large, within its hour's budget (audit msg-gm#11). */
+  private allowPicture(deviceId: string, bytes: number): boolean {
+    const now = Date.now();
+    const recent = (this.pictureBytes.get(deviceId) ?? []).filter(
+      (p) => now - p.at < PICTURE_BUDGET_MS,
+    );
+    const sent = recent.reduce((n, p) => n + p.bytes, 0);
+    if (sent + bytes > PICTURE_BUDGET_BYTES) {
+      this.pictureBytes.set(deviceId, recent);
+      return false;
+    }
+    recent.push({ at: now, bytes });
+    this.pictureBytes.set(deviceId, recent);
+    return true;
   }
 
   private allowSend(deviceId: string): boolean {

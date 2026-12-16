@@ -23,6 +23,12 @@ export const MESSAGE_TEXT_MAX = 2000;
 export const CONVERSATION_TITLE_MAX = 80;
 /** The most PCs in one conversation. */
 export const CONVERSATION_MEMBERS_MAX = 20;
+/**
+ * The most conversations one campaign keeps, and groups one PC may start (audit msg-gm#11): a
+ * player's Trifold takes at most `TALK_UPDATE_CONVERSATIONS_MAX` in one list, the same number.
+ */
+export const CAMPAIGN_CONVERSATIONS_MAX = 500;
+export const PC_GROUPS_MAX = 50;
 
 /** A PC card's id, as conversations name their members. */
 const PcId = z.string().min(1).max(128);
@@ -196,7 +202,7 @@ export const SharedConversation = Conversation.omit({ schemaVersion: true }).ext
 export type SharedConversation = z.infer<typeof SharedConversation>;
 
 /** The most conversations, and messages in one, a player's Trifold takes from a table at once. */
-export const TALK_UPDATE_CONVERSATIONS_MAX = 500;
+export const TALK_UPDATE_CONVERSATIONS_MAX = CAMPAIGN_CONVERSATIONS_MAX;
 export const TALK_UPDATE_MESSAGES_MAX = 200;
 
 const SentConversation = SharedConversation.extend({

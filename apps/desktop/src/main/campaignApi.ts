@@ -296,7 +296,12 @@ export function createCampaignApi(
           if (!path) return null;
           source = { path };
         }
-        return importNotePicture(session.require().store, slug, source);
+        const { bytes: _bytes, ...picture } = await importNotePicture(
+          session.require().store,
+          slug,
+          source,
+        );
+        return picture;
       },
     },
     npcs: {

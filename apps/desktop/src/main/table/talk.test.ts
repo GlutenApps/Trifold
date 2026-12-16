@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '@trifold/api';
+import { PICTURE_BUDGET_BYTES, PICTURE_BUDGET_MS, PICTURE_BYTES } from '@trifold/rules';
 import { CONVERSATION_SCHEMA_VERSION, type Conversation, type Message } from '@trifold/schema';
 import type { TalkChange } from '../messages/conversations';
 import type { TalkService } from '../messages/service';
@@ -64,5 +65,64 @@ describe('TableTalk sending a page its conversations (ADR 0103)', () => {
     listen('c1', { kind: 'message', conversation: direct([next]), message: next });
     expect(sent.at(-1)).toMatchObject({ type: 'messageNew', message: { id: '03' } });
     table.dispose();
+  });
+});
+
+describe('TableTalk holding what players send to a size (audit msg-gm#11)', () => {
+  it('takes a device’s pictures up to its budget for the hour, then refuses them', async () => {
+    vi.useFakeTimers();
+    try {
+      const sendToStore = vi.fn(async () => ({}));
+      const talk = { listen: () => () => undefined, send: sendToStore } as unknown as TalkService;
+      const client = { deviceId: 'dev1' } as Client;
+      const reject = vi.fn();
+      const host = {
+        talk,
+        campaignId: () => 'c1',
+        clients: () => [client],
+        held: () => ['pc1'],
+        party: () => [{ id: 'pc1', name: 'Pip' }],
+        characterOf: () => undefined,
+        send: vi.fn(),
+        reject,
+        labelOf: () => 'Pip’s phone',
+        pictures: { keep: vi.fn(async () => 'messages/pictures/x.png'), forget: vi.fn() },
+        tableRoll: () => undefined,
+        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      } as unknown as TableTalkHost;
+      const table = new TableTalk(host);
+      // A PNG just under a message picture's limit.
+      const png = Buffer.alloc(PICTURE_BYTES - 1024);
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+      const fits = Math.floor(PICTURE_BUDGET_BYTES / png.length);
+      const send = () =>
+        table.receive(client, {
+          type: 'messageSend',
+          as: 'pc1',
+          text: '',
+          picture: { type: 'image/png', data: png.toString('base64') },
+        });
+      for (let i = 0; i < fits; i++) {
+        // One a second and a bit, under the ten-in-ten-seconds limit.
+        vi.advanceTimersByTime(1100);
+        await send();
+      }
+      expect(sendToStore).toHaveBeenCalledTimes(fits);
+      expect(reject).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1100);
+      await send();
+      expect(reject).toHaveBeenLastCalledWith(
+        client,
+        'That is a lot of pictures for now. Send more in a while.',
+        undefined,
+      );
+      // An hour on, the budget is there again.
+      vi.advanceTimersByTime(PICTURE_BUDGET_MS);
+      await send();
+      expect(sendToStore).toHaveBeenCalledTimes(fits + 1);
+      table.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -29,6 +29,14 @@ export const TALK_PICTURE_EDGE = 1024;
 export const TALK_SEND_BYTES = 4 * 1024 * 1024;
 /** The most a record a player sends in a message may come to, in bytes (the largest SRD's ~21 KB). */
 export const TALK_RECORD_BYTES = 64 * 1024;
+/**
+ * The most a record the GM sends in a message, or gives as an item, may come to (audit
+ * msg-gm#11): it rides in every list and resend of its conversation, so it is held to a size too.
+ */
+export const GM_RECORD_BYTES = 256 * 1024;
+/** A player's message pictures, in bytes, one device may send in `PICTURE_BUDGET_MS`. */
+export const PICTURE_BUDGET_BYTES = 20 * 1024 * 1024;
+export const PICTURE_BUDGET_MS = 60 * 60_000;
 
 /** A device may send this many messages in `TALK_WINDOW_MS`. */
 export const TALK_SENDS = 10;
@@ -208,6 +216,12 @@ export function messageRoll(
  * A compendium record as a message carries it (ADR 0103): the record as it is, without what
  * names the sender's own copy it was made from.
  */
+/** What a record comes to in a message, in bytes, as `TALK_RECORD_BYTES` and `GM_RECORD_BYTES` count it. */
+export function recordBytes(record: CompendiumRecord): number {
+  const { basedOn: _basedOn, ...kept } = record;
+  return utf8Bytes(JSON.stringify(kept));
+}
+
 export function messageRecord(record: CompendiumRecord): MessageRecord {
   const { basedOn: _basedOn, ...kept } = record;
   return { kind: 'record', record: kept as CompendiumRecord };

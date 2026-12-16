@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CompendiumSuggestion } from '@trifold/api';
-import { recordShareNeed, type RecordShareNeed } from '@trifold/rules';
+import {
+  GM_RECORD_BYTES,
+  recordBytes,
+  recordShareNeed,
+  TALK_RECORD_BYTES,
+  type RecordShareNeed,
+} from '@trifold/rules';
 import { errorMessage, type CompendiumRecord, type LibrarySettings } from '@trifold/schema';
 import type { AttachPicker, Picked } from '../../../playerUi/Messages';
 import { useAppStore } from '../../stores/appStore';
@@ -79,7 +85,9 @@ export const PLAYER_PICKERS: AttachPicker[] = [
   {
     kind: 'record',
     label: 'Add a record',
-    render: ({ pick, close }) => <RecordPicker pick={pick} close={close} />,
+    render: ({ pick, close }) => (
+      <RecordPicker pick={pick} close={close} maxBytes={TALK_RECORD_BYTES} />
+    ),
   },
 ];
 
@@ -131,6 +139,7 @@ function RecordPicker({
   searchLabel = 'Search the compendium',
   toPicked = (record, share) => ({ record: { record, share } }),
   byName,
+  maxBytes = GM_RECORD_BYTES,
 }: {
   pick(picked: Picked): void;
   close(): void;
@@ -144,6 +153,11 @@ function RecordPicker({
   toPicked?(record: CompendiumRecord, share: RecordShareNeed | null): Picked;
   /** What was typed, given as it is written: an item by name. */
   byName?(name: string): Picked;
+  /**
+   * The largest record the table takes in a message (audit msg-player#10): a larger one is shown
+   * as too large, not picked, so it is never sent to be refused.
+   */
+  maxBytes?: number;
 }) {
   const [text, setText] = useState('');
   const [rows, setRows] = useState<{ row: CompendiumSuggestion; record: CompendiumRecord }[]>([]);
@@ -218,21 +232,26 @@ function RecordPicker({
       )}
       {error && <p className="small talk-rollbar-note problem">{error}</p>}
       <ul className="talk-pick-list" aria-label="Records">
-        {shown.map(({ row, record, need }) => (
-          <li key={row.id}>
-            <button
-              type="button"
-              className="talk-pick-row"
-              onClick={() => pick(toPicked(record, need))}
-            >
-              <span>{row.displayName}</span>
-              <span className="muted small">
-                {KIND_NAMES[row.kind] ?? row.kind} · {row.sourceName}
-                {need ? ' · not shared' : ''}
-              </span>
-            </button>
-          </li>
-        ))}
+        {shown.map(({ row, record, need }) => {
+          const tooLarge = recordBytes(record) > maxBytes;
+          return (
+            <li key={row.id}>
+              <button
+                type="button"
+                className="talk-pick-row"
+                disabled={tooLarge}
+                onClick={() => pick(toPicked(record, need))}
+              >
+                <span>{row.displayName}</span>
+                <span className="muted small">
+                  {KIND_NAMES[row.kind] ?? row.kind} · {row.sourceName}
+                  {need ? ' · not shared' : ''}
+                  {tooLarge ? ' · too large to send' : ''}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {byName && query && (
         <button type="button" className="btn small" onClick={() => pick(byName(query))}>
