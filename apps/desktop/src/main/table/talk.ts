@@ -83,6 +83,8 @@ export interface TableTalkHost {
 export class TableTalk {
   /** What each page was last sent the list for: the PCs it held and the party's names. */
   private sentFor = new WeakMap<Client, string>();
+  /** The party each page was last sent, with its list or alone (`talkParty`). */
+  private partyFor = new WeakMap<Client, string>();
   /** Each device's recent sends, for `TALK_SENDS` in `TALK_WINDOW_MS`. */
   private sends = new Map<string, number[]>();
   /** Each device's message pictures, when and how large, for `PICTURE_BUDGET_BYTES`. */
@@ -119,16 +121,26 @@ export class TableTalk {
     this.history.clear();
   }
 
-  /** Sends the page its conversations when what it holds, or the party, changed since. */
+  /**
+   * Sends the page its conversations when what it holds changed since. A change to the party
+   * alone (a PC renamed, or offered or not) goes as `talkParty` to a page that said `accepts` in
+   * its hello, and so knows it; an older page gets its whole list again (audit msg-gm#5).
+   */
   sync(client: Client): void {
     const talk = this.host.talk;
     const campaignId = this.host.campaignId();
     if (!talk || !campaignId || !client.deviceId) return;
     const held = this.host.held(client);
     const party = this.host.party();
-    const key = JSON.stringify([held, party]);
-    if (this.sentFor.get(client) === key) return;
+    const partyKey = JSON.stringify(party);
+    const key = client.accepts ? JSON.stringify(held) : JSON.stringify([held, party]);
+    if (this.sentFor.get(client) === key) {
+      if (this.partyFor.get(client) === partyKey) return;
+      this.partyFor.set(client, partyKey);
+      return this.deliver(client, { type: 'talkParty', party });
+    }
     this.sentFor.set(client, key);
+    this.partyFor.set(client, partyKey);
     void this.sendList(client, campaignId, held, party);
   }
 

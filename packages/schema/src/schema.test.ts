@@ -702,6 +702,13 @@ describe('reading a table’s conversations one message at a time (audit msg-pla
     messages,
   });
 
+  it('reads a party sent alone, and refuses one that is not a list', () => {
+    expect(
+      readTalkUpdate({ type: 'talkParty', party: [{ id: 'brannoc', name: 'Brannoc' }] }).update,
+    ).toEqual({ type: 'talkParty', party: [{ id: 'brannoc', name: 'Brannoc' }] });
+    expect(readTalkUpdate({ type: 'talkParty', party: 'everyone' }).update).toBeNull();
+  });
+
   it('keeps the rest of a list when one message is a shape this build does not know', () => {
     const { update, dropped } = readTalkUpdate({
       type: 'conversations',

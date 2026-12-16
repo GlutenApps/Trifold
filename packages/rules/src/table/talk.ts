@@ -350,7 +350,12 @@ export type TalkUpdate =
    */
   | { type: 'messageNew'; conversationId: string; message: Message }
   /** Older messages, as asked for with `messageHistory`, oldest first. */
-  | { type: 'messageHistory'; conversationId: string; messages: Message[]; more: boolean };
+  | { type: 'messageHistory'; conversationId: string; messages: Message[]; more: boolean }
+  /**
+   * The campaign's PCs a player may add to a group changed (a name, or who is offered), sent
+   * alone to a page that said `accepts` in its hello, without its list again (audit msg-gm#5).
+   */
+  | { type: 'talkParty'; party: TalkMember[] };
 
 const TALK_TYPES: ReadonlySet<string> = new Set([
   'conversations',
@@ -358,6 +363,7 @@ const TALK_TYPES: ReadonlySet<string> = new Set([
   'conversationRead',
   'messageNew',
   'messageHistory',
+  'talkParty',
 ]);
 
 export function isTalkUpdate(msg: { type: string }): msg is TalkUpdate {
@@ -380,6 +386,8 @@ export function applyTalk(state: TalkState, update: TalkUpdate): TalkState {
   switch (update.type) {
     case 'conversations':
       return { party: update.party, list: update.list };
+    case 'talkParty':
+      return { ...state, party: update.party };
     case 'conversation': {
       const next = update.conversation;
       const old = state.list.find((c) => c.id === next.id);

@@ -16,7 +16,7 @@ import type {
   TableTokenEvent,
 } from '@trifold/api';
 import { parseCompendiumXml } from '@trifold/importers';
-import { CHARACTER_SCHEMA_VERSION } from '@trifold/schema';
+import { CHARACTER_SCHEMA_VERSION, MESSAGE_ATTACHMENT_KINDS } from '@trifold/schema';
 import {
   tableUrl,
   type ClientMessage,
@@ -1596,6 +1596,27 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     const logged = vi.mocked(logger.info).mock.calls.map(([line]) => line);
     expect(logged.filter((l) => l.includes('Trifold 0.4.0 joined'))).toHaveLength(1);
     expect(logged.some((l) => l.includes('Trifold 0.0.0-test joined'))).toBe(false);
+  });
+
+  it('sends a party change alone to a page that knows how, and the list again to an older one', async () => {
+    const newer = await phone();
+    await newer.join('brannoc', 'Sam', { accepts: [...MESSAGE_ATTACHMENT_KINDS] });
+    await newer.take('conversations');
+    const older = await phone();
+    await older.join('wren', 'Jo');
+    await older.take('conversations');
+    const s = snapshot();
+    hub.push({
+      ...s,
+      creatures: s.creatures.map((c) =>
+        c.id === 'brannoc' ? { ...c, name: 'Brannoc the Bold' } : c,
+      ),
+    });
+    const renamed = (party: { id: string; name: string }[]) =>
+      party.find((p) => p.id === 'brannoc')?.name;
+    expect(renamed((await newer.take('talkParty')).party)).toBe('Brannoc the Bold');
+    expect(renamed((await older.take('conversations')).party)).toBe('Brannoc the Bold');
+    expect(newer.got.filter((m) => m.type === 'conversations')).toHaveLength(1);
   });
 
   it('rolls into a conversation at the table, shown there and nowhere else', async () => {
