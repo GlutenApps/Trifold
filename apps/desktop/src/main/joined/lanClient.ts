@@ -1,7 +1,7 @@
 import { WebSocket } from 'ws';
 import { tableUrl, cleanAppVersion, isPrivateAddress, whoMustUpdate } from '@trifold/rules';
 import type { ClientMessage, PlayerLink, ServerMessage } from '@trifold/api';
-import { errorMessage, TalkUpdateMessage } from '@trifold/schema';
+import { errorMessage, readTalkUpdate } from '@trifold/schema';
 
 /**
  * A player's Trifold as a device at a GM's table (docs/PLAYER-MODE.md, "Connection"): one
@@ -170,17 +170,19 @@ export function peekTable(
  * A message with the parts this app reads for its type, or null. What a table sends is network
  * input: anything on the network can answer at a table's address, so a message that is not
  * shaped like its type is dropped here, before the service or the console reads into it. The
- * conversations (ADR 0103) are read as their schema says, and held to what a table sends at once.
+ * conversations (ADR 0103) are read as their schema says, and held to what a table sends at once,
+ * one message at a time (`readTalkUpdate`): what was not read as it stood goes to `dropped`.
  */
-function checked(msg: ServerMessage): ServerMessage | null {
+function checked(msg: ServerMessage, dropped: (what: string) => void): ServerMessage | null {
   switch (msg.type) {
     case 'conversations':
     case 'conversation':
     case 'conversationRead':
     case 'messageNew':
     case 'messageHistory': {
-      const talk = TalkUpdateMessage.safeParse(msg);
-      return talk.success ? (talk.data as ServerMessage) : null;
+      const talk = readTalkUpdate(msg);
+      for (const what of talk.dropped) dropped(`${msg.type}: ${what}`);
+      return talk.update as ServerMessage | null;
     }
     default:
       return wellFormed(msg) ? msg : null;
@@ -338,6 +340,15 @@ export class LanClient {
     });
   }
 
+  /** What of the table's messages was not read as it stood: each logged once, at most 50. */
+  private readonly droppedSeen = new Set<string>();
+
+  private dropped(what: string): void {
+    if (this.droppedSeen.has(what) || this.droppedSeen.size >= 50) return;
+    this.droppedSeen.add(what);
+    this.opts.warn?.(`from the table, not read as sent: ${what}`);
+  }
+
   /** One message from the table, read and passed on, or dropped. */
   private take(socket: LanSocket, text: string): void {
     let parsed: ServerMessage;
@@ -347,7 +358,7 @@ export class LanClient {
       return;
     }
     if (!parsed || typeof parsed !== 'object' || typeof parsed.type !== 'string') return;
-    const msg = checked(parsed);
+    const msg = checked(parsed, (what) => this.dropped(what));
     if (!msg) return;
     if (msg.type === 'campaign') {
       if (msg.campaignId !== this.opts.campaignId) {

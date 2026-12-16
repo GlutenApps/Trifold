@@ -239,6 +239,130 @@ export const TalkUpdateMessage = z.discriminatedUnion('type', [
 ]);
 export type TalkUpdateMessage = z.infer<typeof TalkUpdateMessage>;
 
+/** A message that `readMessages` could not read as it stands: what it was, and why. */
+export interface UnreadMessage {
+  raw: unknown;
+  why: string;
+}
+
+/** Who and when of a message, all a placeholder keeps of one that does not read. */
+const MessageHeader = z.object({ id: SafeId, at: IsoDateTime, from: Speaker });
+
+/** Zod's first issue, short, for a log line. */
+function firstIssue(err: z.ZodError): string {
+  const issue = err.issues[0];
+  if (!issue) return 'not a message';
+  return issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message;
+}
+
+/**
+ * A conversation's messages read one at a time (audit msg-gm#1, msg-player#5), so one that does
+ * not read (written by a newer Trifold, or under an older schema for a record in it) does not take
+ * the rest with it. It keeps its place as a message saying `placeholder`, from the same speaker
+ * at the same time; one without even a readable id, time and speaker is left out. Every one not
+ * read as it stands is in `unread`, for the caller to keep or log.
+ */
+export function readMessages(
+  raw: unknown,
+  placeholder: string,
+): { messages: Message[]; unread: UnreadMessage[] } {
+  const messages: Message[] = [];
+  const unread: UnreadMessage[] = [];
+  if (!Array.isArray(raw)) {
+    if (raw !== undefined) unread.push({ raw, why: 'messages is not a list' });
+    return { messages, unread };
+  }
+  for (const item of raw) {
+    const read = Message.safeParse(item);
+    if (read.success) {
+      messages.push(read.data);
+      continue;
+    }
+    unread.push({ raw: item, why: firstIssue(read.error) });
+    const header = MessageHeader.safeParse(item);
+    if (header.success) messages.push({ ...header.data, text: placeholder });
+  }
+  return { messages, unread };
+}
+
+/** A stored conversation with its messages left unread, for `readConversation`. */
+export const ConversationEnvelope = Conversation.extend({ messages: z.unknown() });
+
+/**
+ * A stored conversation, read with `readMessages`: null when the conversation itself (its id,
+ * members and so on) does not read. `raw` has had the file's migrations run already.
+ */
+export function readConversation(
+  raw: unknown,
+  placeholder: string,
+): { conversation: Conversation; unread: UnreadMessage[] } | null {
+  const envelope = ConversationEnvelope.safeParse(raw);
+  if (!envelope.success) return null;
+  const { messages, unread } = readMessages(envelope.data.messages, placeholder);
+  return { conversation: { ...envelope.data, messages }, unread };
+}
+
+/** What a player's Trifold shows for a message from a table that it cannot read. */
+export const NEWER_MESSAGE_TEXT = 'This message needs a newer Trifold to show.';
+
+/**
+ * A table's update to a player's conversations, read as leniently as is safe (audit
+ * msg-player#5): a message that does not read becomes a placeholder (`readMessages`), and a
+ * conversation that does not read is left out of a list, rather than one bad part dropping the
+ * whole update. A list longer than an honest table sends, or not a list, still refuses the whole
+ * update. `dropped` says what was not read as it stood, for the log. Null when it is refused.
+ */
+export function readTalkUpdate(raw: unknown): {
+  update: TalkUpdateMessage | null;
+  dropped: string[];
+} {
+  const dropped: string[] = [];
+  // Only a list of a length a table sends is read one by one; anything else is left for the
+  // schema to refuse, so a malformed update is never read as an empty one.
+  const conversation = (c: unknown): unknown => {
+    if (!c || typeof c !== 'object') return c;
+    const record = c as Record<string, unknown>;
+    const list = record['messages'];
+    if (!Array.isArray(list) || list.length > TALK_UPDATE_MESSAGES_MAX) return c;
+    const read = readMessages(list, NEWER_MESSAGE_TEXT);
+    for (const u of read.unread) dropped.push(`a message (${u.why})`);
+    return { ...record, messages: read.messages };
+  };
+  const done = (value: unknown) => {
+    const read = TalkUpdateMessage.safeParse(value);
+    if (read.success) return { update: read.data, dropped };
+    dropped.push(`the update (${firstIssue(read.error)})`);
+    return { update: null, dropped };
+  };
+  if (!raw || typeof raw !== 'object') return done(raw);
+  const m = raw as Record<string, unknown>;
+  switch (m['type']) {
+    case 'conversations': {
+      const list = m['list'];
+      if (!Array.isArray(list) || list.length > TALK_UPDATE_CONVERSATIONS_MAX) return done(raw);
+      const kept: unknown[] = [];
+      for (const c of list) {
+        const one = SentConversation.safeParse(conversation(c));
+        if (one.success) kept.push(one.data);
+        else dropped.push(`a conversation (${firstIssue(one.error)})`);
+      }
+      return done({ ...m, list: kept });
+    }
+    case 'conversation':
+      return done({ ...m, conversation: conversation(m['conversation']) });
+    case 'messageHistory': {
+      const { messages } = conversation({ messages: m['messages'] }) as { messages: unknown };
+      return done({ ...m, messages });
+    }
+    case 'messageNew': {
+      const { messages } = conversation({ messages: [m['message']] }) as { messages: unknown[] };
+      return done({ ...m, message: messages[0] });
+    }
+    default:
+      return done(raw);
+  }
+}
+
 /**
  * 2: messages may carry a picture (ADR 0103, PR 2); 3: or a roll (PR 3); 4: a record or a
  * handout (PR 4); 5: an item (PR 5).

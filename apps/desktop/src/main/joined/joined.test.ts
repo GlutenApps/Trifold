@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ServerMessage } from '@trifold/api';
 import { sharedSourceId } from '@trifold/rules';
-import { JOINED_MESSAGES_SCHEMA_VERSION, TALK_UPDATE_MESSAGES_MAX } from '@trifold/schema';
+import {
+  JOINED_MESSAGES_SCHEMA_VERSION,
+  NEWER_MESSAGE_TEXT,
+  TALK_UPDATE_MESSAGES_MAX,
+} from '@trifold/schema';
 import { LibraryStore } from '../library/LibraryStore';
 import {
   formatTableAddress,
@@ -592,6 +596,42 @@ describe('LanClient', () => {
     raw({ type: 'conversation', conversation });
     raw({ type: 'conversationRead', conversationId: 'd1', reader: 'brannoc', upTo: '01' });
     expect(h.messages.slice(before)).toEqual(['conversations', 'conversation', 'conversationRead']);
+  });
+
+  it('keeps a list holding a message this build cannot read, and says so once (audit msg-player#5)', () => {
+    const warned: string[] = [];
+    const got: ServerMessage[] = [];
+    const h = harness({ onMessage: (m) => got.push(m), warn: (m) => warned.push(m) });
+    h.client.start();
+    h.sockets[0]!.open();
+    h.sockets[0]!.receive(h.campaign());
+    const at = '2026-12-13T10:00:00.000Z';
+    const list = {
+      type: 'conversations',
+      party: [],
+      list: [
+        {
+          id: 'd1',
+          kind: 'direct',
+          members: ['brannoc'],
+          startedBy: 'gm',
+          createdAt: at,
+          messages: [
+            { id: '01', at, from: 'gm', text: 'Hi' },
+            { id: '02', at, from: 'gm', attachment: { kind: 'map' } },
+          ],
+        },
+      ],
+    };
+    h.sockets[0]!.receive(JSON.stringify(list));
+    h.sockets[0]!.receive(JSON.stringify(list));
+    const last = got.at(-1);
+    expect(last?.type === 'conversations' && last.list[0]!.messages.map((m) => m.text)).toEqual([
+      'Hi',
+      NEWER_MESSAGE_TEXT,
+    ]);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toMatch(/^from the table, not read as sent: conversations: a message/);
   });
 
   it('drops a message whose handling fails, and says so, rather than throwing in main', () => {
