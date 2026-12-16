@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { ulid } from 'ulid';
 import {
   CAMPAIGN_CONVERSATIONS_MAX,
@@ -22,12 +22,6 @@ import {
   type UnreadMessage,
 } from '@trifold/schema';
 
-/** What stands in a conversation for a message this Trifold could not read. */
-/** A message id that is safe as a file name, as `SafeId` says. */
-const SAFE_ID = /^[0-9A-Za-z_-]{1,64}$/;
-
-export const UNREADABLE_MESSAGE_TEXT =
-  'This message could not be read. What it held is kept beside the conversation’s file.';
 import {
   messageTextProblem,
   returnProblem,
@@ -36,6 +30,55 @@ import {
   withItemTaken,
 } from '@trifold/rules';
 import type { LibraryStore } from '../library/LibraryStore';
+
+/** What stands in a conversation for a message this Trifold could not read. */
+export const UNREADABLE_MESSAGE_TEXT =
+  'This message could not be read. What it held is kept beside the conversation’s file.';
+
+/** A message id that is safe as a file name, as `SafeId` says. */
+const SAFE_ID = /^[0-9A-Za-z_-]{1,64}$/;
+
+/**
+ * What a campaign keeps of message attachments and pictures (DESIGN §10 item 79): over it, the
+ * oldest are removed down to `MESSAGE_MEDIA_TRIM_TO` of it, sparing each conversation's latest
+ * messages (what a page is sent when it connects) and anything under 30 days old.
+ */
+export const MESSAGE_MEDIA_BUDGET = 256 * 1024 * 1024;
+export const MESSAGE_MEDIA_TRIM_TO = 0.8;
+export const MESSAGE_MEDIA_KEEP_LATEST = 200;
+export const MESSAGE_MEDIA_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** A message whose attachment `trim` removed, and its conversation as it is now. */
+export interface TrimmedMessage {
+  conversation: Conversation;
+  message: Message;
+}
+
+/**
+ * A message with its attachment removed to save space (DESIGN §10 item 79), on `day`: an item
+ * keeps all but its record copy; anything else becomes its text and a line saying what it held,
+ * which every version of Trifold reads.
+ */
+export function withoutAttachment(m: Message, day: string): Message {
+  const a = m.attachment;
+  if (!a) return m;
+  if (a.kind === 'item') {
+    const { record: _record, ...item } = a;
+    return { ...m, attachment: item };
+  }
+  const what =
+    a.kind === 'picture'
+      ? 'A picture'
+      : a.kind === 'handout'
+        ? `Handout “${a.title}”`
+        : a.kind === 'record'
+          ? `“${a.record.displayName || a.record.name}”`
+          : 'What this message carried';
+  const note = `${what} is no longer kept: removed on ${day} to save space.`;
+  const before = m.text ? `${m.text.slice(0, MESSAGE_TEXT_MAX - note.length - 2)}\n\n` : '';
+  const { attachment: _attachment, ...rest } = m;
+  return { ...rest, text: `${before}${note}` };
+}
 
 /** A change a player or the GM asked for that cannot be made; its message is for them. */
 export class TalkError extends Error {}
@@ -73,6 +116,8 @@ export class ConversationStore {
    * message keeps apart never changes once sent, so it is written once.
    */
   private readonly apart = new Set<string>();
+  /** The sizes of message files read so far, for `trim`. */
+  private readonly sizes = new Map<string, number>();
   /** Changes, one at a time, in the order they came. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -406,6 +451,113 @@ export class ConversationStore {
     }
     await this.write(c);
     this.byId.set(c.id, c);
+  }
+
+  /**
+   * Keeps a campaign's message attachments and pictures within `budget` bytes (ADR 0105, DESIGN
+   * §10 item 79): over it, the oldest are removed until they come to `MESSAGE_MEDIA_TRIM_TO` of
+   * it. Never an item still offered, a conversation's latest `MESSAGE_MEDIA_KEEP_LATEST`
+   * messages, or one younger than `MESSAGE_MEDIA_KEEP_MS`. A removed attachment leaves a line in
+   * its message saying so, which every version reads; an item keeps all but its record copy. The
+   * conversation is written first, then the files go: a crash between leaves a file nothing names.
+   */
+  trim(
+    budget: number = MESSAGE_MEDIA_BUDGET,
+    now: number = Date.now(),
+    keepLatest: number = MESSAGE_MEDIA_KEEP_LATEST,
+  ): Promise<{ changed: TrimmedMessage[]; removed: number; bytes: number }> {
+    return this.run(async () => {
+      // Each file once, with the messages that use it: a GM may send one picture twice.
+      const users = new Map<string, number>();
+      const cuttable: Array<{ conversationId: string; message: Message; files: string[] }> = [];
+      for (const c of this.byId.values()) {
+        const latest = new Set(c.messages.slice(-keepLatest).map((m) => m.id));
+        for (const m of c.messages) {
+          const files = this.filesOf(c.id, m);
+          if (!files.length) continue;
+          for (const f of files) users.set(f, (users.get(f) ?? 0) + 1);
+          if (latest.has(m.id) || now - Date.parse(m.at) < MESSAGE_MEDIA_KEEP_MS) continue;
+          if (m.attachment?.kind === 'item' && m.attachment.state === 'offered') continue;
+          cuttable.push({ conversationId: c.id, message: m, files });
+        }
+      }
+      let total = 0;
+      for (const f of users.keys()) total += await this.sizeOf(f);
+      const out = { changed: [] as TrimmedMessage[], removed: 0, bytes: 0 };
+      if (total <= budget) return out;
+      cuttable.sort((a, b) => a.message.at.localeCompare(b.message.at));
+      const target = budget * MESSAGE_MEDIA_TRIM_TO;
+      const cut = new Map<string, Set<string>>();
+      const unused: string[] = [];
+      // Messages that share a file are cut together, or not at all: one alone would lose what it
+      // shows and free nothing.
+      let pending: typeof cuttable = [];
+      for (const one of cuttable) {
+        if (total <= target) break;
+        pending.push(one);
+        let freed = false;
+        for (const f of one.files) {
+          const left = users.get(f)! - 1;
+          users.set(f, left);
+          if (left) continue;
+          freed = true;
+          unused.push(f);
+          total -= await this.sizeOf(f);
+          out.bytes += await this.sizeOf(f);
+        }
+        if (!freed) continue;
+        for (const { conversationId, message } of pending) {
+          cut.set(conversationId, (cut.get(conversationId) ?? new Set()).add(message.id));
+        }
+        pending = [];
+      }
+      const day = new Date(now).toISOString().slice(0, 10);
+      for (const [conversationId, ids] of cut) {
+        const c = this.byId.get(conversationId);
+        if (!c) continue;
+        const next: Conversation = {
+          ...c,
+          messages: c.messages.map((m) => (ids.has(m.id) ? withoutAttachment(m, day) : m)),
+        };
+        await this.save(next);
+        for (const message of next.messages) {
+          if (!ids.has(message.id)) continue;
+          this.apart.delete(`${conversationId}/${message.id}`);
+          out.removed += 1;
+          out.changed.push({ conversation: next, message });
+        }
+      }
+      // Only once every conversation that named them is saved without them.
+      for (const f of unused) {
+        await this.store.removeFile(f).catch(() => undefined);
+        this.sizes.delete(f);
+      }
+      return out;
+    });
+  }
+
+  /** The files a message's attachment is kept in: its own file, and its pictures. */
+  private filesOf(conversationId: string, m: Message): string[] {
+    const a = m.attachment;
+    if (!a) return [];
+    const files: string[] = [];
+    if (storedMessage(m).file) files.push(this.attachmentFile(conversationId, m.id));
+    const pictures =
+      a.kind === 'picture' ? [a.path] : a.kind === 'handout' ? a.pictures.map((p) => p.path) : [];
+    for (const path of pictures) {
+      if (path?.startsWith('messages/'))
+        files.push(`${this.dir}/${path.slice('messages/'.length)}`);
+    }
+    return files;
+  }
+
+  /** A file's size, read once: what a message keeps apart never changes. Gone is none. */
+  private async sizeOf(path: string): Promise<number> {
+    const known = this.sizes.get(path);
+    if (known !== undefined) return known;
+    const bytes = (await stat(this.store.resolvePath(path)).catch(() => null))?.size ?? 0;
+    this.sizes.set(path, bytes);
+    return bytes;
   }
 
   /**

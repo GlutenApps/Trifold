@@ -6,6 +6,7 @@ import {
   PC_GROUPS_MAX,
   RECORD_SCHEMA_VERSION,
 } from '@trifold/schema';
+import { ulid } from 'ulid';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,7 @@ import {
   messageIdAfter,
   TalkError,
   UNREADABLE_MESSAGE_TEXT,
+  withoutAttachment,
 } from './conversations';
 
 const DIR = 'campaigns/greyford/messages';
@@ -523,5 +525,154 @@ describe('ConversationStore (ADR 0103)', () => {
       }),
     ).rejects.toThrow('would not read back');
     expect(talk.list()).toEqual([]);
+  });
+});
+
+describe('message storage kept to a size (DESIGN §10 item 79)', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const later = () => Date.now() + 31 * DAY;
+  /** A picture of `bytes` in the campaign's messages/pictures/, as `addPicture` keeps one. */
+  const picture = async (bytes: number) => {
+    const path = `messages/pictures/${ulid()}.png`;
+    await mkdir(store.resolvePath(`${DIR}/pictures`), { recursive: true });
+    await writeFile(
+      store.resolvePath(`${DIR}/${path.slice('messages/'.length)}`),
+      Buffer.alloc(bytes),
+    );
+    return { kind: 'picture' as const, path };
+  };
+  const exists = (path: string) =>
+    readFile(store.resolvePath(`${DIR}/${path.slice('messages/'.length)}`)).then(
+      () => true,
+      () => false,
+    );
+
+  it('removes the oldest pictures until a fifth under the budget, and says so in their messages', async () => {
+    const talk = await open();
+    const sent = [];
+    let id: string | undefined;
+    for (let n = 0; n < 4; n += 1) {
+      const attachment = await picture(10_000);
+      const one = await talk.send({
+        from: 'gm',
+        ...(id ? { conversationId: id } : { pcId: 'brannoc' }),
+        text: n === 0 ? 'The map' : '',
+        attachment,
+      });
+      id = one.conversation.id;
+      sent.push({ id: one.message.id, path: attachment.path });
+    }
+    await talk.send({ from: 'brannoc', conversationId: id!, text: 'Thanks' });
+
+    const day = new Date(later()).toISOString().slice(0, 10);
+    const done = await talk.trim(30_000, later(), 1);
+    expect(done).toMatchObject({ removed: 2, bytes: 20_000 });
+    expect(done.changed.map((c) => c.message.id)).toEqual([sent[0]!.id, sent[1]!.id]);
+    expect(await Promise.all(sent.map((s) => exists(s.path)))).toEqual([false, false, true, true]);
+
+    const reread = (await open()).get(id!)!;
+    expect(reread.messages[0]).not.toHaveProperty('attachment');
+    expect(reread.messages[0]!.text).toBe(
+      `The map\n\nA picture is no longer kept: removed on ${day} to save space.`,
+    );
+    expect(reread.messages[2]!.attachment).toMatchObject({ kind: 'picture' });
+    // Under the budget now: nothing more goes.
+    expect((await talk.trim(30_000, later(), 1)).removed).toBe(0);
+  });
+
+  it('keeps anything under 30 days old, the latest messages and an item still offered', async () => {
+    const talk = await open();
+    const first = await talk.send({
+      from: 'gm',
+      pcId: 'brannoc',
+      text: '',
+      attachment: await picture(50_000),
+    });
+    const id = first.conversation.id;
+    const record = {
+      schemaVersion: RECORD_SCHEMA_VERSION as typeof RECORD_SCHEMA_VERSION,
+      id: 'srd-2024:alert',
+      key: 'alert',
+      name: 'Alert',
+      displayName: 'Alert',
+      sourceId: 'srd-2024',
+      edition: '2024' as const,
+      tags: [],
+      kind: 'feat' as const,
+      data: { text: 'x'.repeat(20_000), rolls: [], modifiers: [], extra: {} },
+    };
+    const item = await talk.send({
+      from: 'gm',
+      conversationId: id,
+      text: '',
+      attachment: { kind: 'item', name: 'Rope', quantity: 1, record, state: 'offered' },
+    });
+    await talk.send({
+      from: 'gm',
+      conversationId: id,
+      text: '',
+      attachment: await picture(50_000),
+    });
+
+    // Over the budget, but all of it new.
+    expect((await talk.trim(1_000, Date.now(), 1)).removed).toBe(0);
+    // Old enough: the first picture goes; the offered item and the latest picture stay.
+    expect((await talk.trim(1_000, later(), 1)).changed.map((c) => c.message.id)).toEqual([
+      first.message.id,
+    ]);
+    // Taken, its record copy may go, and the item stays.
+    await talk.handItem(id, item.message.id, 'brannoc', 'take');
+    const done = await talk.trim(1_000, later(), 1);
+    expect(done.changed.map((c) => c.message.id)).toEqual([item.message.id]);
+    const reread = (await open()).get(id)!;
+    expect(reread.messages[1]!.attachment).toEqual({
+      kind: 'item',
+      name: 'Rope',
+      quantity: 1,
+      state: 'taken',
+      taken: { by: 'brannoc', at: expect.any(String) },
+    });
+    // An item keeps its message as it was: what it is still says so.
+    expect(reread.messages[1]!.text ?? '').toBe('');
+  });
+
+  it('keeps a picture another message still shows', async () => {
+    const talk = await open();
+    const shared = await picture(10_000);
+    const first = await talk.send({ from: 'gm', pcId: 'brannoc', text: '', attachment: shared });
+    const id = first.conversation.id;
+    await talk.send({ from: 'gm', conversationId: id, text: '', attachment: shared });
+    await talk.send({ from: 'gm', conversationId: id, text: 'Later' });
+
+    const done = await talk.trim(1_000, later(), 2);
+    expect(done).toMatchObject({ removed: 0, bytes: 0, changed: [] });
+    expect(await exists(shared.path)).toBe(true);
+    expect((await talk.trim(1_000, later(), 1)).bytes).toBe(10_000);
+    expect(await exists(shared.path)).toBe(false);
+  });
+
+  it('says what a removed record or handout was, within a message’s length', () => {
+    const at = new Date().toISOString();
+    const base = { id: '01J0000000000000000000000A', from: 'gm' as const, at };
+    expect(
+      withoutAttachment(
+        {
+          ...base,
+          text: 'y'.repeat(2000),
+          attachment: { kind: 'handout', title: 'Letter', body: 'Hi', pictures: [] },
+        },
+        '2027-01-20',
+      ).text,
+    ).toMatch(/^y+\n\nHandout “Letter” is no longer kept: removed on 2027-01-20 to save space\.$/);
+    expect(
+      withoutAttachment(
+        {
+          ...base,
+          text: 'y'.repeat(2000),
+          attachment: { kind: 'handout', title: 'Letter', body: 'Hi', pictures: [] },
+        },
+        '2027-01-20',
+      ).text?.length,
+    ).toBeLessThanOrEqual(2000);
   });
 });
