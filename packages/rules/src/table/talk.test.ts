@@ -447,4 +447,25 @@ describe('applyTalk', () => {
     expect(read('07', 'zz')).toEqual(state);
     expect(isTalkUpdate({ type: 'conversationRead' })).toBe(true);
   });
+
+  it('keeps the names a list sends of PCs not in the party (audit msg-player#14)', () => {
+    const names = [{ id: 'vex', name: 'Vex' }];
+    const state = applyTalk(NO_TALK, { type: 'conversations', party: [], list: [], names });
+    expect(state.names).toEqual(names);
+    // A party change alone brings the names as they are now.
+    const odo = [{ id: 'odo', name: 'Odo' }];
+    expect(applyTalk(state, { type: 'talkParty', party: [], names: odo }).names).toEqual(odo);
+    expect(applyTalk(state, { type: 'talkParty', party: [] })).not.toHaveProperty('names');
+    expect(applyTalk(state, { type: 'conversations', party: [], list: [] })).not.toHaveProperty(
+      'names',
+    );
+  });
+
+  it('keeps a message object it has when the table sends the same again (audit msg-player#11)', () => {
+    const had = msg('01', 'gm');
+    const merged = mergeMessages([had], [{ ...had }]);
+    expect(merged[0]).toBe(had);
+    const changed = { ...had, text: 'Changed' };
+    expect(mergeMessages([had], [changed])[0]).toBe(changed);
+  });
 });

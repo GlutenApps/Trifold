@@ -58,6 +58,8 @@ export interface TableTalkHost {
   held(client: Client): string[];
   /** The campaign's PCs, for a player to name and to add to a group. */
   party(): TalkMember[];
+  /** The campaign's other PCs, by name, for old conversations (audit msg-player#14). */
+  otherPcs?(): TalkMember[];
   /** The player's character a PC's card is for (ADR 0093), when the card has learned it. */
   characterOf(pcId: string): string | undefined;
   send(client: Client, msg: ServerMessage): void;
@@ -199,12 +201,18 @@ export class TableTalk {
     if (!talk || !campaignId || !client.deviceId) return;
     const held = this.host.held(client);
     const party = this.host.party();
-    const partyKey = JSON.stringify(party);
+    const others = this.host.otherPcs?.() ?? [];
+    const partyKey = JSON.stringify([party, others]);
     const key = client.accepts ? JSON.stringify(held) : JSON.stringify([held, party]);
     if (this.sentFor.get(client) === key) {
       if (this.partyFor.get(client) === partyKey) return;
       this.partyFor.set(client, partyKey);
-      return this.deliver(client, { type: 'talkParty', party });
+      // With every other PC's name: one that just left the party is still named (msg-player#14).
+      return this.deliver(client, {
+        type: 'talkParty',
+        party,
+        ...(others.length ? { names: others } : {}),
+      });
     }
     this.sentFor.set(client, key);
     this.partyFor.set(client, partyKey);
@@ -273,12 +281,29 @@ export class TableTalk {
           `table server: ${this.host.labelOf(client)} was sent ${list.length} of ${mine.length} conversations (${resuming ? 'changed since it was last here' : 'in full'}), ${Math.round(bytes / 1024)} KiB of messages`,
         );
       }
+      // Names for PCs the conversations name that the party does not (audit msg-player#14).
+      const inParty = new Set(party.map((p) => p.id));
+      const named = new Set<string>();
+      for (const c of mine) {
+        for (const id of [...c.members, c.startedBy, ...c.messages.map((m) => m.from)]) {
+          if (!inParty.has(id)) named.add(id);
+        }
+      }
+      const others = (this.host.otherPcs?.() ?? []).filter((p) => named.has(p.id));
+      const names = others.length ? { names: others } : {};
       if (resuming) {
         const sentIds = new Set(changed.map((c) => c.id));
         const keep = mine.filter((c) => !sentIds.has(c.id)).map((c) => c.id);
-        this.host.send(client, { type: 'conversationsResume', party, list, keep, resume });
+        this.host.send(client, {
+          type: 'conversationsResume',
+          party,
+          list,
+          keep,
+          resume,
+          ...names,
+        });
       } else {
-        this.host.send(client, { type: 'conversations', party, list, resume });
+        this.host.send(client, { type: 'conversations', party, list, resume, ...names });
       }
     } catch (err) {
       this.sentFor.delete(client);

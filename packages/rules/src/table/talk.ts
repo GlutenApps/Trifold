@@ -340,6 +340,11 @@ export function messageTextProblem(text: string, max: number): string | null {
 export interface TalkState {
   party: TalkMember[];
   list: TableConversation[];
+  /**
+   * Other PCs the conversations name, by name: ones not on the table now, or that left the
+   * campaign (audit msg-player#14). Never picked for a group.
+   */
+  names?: TalkMember[];
 }
 
 export const NO_TALK: TalkState = { party: [], list: [] };
@@ -356,6 +361,8 @@ export type TalkUpdate =
       list: TableConversation[];
       /** What the page says in its next `hello` to be sent only what changed (audit msg-gm#4). */
       resume?: string;
+      /** PCs the list names that are not in `party` (audit msg-player#14); absent from older tables. */
+      names?: TalkMember[];
     }
   /**
    * The list again for a page that reconnected with `resume`: `list` the conversations that
@@ -367,6 +374,7 @@ export type TalkUpdate =
       list: TableConversation[];
       keep: string[];
       resume: string;
+      names?: TalkMember[];
     }
   /** A conversation was started or renamed, or gained members. */
   | { type: 'conversation'; conversation: TableConversation }
@@ -386,7 +394,7 @@ export type TalkUpdate =
    * The campaign's PCs a player may add to a group changed (a name, or who is offered), sent
    * alone to a page that said `accepts` in its hello, without its list again (audit msg-gm#5).
    */
-  | { type: 'talkParty'; party: TalkMember[] };
+  | { type: 'talkParty'; party: TalkMember[]; names?: TalkMember[] };
 
 const TALK_TYPES: ReadonlySet<string> = new Set([
   'conversations',
@@ -402,11 +410,23 @@ export function isTalkUpdate(msg: { type: string }): msg is TalkUpdate {
   return TALK_TYPES.has(msg.type);
 }
 
-/** Two runs of messages as one, each once, oldest first. */
+/**
+ * Two runs of messages as one, each once, oldest first. A message in both is the one in `b`,
+ * unless it is the same as in `a`: then `a`'s object stays, so what shows it need not draw it
+ * again (audit msg-player#11). Only an item's message changes once kept.
+ */
+/** Whether two copies of a message hold the same, as the table sent them. */
+function sameMessage(a: Message, b: Message): boolean {
+  return a.text === b.text && JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function mergeMessages(a: readonly Message[], b: readonly Message[]): Message[] {
   const byId = new Map<string, Message>();
   for (const m of a) byId.set(m.id, m);
-  for (const m of b) byId.set(m.id, m);
+  for (const m of b) {
+    const had = byId.get(m.id);
+    if (!had || had === m || !sameMessage(had, m)) byId.set(m.id, m);
+  }
   return [...byId.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
 }
 
@@ -417,15 +437,26 @@ export function mergeMessages(a: readonly Message[], b: readonly Message[]): Mes
 export function applyTalk(state: TalkState, update: TalkUpdate): TalkState {
   switch (update.type) {
     case 'conversations':
-      return { party: update.party, list: update.list };
-    case 'talkParty':
-      return { ...state, party: update.party };
+      return {
+        party: update.party,
+        list: update.list,
+        ...(update.names?.length ? { names: update.names } : {}),
+      };
+    case 'talkParty': {
+      const { names: _names, ...rest } = state;
+      return {
+        ...rest,
+        party: update.party,
+        ...(update.names?.length ? { names: update.names } : {}),
+      };
+    }
     case 'conversationsResume': {
       // What changed merges into what the page has, so older messages it fetched stay.
       const stays = new Set([...update.keep, ...update.list.map((c) => c.id)]);
       let next: TalkState = {
         party: update.party,
         list: state.list.filter((c) => stays.has(c.id)),
+        ...(update.names?.length ? { names: update.names } : {}),
       };
       for (const conversation of update.list) {
         next = applyTalk(next, { type: 'conversation', conversation });

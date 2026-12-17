@@ -31,6 +31,7 @@ import {
   applyTalk,
   HOMEBREW_SOURCE_NAME,
   isTablePicturePath,
+  TABLE_PICTURE_ROUTES,
   isTalkUpdate,
   type TalkState,
   sharedSourceId,
@@ -156,6 +157,21 @@ export function summarize(joined: JoinedCampaign): JoinedSummary {
 }
 
 const PICTURE_MAX_BYTES = 16 * 1024 * 1024;
+/** The cache folder of message pictures, one folder in it per conversation. */
+const MESSAGE_PICTURES = 'm';
+
+/** The conversation a message picture's path is of, when it is one and its id is safe as a name. */
+function messagePictureConversation(path: string): string | null {
+  const match = TABLE_PICTURE_ROUTES.messagePicture.exec(path);
+  if (!match) return null;
+  let id: string;
+  try {
+    id = decodeURIComponent(match[1]!);
+  } catch {
+    return null;
+  }
+  return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : null;
+}
 const PICTURE_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 /** The newest view is written to the cache this long after it arrived, not once per message. */
 const VIEW_SAVE_MS = 2000;
@@ -1250,7 +1266,10 @@ export class JoinedService {
     const pending = this.pendingTalk;
     this.pendingTalk = null;
     if (!pending) return;
-    this.save('the messages', (store) => store.saveMessages(pending.campaignId, pending.talk));
+    this.save('the messages', async (store) => {
+      await store.saveMessages(pending.campaignId, pending.talk);
+      await this.forgetMessagePictures(pending.campaignId, pending.talk);
+    });
   }
 
   /** What this Library did to its sheets for items given in messages (ADR 0103). */
@@ -1315,7 +1334,28 @@ export class JoinedService {
   private pictureFile(campaignId: string, path: string): string | null {
     if (!this.opts.cacheDir || !JoinedCampaignId.safeParse(campaignId).success) return null;
     const name = createHash('sha256').update(path, 'utf8').digest('hex');
+    // A message's picture is kept by its conversation (audit msg-player#13): it goes when the
+    // conversation does, and not before.
+    const conversationId = messagePictureConversation(path);
+    if (conversationId) {
+      return join(this.opts.cacheDir, campaignId, MESSAGE_PICTURES, conversationId, name);
+    }
     return join(this.opts.cacheDir, campaignId, name);
+  }
+
+  /** Message pictures of conversations this player no longer has go (ADR 0103). */
+  private async forgetMessagePictures(campaignId: string, kept: TalkState): Promise<void> {
+    if (!this.opts.cacheDir || !JoinedCampaignId.safeParse(campaignId).success) return;
+    const dir = join(this.opts.cacheDir, campaignId, MESSAGE_PICTURES);
+    const ids = new Set(kept.list.map((c) => c.id));
+    for (const name of await readdir(dir).catch(() => [] as string[])) {
+      if (ids.has(name)) continue;
+      await rm(join(dir, name), { recursive: true, force: true }).catch((err: unknown) => {
+        this.opts.logger.warn(
+          `joined: could not remove old message pictures: ${errorMessage(err)}`,
+        );
+      });
+    }
   }
 
   /**
@@ -1368,7 +1408,8 @@ export class JoinedService {
     const dir = join(this.opts.cacheDir, campaignId);
     const now = Date.now();
     for (const name of await readdir(dir).catch(() => [] as string[])) {
-      if (name === VIEW_FILE) continue;
+      // Message pictures stay while their conversation does.
+      if (name === VIEW_FILE || name === MESSAGE_PICTURES) continue;
       const info = await stat(join(dir, name)).catch(() => null);
       if (info && now - info.mtimeMs > PICTURE_KEEP_MS) {
         await rm(join(dir, name), { force: true }).catch(() => undefined);

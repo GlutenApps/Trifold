@@ -162,7 +162,8 @@ function PlayerMessages() {
     <Messages
       variant="console"
       list={talk.list}
-      party={talk.party}
+      party={talk.names ? [...talk.party, ...talk.names] : talk.party}
+      pickable={talk.party}
       readers={readers}
       offline={offline}
       error={conn.error}
