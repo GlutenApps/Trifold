@@ -83,6 +83,19 @@ export interface TableTalkHost {
  * the PCs its device holds, and nothing of any other. Each page is sent the whole list when what
  * it holds changes, and every change after that as it happens.
  */
+/** What a page is told when the table could not do what it asked, by what it asked. */
+const NOT_DONE = {
+  messageRead:
+    'Could not mark the conversation read. It will be tried again when you next open it.',
+  messageSend: 'Your message was not kept. Try again.',
+  conversationStart: 'The conversation was not started. Try again.',
+  conversationAdd: 'Nobody was added to the conversation. Try again.',
+  messageItem: 'The item was not handed over. Try again.',
+} as const;
+
+/** The least time between two read marks kept for one device, conversation and PC. */
+const READ_MS = 1_000;
+
 export class TableTalk {
   /** What each page was last sent the list for: the PCs it held and the party's names. */
   private sentFor = new WeakMap<Client, string>();
@@ -109,6 +122,16 @@ export class TableTalk {
   /** Older messages: a page scrolling back asks now and then, never many times a second. */
   private history = new Pace(5, 1_000);
   /**
+   * Read marks being paced (audit msg-gm#15), by device, conversation and PC: one is kept at
+   * once, and the latest that came in the next READ_MS after it.
+   */
+  private reads = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; next?: { client: Client; msg: TalkMessage } }
+  >();
+  /** Each device's last send still being done, for the next to wait on, by device id. */
+  private inOrder = new Map<string, Promise<void>>();
+  /**
    * Pages whose list is being read: changes for them wait here and go right after the list, so a
    * message kept while the list was read is not sent first, to a page without its conversation.
    * `token` is the newest read; an older one finishing leaves the waiting changes to it.
@@ -123,6 +146,7 @@ export class TableTalk {
   dispose(): void {
     this.stopListening?.();
     this.stopListening = null;
+    this.clearReads();
   }
 
   clear(): void {
@@ -131,6 +155,37 @@ export class TableTalk {
     this.pictureBytes.clear();
     this.resumes.clear();
     this.history.clear();
+    this.clearReads();
+  }
+
+  private clearReads(): void {
+    for (const r of this.reads.values()) clearTimeout(r.timer);
+    this.reads.clear();
+  }
+
+  /**
+   * A read mark, at most one a READ_MS for each device, conversation and PC (audit msg-gm#15):
+   * each one kept rewrites the conversation and goes to all its members. One that comes sooner
+   * waits, and only the latest of those is kept.
+   */
+  private paced(client: Client, msg: Extract<TalkMessage, { type: 'messageRead' }>): boolean {
+    const key = `${client.deviceId}\n${msg.conversationId}\n${msg.as}`;
+    const pending = this.reads.get(key);
+    if (pending) {
+      pending.next = { client, msg };
+      return true;
+    }
+    const entry: {
+      timer: ReturnType<typeof setTimeout>;
+      next?: { client: Client; msg: TalkMessage };
+    } = {
+      timer: setTimeout(() => {
+        this.reads.delete(key);
+        if (entry.next) void this.receive(entry.next.client, entry.next.msg);
+      }, READ_MS),
+    };
+    this.reads.set(key, entry);
+    return false;
   }
 
   /**
@@ -211,6 +266,13 @@ export class TableTalk {
           this.resumes.delete(this.resumes.keys().next().value!);
         }
       }
+      // Which list a page was sent and how large, for a problem report (audit msg-gm#16).
+      const bytes = TALK_SEND_BYTES - left;
+      if (bytes > TALK_SEND_BYTES / 4) {
+        this.host.logger.info(
+          `table server: ${this.host.labelOf(client)} was sent ${list.length} of ${mine.length} conversations (${resuming ? 'changed since it was last here' : 'in full'}), ${Math.round(bytes / 1024)} KiB of messages`,
+        );
+      }
       if (resuming) {
         const sentIds = new Set(changed.map((c) => c.id));
         const keep = mine.filter((c) => !sentIds.has(c.id)).map((c) => c.id);
@@ -287,7 +349,23 @@ export class TableTalk {
    * A player's message, read mark, new group, added members, history request, or an item taken
    * or taken back.
    */
-  async receive(client: Client, msg: TalkMessage): Promise<void> {
+  receive(client: Client, msg: TalkMessage): Promise<void> {
+    const deviceId = client.deviceId;
+    if (!deviceId || msg.type === 'messageHistory') return this.handle(client, msg);
+    // One device's sends are kept in the order they came (audit msg-gm#10): text sent just after
+    // a picture waits for the picture, rather than being kept above it.
+    const run = (this.inOrder.get(deviceId) ?? Promise.resolve()).then(() =>
+      this.handle(client, msg),
+    );
+    const tail = run.catch(() => undefined);
+    this.inOrder.set(deviceId, tail);
+    void tail.then(() => {
+      if (this.inOrder.get(deviceId) === tail) this.inOrder.delete(deviceId);
+    });
+    return run;
+  }
+
+  private async handle(client: Client, msg: TalkMessage): Promise<void> {
     const talk = this.host.talk;
     const campaignId = this.host.campaignId();
     if (!talk || !campaignId || !client.deviceId) {
@@ -340,6 +418,7 @@ export class TableTalk {
     try {
       switch (msg.type) {
         case 'messageRead':
+          if (this.paced(client, msg)) return;
           return await talk.read(campaignId, msg.conversationId, msg.as, msg.upTo);
         case 'messageSend':
           return await this.once(client, sentAs, () =>
@@ -376,8 +455,9 @@ export class TableTalk {
       }
     } catch (err) {
       if (err instanceof TalkError) return reject(err.message);
-      this.host.logger.warn(`table server: a message was not kept (${String(err)})`);
-      reject('Your message was not kept. Try again.');
+      this.host.logger.warn(`table server: ${msg.type} from a page failed (${String(err)})`);
+      // Said for what was asked (audit msg-gm#14): opening a thread is not sending a message.
+      reject(NOT_DONE[msg.type]);
     }
   }
 

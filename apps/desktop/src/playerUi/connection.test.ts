@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, ClientView, ServerMessage } from '@trifold/api';
 import {
   createWebSocketClient,
+  TABLE_SILENT_MS,
   removeCompanion,
   SEND_ANSWER_MS,
   sendIntent,
@@ -322,6 +323,7 @@ describe('createWebSocketClient', () => {
     expect(JSON.parse(socket.sent[0]!)).toEqual({
       type: 'hello',
       accepts: [...MESSAGE_ATTACHMENT_KINDS],
+      ticks: true,
     });
 
     socket.receive({ type: 'token', token: 'secret', campaignId: 'c1' });
@@ -331,6 +333,7 @@ describe('createWebSocketClient', () => {
       type: 'hello',
       token: 'secret',
       accepts: [...MESSAGE_ATTACHMENT_KINDS],
+      ticks: true,
     });
 
     client.send({ type: 'undo' });
@@ -356,6 +359,36 @@ describe('createWebSocketClient', () => {
     FakeSocket.last!.onclose?.();
     expect(links).toEqual(['reconnecting', 'stopped']);
     stopAgain();
+  });
+
+  it('lets go of a link to a table that stopped ticking, and tries again (audit msg-player#4)', () => {
+    vi.useFakeTimers();
+    try {
+      const client = createWebSocketClient();
+      const links: string[] = [];
+      const messages: ServerMessage[] = [];
+      const stop = client.start({
+        onLink: (l) => links.push(l),
+        onMessage: (m) => messages.push(m),
+      });
+      const first = FakeSocket.last!;
+      first.onopen?.();
+      first.receive({ type: 'tick' });
+      // Ticks are the page's own business.
+      expect(messages).toEqual([]);
+      vi.advanceTimersByTime(TABLE_SILENT_MS - 5000);
+      first.receive({ type: 'tick' });
+      vi.advanceTimersByTime(TABLE_SILENT_MS - 5000);
+      expect(links).toEqual(['open']);
+      // The table falls silent: the link is let go, without waiting for the socket to close.
+      vi.advanceTimersByTime(10_000);
+      expect(links).toEqual(['open', 'reconnecting']);
+      vi.advanceTimersByTime(5000);
+      expect(FakeSocket.last).not.toBe(first);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

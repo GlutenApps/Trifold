@@ -35,7 +35,8 @@ import type { IconResources } from '../icons';
 import { LibraryStore } from '../library/LibraryStore';
 import type { LibrarySession } from '../library/session';
 import { sampleXml, testLogger } from '../test/support';
-import { MAX_SEND_BYTES, TableHub, tooLargeToSend } from './hub';
+import type { Client } from './client';
+import { BEHIND_BYTES, MAX_SEND_BYTES, TableHub, tooLargeToSend } from './hub';
 import { TalkService } from '../messages/service';
 import type { TalkChange } from '../messages/conversations';
 import { SHEET_TOO_NEW } from './sheets';
@@ -2026,6 +2027,34 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     await sam.take('messageNew');
     await hub.release({ kind: 'pc', id: 'brannoc' });
     await sam.take('conversations', (m) => m.list.length === 0);
+  });
+});
+
+describe.skipIf(!LAN)('a page the table cannot send to fast enough (audit msg-gm#7)', () => {
+  it('holds its views while it is behind, then sends only the newest once it drains', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', "Sam's phone");
+    const [client] = (hub as unknown as { clients: Set<Client> }).clients;
+    let buffered = BEHIND_BYTES + 1;
+    Object.defineProperty(client!.socket, 'bufferedAmount', { get: () => buffered });
+    const states = () => sam.got.filter((m) => m.type === 'state').length;
+    const before = states();
+    const at = (x: number) => {
+      const s = snapshot();
+      hub.push({
+        ...s,
+        scene: { ...s.scene!, tokens: s.scene!.tokens.map((t) => ({ ...t, x })) },
+      });
+    };
+    at(5);
+    await new Promise((r) => setTimeout(r, 200));
+    at(7);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(states()).toBe(before);
+    buffered = 0;
+    const caught = await sam.take('state', () => true);
+    expect(caught.map?.tokens.map((t) => t.x)).toEqual([7, 7]);
+    expect(states()).toBe(before + 1);
   });
 });
 

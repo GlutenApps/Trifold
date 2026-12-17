@@ -130,3 +130,131 @@ describe('TableTalk holding what players send to a size (audit msg-gm#11)', () =
     }
   });
 });
+
+describe('TableTalk saying what failed (audit msg-gm#14)', () => {
+  it('tells a page its read mark was not kept, not that a message was', async () => {
+    const talk = {
+      listen: () => () => undefined,
+      read: vi.fn(async () => {
+        throw new Error('disk full');
+      }),
+    } as unknown as TalkService;
+    const client = { deviceId: 'dev1' } as Client;
+    const reject = vi.fn();
+    const warn = vi.fn();
+    const host = {
+      talk,
+      campaignId: () => 'c1',
+      clients: () => [client],
+      held: () => ['pc1'],
+      party: () => [{ id: 'pc1', name: 'Pip' }],
+      send: vi.fn(),
+      reject,
+      logger: { info: vi.fn(), warn, error: vi.fn() },
+    } as unknown as TableTalkHost;
+    const table = new TableTalk(host);
+    await table.receive(client, {
+      type: 'messageRead',
+      as: 'pc1',
+      conversationId: 'd1',
+      upTo: '01',
+    });
+    expect(reject).toHaveBeenCalledWith(
+      client,
+      'Could not mark the conversation read. It will be tried again when you next open it.',
+      undefined,
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('messageRead'));
+    table.dispose();
+  });
+});
+
+describe('TableTalk keeping a device’s sends in order (audit msg-gm#10)', () => {
+  it('keeps text sent after a picture below it, though the picture took longer', async () => {
+    const kept: string[] = [];
+    const talk = {
+      listen: () => () => undefined,
+      send: vi.fn(async (_c: string, input: { text: string }) => {
+        kept.push(input.text);
+        return {};
+      }),
+    } as unknown as TalkService;
+    let copied: () => void = () => undefined;
+    const client = { deviceId: 'dev1' } as Client;
+    const host = {
+      talk,
+      campaignId: () => 'c1',
+      clients: () => [client],
+      held: () => ['pc1'],
+      party: () => [{ id: 'pc1', name: 'Pip' }],
+      send: vi.fn(),
+      reject: vi.fn(),
+      labelOf: () => 'Pip’s phone',
+      // The picture is written slowly: it is kept when the test says.
+      pictures: {
+        keep: () =>
+          new Promise((done) => {
+            copied = () => done('messages/pictures/x.png');
+          }),
+        forget: vi.fn(),
+      },
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    } as unknown as TableTalkHost;
+    const table = new TableTalk(host);
+    const png = Buffer.alloc(2048);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+    const picture = table.receive(client, {
+      type: 'messageSend',
+      as: 'pc1',
+      text: 'Look',
+      picture: { type: 'image/png', data: png.toString('base64') },
+    });
+    const text = table.receive(client, { type: 'messageSend', as: 'pc1', text: 'at this' });
+    await vi.waitFor(() => expect(copied).not.toBe(undefined));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(kept).toEqual([]);
+    copied();
+    await Promise.all([picture, text]);
+    expect(kept).toEqual(['Look', 'at this']);
+    table.dispose();
+  });
+});
+
+describe('TableTalk pacing read marks (audit msg-gm#15)', () => {
+  it('keeps one a second for a device and conversation, and the latest of those between', async () => {
+    vi.useFakeTimers();
+    try {
+      const read = vi.fn(async () => undefined);
+      const talk = { listen: () => () => undefined, read } as unknown as TalkService;
+      const client = { deviceId: 'dev1' } as Client;
+      const host = {
+        talk,
+        campaignId: () => 'c1',
+        clients: () => [client],
+        held: () => ['pc1'],
+        party: () => [{ id: 'pc1', name: 'Pip' }],
+        send: vi.fn(),
+        reject: vi.fn(),
+        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      } as unknown as TableTalkHost;
+      const table = new TableTalk(host);
+      const mark = (upTo: string, conversationId = 'd1') =>
+        table.receive(client, { type: 'messageRead', as: 'pc1', conversationId, upTo });
+      await mark('01');
+      await mark('02');
+      await mark('03');
+      // Another conversation is not held up by this one.
+      await mark('01', 'd2');
+      expect(read.mock.calls).toEqual([
+        ['c1', 'd1', 'pc1', '01'],
+        ['c1', 'd2', 'pc1', '01'],
+      ]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(read.mock.calls.at(-1)).toEqual(['c1', 'd1', 'pc1', '03']);
+      expect(read).toHaveBeenCalledTimes(3);
+      table.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

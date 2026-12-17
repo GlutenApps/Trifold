@@ -489,6 +489,11 @@ export type ServerMessage =
   /** The DM pressed Stop or closed the campaign. */
   | { type: 'closed' }
   /**
+   * The table is still there: sent with each heartbeat to a page that said `ticks` in its hello
+   * (audit msg-player#4). A browser cannot see the socket's pings.
+   */
+  | { type: 'tick' }
+  /**
    * A roll made at the table (ADR 0059), sent to every device holding a creature, or only to the
    * device that rolled while the GM keeps players' rolls apart (ADR 0099). `mine` marks it for
    * the device that rolled; tables older than ADR 0099 leave it out.
@@ -526,6 +531,8 @@ export type ClientMessage =
       accepts?: string[];
       /** The `resume` of the last list this page was sent (audit msg-gm#4). */
       talkResume?: string;
+      /** The page wants a `tick` with each heartbeat, to tell a dead link (audit msg-player#4). */
+      ticks?: boolean;
     }
   /** A first claim, a reclaim or a takeover: the server decides which. */
   | {

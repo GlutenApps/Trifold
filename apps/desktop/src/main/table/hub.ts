@@ -80,6 +80,18 @@ const LOCK_SWEEP_MS = 500;
 
 const INTERFACE_POLL_MS = 10_000;
 const HEARTBEAT_MS = 15_000;
+/**
+ * A device the GM's machine cannot send to as fast as the table changes (audit msg-gm#7): past
+ * BEHIND_BYTES queued for it, views wait and only the newest is sent once it drains; past
+ * BEHIND_CLOSE_BYTES, or behind for BEHIND_CLOSE_MS, it is cut off, and reconnects to a fresh
+ * view (and only the conversations that changed). Checked every BEHIND_CHECK_MS.
+ */
+export const BEHIND_BYTES = 1024 * 1024;
+export const BEHIND_CLOSE_BYTES = 16 * 1024 * 1024;
+const BEHIND_CLOSE_MS = 30_000;
+const BEHIND_CHECK_MS = 500;
+/** The most lines one page may put in the log a minute, so a flood does not fill it. */
+const LOG_LINES_PER_MINUTE = 20;
 const BROADCAST_DELAY_MS = 30;
 /** How many table rolls the hub remembers, for rolls shared into a conversation (ADR 0103). */
 const RECENT_ROLLS = 500;
@@ -461,6 +473,7 @@ export class TableHub {
       );
       this.timers.push(setInterval(() => void this.refreshInterfaces(), INTERFACE_POLL_MS));
       this.timers.push(setInterval(() => this.heartbeat(), HEARTBEAT_MS));
+      this.timers.push(setInterval(() => this.catchUp(), BEHIND_CHECK_MS));
       this.timers.push(setInterval(() => this.drags.sweep(), LOCK_SWEEP_MS));
       this.emit();
       void this.startMdns();
@@ -750,7 +763,8 @@ export class TableHub {
       if (isBinary) return;
       void this.receive(client, String(data));
     });
-    socket.on('close', () => {
+    socket.on('close', (code: number) => {
+      if (client.deviceId) this.note(client, `disconnected (${code})`);
       this.clients.delete(client);
       this.approvals = this.approvals.filter((a) => a.client !== client);
       // A new PC asked for by this browser has nobody to go to now (ADR 0072).
@@ -789,12 +803,40 @@ export class TableHub {
   private heartbeat(): void {
     for (const c of this.clients) {
       if (!c.alive) {
+        this.note(c, 'stopped answering and was dropped');
         c.socket.terminate();
         continue;
       }
       c.alive = false;
       c.socket.ping();
+      if (c.ticks) this.send(c, { type: 'tick' });
     }
+  }
+
+  /** Sends a device that has drained the view it missed; cuts off one that does not drain. */
+  private catchUp(): void {
+    const now = Date.now();
+    for (const c of this.clients) {
+      if (c.socket.bufferedAmount > BEHIND_BYTES) {
+        c.behindSince ??= now;
+        if (now - c.behindSince >= BEHIND_CLOSE_MS) this.cutOff(c);
+        continue;
+      }
+      c.behindSince = undefined;
+      if (c.stateBehind) {
+        c.stateBehind = false;
+        this.sendState(c);
+      }
+    }
+  }
+
+  /** A device too far behind to catch up: dropped, so it reconnects to what is true now. */
+  private cutOff(client: Client): void {
+    const mib = (client.socket.bufferedAmount / 1024 / 1024).toFixed(1);
+    this.opts.logger.warn(
+      `table server: ${this.labelOf(client)} fell ${mib} MiB behind and was cut off to reconnect`,
+    );
+    client.socket.terminate();
   }
 
   private async receive(client: Client, text: string): Promise<void> {
@@ -802,6 +844,12 @@ export class TableHub {
     if (now - client.window.start >= 1000) client.window = { start: now, count: 0 };
     client.window.count += 1;
     if (client.window.count > MESSAGES_PER_SECOND) {
+      if (client.window.count === MESSAGES_PER_SECOND + 1) {
+        this.note(
+          client,
+          `sent more than ${MESSAGES_PER_SECOND} messages in a second; the rest are dropped`,
+        );
+      }
       // A sent message waits for its answer (audit msg-gm#8): it is told, not left waiting.
       // Only the first few past the limit are answered, so a flood is not met with another.
       const clientId = client.window.count <= MESSAGES_PER_SECOND * 2 ? sendIdIn(text) : undefined;
@@ -827,6 +875,13 @@ export class TableHub {
     }
     const parsed = ClientMessageSchema.safeParse(raw);
     if (!parsed.success) {
+      // What was wrong with it, for a problem report (audit msg-gm#16).
+      const issue = parsed.error.issues[0];
+      const type = (raw as { type?: unknown } | null)?.type;
+      this.note(
+        client,
+        `sent a ${typeof type === 'string' ? type.slice(0, 40) : 'message'} the table cannot read (${issue?.path.join('.') || 'message'}: ${issue?.message ?? 'unknown'}), ${Buffer.byteLength(text)} bytes`,
+      );
       return named
         ? this.reject(client, 'This message can’t be sent to this table.', named)
         : this.reject(client, 'bad message');
@@ -840,6 +895,7 @@ export class TableHub {
       client.app = cleanAppVersion(msg.app);
       if (msg.accepts) client.accepts = new Set(msg.accepts);
       if (msg.talkResume) client.talkResume = msg.talkResume;
+      client.ticks = msg.ticks === true;
       // Another version plays (ADR 0076), and the log says so once a device, for a problem report.
       const versions = `${client.deviceId ?? 'new'}:${client.app ?? 'older'}`;
       if (client.app !== this.opts.appVersion && !this.versionsSeen.has(versions)) {
@@ -1567,8 +1623,22 @@ export class TableHub {
   }
 
   private reject(client: Client, message: string, clientId?: string): void {
-    this.opts.logger.info(`table server: rejected (${message})`);
+    this.note(client, `was refused (${message})`);
     this.send(client, { type: 'error', message, ...(clientId ? { clientId } : {}) });
+  }
+
+  /**
+   * One line in the log about a page, naming it and its Trifold version (audit msg-gm#16), at most
+   * LOG_LINES_PER_MINUTE a minute for each.
+   */
+  private note(client: Client, what: string): void {
+    const now = Date.now();
+    if (!client.logged || now - client.logged.start >= 60_000)
+      client.logged = { start: now, count: 0 };
+    client.logged.count += 1;
+    if (client.logged.count > LOG_LINES_PER_MINUTE) return;
+    const version = client.app ? `Trifold ${client.app}` : 'an older page';
+    this.opts.logger.info(`table server: ${this.labelOf(client)} (${version}) ${what}`);
   }
 
   private send(client: Client, msg: ServerMessage): void {
@@ -1582,6 +1652,7 @@ export class TableHub {
    */
   private deliver(client: Client, text: string, type: string): void {
     if (client.socket.readyState !== client.socket.OPEN) return;
+    if (client.socket.bufferedAmount > BEHIND_CLOSE_BYTES) return this.cutOff(client);
     if (!tooLargeToSend(text)) {
       client.socket.send(text);
       return;
@@ -1665,6 +1736,11 @@ export class TableHub {
   private sendState(client: Client): void {
     const snapshot = this.snapshot;
     if (!snapshot) return;
+    // A device still taking what was sent before gets the newest view once it has (audit msg-gm#7).
+    if (client.socket.bufferedAmount > BEHIND_BYTES) {
+      client.stateBehind = true;
+      return;
+    }
     // Its conversations follow what the device holds (ADR 0103).
     this.talk.sync(client);
     const view = viewFor(

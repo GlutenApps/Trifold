@@ -84,6 +84,9 @@ export function saveLabel(label: string): void {
  * answers with the token it holds for it, so a returning player lands on their creatures. A
  * dropped connection retries with backoff for as long as the page is open.
  */
+/** How long a table that ticks may say nothing before the page takes its link for dead. */
+export const TABLE_SILENT_MS = 35_000;
+
 export function createWebSocketClient(): TableClient {
   let socket: WebSocket | null = null;
   /** The last list's `resume`, said again on a reconnect (audit msg-gm#4). */
@@ -94,16 +97,49 @@ export function createWebSocketClient(): TableClient {
       let attempt = 0;
       let timer: number | undefined;
       let stopped = false;
+      /** When the table last said anything, and whether it sends ticks at all. */
+      let heardAt = Date.now();
+      let ticks = false;
+
+      const lost = (ws: WebSocket) => {
+        if (socket === ws) socket = null;
+        if (closed) return;
+        onLink(stopped ? 'stopped' : 'reconnecting');
+        attempt += 1;
+        const delay = stopped ? 5000 : Math.min(5000, 500 * 2 ** Math.min(attempt, 4));
+        window.clearTimeout(timer);
+        timer = window.setTimeout(connect, delay);
+      };
+
+      // A table that went quiet (audit msg-player#4): a GM's laptop that slept or left the Wi-Fi
+      // closes nothing, and a phone wakes with a socket that reads open. Past TABLE_SILENT_MS
+      // without a word from a table that ticks, the socket is let go and a new one tried.
+      const check = () => {
+        const ws = socket;
+        if (!ws || !ticks || ws.readyState !== WebSocket.OPEN) return;
+        if (Date.now() - heardAt < TABLE_SILENT_MS) return;
+        ws.onclose = null;
+        ws.onmessage = null;
+        ws.close();
+        lost(ws);
+      };
+      const watch = window.setInterval(check, 5000);
+      const woke = () => {
+        if (document.visibilityState === 'visible') check();
+      };
+      document.addEventListener('visibilitychange', woke);
 
       const connect = () => {
         const ws = new WebSocket(`ws://${location.host}/ws`);
         socket = ws;
+        ticks = false;
         ws.onopen = () => {
           attempt = 0;
           stopped = false;
           onLink('open');
         };
         ws.onmessage = (event) => {
+          heardAt = Date.now();
           let msg: ServerMessage;
           try {
             msg = JSON.parse(String(event.data)) as ServerMessage;
@@ -119,6 +155,7 @@ export function createWebSocketClient(): TableClient {
                 ...(PAGE_VERSION ? { app: PAGE_VERSION } : {}),
                 accepts: [...MESSAGE_ATTACHMENT_KINDS],
                 ...(talkResume ? { talkResume } : {}),
+                ticks: true,
               }),
             );
           } else if (msg.type === 'token') {
@@ -127,22 +164,20 @@ export function createWebSocketClient(): TableClient {
             stopped = true;
           } else if (msg.type === 'conversations' || msg.type === 'conversationsResume') {
             talkResume = msg.resume;
+          } else if (msg.type === 'tick') {
+            ticks = true;
+            return;
           }
           onMessage(msg);
         };
-        ws.onclose = () => {
-          if (socket === ws) socket = null;
-          if (closed) return;
-          onLink(stopped ? 'stopped' : 'reconnecting');
-          attempt += 1;
-          const delay = stopped ? 5000 : Math.min(5000, 500 * 2 ** Math.min(attempt, 4));
-          timer = window.setTimeout(connect, delay);
-        };
+        ws.onclose = () => lost(ws);
       };
       connect();
       return () => {
         closed = true;
         window.clearTimeout(timer);
+        window.clearInterval(watch);
+        document.removeEventListener('visibilitychange', woke);
         socket?.close();
       };
     },

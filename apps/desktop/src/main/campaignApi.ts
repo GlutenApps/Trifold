@@ -24,6 +24,8 @@ export function createCampaignApi(
   logger: Logger,
   /** A source changed (`sourcesChanged` in `sources/apiHelpers.ts`). */
   sourcesChanged: () => void,
+  /** A campaign's folder was removed or written anew: its messages are read again. */
+  forgetMessages: (campaignId: string) => void = () => undefined,
 ): Pick<
   TrifoldApi,
   | 'campaigns'
@@ -141,6 +143,7 @@ export function createCampaignApi(
       },
       async remove(campaignId) {
         await repo().remove(campaignId);
+        forgetMessages(campaignId);
         await setOpenedAt(campaignId, null);
         // Its creatures (ADR 0035) leave the index with it.
         await resync();
@@ -212,6 +215,7 @@ export function createCampaignApi(
       },
       async importPackage(path, mode, options) {
         const imported = await packager().importFrom(path, mode);
+        forgetMessages(imported.campaign.id);
         await startWith(imported.campaign.slug, options);
         // Limited sources it uses show in it too (ADR 0036).
         const { store, sources, index } = session.require();
@@ -239,6 +243,7 @@ export function createCampaignApi(
       },
       async addSample() {
         const added = await session.sample.add(session.require().store, packager());
+        forgetMessages(added.campaign.id);
         await resync();
         return added;
       },

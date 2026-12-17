@@ -50,6 +50,19 @@ afterEach(() => {
 });
 
 describe('messagesStore (ADR 0103)', () => {
+  it("says when the GM's read mark was not kept (audit msg-gm#14)", async () => {
+    messages.read = vi.fn(async () => {
+      throw new Error('disk full');
+    });
+    useMessagesStore.setState({ campaignId: 'c1', list: [conversation('d1')] });
+    useMessagesStore.getState().read('d1', '01');
+    await vi.waitFor(() =>
+      expect(useMessagesStore.getState().error).toBe(
+        'Could not mark the conversation read: disk full',
+      ),
+    );
+  });
+
   it('leaves out an answer that comes after another campaign opened', async () => {
     await useMessagesStore.getState().load('c1');
     const sent = later<TableConversation>();
