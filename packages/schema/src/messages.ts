@@ -329,7 +329,7 @@ const TalkParty = z
   .default([]);
 
 /**
- * The six messages a table sends of a player's conversations (ADR 0103), as a player's Trifold
+ * The seven messages a table sends of a player's conversations (ADR 0103), as a player's Trifold
  * takes them: a table is network input, so each is checked before it is read, and held to what
  * an honest table sends at once (`TALK_RECENT` messages a conversation).
  */
@@ -338,6 +338,14 @@ export const TalkUpdateMessage = z.discriminatedUnion('type', [
     type: z.literal('conversations'),
     party: TalkParty,
     list: z.array(SentConversation).max(TALK_UPDATE_CONVERSATIONS_MAX),
+    resume: z.string().max(64).optional(),
+  }),
+  z.object({
+    type: z.literal('conversationsResume'),
+    party: TalkParty,
+    list: z.array(SentConversation).max(TALK_UPDATE_CONVERSATIONS_MAX),
+    keep: z.array(SafeId).max(TALK_UPDATE_CONVERSATIONS_MAX),
+    resume: z.string().max(64),
   }),
   z.object({ type: z.literal('conversation'), conversation: SentConversation }),
   z.object({
@@ -459,7 +467,8 @@ export function readTalkUpdate(raw: unknown): {
   if (!raw || typeof raw !== 'object') return done(raw);
   const m = raw as Record<string, unknown>;
   switch (m['type']) {
-    case 'conversations': {
+    case 'conversations':
+    case 'conversationsResume': {
       const list = m['list'];
       if (!Array.isArray(list) || list.length > TALK_UPDATE_CONVERSATIONS_MAX) return done(raw);
       const kept: unknown[] = [];

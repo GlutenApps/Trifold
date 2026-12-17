@@ -839,6 +839,7 @@ export class TableHub {
       client.deviceId = device?.deviceId ?? null;
       client.app = cleanAppVersion(msg.app);
       if (msg.accepts) client.accepts = new Set(msg.accepts);
+      if (msg.talkResume) client.talkResume = msg.talkResume;
       // Another version plays (ADR 0076), and the log says so once a device, for a problem report.
       const versions = `${client.deviceId ?? 'new'}:${client.app ?? 'older'}`;
       if (client.app !== this.opts.appVersion && !this.versionsSeen.has(versions)) {

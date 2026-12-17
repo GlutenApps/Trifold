@@ -31,7 +31,11 @@ describe('TableTalk sending a page its conversations (ADR 0103)', () => {
         listen = l;
         return () => undefined;
       },
-      list: () => new Promise<Conversation[]>((done) => (answer = done)),
+      // The campaign's store, read when the list is: it answers when the test says.
+      of: () =>
+        new Promise((done) => {
+          answer = (list) => done({ list: () => list, epoch: 'e1', revOf: () => 0 });
+        }),
     } as unknown as TalkService;
     const sent: ServerMessage[] = [];
     const client = { deviceId: 'dev1' } as Client;

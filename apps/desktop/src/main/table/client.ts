@@ -17,6 +17,8 @@ export interface Client {
   app?: string;
   /** The attachment kinds the page said it shows (`hello.accepts`); unsaid, the kinds before it. */
   accepts?: ReadonlySet<string>;
+  /** The last list's `resume` the page said in its hello, used for its first list only. */
+  talkResume?: string;
   /** When this browser was last told a message was too large to send it, for HELD_BACK_MS. */
   heldBackAt?: number;
 }

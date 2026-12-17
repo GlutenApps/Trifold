@@ -519,7 +519,14 @@ export type ClientMessage =
    * (`MESSAGE_ATTACHMENT_KINDS`), both optional (ADR 0076): a table sends a kind a device does
    * not name as text.
    */
-  | { type: 'hello'; token?: string; app?: string; accepts?: string[] }
+  | {
+      type: 'hello';
+      token?: string;
+      app?: string;
+      accepts?: string[];
+      /** The `resume` of the last list this page was sent (audit msg-gm#4). */
+      talkResume?: string;
+    }
   /** A first claim, a reclaim or a takeover: the server decides which. */
   | {
       type: 'claim';

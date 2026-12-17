@@ -343,6 +343,25 @@ describe('applyTalk', () => {
     expect(applyTalk(state, { type: 'conversations', party: [], list: [] })).toEqual(NO_TALK);
   });
 
+  it('takes a resumed list: what changed merges, what is kept stays, the rest goes', () => {
+    const a = sent({ id: 'a' });
+    const b = sent({ id: 'b' });
+    const gone = sent({ id: 'gone' });
+    const state = applyTalk(NO_TALK, { type: 'conversations', party: [], list: [a, b, gone] });
+    const newer = { ...b, messages: [...b.messages, msg('09', 'gm')] };
+    const next = applyTalk(state, {
+      type: 'conversationsResume',
+      party: [{ id: 'brannoc', name: 'Brannoc' }],
+      list: [newer],
+      keep: ['a'],
+      resume: 'r2',
+    });
+    expect(next.list.map((c) => c.id)).toEqual(['a', 'b']);
+    expect(next.list[0]).toBe(a);
+    expect(next.list[1]!.messages.at(-1)!.id).toBe('09');
+    expect(next.party).toEqual([{ id: 'brannoc', name: 'Brannoc' }]);
+  });
+
   it('takes a new party alone, keeping the list', () => {
     const state = applyTalk(NO_TALK, {
       type: 'conversations',

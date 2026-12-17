@@ -89,6 +89,7 @@ export const ClientMessageSchema: z.ZodType<ClientMessage> = z.discriminatedUnio
     token: z.string().min(1).max(64).optional(),
     app: z.string().max(40).optional(),
     accepts: z.array(z.string().max(32)).max(32).optional(),
+    talkResume: z.string().max(64).optional(),
   }),
   z.object({
     type: z.literal('claim'),
