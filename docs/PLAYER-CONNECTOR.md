@@ -171,7 +171,7 @@ trying again every 30 seconds (audit 2026-12-13).
 
 | Page sends | Meaning |
 | --- | --- |
-| `hello {token?, app?, accepts?, talkResume?}` | Identify this device. `talkResume` is the `resume` of the last `conversations` or `conversationsResume` the page was sent, said again when it reconnects (ADR 0103). `app` is its Trifold version (a phone page sends the one it was built with), and `accepts` the attachment kinds it shows. The table sends any other kind as a line of text (ADR 0076). |
+| `hello {token?, app?, accepts?, talkResume?, ticks?}` | Identify this device. `ticks: true` asks for a `tick` with each heartbeat: a phone page says it, as a browser cannot see the socket's pings. `talkResume` is the `resume` of the last `conversations` or `conversationsResume` the page was sent, said again when it reconnects (ADR 0103). `app` is its Trifold version (a phone page sends the one it was built with), and `accepts` the attachment kinds it shows. The table sends any other kind as a line of text (ADR 0076). |
 | `claim {creatureKind, creatureId, label?, pin?}` | A first claim, reclaim or takeover; the server decides which |
 | `intent {creatureKind, creatureId, intent, clientId?}` | A change to one of its creatures (see below). A table that says `confirmsEdits` names `clientId` in the `error` that refuses it |
 | `switch`, `undo` | Switch character, and take it back |
@@ -203,6 +203,7 @@ trying again every 30 seconds (audit 2026-12-13).
 | `released {names, undoMs}` | Switch character released these |
 | `grabbed`, `dragEnded {reason}` | A drag may go on, or ended without moving |
 | `closed` | The DM stopped the server or closed the campaign |
+| `tick` | The table is still there, every 15 s, to a page whose `hello` said `ticks`. A page that has had one and then hears nothing for 35 s lets the socket go and connects again; a player's Trifold does the same from the socket's pings (audit msg-player#4) |
 | `rolled {roll}` | A roll made at the table, to every device holding a creature (ADR 0059). `roll.byId` names who rolled (`pc:<id>` or `npc:<id>`), which a player's floats go by (ADR 0099). The phone page ignores it |
 | `shared {hash}` | What the campaign shares with its players now (ADR 0060), to every known device. A player's Trifold holding another hash fetches `GET /shared` with its device token as a bearer token. The phone page ignores it |
 | `removed {creatureId, name, character?}` | A PC this device held is out of the campaign (ADR 0093): the answer to its own `leave`, or the GM removed it. The console's snapshot lists cards that left (`left`); main lets go of a claim on one and tells the device once it is connected, so a device away hears it when it comes back. A player's Trifold drops the pairing, and when the GM removed it, moves the character to No campaign and tells the player. The phone page ignores it |

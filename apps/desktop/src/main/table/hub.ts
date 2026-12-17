@@ -809,6 +809,7 @@ export class TableHub {
       }
       c.alive = false;
       c.socket.ping();
+      if (c.ticks) this.send(c, { type: 'tick' });
     }
   }
 
@@ -894,6 +895,7 @@ export class TableHub {
       client.app = cleanAppVersion(msg.app);
       if (msg.accepts) client.accepts = new Set(msg.accepts);
       if (msg.talkResume) client.talkResume = msg.talkResume;
+      client.ticks = msg.ticks === true;
       // Another version plays (ADR 0076), and the log says so once a device, for a problem report.
       const versions = `${client.deviceId ?? 'new'}:${client.app ?? 'older'}`;
       if (client.app !== this.opts.appVersion && !this.versionsSeen.has(versions)) {

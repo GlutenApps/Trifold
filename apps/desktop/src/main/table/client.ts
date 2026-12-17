@@ -19,6 +19,8 @@ export interface Client {
   accepts?: ReadonlySet<string>;
   /** The last list's `resume` the page said in its hello, used for its first list only. */
   talkResume?: string;
+  /** The page asked for a `tick` with each heartbeat (audit msg-player#4). */
+  ticks?: boolean;
   /** When this browser was last told a message was too large to send it, for HELD_BACK_MS. */
   heldBackAt?: number;
   /** A view was not sent while the socket was behind (audit msg-gm#7): the newest goes when it drains. */

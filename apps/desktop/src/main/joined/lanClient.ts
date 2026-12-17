@@ -79,14 +79,29 @@ export interface LanSocket {
 /** Messages are views of a table, not files: anything larger than this is not one. */
 const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
 const HANDSHAKE_MS = 5000;
+/**
+ * How long a table may say nothing before its link is taken for dead (audit msg-player#4): it
+ * pings every 15 s, so this is two missed pings and some. A GM's laptop that slept or left the
+ * Wi-Fi closes nothing, and the link would otherwise read open until the system gave up on it.
+ */
+export const TABLE_SILENT_MS = 35_000;
 
-function openSocket(url: string, origin: string): LanSocket {
+export function openSocket(url: string, origin: string, silentMs = TABLE_SILENT_MS): LanSocket {
   const ws = new WebSocket(url, {
     origin,
     handshakeTimeout: HANDSHAKE_MS,
     maxPayload: MAX_MESSAGE_BYTES,
     followRedirects: false,
   });
+  let silence: NodeJS.Timeout | undefined;
+  const heard = () => {
+    clearTimeout(silence);
+    silence = setTimeout(() => ws.terminate(), silentMs);
+  };
+  ws.on('open', heard);
+  ws.on('ping', heard);
+  ws.on('message', heard);
+  ws.on('close', () => clearTimeout(silence));
   // A refused or dropped connection ends in `close`, and so does a message over the limit, which
   // `ws` refuses with this error and the close code 1009: that one is told apart, so the player
   // is not left reconnecting in silence to a table that sends the same thing again.
