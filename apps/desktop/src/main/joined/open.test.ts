@@ -1,5 +1,5 @@
 import { MESSAGE_ATTACHMENT_KINDS } from '@trifold/schema';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -734,6 +734,26 @@ describe('JoinedService: an open campaign', () => {
       const kept = await again.service.messages('c1');
       expect(kept?.party).toEqual(party);
       expect(texts(kept)).toEqual([['The bridge creaks.', 'I cross.'], []]);
+    });
+
+    it('keeps a conversation’s pictures while it is kept, and drops them when it goes (audit msg-player#13)', async () => {
+      const { service, net } = await setup();
+      await service.open('c1');
+      const ws = net.all[0]!;
+      ws.receive(campaign);
+      ws.receive({
+        type: 'conversations',
+        party,
+        list: [conversation('d1'), conversation('d2')],
+      });
+      await service.picture('c1', '/m/d1/01');
+      await service.picture('c1', '/m/d2/01');
+      expect((await readdir(join(cache, 'c1', 'm'))).sort()).toEqual(['d1', 'd2']);
+      // The player is taken out of d2: its pictures go with the list as it is saved.
+      ws.receive({ type: 'conversations', party, list: [conversation('d1')] });
+      service.close('c1');
+      await service.settled();
+      expect(await readdir(join(cache, 'c1', 'm'))).toEqual(['d1']);
     });
 
     it('drops an update or a view that is not shaped as its type, without throwing', async () => {
