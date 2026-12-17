@@ -175,6 +175,10 @@ export interface Connection {
   messages: boolean;
   /** The Trifold version the table said it is, when it says (ADR 0076). */
   tableVersion: string | null;
+  /** The table names an edit's `clientId` in its refusal (audit player-ui-web#8). */
+  confirmsEdits: boolean;
+  /** The last refusal that named a `clientId`, so a page can tell its own from another's. */
+  refused: { clientId: string; message: string } | null;
   /** This device's conversations (ADR 0103); null until the table or a kept copy has said. */
   talk: TalkState | null;
   /** What a player's Trifold kept of its conversations, shown until the table sends its own. */
@@ -238,6 +242,8 @@ export function useConnection(
   const [takesPictures, setTakesPictures] = useState(false);
   const [messages, setMessages] = useState(false);
   const [tableVersion, setTableVersion] = useState<string | null>(null);
+  const [confirmsEdits, setConfirmsEdits] = useState(false);
+  const [refused, setRefused] = useState<{ clientId: string; message: string } | null>(null);
   const confirmsSends = useRef(false);
   const confirmsAll = useRef(false);
   /** Sends waiting for the table's answer, by their `clientId`. */
@@ -280,6 +286,7 @@ export function useConnection(
               setTableVersion(cleanAppVersion(msg.appVersion) ?? null);
               confirmsSends.current = !!msg.confirmsSends;
               confirmsAll.current = !!msg.confirmsAll;
+              setConfirmsEdits(!!msg.confirmsEdits);
               break;
             case 'token':
               break;
@@ -297,6 +304,7 @@ export function useConnection(
               setError(msg.message);
               setWaiting(null);
               if (msg.clientId) {
+                setRefused({ clientId: msg.clientId, message: msg.message });
                 sending.current.get(msg.clientId)?.failed(new Error(msg.message));
                 sending.current.delete(msg.clientId);
               }
@@ -355,6 +363,8 @@ export function useConnection(
     takesPictures,
     messages,
     tableVersion,
+    confirmsEdits,
+    refused,
     talk,
     seedTalk: (kept) => setTalk((t) => t ?? kept),
     markRead: (conversationId, as, upTo) => {
@@ -404,8 +414,15 @@ export function sendIntent(
   conn: Sender,
   creature: Pick<CreatureView, 'kind' | 'id'>,
   intent: TableIntent,
+  clientId?: string,
 ): void {
-  conn.send({ type: 'intent', creatureKind: creature.kind, creatureId: creature.id, intent });
+  conn.send({
+    type: 'intent',
+    creatureKind: creature.kind,
+    creatureId: creature.id,
+    intent,
+    ...(clientId ? { clientId } : {}),
+  });
 }
 
 /** Asks for a companion from the GM's summon list, for the character it will belong to. */

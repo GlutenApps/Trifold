@@ -71,6 +71,7 @@ describe('the character’s name and picture from the phone (ADR 0102)', () => {
       creatureKind: 'pc',
       creatureId: 'brannoc',
       intent: { kind: 'rename', name: 'Brannoc the Bold' },
+      clientId: expect.any(String),
     });
     expect(send).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
@@ -85,7 +86,12 @@ describe('the character’s name and picture from the phone (ADR 0102)', () => {
       'data:image/webp;base64,UklGRg==',
     );
     fireEvent.click(save());
-    expect(send).toHaveBeenCalledWith({ type: 'picture', creatureId: 'brannoc', picture: fitted });
+    expect(send).toHaveBeenCalledWith({
+      type: 'picture',
+      creatureId: 'brannoc',
+      picture: fitted,
+      clientId: expect.any(String),
+    });
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -148,5 +154,29 @@ describe('the character’s name and picture from the phone (ADR 0102)', () => {
     rename('Brannoc the Bold');
     act(() => void vi.advanceTimersByTime(SAVE_WAIT_MS));
     expect(screen.getByRole('alert')).toHaveTextContent('your GM’s table didn’t take it');
+  });
+
+  it('believes only a refusal of its own Save from a table that names it (player-ui-web#8)', () => {
+    const { send, update } = setup({ confirmsEdits: true, refused: null });
+    rename('Brannoc the Bold');
+    const { clientId } = send.mock.calls[0]![0] as { clientId: string };
+    // Another refusal, of a roll tapped meanwhile: still saving.
+    update(
+      {},
+      {
+        confirmsEdits: true,
+        error: 'That is a lot of rolls at once.',
+        refused: { clientId: 'other', message: 'That is a lot of rolls at once.' },
+      },
+    );
+    expect(status()).toHaveTextContent('Saving');
+    update(
+      {},
+      {
+        confirmsEdits: true,
+        refused: { clientId, message: 'That is a lot of renames at once. Wait a moment.' },
+      },
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Not saved: That is a lot of renames');
   });
 });

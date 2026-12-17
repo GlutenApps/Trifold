@@ -779,6 +779,8 @@ export class TableHub {
         // And keeps messages between the GM and the players (ADR 0103).
         // And answers each send that names itself (`confirmsAll`: groups, members and items too).
         ...(this.opts.talk ? { messages: true, confirmsSends: true, confirmsAll: true } : {}),
+        // And names an edit's `clientId` in its refusal (audit player-ui-web#8).
+        confirmsEdits: true,
       });
     }
     this.emit();
@@ -859,7 +861,7 @@ export class TableHub {
       case 'claim':
         return this.claim(client, msg.creatureKind, msg.creatureId, msg.label ?? '', msg.pin);
       case 'intent':
-        return this.intent(client, msg.creatureKind, msg.creatureId, msg.intent);
+        return this.intent(client, msg.creatureKind, msg.creatureId, msg.intent, msg.clientId);
       case 'switch':
         return this.switchCharacter(client);
       case 'undo':
@@ -902,7 +904,13 @@ export class TableHub {
       case 'homebrewOffer':
         return this.desk.homebrewOffer(client, msg.record);
       case 'picture':
-        return this.picture(client, msg.creatureId, msg.picture.type, msg.picture.data);
+        return this.picture(
+          client,
+          msg.creatureId,
+          msg.picture.type,
+          msg.picture.data,
+          msg.clientId,
+        );
       case 'messageSend':
       case 'messageRead':
       case 'conversationStart':
@@ -933,23 +941,24 @@ export class TableHub {
     pcId: string,
     type: keyof typeof PICTURE_TYPES,
     data: string,
+    clientId?: string,
   ): void {
     if (!this.snapshot?.creatures.some((c) => c.kind === 'pc' && c.id === pcId)) return;
     if (!this.holds(client, pcId)) {
-      return this.reject(client, 'That character isn’t yours on this device.');
+      return this.reject(client, 'That character isn’t yours on this device.', clientId);
     }
     const bytes = Buffer.from(data, 'base64');
     if (bytes.length > PICTURE_BYTES || pictureTypeOf(bytes) !== type) {
-      return this.reject(client, 'That picture can’t be used.');
+      return this.reject(client, 'That picture can’t be used.', clientId);
     }
     clearTimeout(this.pictureLater.get(pcId));
     this.pictureLater.delete(pcId);
     const wait =
       (this.pictureAt.get(pcId) ?? -Infinity) + (this.opts.pictureMs ?? PICTURE_MS) - Date.now();
-    if (wait <= 0) return void this.keepPicture(client, pcId, type, bytes);
+    if (wait <= 0) return void this.keepPicture(client, pcId, type, bytes, clientId);
     const timer = setTimeout(() => {
       this.pictureLater.delete(pcId);
-      void this.keepPicture(client, pcId, type, bytes);
+      void this.keepPicture(client, pcId, type, bytes, clientId);
     }, wait);
     timer.unref?.();
     this.pictureLater.set(pcId, timer);
@@ -966,6 +975,7 @@ export class TableHub {
     pcId: string,
     type: keyof typeof PICTURE_TYPES,
     bytes: Buffer,
+    clientId?: string,
   ): Promise<void> {
     // A picture that waited is kept only if its PC is still that device's, on this page or on
     // the one it reconnected on (ADR 0101: the last picture always lands).
@@ -979,7 +989,8 @@ export class TableHub {
       await store.writeBytes(await campaigns.campaignDir(campaignId, path), bytes);
     } catch (err) {
       this.opts.logger.warn(`table server: picture for pc ${pcId} not kept: ${errorMessage(err)}`);
-      return;
+      // Said to the page, which would otherwise wait and say the table did not take it.
+      return this.reject(client, 'Your picture was not kept. Try again.', clientId);
     }
     const deviceLabel = this.device(client)?.label || DEVICE_LABEL_FALLBACK;
     this.desk.pictureChanged(client, pcId);
@@ -1156,23 +1167,31 @@ export class TableHub {
   }
 
   /** A player's change: checked here, applied by the console. */
-  private intent(client: Client, kind: AnyCreatureKind, id: string, intent: TableIntent): void {
+  /** A change a player asked for; `clientId` names it in a refusal (`confirmsEdits`). */
+  private intent(
+    client: Client,
+    kind: AnyCreatureKind,
+    id: string,
+    intent: TableIntent,
+    clientId?: string,
+  ): void {
+    const reject = (message: string) => this.reject(client, message, clientId);
     const creature = this.snapshot?.creatures.find((c) => c.kind === kind && c.id === id);
-    if (!creature) return this.reject(client, 'That character isn’t on the table right now.');
+    if (!creature) return reject('That character isn’t on the table right now.');
     // A summon answers to whoever holds its owner.
     const owner = controller(creature);
     const held = this.players?.claimOf(owner.kind, owner.id);
     if (!held || held.deviceId !== client.deviceId) {
-      return this.reject(client, 'That character isn’t yours on this device.');
+      return reject('That character isn’t yours on this device.');
     }
     const problem = intentProblem(intent, creature);
-    if (problem) return this.reject(client, problem);
+    if (problem) return reject(problem);
     if (intent.kind === 'rename') {
       // The same name again changes nothing; a new one is the GM's to hear of (ADR 0102).
       const name = intent.name.trim();
       if (name === creature.name) return;
       if (!this.renamePace.allow(held.deviceId)) {
-        return this.reject(client, 'That is a lot of renames at once. Wait a moment.');
+        return reject('That is a lot of renames at once. Wait a moment.');
       }
       this.desk.renamed(client, id, creature.name, name);
       intent = { kind: 'rename', name };

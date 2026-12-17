@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CreatureView } from '@trifold/api';
 import type { TablePicture } from '@trifold/rules';
 import { INTENT_LIMITS } from '@trifold/rules';
-import { sendIntent, type Connection } from '../playerUi/connection';
+import { sendId, sendIntent, type Connection } from '../playerUi/connection';
 import { fitTablePicture } from '../playerUi/picture';
 import { Portrait } from '../playerUi/Portrait';
 
@@ -13,6 +13,8 @@ export const SAVED_SHOWN_MS = 4_000;
 
 /** What was sent with Save, until the table's view shows it. */
 interface Saving {
+  /** This Save's name, which a refusal of it names (`confirmsEdits`). */
+  clientId: string;
   name?: string;
   picture?: TablePicture;
   /** The picture the table showed before, so a new one can be told apart. */
@@ -51,12 +53,18 @@ export function CharacterEdit({ creature, conn }: { creature: CreatureView; conn
     }
   }, [saving, creature.name, creature.portraitUrl]);
 
-  // Or not, if the table answers with an error or not at all.
+  // Or not, if the table refuses it or does not answer. A table that names the Save in its
+  // refusal (`confirmsEdits`) is believed only of this Save; an older one, of any refusal.
+  const refusal = conn.confirmsEdits
+    ? conn.refused?.clientId === saving?.clientId
+      ? conn.refused?.message
+      : undefined
+    : conn.error;
   useEffect(() => {
-    if (!saving || !conn.error) return;
+    if (!saving || !refusal) return;
     setSaving(null);
-    setOutcome({ failed: `Not saved: ${conn.error}` });
-  }, [saving, conn.error]);
+    setOutcome({ failed: `Not saved: ${refusal}` });
+  }, [saving, refusal]);
   useEffect(() => {
     if (!saving) return;
     const t = setTimeout(() => {
@@ -133,9 +141,11 @@ export function CharacterEdit({ creature, conn }: { creature: CreatureView; conn
     if (!canSave) return;
     // An earlier error is not this Save's answer.
     conn.clearError();
-    if (renamed) sendIntent(conn, creature, { kind: 'rename', name: trimmed });
-    if (picture) conn.send({ type: 'picture', creatureId: creature.id, picture });
+    const clientId = sendId();
+    if (renamed) sendIntent(conn, creature, { kind: 'rename', name: trimmed }, clientId);
+    if (picture) conn.send({ type: 'picture', creatureId: creature.id, picture, clientId });
     setSaving({
+      clientId,
       ...(renamed ? { name: trimmed } : {}),
       ...(picture
         ? {
