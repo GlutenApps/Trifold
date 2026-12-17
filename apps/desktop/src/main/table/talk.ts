@@ -201,12 +201,18 @@ export class TableTalk {
     if (!talk || !campaignId || !client.deviceId) return;
     const held = this.host.held(client);
     const party = this.host.party();
-    const partyKey = JSON.stringify(party);
+    const others = this.host.otherPcs?.() ?? [];
+    const partyKey = JSON.stringify([party, others]);
     const key = client.accepts ? JSON.stringify(held) : JSON.stringify([held, party]);
     if (this.sentFor.get(client) === key) {
       if (this.partyFor.get(client) === partyKey) return;
       this.partyFor.set(client, partyKey);
-      return this.deliver(client, { type: 'talkParty', party });
+      // With every other PC's name: one that just left the party is still named (msg-player#14).
+      return this.deliver(client, {
+        type: 'talkParty',
+        party,
+        ...(others.length ? { names: others } : {}),
+      });
     }
     this.sentFor.set(client, key);
     this.partyFor.set(client, partyKey);

@@ -372,7 +372,7 @@ export const TalkUpdateMessage = z.discriminatedUnion('type', [
     messages: z.array(Message).max(TALK_UPDATE_MESSAGES_MAX),
     more: z.boolean(),
   }),
-  z.object({ type: z.literal('talkParty'), party: TalkParty }),
+  z.object({ type: z.literal('talkParty'), party: TalkParty, names: TalkNames }),
 ]);
 export type TalkUpdateMessage = z.infer<typeof TalkUpdateMessage>;
 

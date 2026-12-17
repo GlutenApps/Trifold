@@ -394,7 +394,7 @@ export type TalkUpdate =
    * The campaign's PCs a player may add to a group changed (a name, or who is offered), sent
    * alone to a page that said `accepts` in its hello, without its list again (audit msg-gm#5).
    */
-  | { type: 'talkParty'; party: TalkMember[] };
+  | { type: 'talkParty'; party: TalkMember[]; names?: TalkMember[] };
 
 const TALK_TYPES: ReadonlySet<string> = new Set([
   'conversations',
@@ -430,8 +430,14 @@ export function applyTalk(state: TalkState, update: TalkUpdate): TalkState {
         list: update.list,
         ...(update.names?.length ? { names: update.names } : {}),
       };
-    case 'talkParty':
-      return { ...state, party: update.party };
+    case 'talkParty': {
+      const { names: _names, ...rest } = state;
+      return {
+        ...rest,
+        party: update.party,
+        ...(update.names?.length ? { names: update.names } : {}),
+      };
+    }
     case 'conversationsResume': {
       // What changed merges into what the page has, so older messages it fetched stay.
       const stays = new Set([...update.keep, ...update.list.map((c) => c.id)]);

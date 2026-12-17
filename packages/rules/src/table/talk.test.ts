@@ -452,8 +452,10 @@ describe('applyTalk', () => {
     const names = [{ id: 'vex', name: 'Vex' }];
     const state = applyTalk(NO_TALK, { type: 'conversations', party: [], list: [], names });
     expect(state.names).toEqual(names);
-    // A party change alone keeps them; a list without them, from an older table, drops them.
-    expect(applyTalk(state, { type: 'talkParty', party: [] }).names).toEqual(names);
+    // A party change alone brings the names as they are now.
+    const odo = [{ id: 'odo', name: 'Odo' }];
+    expect(applyTalk(state, { type: 'talkParty', party: [], names: odo }).names).toEqual(odo);
+    expect(applyTalk(state, { type: 'talkParty', party: [] })).not.toHaveProperty('names');
     expect(applyTalk(state, { type: 'conversations', party: [], list: [] })).not.toHaveProperty(
       'names',
     );
