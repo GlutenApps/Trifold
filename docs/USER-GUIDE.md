@@ -26,7 +26,7 @@ Trifold has two spaces. The **Library** (the mark at the top left) holds what ev
 
 **Live strip (the tray).** The bottom bar is for table state only: the TV with Blackout and undo, round and turn, music and mute, and the dice pool. Every strip button also exists in its own tool. The checklist button just left of Dice chooses what the strip shows: any four of VTT, Music, Encounters, single counters (the value with − and +) and single timers (time left, Start/Pause and Reset), always in that order. Dice is always there. While a break screen is up, the VTT section reads **Break** with its countdown, in red. The strip's choice is part of the layout, so saved layouts carry it; a layout made in another campaign brings its VTT, Music and Encounters choices but not that campaign's counters and timers. In the Library the strip is fixed to VTT, Music and Dice, and clicking VTT or Music goes back to the console.
 
-**Layouts.** A layout remembers which tabs are open, where, and how the dock is set. Three starters come with the app: **Prep**, **Table** (VTT beside Campaign, Encounters and Compendium) and **Combat** (Encounters alone on the right). The Layouts pop-up applies, overwrites, renames, reorders and deletes layouts, saves the current screen as a new one, and brings the starters back. `Ctrl+1` to `Ctrl+9` apply the first nine. `Ctrl+Shift+M` maximizes the focused stage group, and pressing it again restores it.
+**Layouts.** A layout remembers which tabs are open, where, and how the dock is set. Three starters come with the app: **Prep**, **Table** (VTT beside Campaign, Encounters and Compendium) and **Combat** (Encounters alone on the right). The Layouts pop-up applies, overwrites, renames, reorders and deletes layouts, saves the current screen as a new one, and brings the starters back. The maximize button on a stage group fills the stage with it, and pressing it again restores it.
 
 **Width.** The window shrinks to 760 px, half of a 1920 px screen. No stage panel is ever narrower than 480 px: when room runs out the dock folds to icons first, then two groups fold into one stack. Widen the window and the saved layout returns.
 
@@ -34,7 +34,7 @@ Trifold has two spaces. The **Library** (the mark at the top left) holds what ev
 
 Trifold ships the System Reference Document in both its 2024 and 2014 versions (the 2014 one is shown as "legacy"), with attribution in Settings › About.
 
-**Browsing.** The compendium (the console's Compendium tab, or **Library › Compendium**) has sub-tabs for Monsters, Spells, Conditions, Rules, Items, Classes, Feats, Species and Backgrounds, in the order you reach for them at the table. In a narrow panel the last ones fold into **More**. **Rules** holds the SRD's rules chapters, one entry per rule with its section and formatted text, tables included. Each kind has a search over names and text and filters for book and edition. The **Book** filter lists the bundled SRD, your homebrew and anything your GM shares by name, then your collections, your starred books and every other book that is on; in a campaign that uses collections it offers only that campaign's books. It stays picked when you change tabs. monsters add CR range, type, size, environment and a **Named** filter (stat blocks a book marks as a named character), and spells add level. `Ctrl+K` jumps to the search. Each row shows one pill: the source its version comes from ("SRD 5.2", or "· legacy" for 2014 rules), plus a **+** when the record is in other sources or editions too; hover the + to see which. An open record has a dropdown at the top listing every version by edition and source, highest priority first, to switch between them. A monster that a campaign NPC uses as its stat block lists those NPCs at the end under **Used by**; click one to open it in its own campaign.
+**Browsing.** The compendium (the console's Compendium tab, or **Library › Compendium**) has sub-tabs for Monsters, Spells, Conditions, Rules, Items, Classes, Feats, Species and Backgrounds, in the order you reach for them at the table. In a narrow panel the last ones fold into **More**. **Rules** holds the SRD's rules chapters, one entry per rule with its section and formatted text, tables included. Each kind has a search over names and text and filters for book and edition. The **Book** filter lists the bundled SRD, your homebrew and anything your GM shares by name, then your collections, your starred books and every other book that is on; in a campaign that uses collections it offers only that campaign's books. It stays picked when you change tabs. monsters add CR range, type, size, environment and a **Named** filter (stat blocks a book marks as a named character), and spells add level. Each row shows one pill: the source its version comes from ("SRD 5.2", or "· legacy" for 2014 rules), plus a **+** when the record is in other sources or editions too; hover the + to see which. An open record has a dropdown at the top listing every version by edition and source, highest priority first, to switch between them. A monster that a campaign NPC uses as its stat block lists those NPCs at the end under **Used by**; click one to open it in its own campaign.
 
 **Rolling from a stat block.** Monster stat blocks use the 2024 layout whatever their edition, and nearly every number in them rolls. Click an attack, bonus action or reaction to roll it, or the creature's own rolls: the Mod and Save columns of the ability table, each skill, its initiative and its hit dice. Shift-click rolls with advantage and Ctrl-click with disadvantage. The result shows at the top of the record and goes to the roll log in the Dice pop-up.
 
@@ -124,7 +124,7 @@ Once PCs are in the encounter, a row at the top of the builder shows the 2024 di
 
 **Rolling from the stat block.** The selected creature's stat block sits beside the list, and everything that rolls in the compendium rolls here too, into the fight's log: ability checks and saves, skills, initiative and hit dice, with Shift-click for advantage and Ctrl-click for disadvantage. Click an attack to roll to hit and damage; the damage pop-up lets you tick who takes it, full or half, and press **Apply** (`Ctrl+Enter`). **Roll all** on Multiattack rolls every attack. A save badge on a feature (DC 13 CON, say) rolls the save for every creature in the fight, marks each saved or failed, pre-selects half or full damage, and shows the PCs' bonuses so you can ask the players.
 
-**Mid-fight.** The `+` button or `A` opens **Add to the fight**: party members, NPCs, or a creature search with a count. **Back to list** pauses the fight, and its encounter shows *combat in progress* with **Resume**. Any number of fights can wait like this (for a split party, say), and starting or resuming one pauses the fight you were in.
+**Mid-fight.** The `+` button opens **Add to the fight**: party members, NPCs, or a creature search with a count. **Back to list** pauses the fight, and its encounter shows *combat in progress* with **Resume**. Any number of fights can wait like this (for a split party, say), and starting or resuming one pauses the fight you were in.
 
 **Ending.** **End combat** shows a result card (rounds, XP, fallen PCs) and writes current and temp HP back to each PC card and named NPC, so the next fight starts where this one ended. Compendium creatures always start fresh, and conditions do not carry over.
 
@@ -141,15 +141,13 @@ Once PCs are in the encounter, a row at the top of the builder shows the 2024 di
 **The VTT tab** shows the selected scene, or the live one, and carries every control for the TV:
 
 - **Go live** and **End live** (`Ctrl+Shift+P`);
-- a scene picker with previous and next (`Ctrl+Alt+Up` and `Ctrl+Alt+Down`, which select but never set a scene active);
-- **Set active scene**, which becomes **Clear active scene** once the scene is active (`Ctrl+Shift+X`: the scene goes, the overlays stay; the Scenes row's ■ and the strip's stop icon do the same);
+- a scene picker with previous and next, which select but never set a scene active;
+- **Set active scene**, which becomes **Clear active scene** once the scene is active (the scene goes, the overlays stay; the Scenes row's ■ and the strip's stop icon do the same);
 - **Blackout** (`Ctrl+Shift+B`), which hides everything, overlays too; press it again to bring the scene back;
 - **Break…**, a title and a countdown on the TV; **End break** takes it down;
 - undo (`Ctrl+Shift+Z`), which reverses the last scene change;
 - **Overlays**: scene title, initiative strip, PC health bars, round counter, counters and timers;
 - **Player devices**, the phone icon (see the next section).
-
-With the Scenes tool open, `Alt+Up`, `Alt+Down`, `Alt+Left` and `Alt+Right` set the previous, next, parent or first child scene active.
 
 **The initiative strip** on the TV stays on one row along the top. It starts at whoever's turn it is, shrinks its chips a little in a big fight, and folds the rest into a **+N** chip. A masked creature shows as its type, numbered like the rest (Humanoid 2).
 
@@ -303,7 +301,7 @@ When your GM's table isn't up, the console shows the map and characters as you l
 
 ### Messages
 
-**Messages** in the dock is a private conversation with a player, or with part of the party, that nobody else at the table sees. Each player's character has its own conversation with you; **New conversation** starts one with one character (their own conversation with you) or a group of several, with a name if you like. It offers the characters a player can take: not those that left the campaign or that you set not to offer, unless a device holds one. Press `Ctrl+Alt+E` to open it. The dock icon counts what you haven't read, even with the tool closed; nothing ever pops up, in a fight or out of one. Open a conversation to read it, and type below: **Enter** sends, **Shift+Enter** starts a new line. The picture button beside it adds a picture to send, with text or alone; pasting a picture does the same. Click a picture in a conversation to see it larger. The dice button opens a roll: type the dice (`1d20+5`, `2d6 adv`) and press **Roll**, and the roll is made at the table and shown only in that conversation, with what you wrote as its caption. **Share** on a roll in the Dice pop-up's roll log asks which conversation to put it in, then waits beside the message box until you send it. A roll's card says where it was made: **Rolled at the table**, or **Rolled privately** for a player's own roll made on their computer, which you may want them to roll again. Players roll and share the same way, from their phone too.
+**Messages** in the dock is a private conversation with a player, or with part of the party, that nobody else at the table sees. Each player's character has its own conversation with you; **New conversation** starts one with one character (their own conversation with you) or a group of several, with a name if you like. It offers the characters a player can take: not those that left the campaign or that you set not to offer, unless a device holds one. The dock icon counts what you haven't read, even with the tool closed; nothing ever pops up, in a fight or out of one. Open a conversation to read it, and type below: **Enter** sends, **Shift+Enter** starts a new line. The picture button beside it adds a picture to send, with text or alone; pasting a picture does the same. Click a picture in a conversation to see it larger. The dice button opens a roll: type the dice (`1d20+5`, `2d6 adv`) and press **Roll**, and the roll is made at the table and shown only in that conversation, with what you wrote as its caption. **Share** on a roll in the Dice pop-up's roll log asks which conversation to put it in, then waits beside the message box until you send it. A roll's card says where it was made: **Rolled at the table**, or **Rolled privately** for a player's own roll made on their computer, which you may want them to roll again. Players roll and share the same way, from their phone too.
 
 **Add a record** in the message box searches the compendium for a spell, item, creature or rule to send. It lists what your players already have; tick **Include books your players don’t have** to see the rest, marked **not shared**. Pick one from an unshared book and the box says so, and Send becomes **Share the book and send**: the book is shared with your players (as Shared sources would) and the message goes. A homebrew record does the same with **Share this record and send**, for that record only. A homebrew creature goes without sharing anything: its stat block is in that message only. In a conversation, a record shows by its name; click it to read it all, and **Open in Compendium** to go to it. **Add a handout** sends one of your notes, read-only: its title, text and pictures as they are now. Changing the note later changes nothing you sent; send it again to send the new text. Players can send a record from their own Trifold, but not from their phone.
 
@@ -319,7 +317,7 @@ A player's Trifold shows in **Player devices** like a phone, and obeys the same 
 
 **Library › Music folders › Add folder…** points Trifold at folders of MP3, OGG, FLAC, WAV or M4A files. The files stay where they are, and the refresh icon rescans. A track whose file has gone shows "missing". A playlist skips missing tracks, and skips a file that will not play or stops part-way, saying which in the Music tool (the strip says **Music error, see Music**). When nothing in it can play, it stops and says why.
 
-**The Music tool** (in the dock, `Ctrl+M`) opens with the **Audio source** switch (**This computer** or **Phone**), then the transport, then **Tracks** and **Playlists**. Tracks lists title, length, tags, playlists and gain, with a search and a filter for tracks not in a playlist or with a given tag; tags are free text. Playlists are filled from each track's **Add to playlist…** and have shuffle, loop, their own crossfade and reorderable tracks.
+**The Music tool** (in the dock) opens with the **Audio source** switch (**This computer** or **Phone**), then the transport, then **Tracks** and **Playlists**. Tracks lists title, length, tags, playlists and gain, with a search and a filter for tracks not in a playlist or with a given tag; tags are free text. Playlists are filled from each track's **Add to playlist…** and have shuffle, loop, their own crossfade and reorderable tracks.
 
 **Transport.** Previous, play or pause, next, stop (with a fade), loop (off, playlist, track) and **Panic mute** (`Ctrl+Alt+M`), which silences everything Trifold plays until you press it again. Below are seek, the Master and Music volumes, the default crossfade, and the **Output** device. Every track is measured once and played at a matched loudness, and the Gain column shows the correction (**…** until it is measured). A track over 15 minutes, such as an hour of ambience, is not measured and plays at its own level; nor is one that could not be read, which is tried again next time. Its Gain shows **—**; hover it for why. A scene's **Music on go-live** starts a playlist or a single track when the scene is sent to the TV, and **Loop** under it says whether that music repeats (a playlist starts with its own loop setting).
 
@@ -337,7 +335,7 @@ Quick notes are ordinary notes kept in a folder called **Quick Notes** in the Ca
 
 ## Counters
 
-Counters keep the small numbers of a session: rounds until the ritual completes, legendary resistances, torches, waves of enemies. Open **Counters** in the dock, or press `Ctrl+Alt+C` to open it with the first counter ready for the keyboard. Each campaign has its own counters, and they are there when you come back.
+Counters keep the small numbers of a session: rounds until the ritual completes, legendary resistances, torches, waves of enemies. Open **Counters** in the dock. Each campaign has its own counters, and they are there when you come back.
 
 **New counter** (the plus) asks for a name, a starting value (0 unless you change it), an optional minimum and maximum, a **primary step** (1 unless you change it) and an optional **alternate step**. The buttons either side of the number add or take the primary step; with an alternate step, a second pair outside them adds or takes that. Click the number to type a value, then Enter (Escape keeps the old one). With a counter focused, the arrow keys add or take the primary step, Shift with an arrow (or PageUp and PageDown) the alternate step, and Home and End go to the minimum and maximum. The mouse wheel never changes a counter, so scrolling past one is always safe.
 
@@ -347,7 +345,7 @@ A counter with a minimum or maximum never goes past it. When it sits on one, the
 
 ## Timers
 
-Timers are real-world countdowns for the table: "you have 60 seconds to decide", "the guards are back in five minutes". Open **Timers** in the dock, or press `Ctrl+Alt+T` to open it with the first timer's button ready for the keyboard. A campaign keeps its timers, but not whether they were running: after a restart every timer is back at its full time.
+Timers are real-world countdowns for the table: "you have 60 seconds to decide", "the guards are back in five minutes". Open **Timers** in the dock. A campaign keeps its timers, but not whether they were running: after a restart every timer is back at its full time.
 
 **New timer** (the plus) asks for a name and a duration: pick **30s**, **1m** or **5m**, or type one such as `90`, `1:30`, `2m` or `1m 30s`. **Chime at zero** is on unless you turn it off. Each timer has one main button: **Start**, then **Pause** and **Resume**, and **Start again** once it has run out. Next to its name are the bell (chime on or off), **Show on the TV**, **Reset** (back to its full time), **Edit** and **Delete** (which asks first). Run as many as you like at once, and drag them into order. Changing a running timer's duration takes effect when you reset it.
 
@@ -388,54 +386,47 @@ Settings is one page of sections, most used first.
 
 ## Hotkeys
 
-Ctrl means the Command key on macOS, and Alt means Option. Keys without Ctrl or Alt do nothing while you are typing in a field. Neither do the TV's Blackout and undo, or undoing fog: in a field or a note those keys are the field's own (redo, Quote, undo). A key the note editor uses for itself never reaches a hotkey. The Hotkeys button in the top bar (`Ctrl+/`) shows the hotkeys that work on the current screen.
+Trifold keeps a short set of keys for the table, the ones worth learning, and the usual keys every app has. Everything else has its button. Ctrl means the Command key on macOS, and Alt means Option.
+
+A key goes by where it sits on the keyboard, not by the letter it types, so the same keys work on every layout. Trifold shows each key as your keyboard labels it: on a French keyboard, the key it writes as `Ctrl+W` is where `Ctrl+Z` sits on an English one.
+
+Keys without Ctrl or Alt do nothing while you are typing in a field. Neither do the TV's Blackout and undo, or undoing fog: in a field or a note those keys are the field's own (redo, Quote, undo). A key the note editor uses for itself never reaches a hotkey. The Hotkeys button in the top bar (`Ctrl+/`) shows the hotkeys that work on the current screen.
+
+**At the table**
+
+| Area    | Action                                               | Combo          |
+| ------- | ---------------------------------------------------- | -------------- |
+| Combat  | Next turn                                            | `N`            |
+| Combat  | Previous turn                                        | `P`            |
+| Combat  | Apply the damage in the pop-up                       | `Ctrl+Enter`   |
+| TV      | Toggle blackout on the TV                            | `Ctrl+Shift+B` |
+| TV      | Undo the last scene change                           | `Ctrl+Shift+Z` |
+| TV      | Go live, or end it                                   | `Ctrl+Shift+P` |
+| Map     | Fog of war tools                                     | `F`            |
+| Map     | Movement ruler                                       | `R`            |
+| Map     | Undo the last fog change (while the fog bar is open) | `Ctrl+Z`       |
+| Console | Dice                                                 | `Ctrl+D`       |
+| Console | Search the campaign and compendium; in the Library, every campaign | `Ctrl+F` |
+| Music   | Play or pause music                                  | `Ctrl+Alt+P`   |
+| Music   | Panic mute all audio                                 | `Ctrl+Alt+M`   |
+| Console | Close the open pop-up or flyout                      | `Escape`       |
+| Console | Hotkey sheet                                         | `Ctrl+/`       |
+
+**The usual keys**
 
 | Area        | Action                                                            | Combo                                          |
 | ----------- | ----------------------------------------------------------------- | ---------------------------------------------- |
-| Console     | Search the campaign and compendium; in the Library, every campaign | `Ctrl+F`                                       |
-| Console     | Campaign: party, NPCs, notes and sessions                         | `Ctrl+J`                                       |
-| Console     | Jump to the compendium search                                     | `Ctrl+K`                                       |
-| Console     | Encounters: build a fight, or run the one in progress             | `Ctrl+G`                                       |
 | Console     | Quick note: jot something down without leaving your place         | `Ctrl+N`                                       |
-| Console     | Counters: open the tool and focus the first counter               | `Ctrl+Alt+C`                                   |
-| Console     | Messages: open the tool and focus what is open                    | `Ctrl+Alt+E`                                   |
-| Console     | Timers: open the tool and focus the first timer                   | `Ctrl+Alt+T`                                   |
-| Console     | VTT: the scene on the TV                                          | `Ctrl+T`                                       |
-| Console     | Music: transport, playlists, tracks                               | `Ctrl+M`                                       |
-| Console     | Dice                                                              | `Ctrl+D`                                       |
-| Console     | Hotkey sheet                                                      | `Ctrl+/`                                       |
-| Console     | Settings, in the Library                                          | `Ctrl+,`                                       |
-| Console     | Maximize or restore the focused stage group                       | `Ctrl+Shift+M`                                 |
-| Console     | Apply layout 1 to 9                                               | `Ctrl+1` to `Ctrl+9`                           |
-| Console     | Close the open pop-up or flyout                                   | `Escape`                                       |
 | Quick notes | Save the quick note                                               | `Ctrl+S`                                       |
+| Console     | Settings, in the Library                                          | `Ctrl+,`                                       |
 | Counters    | Add or take the primary step on a focused counter                 | `Up`, `Down`                                   |
 | Counters    | Add or take the alternate step (the primary one if there is none) | `Shift+Up`, `Shift+Down`, `PageUp`, `PageDown` |
 | Counters    | Go to the minimum or maximum, when set                            | `Home`, `End`                                  |
-| TV          | Go live, or end it                                                | `Ctrl+Shift+P`                                 |
-| TV          | Toggle blackout on the TV                                         | `Ctrl+Shift+B`                                 |
-| TV          | Clear the active scene (overlays stay)                            | `Ctrl+Shift+X`                                 |
-| TV          | Undo the last scene change                                        | `Ctrl+Shift+Z`                                 |
-| TV          | Select the previous or next scene in the VTT tab (does not send)  | `Ctrl+Alt+Up`, `Ctrl+Alt+Down`                 |
-| Scenes      | Send the previous or next scene                                   | `Alt+Up`, `Alt+Down`                           |
-| Scenes      | Send the parent scene, or the first child scene                   | `Alt+Left`, `Alt+Right`                        |
-| Map         | Movement ruler                                                    | `R`                                            |
-| Map         | Area shapes (cone, sphere, cube, line)                            | `S`                                            |
-| Map         | Fog of war tools                                                  | `F`                                            |
-| Map         | Undo the last fog change (while the fog bar is open)              | `Ctrl+Z`                                       |
-| Combat      | Next turn                                                         | `N`                                            |
-| Combat      | Previous turn                                                     | `P`                                            |
-| Combat      | Add to the fight                                                  | `A`                                            |
-| Combat      | Apply the damage in the pop-up                                    | `Ctrl+Enter`                                   |
-| Music       | Play or pause music                                               | `Ctrl+Alt+P`                                   |
-| Music       | Previous or next track                                            | `Ctrl+Alt+Left`, `Ctrl+Alt+Right`              |
-| Music       | Cycle music loop: off, playlist, track                            | `Ctrl+Alt+L`                                   |
-| Music       | Panic mute all audio                                              | `Ctrl+Alt+M`                                   |
-| Web tab     | Zoom the web tab in                                               | `Ctrl+=` or `Ctrl+Shift++`                     |
+| Web tab     | Zoom the web tab in                                               | `Ctrl+=` or `Ctrl+Shift+=`                     |
 | Web tab     | Zoom the web tab out                                              | `Ctrl+-`                                       |
 | Web tab     | Reset the web tab zoom                                            | `Ctrl+0`                                       |
 
-The scene-sending keys work while the Scenes tool is open, the map keys while a map is in the VTT tab, and `A` and `Ctrl+Enter` while the tracker is on screen.
+The map keys work while a map is in the VTT tab, and `Ctrl+Enter` while the damage pop-up is open.
 
 ## Troubleshooting
 

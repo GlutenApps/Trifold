@@ -68,10 +68,11 @@ export function AppShell() {
   // (ADR 0011). The page keeps its copy; only combos the console knows do anything.
   useEffect(
     () =>
-      window.trifold.on('webTabInput', ({ key, control, alt, shift, meta }) => {
+      window.trifold.on('webTabInput', ({ key, code, control, alt, shift, meta }) => {
         handleKeydown(
           new KeyboardEvent('keydown', {
             key,
+            ...(code ? { code } : {}),
             ctrlKey: control,
             altKey: alt,
             shiftKey: shift,

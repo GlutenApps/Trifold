@@ -134,7 +134,7 @@ function TvSection() {
           toConsole();
           openMajor('map', { avoid: 'encounters' });
         }}
-        title={`VTT: the scene on the TV (${hk(comboOf('tool.tv'))})${playersWaiting ? '. A player is waiting for you' : ''}`}
+        title={`VTT: the scene on the TV${playersWaiting ? '. A player is waiting for you' : ''}`}
       >
         {!live ? (
           <span className="muted" data-testid="live-status">
@@ -177,11 +177,7 @@ function TvSection() {
         aria-label="Clear the active scene (tray)"
         disabled={!scene}
         onClick={clearScene}
-        title={
-          scene
-            ? `Clear the active scene; overlays stay up (${hk(comboOf('presenter.clearScene'))})`
-            : 'No scene is active'
-        }
+        title={scene ? 'Clear the active scene; overlays stay up' : 'No scene is active'}
       >
         <Icon name="stop" />
       </button>
@@ -295,7 +291,7 @@ function PhoneSection() {
           toConsole();
           openTool('music');
         }}
-        title={`Phone audio (${hk(comboOf('tool.music'))})`}
+        title="Phone audio"
       >
         {status.state === 'failed' ? <span className="warn-text">{text}</span> : text}
       </button>
@@ -353,7 +349,7 @@ function PlayerSection() {
           toConsole();
           openTool('music');
         }}
-        title={`Music (${hk(comboOf('tool.music'))})`}
+        title="Music"
       >
         {muted ? (
           <span className="warn-text">Muted</span>
@@ -374,7 +370,7 @@ function PlayerSection() {
         aria-label="Previous track"
         disabled={!hasQueue}
         onClick={() => void previous()}
-        title={`Previous track (${hk(comboOf('music.previous'))})`}
+        title="Previous track"
       >
         <Icon name="prev" />
       </button>
@@ -394,7 +390,7 @@ function PlayerSection() {
         aria-label="Next track"
         disabled={!hasQueue}
         onClick={() => void next()}
-        title={`Next track (${hk(comboOf('music.next'))})`}
+        title="Next track"
       >
         <Icon name="next" />
       </button>

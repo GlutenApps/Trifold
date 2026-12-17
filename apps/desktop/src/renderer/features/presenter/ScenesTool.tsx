@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { mediaUrl } from '@trifold/api';
 import type { Scene } from '@trifold/schema';
-import { comboOf, registerHotkey } from '../../hotkeys';
 import { landOn, navKey, useNavTarget } from '../../navigate';
 import { hk } from '../../platform';
 import { useCampaignStore } from '../../stores/campaignStore';
@@ -13,14 +12,7 @@ import { placeItem } from '@trifold/rules';
 import { useTreeDnd } from '../../treeDnd';
 import { createScene } from './createScene';
 import { SceneEditor } from './SceneEditor';
-import {
-  firstChildOf,
-  flattenTree,
-  matchesQuery,
-  parentOf,
-  sceneKindIcon,
-  siblingAt,
-} from './sceneTree';
+import { flattenTree, matchesQuery, sceneKindIcon } from './sceneTree';
 
 /**
  * The Scenes dock tool (ADR 0004, amended by ADR 0008): the list. It is the only place scenes
@@ -77,51 +69,6 @@ export function ScenesTool() {
       if (changed.length) void saveScenes(changed);
     },
   });
-
-  // Scene navigation hotkeys send the neighbour of the live (or selected) scene to the TV.
-  useEffect(() => {
-    const anchor = () => scenes.find((s) => s.id === (liveId ?? selectedId)) ?? null;
-    const go = (target: Scene | null) => target && send(target);
-    const offs = [
-      registerHotkey({
-        id: 'scene.next',
-        combo: comboOf('scene.next'),
-        description: 'Next scene',
-        run: () => {
-          const a = anchor();
-          if (a) go(siblingAt(scenes, a, 1));
-        },
-      }),
-      registerHotkey({
-        id: 'scene.previous',
-        combo: comboOf('scene.previous'),
-        description: 'Previous scene',
-        run: () => {
-          const a = anchor();
-          if (a) go(siblingAt(scenes, a, -1));
-        },
-      }),
-      registerHotkey({
-        id: 'scene.parent',
-        combo: comboOf('scene.parent'),
-        description: 'Parent scene',
-        run: () => {
-          const a = anchor();
-          if (a) go(parentOf(scenes, a));
-        },
-      }),
-      registerHotkey({
-        id: 'scene.child',
-        combo: comboOf('scene.child'),
-        description: 'First child scene',
-        run: () => {
-          const a = anchor();
-          if (a) go(firstChildOf(scenes, a));
-        },
-      }),
-    ];
-    return () => offs.forEach((off) => off());
-  }, [scenes, liveId, selectedId, send]);
 
   // Deep links (ADR 0017): select the scene and show its row; a map also opens the VTT.
   useNavTarget('scene', (target) => {
@@ -248,7 +195,7 @@ export function ScenesTool() {
                       type="button"
                       className="chrome-btn xs"
                       aria-label={`Clear ${scene.title} as the active scene`}
-                      title={`Clear the active scene (${hk(comboOf('presenter.clearScene'))})`}
+                      title="Clear the active scene"
                       onClick={(e) => {
                         e.stopPropagation();
                         clearScene();

@@ -1,6 +1,6 @@
 # ADR 0021 · Timers in the dock, kept by timestamps, one on the TV
 
-**Status:** accepted, 2026-11-10. Amends ADR 0009, ADR 0018 and ADR 0019 (a fifth dock tool, a
+**Status:** accepted, 2026-11-10. Amends ADR 0009, ADR 0018 and ADR 0019 (a fifth dock tool, a Amended by ADR 0106 (its hotkey dropped; the button stays).
 second item in the TV's bottom-left corner). Refines `DESIGN.md` §5.2 and §6.3. In force,
 amended by ADR 0023 (a timer can be a tray section) and ADR 0046 (phones show the timer the TV
 shows).

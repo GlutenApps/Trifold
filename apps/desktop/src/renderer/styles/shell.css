@@ -2211,11 +2211,6 @@ button.chrome-btn:disabled:not(.primary, .tally) {
   border-color: var(--accent);
 }
 
-.layout-hotkey {
-  min-width: 52px;
-  text-align: center;
-}
-
 .layout-apply {
   all: unset;
   flex: 1;

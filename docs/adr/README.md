@@ -72,7 +72,7 @@ Product-level choices that come from `DESIGN.md` itself.
 
 | ADR | State | Decision as it stands |
 |---|---|---|
-| [0003](0003-dm-screen-workspace.md) | Partly superseded | Panel rules (no page `h1`, one home per control), named layouts with `Ctrl+1`…`9` and three starters, and the bundled fonts stand; the panel workspace, rail and tray → ADR 0004. |
+| [0003](0003-dm-screen-workspace.md) | Partly superseded | Panel rules (no page `h1`, one home per control), named layouts and three starters, and the bundled fonts stand; the panel workspace, rail and tray → ADR 0004. |
 | [0004](0004-stage-dock-strip-shell.md) | Amended | Library space plus one open campaign's console: a stage of at most two tab groups, a right dock of tall tools, a live strip that mirrors table state; many later additions. |
 | [0009](0009-popup-tools.md) | Amended | Dice, Hotkeys, Layouts (and later search, tray) are pop-ups anchored to their buttons, one at a time; the dock holds Scenes, Music, Quick notes, Counters, Timers. |
 | [0011](0011-web-tabs.md) | Amended | The DM's web tabs sit on the stage as sandboxed webviews in one persistent session, saved Library-wide; one of several network uses ground rule 1 names. |
@@ -84,6 +84,7 @@ Product-level choices that come from `DESIGN.md` itself.
 | [0042](0042-sub-tabs-fold-into-more.md) | In force | Sub-tab rows never scroll: tabs that do not fit fold into More from the end; Compendium kinds run in table-time order (Monsters, Spells, Conditions, Rules, Items, then character kinds). |
 | [0054](0054-settings-page.md) | Amended | Settings is one column of cards in order of use (Table display, Appearance with How you use Trifold, Backups, Updates, Library, Troubleshooting, About with the GPL notice), with Text size, Recent Libraries, Open logs folder and Identify. |
 | [0094](0094-one-palette.md) | In force | Sixteen hand-picked colours; every other colour is a hue's step; styles name colours by meaning; side is red, blue or grey; map surfaces keep the dark hues; copies tested. |
+| [0106](0106-core-hotkeys.md) | In force | A core of 15 table-time hotkeys plus the usual app keys, the rest dropped to their buttons; combos matched by key position (`KeyboardEvent.code`) and shown with the local keycap's label (DESIGN §10 item 78, built) |
 
 ## Campaign tools
 
@@ -91,8 +92,8 @@ Product-level choices that come from `DESIGN.md` itself.
 |---|---|---|
 | [0010](0010-notes-tree.md) | Amended | Notes are a tree of folders beside a Tiptap editor that saves as markdown on its own; phrase search, note templates; folders replace Adventures in the UI. |
 | [0018](0018-quick-notes.md) | Amended | Quick notes: a dock tool and `Ctrl+N` that file titled notes in a Quick Notes folder found by its role; moving a note out makes it ordinary. |
-| [0019](0019-counters.md) | Amended | Counters: a dock tool (`Ctrl+Alt+C`), one file per counter with bounds and two steps, keyboard but no wheel, up to three on the TV and phones. |
-| [0021](0021-timers.md) | Amended | Timers: a dock tool (`Ctrl+Alt+T`) of countdowns kept as timestamps, a chime at zero, one on the TV and phones above the counters. |
+| [0019](0019-counters.md) | Amended | Counters: a dock tool, one file per counter with bounds and two steps, keyboard but no wheel, up to three on the TV and phones. |
+| [0021](0021-timers.md) | Amended | Timers: a dock tool of countdowns kept as timestamps, a chime at zero, one on the TV and phones above the counters. |
 | [0031](0031-roll-log-order-and-pinned-rolls.md) | Amended | The roll log reads oldest first with the newest roll and its one-time reveal at the bottom; a roll can be pinned to the campaign under a name. |
 | [0037](0037-add-npc-and-where-things-live.md) | Amended | One Add NPC and Add PC menu (Start blank, Import from another campaign…, Copy from the compendium…); This campaign and All campaigns name where things live; deleting an NPC removes it everywhere. |
 | [0039](0039-npc-form-holds-its-stat-block.md) | In force | The NPC pencil opens one form with its stat block below; one Save updates a stat block only this NPC uses or copies it into the campaign; carried HP and encounter rows follow. |
@@ -120,10 +121,10 @@ Product-level choices that come from `DESIGN.md` itself.
 | ADR | State | Decision as it stands |
 |---|---|---|
 | [0008](0008-tv-tab.md) | Amended | Scenes in the dock is the list; the VTT tab shows the selected scene and holds every screen control (Go live, Set active scene); the strip only mirrors. |
-| [0030](0030-take-a-scene-off-the-tv.md) | Amended | Clear active scene (`Ctrl+Shift+X`) ends the scene, lifts a blackout and leaves the overlays up; Blackout stays the curtain; undoable. |
+| [0030](0030-take-a-scene-off-the-tv.md) | Amended | Clear active scene ends the scene, lifts a blackout and leaves the overlays up; Blackout stays the curtain; undoable. |
 | [0033](0033-creature-art.md) | In force | Creature art: Set art… asks This token or Every <name>; Library › Images lists everything that can be a token; art is fitted to 512 px PNG and the original not kept. |
 | [0046](0046-go-live.md) | Amended | Go live is one switch for the TV and phones; Set active scene and Clear active scene replace Send to TV and Take off TV; phones show only what the TV shows. |
-| [0050](0050-area-shapes.md) | In force | Area shapes (`S`): the DM's cone, sphere, cube or line, squares at least half inside shaded, visual only; from a token the shape follows the creature (a sphere becomes an Emanation); TV and phones show it under the fog. |
+| [0050](0050-area-shapes.md) | Amended | Area shapes: the DM's cone, sphere, cube or line, squares at least half inside shaded, visual only; from a token the shape follows the creature (a sphere becomes an Emanation); TV and phones show it under the fog. |
 | [0097](0097-player-camera-zoom-and-mirror.md) | In force | The player camera: Zoom − 100% + for Fit tokens and Follow active (50–300%, one per scene); Mirror my view replaces Use my view, the TV following the GM's pans and zooms. |
 
 ## Music and phone audio

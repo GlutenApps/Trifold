@@ -1,6 +1,6 @@
 # ADR 0030 · Taking a scene off the TV, apart from Blackout
 
-**Status:** accepted, 2026-11-12. Refines ADR 0008 (the TV tab) and `DESIGN.md` §6.5. In force,
+**Status:** accepted, 2026-11-12. Refines ADR 0008 (the TV tab) and `DESIGN.md` §6.5. In force, Amended by ADR 0106 (its hotkey dropped; the button stays).
 amended by ADR 0046 (Take off TV is renamed **Clear active scene**, and Send to TV is Set active
 scene; the behaviour is unchanged).
 

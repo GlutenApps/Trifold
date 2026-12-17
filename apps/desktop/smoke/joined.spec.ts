@@ -425,8 +425,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // The player owns the character (ADR 0093): linking sends the sheet's numbers to the card at
     // once, and the GM is told what changed, with nothing to accept or dismiss. The player then
     // names the character as the card was named, and that change reaches the card the same way.
-    const gmMod = process.platform === 'darwin' ? 'Meta' : 'Control';
-    await gmPage.keyboard.press(`${gmMod}+t`);
+    await gmPage.getByRole('tab', { name: 'VTT', exact: true }).click();
     await gmPage.getByRole('button', { name: 'Player devices', exact: true }).click();
     const notice = pop.getByTestId('sheet-notice');
     await expect(notice).toContainText('changes to Brannoc Hale', { timeout: 15_000 });
@@ -485,7 +484,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(shared).toContainText('Shared from Sam’s Trifold');
     await expect(shared.getByTestId('sheet-view').getByLabel('Numbers')).toContainText('13');
     await gmPage.getByRole('button', { name: 'Back to the party' }).click();
-    await gmPage.keyboard.press(`${gmMod}+t`);
+    await gmPage.getByRole('tab', { name: 'VTT', exact: true }).click();
     await gmPage.getByRole('button', { name: 'Player devices', exact: true }).click();
 
     // Bringing a character (ADR 0093): holding nothing, the player picks their character, and the
@@ -575,7 +574,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     }).toPass({ timeout: 30_000 });
     await expect(tamsinRow).toHaveCount(0, { timeout: 15_000 });
     await expect(leftList).toContainText('TamsinTaken out by their player');
-    await gmPage.keyboard.press(`${gmMod}+t`);
+    await gmPage.getByRole('tab', { name: 'VTT', exact: true }).click();
     await gmPage.getByRole('button', { name: 'Player devices', exact: true }).click();
     const tookOut = pop.getByTestId('sheet-notice').filter({ hasText: 'took Tamsin out' });
     await expect(tookOut).toContainText('Sam took Tamsin out of the campaign');
@@ -812,8 +811,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // Items in messages (ADR 0103): the player writes to the GM, who gives three flasks of oil
     // by name; Add to inventory puts them on the player's sheet. The player gives one back from
     // the sheet with Give to…, and it leaves the sheet once the GM takes it.
-    // The hotkey opens the tool whether or not it was open already.
-    await page.keyboard.press(`${mod}+Alt+e`);
+    await openDockTool(page, 'Messages');
     await page.getByText('Write to your GM').click();
     await page.getByRole('textbox', { name: 'Message' }).fill('Any supplies?');
     await page.getByRole('textbox', { name: 'Message' }).press('Enter');
@@ -821,7 +819,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .getByTestId('dock')
       .getByRole('button', { name: 'Messages tool', exact: true });
     await expect(gmMessages.getByLabel('1 unread')).toBeVisible({ timeout: 10_000 });
-    await gmPage.keyboard.press(`${mod}+Alt+e`);
+    await openDockTool(gmPage, 'Messages');
     await gmPage.getByRole('list', { name: 'Conversations' }).getByRole('button').first().click();
     const gmThread = gmPage.locator('.talk-thread');
     await gmThread.getByRole('button', { name: 'Give an item' }).click();
@@ -849,8 +847,8 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await expect(back).toContainText('You took it', { timeout: 10_000 });
     await expect(gear.locator('.sh-gear')).toContainText('×2', { timeout: 10_000 });
     // Back to each console's VTT tab for what follows.
-    await gmPage.keyboard.press(`${mod}+t`);
-    await page.keyboard.press(`${mod}+t`);
+    await gmPage.getByRole('tab', { name: 'VTT', exact: true }).click();
+    await page.getByRole('tab', { name: 'VTT', exact: true }).click();
 
     // The claim is kept in the Library, and the GM sees the player as a device.
     await expect(async () => {
@@ -973,3 +971,11 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await removeTemp(gmData, gmLibrary, playerData, playerLibrary, packPath);
   }
 });
+
+/** Opens a dock tool from its button, leaving it be when it is open already. */
+async function openDockTool(page: Page, title: string): Promise<void> {
+  const button = page
+    .getByTestId('dock')
+    .getByRole('button', { name: `${title} tool`, exact: true });
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+}

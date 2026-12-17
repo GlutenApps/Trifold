@@ -18,6 +18,24 @@ describe('hk', () => {
     expect(hk('Ctrl+,')).toBe('Ctrl+,');
   });
 
+  it('shows the label on this keyboard’s key a combo is pressed with (ADR 0106)', async () => {
+    const { hk, setKeycapsForTest } = await loadWith('Win32');
+    // An AZERTY keyboard: the US Z place is labelled W, the slash place '!'.
+    setKeycapsForTest(
+      new Map([
+        ['KeyZ', 'w'],
+        ['Slash', '!'],
+      ]),
+    );
+    expect(hk('Ctrl+Z')).toBe('Ctrl+W');
+    expect(hk('Ctrl+/')).toBe('Ctrl+!');
+    // A key the layout map does not name, or one matched by what it is, stays as written.
+    expect(hk('Ctrl+D')).toBe('Ctrl+D');
+    expect(hk('Escape')).toBe('Escape');
+    setKeycapsForTest(null);
+    expect(hk('Ctrl+Z')).toBe('Ctrl+Z');
+  });
+
   it('uses the Mac glyphs with Command for Ctrl on macOS', async () => {
     const { hk, isMac } = await loadWith('MacIntel');
     expect(isMac).toBe(true);

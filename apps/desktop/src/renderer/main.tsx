@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { applyPlatformClass } from './platform';
+import { applyPlatformClass, loadKeycaps } from './platform';
 import { reportUncaught } from './reportUncaught';
 import './styles/global.css';
 import './styles/shell.css';
@@ -33,8 +33,13 @@ reportUncaught(window, (where, detail) => window.trifold.app.reportError(where, 
 const container = document.getElementById('root');
 if (!container) throw new Error('missing #root element');
 
-createRoot(container).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// Combos show the labels on this keyboard's keys (ADR 0106); a layout switched later is read
+// again when the window comes back.
+window.addEventListener('focus', () => void loadKeycaps());
+void loadKeycaps().finally(() =>
+  createRoot(container).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 );

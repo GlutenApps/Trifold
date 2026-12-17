@@ -210,7 +210,7 @@ function ScenePicker({
           type="button"
           className="chrome-btn"
           aria-label="Previous scene"
-          title={`Previous scene (${hk(comboOf('scene.selectPrevious'))})`}
+          title="Previous scene"
           disabled={!previous || !shown}
           onClick={() => previous && go(previous)}
         >
@@ -220,7 +220,7 @@ function ScenePicker({
           type="button"
           className="chrome-btn"
           aria-label="Next scene"
-          title={`Next scene (${hk(comboOf('scene.selectNext'))})`}
+          title="Next scene"
           disabled={!next || !shown}
           onClick={() => next && go(next)}
         >
@@ -269,7 +269,7 @@ function TvControls({ shown }: { shown: Scene | null }) {
           <button
             type="button"
             className="btn"
-            title={`Clear the active scene; overlays stay up (${hk(comboOf('presenter.clearScene'))})`}
+            title="Clear the active scene; overlays stay up"
             onClick={presenter.clearScene}
           >
             Clear active scene

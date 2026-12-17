@@ -26,10 +26,40 @@ describe('comboFromEvent', () => {
   });
 });
 
+describe('comboFromEvent by where the key sits (ADR 0106)', () => {
+  it('names the key by its place, whatever the layout types there', () => {
+    // An AZERTY keyboard types 'w' at the place of a US Z: Ctrl+Z is that key.
+    expect(
+      comboFromEvent(
+        new KeyboardEvent('keydown', { key: 'w', code: 'KeyZ', ctrlKey: true }),
+        false,
+      ),
+    ).toBe('Ctrl+Z');
+    // A German keyboard types '-' where the US slash is: the key sheet's Ctrl+/ is that key.
+    expect(
+      comboFromEvent(
+        new KeyboardEvent('keydown', { key: '-', code: 'Slash', ctrlKey: true }),
+        false,
+      ),
+    ).toBe('Ctrl+/');
+    // Shift does not change the key: Ctrl+Shift+= whether it types '=' or '+'.
+    expect(
+      comboFromEvent(
+        new KeyboardEvent('keydown', { key: '+', code: 'Equal', ctrlKey: true, shiftKey: true }),
+        false,
+      ),
+    ).toBe('Ctrl+Shift+=');
+    // A key with no place in the table goes by what it is.
+    expect(
+      comboFromEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'NumpadEnter' })),
+    ).toBe('Enter');
+  });
+});
+
 describe('comboOf', () => {
   it('gives the combo a hotkey is registered with', () => {
     expect(comboOf('tool.dice')).toBe('Ctrl+D');
-    expect(comboOf('music.previous')).toBe('Ctrl+Alt+ArrowLeft');
+    expect(comboOf('music.panic')).toBe('Ctrl+Alt+M');
     expect(comboOf('combat.next')).toBe('N');
   });
 });

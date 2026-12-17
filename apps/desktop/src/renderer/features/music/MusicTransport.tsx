@@ -54,7 +54,7 @@ export function MusicTransport() {
             aria-label="Previous"
             onClick={() => void music.previous()}
             disabled={!track}
-            title={`Previous (${hk(comboOf('music.previous'))})`}
+            title="Previous"
           >
             <Icon name="prev" />
           </button>
@@ -74,7 +74,7 @@ export function MusicTransport() {
             aria-label="Next"
             onClick={() => void music.next()}
             disabled={!track}
-            title={`Next (${hk(comboOf('music.next'))})`}
+            title="Next"
           >
             <Icon name="next" />
           </button>
@@ -93,7 +93,7 @@ export function MusicTransport() {
             className={`chrome-btn loop-btn${loop === 'off' ? '' : ' on'}`}
             aria-label={LOOP_LABELS[loop]}
             onClick={() => void music.cycleLoop()}
-            title={`${LOOP_LABELS[loop]} (${hk(comboOf('music.loop'))})`}
+            title={LOOP_LABELS[loop]}
           >
             <Icon name="loop" />
             {loop === 'track' && <span className="loop-badge">1</span>}
