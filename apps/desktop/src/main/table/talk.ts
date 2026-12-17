@@ -223,6 +223,13 @@ export class TableTalk {
           this.resumes.delete(this.resumes.keys().next().value!);
         }
       }
+      // Which list a page was sent and how large, for a problem report (audit msg-gm#16).
+      const bytes = TALK_SEND_BYTES - left;
+      if (bytes > TALK_SEND_BYTES / 4) {
+        this.host.logger.info(
+          `table server: ${this.host.labelOf(client)} was sent ${list.length} of ${mine.length} conversations (${resuming ? 'changed since it was last here' : 'in full'}), ${Math.round(bytes / 1024)} KiB of messages`,
+        );
+      }
       if (resuming) {
         const sentIds = new Set(changed.map((c) => c.id));
         const keep = mine.filter((c) => !sentIds.has(c.id)).map((c) => c.id);
