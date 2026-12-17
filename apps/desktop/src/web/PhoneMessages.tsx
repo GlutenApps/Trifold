@@ -14,7 +14,8 @@ export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readon
     <Messages
       variant="phone"
       list={talk.list}
-      party={talk.party}
+      party={talk.names ? [...talk.party, ...talk.names] : talk.party}
+      pickable={talk.party}
       readers={pcIds}
       offline={conn.link === 'open' ? null : 'Reconnecting to your GM’s table…'}
       send={(input) => conn.sendMessage(tableMessageSend(input))}

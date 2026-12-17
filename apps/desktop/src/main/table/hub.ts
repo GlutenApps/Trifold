@@ -250,6 +250,7 @@ export class TableHub {
         (this.snapshot?.creatures ?? [])
           .filter((c) => c.kind === 'pc')
           .map((c) => ({ id: c.id, name: c.name })),
+      otherPcs: () => this.snapshot?.otherPcs ?? [],
       characterOf: (pcId) =>
         this.snapshot?.creatures.find((c) => c.id === pcId && c.kind === 'pc')?.character,
       send: (client, msg) => this.send(client, msg),

@@ -327,6 +327,11 @@ const TalkParty = z
   .array(z.object({ id: PcId, name: z.string().max(200) }))
   .max(200)
   .default([]);
+/** Other PCs a list names (audit msg-player#14). */
+const TalkNames = z
+  .array(z.object({ id: PcId, name: z.string().max(200) }))
+  .max(200)
+  .optional();
 
 /**
  * The seven messages a table sends of a player's conversations (ADR 0103), as a player's Trifold
@@ -339,6 +344,7 @@ export const TalkUpdateMessage = z.discriminatedUnion('type', [
     party: TalkParty,
     list: z.array(SentConversation).max(TALK_UPDATE_CONVERSATIONS_MAX),
     resume: z.string().max(64).optional(),
+    names: TalkNames,
   }),
   z.object({
     type: z.literal('conversationsResume'),
@@ -346,6 +352,7 @@ export const TalkUpdateMessage = z.discriminatedUnion('type', [
     list: z.array(SentConversation).max(TALK_UPDATE_CONVERSATIONS_MAX),
     keep: z.array(SafeId).max(TALK_UPDATE_CONVERSATIONS_MAX),
     resume: z.string().max(64),
+    names: TalkNames,
   }),
   z.object({ type: z.literal('conversation'), conversation: SentConversation }),
   z.object({

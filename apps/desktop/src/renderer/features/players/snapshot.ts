@@ -323,6 +323,7 @@ export function tableSnapshotFrom(input: SnapshotInput): TableSnapshot {
     screen: tableScreen(input.presenter),
     ...(overlays ? { overlays } : {}),
     creatures,
+    ...otherPcs(input.pcs, creatures),
     ...(input.pcs.some((pc) => pc.left)
       ? {
           left: input.pcs.flatMap((pc) =>
@@ -407,4 +408,14 @@ export function tableScreen(presenter: SnapshotInput['presenter']): TableSnapsho
     };
   }
   return null;
+}
+
+/** The PC cards not among the table's creatures, by name, for old conversations to name. */
+function otherPcs(
+  pcs: readonly PCCard[],
+  creatures: TableSnapshot['creatures'],
+): { otherPcs?: { id: string; name: string }[] } {
+  const on = new Set(creatures.filter((c) => c.kind === 'pc').map((c) => c.id));
+  const others = pcs.filter((pc) => !on.has(pc.id)).map((pc) => ({ id: pc.id, name: pc.name }));
+  return others.length ? { otherPcs: others } : {};
 }

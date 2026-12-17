@@ -293,6 +293,11 @@ export interface TableSnapshot {
    * claim on one and tells the device `removed` once it is connected.
    */
   left?: { id: string; name: string; character?: string }[];
+  /**
+   * The campaign's other PC cards, by name: neither offered nor held, or left. Old conversations
+   * still name them (audit msg-player#14).
+   */
+  otherPcs?: { id: string; name: string }[];
   /** The DM's summon list. */
   summonOptions?: SummonOption[];
 }

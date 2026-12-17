@@ -447,4 +447,15 @@ describe('applyTalk', () => {
     expect(read('07', 'zz')).toEqual(state);
     expect(isTalkUpdate({ type: 'conversationRead' })).toBe(true);
   });
+
+  it('keeps the names a list sends of PCs not in the party (audit msg-player#14)', () => {
+    const names = [{ id: 'vex', name: 'Vex' }];
+    const state = applyTalk(NO_TALK, { type: 'conversations', party: [], list: [], names });
+    expect(state.names).toEqual(names);
+    // A party change alone keeps them; a list without them, from an older table, drops them.
+    expect(applyTalk(state, { type: 'talkParty', party: [] }).names).toEqual(names);
+    expect(applyTalk(state, { type: 'conversations', party: [], list: [] })).not.toHaveProperty(
+      'names',
+    );
+  });
 });

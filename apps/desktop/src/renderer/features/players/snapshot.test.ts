@@ -130,7 +130,10 @@ describe('tableSnapshotFrom', () => {
       { id: 'wren', name: expect.any(String), character: 'K1' },
       { id: 'tamsin', name: expect.any(String) },
     ]);
+    // Their names still go, for old conversations that name them (audit msg-player#14).
+    expect(snap.otherPcs?.map((p) => p.id)).toEqual(['wren', 'tamsin']);
     expect(tableSnapshotFrom(input({ pcs: [pc('brannoc')] }))).not.toHaveProperty('left');
+    expect(tableSnapshotFrom(input({ pcs: [pc('brannoc')] }))).not.toHaveProperty('otherPcs');
   });
 
   it('takes a PC’s numbers from its card outside a fight', () => {

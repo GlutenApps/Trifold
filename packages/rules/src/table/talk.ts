@@ -340,6 +340,11 @@ export function messageTextProblem(text: string, max: number): string | null {
 export interface TalkState {
   party: TalkMember[];
   list: TableConversation[];
+  /**
+   * Other PCs the conversations name, by name: ones not on the table now, or that left the
+   * campaign (audit msg-player#14). Never picked for a group.
+   */
+  names?: TalkMember[];
 }
 
 export const NO_TALK: TalkState = { party: [], list: [] };
@@ -356,6 +361,8 @@ export type TalkUpdate =
       list: TableConversation[];
       /** What the page says in its next `hello` to be sent only what changed (audit msg-gm#4). */
       resume?: string;
+      /** PCs the list names that are not in `party` (audit msg-player#14); absent from older tables. */
+      names?: TalkMember[];
     }
   /**
    * The list again for a page that reconnected with `resume`: `list` the conversations that
@@ -367,6 +374,7 @@ export type TalkUpdate =
       list: TableConversation[];
       keep: string[];
       resume: string;
+      names?: TalkMember[];
     }
   /** A conversation was started or renamed, or gained members. */
   | { type: 'conversation'; conversation: TableConversation }
@@ -417,7 +425,11 @@ export function mergeMessages(a: readonly Message[], b: readonly Message[]): Mes
 export function applyTalk(state: TalkState, update: TalkUpdate): TalkState {
   switch (update.type) {
     case 'conversations':
-      return { party: update.party, list: update.list };
+      return {
+        party: update.party,
+        list: update.list,
+        ...(update.names?.length ? { names: update.names } : {}),
+      };
     case 'talkParty':
       return { ...state, party: update.party };
     case 'conversationsResume': {
@@ -426,6 +438,7 @@ export function applyTalk(state: TalkState, update: TalkUpdate): TalkState {
       let next: TalkState = {
         party: update.party,
         list: state.list.filter((c) => stays.has(c.id)),
+        ...(update.names?.length ? { names: update.names } : {}),
       };
       for (const conversation of update.list) {
         next = applyTalk(next, { type: 'conversation', conversation });

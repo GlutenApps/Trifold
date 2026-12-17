@@ -1656,6 +1656,23 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect(newer.got.filter((m) => m.type === 'conversations')).toHaveLength(1);
   });
 
+  it('names a PC no longer on the table that a conversation names (audit msg-player#14)', async () => {
+    hub.push({
+      ...snapshot(),
+      otherPcs: [
+        { id: 'vex', name: 'Vex' },
+        { id: 'odo', name: 'Odo' },
+      ],
+    });
+    await talk.start(CAMPAIGN, { from: 'gm', members: ['brannoc', 'vex'], title: 'Old friends' });
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    const got = await sam.take('conversations');
+    // Only the names the list needs, and none a player could pick.
+    expect(got.names).toEqual([{ id: 'vex', name: 'Vex' }]);
+    expect(got.party.map((p) => p.id)).not.toContain('vex');
+  });
+
   it('sends a page that reconnects only the conversations that changed (audit msg-gm#4)', async () => {
     await talk.send(CAMPAIGN, { from: 'gm', pcId: 'brannoc', text: 'Hello' });
     const group = await talk.start(CAMPAIGN, {
