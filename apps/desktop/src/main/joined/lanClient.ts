@@ -176,6 +176,7 @@ export function peekTable(
 function checked(msg: ServerMessage, dropped: (what: string) => void): ServerMessage | null {
   switch (msg.type) {
     case 'conversations':
+    case 'conversationsResume':
     case 'conversation':
     case 'conversationRead':
     case 'messageNew':
@@ -256,6 +257,8 @@ export class LanClient {
   private started = false;
   private attempt = 0;
   private token: string | undefined;
+  /** What the table gave with the last list, said again on a reconnect (audit msg-gm#4). */
+  private talkResume: string | undefined;
   /** The table said it is closed, or is up with another campaign: ask again slowly. */
   private waiting: 'stopped' | 'otherCampaign' | 'gmUpdate' | 'playerUpdate' | null = null;
   private ready = false;
@@ -386,6 +389,7 @@ export class LanClient {
           ...(this.token ? { token: this.token } : {}),
           ...(this.opts.appVersion ? { app: this.opts.appVersion } : {}),
           accepts: [...MESSAGE_ATTACHMENT_KINDS],
+          ...(this.talkResume ? { talkResume: this.talkResume } : {}),
         }),
       );
       this.opts.onLink('open');
@@ -398,6 +402,8 @@ export class LanClient {
       this.opts.onToken(msg.token);
     } else if (msg.type === 'closed') {
       this.waiting = 'stopped';
+    } else if (msg.type === 'conversations' || msg.type === 'conversationsResume') {
+      this.talkResume = msg.resume;
     }
     this.opts.onMessage(msg);
   }

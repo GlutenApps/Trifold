@@ -29,9 +29,12 @@ import { TalkError, type TalkChange } from '../messages/conversations';
 import type { TalkService } from '../messages/service';
 import type { Client } from './client';
 import { Pace } from './pace';
+import { ulid } from 'ulid';
 
 /** How many of a device's sends the table remembers, and for how long (audit msg-gm#9). */
 export const SENT_REMEMBERED = 100;
+/** Devices whose last list the table remembers, for a reconnect (audit msg-gm#4). */
+const RESUMES_KEPT = 200;
 export const SENT_REMEMBERED_MS = 10 * 60_000;
 
 type TalkMessage = Extract<
@@ -83,6 +86,14 @@ export interface TableTalkHost {
 export class TableTalk {
   /** What each page was last sent the list for: the PCs it held and the party's names. */
   private sentFor = new WeakMap<Client, string>();
+  /**
+   * The last list each device was sent, by device: its `resume` and how many times each of its
+   * conversations had changed, so a page that reconnects is sent only what changed since.
+   */
+  private resumes = new Map<
+    string,
+    { token: string; epoch: string; campaignId: string; held: string; revs: Map<string, number> }
+  >();
   /** The party each page was last sent, with its list or alone (`talkParty`). */
   private partyFor = new WeakMap<Client, string>();
   /** Each device's recent sends, for `TALK_SENDS` in `TALK_WINDOW_MS`. */
@@ -118,6 +129,7 @@ export class TableTalk {
     this.sends.clear();
     this.sent.clear();
     this.pictureBytes.clear();
+    this.resumes.clear();
     this.history.clear();
   }
 
@@ -159,16 +171,53 @@ export class TableTalk {
     const token = {};
     this.reading.set(client, { token, waiting: this.reading.get(client)?.waiting ?? [] });
     try {
-      const all = (await this.host.talk?.list(campaignId)) ?? [];
-      if (this.host.campaignId() !== campaignId) return;
+      const store = await this.host.talk?.of(campaignId);
+      if (!store || this.host.campaignId() !== campaignId) return;
+      const mine = latestFirst(conversationsOf(store.list(), held));
+      // A page that reconnected with the last list's `resume` is sent only what changed since
+      // (audit msg-gm#4), when the table still knows that list: the same reading of the
+      // campaign's messages, and the same PCs held. Its first list on this socket only.
+      const asked = client.talkResume;
+      delete client.talkResume;
+      const heldKey = JSON.stringify(held);
+      const was = asked && client.deviceId ? this.resumes.get(client.deviceId) : undefined;
+      const resuming =
+        !!was &&
+        was.token === asked &&
+        was.epoch === store.epoch &&
+        was.campaignId === campaignId &&
+        was.held === heldKey;
+      const changed = resuming
+        ? mine.filter((c) => was.revs.get(c.id) !== store.revOf(c.id))
+        : mine;
       // One budget across the list: it goes as one message, which a player's Trifold must take.
       let left = TALK_SEND_BYTES;
-      const list = latestFirst(conversationsOf(all, held)).map((c) => {
+      const list = changed.map((c) => {
         const sent = tableConversation(c, held, Math.max(0, left), client.accepts);
         left -= messagesBytes(sent.messages);
         return sent;
       });
-      this.host.send(client, { type: 'conversations', party, list });
+      const resume = ulid();
+      if (client.deviceId) {
+        this.resumes.delete(client.deviceId);
+        this.resumes.set(client.deviceId, {
+          token: resume,
+          epoch: store.epoch,
+          campaignId,
+          held: heldKey,
+          revs: new Map(mine.map((c) => [c.id, store.revOf(c.id)])),
+        });
+        if (this.resumes.size > RESUMES_KEPT) {
+          this.resumes.delete(this.resumes.keys().next().value!);
+        }
+      }
+      if (resuming) {
+        const sentIds = new Set(changed.map((c) => c.id));
+        const keep = mine.filter((c) => !sentIds.has(c.id)).map((c) => c.id);
+        this.host.send(client, { type: 'conversationsResume', party, list, keep, resume });
+      } else {
+        this.host.send(client, { type: 'conversations', party, list, resume });
+      }
     } catch (err) {
       this.sentFor.delete(client);
       this.host.logger.warn(`table server: could not read messages (${String(err)})`);

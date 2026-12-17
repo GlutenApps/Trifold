@@ -86,6 +86,8 @@ export function saveLabel(label: string): void {
  */
 export function createWebSocketClient(): TableClient {
   let socket: WebSocket | null = null;
+  /** The last list's `resume`, said again on a reconnect (audit msg-gm#4). */
+  let talkResume: string | undefined;
   return {
     start({ onLink, onMessage }) {
       let closed = false;
@@ -116,12 +118,15 @@ export function createWebSocketClient(): TableClient {
                 ...(token ? { token } : {}),
                 ...(PAGE_VERSION ? { app: PAGE_VERSION } : {}),
                 accepts: [...MESSAGE_ATTACHMENT_KINDS],
+                ...(talkResume ? { talkResume } : {}),
               }),
             );
           } else if (msg.type === 'token') {
             writeStorage(tokenKey(msg.campaignId), msg.token);
           } else if (msg.type === 'closed') {
             stopped = true;
+          } else if (msg.type === 'conversations' || msg.type === 'conversationsResume') {
+            talkResume = msg.resume;
           }
           onMessage(msg);
         };

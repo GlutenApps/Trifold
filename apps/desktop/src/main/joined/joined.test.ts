@@ -661,6 +661,8 @@ describe('LanClient', () => {
     // A token for some other campaign is not this one's claim.
     h.sockets[0]!.receive({ type: 'token', token: 'other', campaignId: 'c2' });
     expect(h.tokens).toEqual(['fresh']);
+    // The list's resume is said again after the reconnect (audit msg-gm#4).
+    h.sockets[0]!.receive({ type: 'conversations', party: [], list: [], resume: 'r1' });
 
     h.sockets[0]!.drop();
     expect(h.links).toEqual(['open', 'reconnecting']);
@@ -669,7 +671,7 @@ describe('LanClient', () => {
     h.sockets[1]!.open();
     h.sockets[1]!.receive(h.campaign());
     expect(h.sockets[1]!.sent).toEqual([
-      { type: 'hello', token: 'fresh', accepts: [...MESSAGE_ATTACHMENT_KINDS] },
+      { type: 'hello', token: 'fresh', accepts: [...MESSAGE_ATTACHMENT_KINDS], talkResume: 'r1' },
     ]);
   });
 

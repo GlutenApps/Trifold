@@ -118,6 +118,13 @@ export class ConversationStore {
   private readonly apart = new Set<string>();
   /** The sizes of message files read so far, for `trim`. */
   private readonly sizes = new Map<string, number>();
+  /**
+   * How many times each conversation changed since this store was read, for a page that
+   * reconnects (audit msg-gm#4): only one changed since it was last sent its list is sent again.
+   * Memory only; `epoch` tells one reading of the folder from the next.
+   */
+  private readonly revs = new Map<string, number>();
+  readonly epoch = ulid();
   /** Changes, one at a time, in the order they came. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -197,6 +204,11 @@ export class ConversationStore {
 
   list(): Conversation[] {
     return [...this.byId.values()];
+  }
+
+  /** How many times a conversation changed since this store was read (`epoch`). */
+  revOf(id: string): number {
+    return this.revs.get(id) ?? 0;
   }
 
   get(id: string): Conversation | undefined {
@@ -457,6 +469,7 @@ export class ConversationStore {
     }
     await this.write(c);
     this.byId.set(c.id, c);
+    this.revs.set(c.id, (this.revs.get(c.id) ?? 0) + 1);
   }
 
   /**

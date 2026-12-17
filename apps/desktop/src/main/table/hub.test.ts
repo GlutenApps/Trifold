@@ -1655,6 +1655,42 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect(newer.got.filter((m) => m.type === 'conversations')).toHaveLength(1);
   });
 
+  it('sends a page that reconnects only the conversations that changed (audit msg-gm#4)', async () => {
+    await talk.send(CAMPAIGN, { from: 'gm', pcId: 'brannoc', text: 'Hello' });
+    const group = await talk.start(CAMPAIGN, {
+      from: 'gm',
+      members: ['brannoc', 'wren'],
+      title: 'The rooftop',
+    });
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam', { accepts: [...MESSAGE_ATTACHMENT_KINDS] });
+    const first = await sam.take('conversations');
+    expect(first.list).toHaveLength(2);
+    const resume = first.resume!;
+    expect(resume).toEqual(expect.any(String));
+    await sam.close();
+    // While the phone is away, the group hears something; the direct conversation does not.
+    await talk.send(CAMPAIGN, { from: 'gm', conversationId: group.id, text: 'Up here' });
+
+    const again = await phone();
+    again.send({
+      type: 'hello',
+      token: sam.deviceToken!,
+      accepts: [...MESSAGE_ATTACHMENT_KINDS],
+      talkResume: resume,
+    });
+    const back = await again.take('conversationsResume');
+    expect(back.list.map((c) => c.id)).toEqual([group.id]);
+    expect(back.list[0]!.messages.at(-1)?.text).toBe('Up here');
+    expect(back.keep).toEqual(first.list.filter((c) => c.id !== group.id).map((c) => c.id));
+    expect(back.resume).not.toBe(resume);
+
+    // A resume the table does not know (a restart, another device's) gets the whole list.
+    const stranger = await phone();
+    stranger.send({ type: 'hello', token: sam.deviceToken!, talkResume: 'made-up' });
+    expect((await stranger.take('conversations')).list).toHaveLength(2);
+  });
+
   it('rolls into a conversation at the table, shown there and nowhere else', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');

@@ -350,7 +350,24 @@ export type TalkUpdate =
    * Every conversation of the PCs this device holds, with the campaign's PCs a player may add to
    * a group. Sent when what the device holds changes, and again when it loses a conversation.
    */
-  | { type: 'conversations'; party: TalkMember[]; list: TableConversation[] }
+  | {
+      type: 'conversations';
+      party: TalkMember[];
+      list: TableConversation[];
+      /** What the page says in its next `hello` to be sent only what changed (audit msg-gm#4). */
+      resume?: string;
+    }
+  /**
+   * The list again for a page that reconnected with `resume`: `list` the conversations that
+   * changed since, `keep` those it has that did not; any other it has is gone.
+   */
+  | {
+      type: 'conversationsResume';
+      party: TalkMember[];
+      list: TableConversation[];
+      keep: string[];
+      resume: string;
+    }
   /** A conversation was started or renamed, or gained members. */
   | { type: 'conversation'; conversation: TableConversation }
   /**
@@ -373,6 +390,7 @@ export type TalkUpdate =
 
 const TALK_TYPES: ReadonlySet<string> = new Set([
   'conversations',
+  'conversationsResume',
   'conversation',
   'conversationRead',
   'messageNew',
@@ -402,6 +420,18 @@ export function applyTalk(state: TalkState, update: TalkUpdate): TalkState {
       return { party: update.party, list: update.list };
     case 'talkParty':
       return { ...state, party: update.party };
+    case 'conversationsResume': {
+      // What changed merges into what the page has, so older messages it fetched stay.
+      const stays = new Set([...update.keep, ...update.list.map((c) => c.id)]);
+      let next: TalkState = {
+        party: update.party,
+        list: state.list.filter((c) => stays.has(c.id)),
+      };
+      for (const conversation of update.list) {
+        next = applyTalk(next, { type: 'conversation', conversation });
+      }
+      return next;
+    }
     case 'conversation': {
       const next = update.conversation;
       const old = state.list.find((c) => c.id === next.id);
