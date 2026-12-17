@@ -39,7 +39,7 @@ export function PhoneMessages({ conn, pcIds }: { conn: Connection; pcIds: readon
         if (conn.link === 'open') conn.markRead(id, as, upTo);
       }}
       more={(conversationId, before) =>
-        conn.send({ type: 'messageHistory', conversationId, before })
+        conn.send({ type: 'messageHistory', conversationId, ...(before ? { before } : {}) })
       }
       // An item is taken as written down: the phone keeps no sheet (ADR 0103).
       handItem={(conversationId, messageId, as, action) =>

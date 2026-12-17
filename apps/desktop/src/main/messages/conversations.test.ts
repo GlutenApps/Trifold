@@ -453,6 +453,8 @@ describe('ConversationStore (ADR 0103)', () => {
     expect(page.messages.map((m) => m.text)).toEqual(['M2', 'M3']);
     expect(page.more).toBe(true);
     expect(talk.history(id, sent[1]!.id, 2)).toEqual({ messages: [sent[0]], more: false });
+    // Without `before`, the latest: for a page sent the conversation empty.
+    expect(talk.history(id, undefined, 2)).toEqual({ messages: [sent[3], sent[4]], more: true });
   });
 
   it('sets a damaged file aside and reads the rest', async () => {

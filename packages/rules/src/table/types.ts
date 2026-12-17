@@ -627,7 +627,8 @@ export type ClientMessage =
   /** The player who started a group adds members to it. */
   | { type: 'conversationAdd'; as: string; conversationId: string; members: string[] }
   /** Older messages of a conversation, before the one named. */
-  | { type: 'messageHistory'; conversationId: string; before: string }
+  /** Older messages than `before`; without it, the latest (a conversation sent empty). */
+  | { type: 'messageHistory'; conversationId: string; before?: string }
   /**
    * `as` takes a message's item (ADR 0103), onto `characterId`'s sheet on a player's Trifold, or
    * takes back an item `as` gave.

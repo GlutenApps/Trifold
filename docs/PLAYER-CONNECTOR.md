@@ -188,7 +188,7 @@ trying again every 30 seconds (audit 2026-12-13).
 | `messageRead {as, conversationId, upTo}` | `as` has read the conversation up to that message; a mark only moves forward |
 | `conversationStart {as, members, title?, text}` | A group a player starts: `as` and `members` (the campaign's PCs), the GM always in it, with its first message |
 | `conversationAdd {as, conversationId, members}` | The player who started a group adds members to it |
-| `messageHistory {conversationId, before}` | Older messages of a conversation of a PC the device holds, before the one named |
+| `messageHistory {conversationId, before?}` | Older messages of a conversation of a PC the device holds, before the one named; without `before`, its latest, for a conversation the list sent empty |
 | `messageItem {as, conversationId, messageId, action, characterId?}` | `as` takes a message's item (`action` `take`; anyone in the conversation but its giver, while it is offered), onto `characterId`'s sheet on a player's Trifold, or takes back an item `as` gave (`return`). Counted with `messageSend` |
 | `homebrewOffer {record}` | Send to your GM (ADR 0086): one of a player's Trifold's homebrew records, never a creature, from a known device. Held in memory for the DM (at most 20; the same record sent again replaces the copy waiting) and listed in the status as `homebrewOffers`, to read on Shared sources; `table.answerHomebrew` takes it off. The console saves an accepted one as the DM's homebrew and shares it with the campaign |
 

@@ -131,6 +131,13 @@ describe('Messages (ADR 0103)', () => {
     expect((send.mock.calls[2]![0] as MessageSend).clientId).not.toBe(first);
   });
 
+  it('asks for the latest messages of a conversation the table sent empty (audit msg-player#12)', () => {
+    const props = renderMessages({ list: [direct, { ...group, more: true }] });
+    fireEvent.click(screen.getByText('Wren and the GM'));
+    fireEvent.click(screen.getByRole('button', { name: 'Show older messages' }));
+    expect(props.more).toHaveBeenCalledWith('g1', undefined);
+  });
+
   it('keeps a reader scrolled up in place, and marks read only while the page is in sight', () => {
     const props: MessagesProps = {
       list: [direct],

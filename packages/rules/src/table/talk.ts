@@ -81,6 +81,13 @@ export function tableConversation(
     c.messages.slice(-TALK_RECENT).map((m) => (readers ? pageMessage(m, accepts) : m)),
     bytes,
   );
+  // A page always gets a conversation's newest message when it is small (audit msg-gm#6), so a
+  // conversation past the list's budget still shows what it last said, and sorts by it.
+  const newest = c.messages.at(-1);
+  if (readers && !recent.length && newest) {
+    const page = pageMessage(newest, accepts);
+    if (utf8Bytes(JSON.stringify(page)) <= TALK_NEWEST_BYTES) recent.push(page);
+  }
   const read = readers
     ? Object.fromEntries(Object.entries(c.read).filter(([who]) => readers.includes(who)))
     : { ...c.read };
@@ -96,6 +103,13 @@ export function tableConversation(
     read,
   };
 }
+
+/**
+ * The largest newest message a page is sent of a conversation past the list's budget: a text
+ * message's size. 500 conversations of it come to 2 MiB beside the 4 MiB budget, within the
+ * 8 MiB a player's Trifold takes in one message.
+ */
+export const TALK_NEWEST_BYTES = 4 * 1024;
 
 /**
  * The latest of `messages` (oldest first) that fit in `bytes` as JSON, oldest first; with

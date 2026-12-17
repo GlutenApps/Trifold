@@ -118,7 +118,8 @@ function GmMessages() {
       start={({ members, title, text }) => store.start({ members, title, text })}
       edit={(id, change) => void store.edit(id, change).catch(() => undefined)}
       read={(id, _as, upTo) => store.read(id, upTo)}
-      more={(id, before) => void store.more(id, before)}
+      // The GM's console is sent every conversation's latest messages whole: never empty.
+      more={(id, before) => before && void store.more(id, before)}
     />
   );
 }
@@ -224,7 +225,7 @@ function PlayerMessages() {
         if (live) conn.markRead(id, as, upTo);
       }}
       more={(conversationId, before) =>
-        conn.send({ type: 'messageHistory', conversationId, before })
+        conn.send({ type: 'messageHistory', conversationId, ...(before ? { before } : {}) })
       }
       key={campaign.campaignId}
     />
