@@ -219,3 +219,42 @@ describe('TableTalk keeping a device’s sends in order (audit msg-gm#10)', () =
     table.dispose();
   });
 });
+
+describe('TableTalk pacing read marks (audit msg-gm#15)', () => {
+  it('keeps one a second for a device and conversation, and the latest of those between', async () => {
+    vi.useFakeTimers();
+    try {
+      const read = vi.fn(async () => undefined);
+      const talk = { listen: () => () => undefined, read } as unknown as TalkService;
+      const client = { deviceId: 'dev1' } as Client;
+      const host = {
+        talk,
+        campaignId: () => 'c1',
+        clients: () => [client],
+        held: () => ['pc1'],
+        party: () => [{ id: 'pc1', name: 'Pip' }],
+        send: vi.fn(),
+        reject: vi.fn(),
+        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      } as unknown as TableTalkHost;
+      const table = new TableTalk(host);
+      const mark = (upTo: string, conversationId = 'd1') =>
+        table.receive(client, { type: 'messageRead', as: 'pc1', conversationId, upTo });
+      await mark('01');
+      await mark('02');
+      await mark('03');
+      // Another conversation is not held up by this one.
+      await mark('01', 'd2');
+      expect(read.mock.calls).toEqual([
+        ['c1', 'd1', 'pc1', '01'],
+        ['c1', 'd2', 'pc1', '01'],
+      ]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(read.mock.calls.at(-1)).toEqual(['c1', 'd1', 'pc1', '03']);
+      expect(read).toHaveBeenCalledTimes(3);
+      table.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

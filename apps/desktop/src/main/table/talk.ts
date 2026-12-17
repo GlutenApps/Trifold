@@ -93,6 +93,9 @@ const NOT_DONE = {
   messageItem: 'The item was not handed over. Try again.',
 } as const;
 
+/** The least time between two read marks kept for one device, conversation and PC. */
+const READ_MS = 1_000;
+
 export class TableTalk {
   /** What each page was last sent the list for: the PCs it held and the party's names. */
   private sentFor = new WeakMap<Client, string>();
@@ -118,6 +121,14 @@ export class TableTalk {
   private sent = new Map<string, Map<string, { at: number; kept: Promise<boolean> }>>();
   /** Older messages: a page scrolling back asks now and then, never many times a second. */
   private history = new Pace(5, 1_000);
+  /**
+   * Read marks being paced (audit msg-gm#15), by device, conversation and PC: one is kept at
+   * once, and the latest that came in the next READ_MS after it.
+   */
+  private reads = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; next?: { client: Client; msg: TalkMessage } }
+  >();
   /** Each device's last send still being done, for the next to wait on, by device id. */
   private inOrder = new Map<string, Promise<void>>();
   /**
@@ -135,6 +146,7 @@ export class TableTalk {
   dispose(): void {
     this.stopListening?.();
     this.stopListening = null;
+    this.clearReads();
   }
 
   clear(): void {
@@ -143,6 +155,37 @@ export class TableTalk {
     this.pictureBytes.clear();
     this.resumes.clear();
     this.history.clear();
+    this.clearReads();
+  }
+
+  private clearReads(): void {
+    for (const r of this.reads.values()) clearTimeout(r.timer);
+    this.reads.clear();
+  }
+
+  /**
+   * A read mark, at most one a READ_MS for each device, conversation and PC (audit msg-gm#15):
+   * each one kept rewrites the conversation and goes to all its members. One that comes sooner
+   * waits, and only the latest of those is kept.
+   */
+  private paced(client: Client, msg: Extract<TalkMessage, { type: 'messageRead' }>): boolean {
+    const key = `${client.deviceId}\n${msg.conversationId}\n${msg.as}`;
+    const pending = this.reads.get(key);
+    if (pending) {
+      pending.next = { client, msg };
+      return true;
+    }
+    const entry: {
+      timer: ReturnType<typeof setTimeout>;
+      next?: { client: Client; msg: TalkMessage };
+    } = {
+      timer: setTimeout(() => {
+        this.reads.delete(key);
+        if (entry.next) void this.receive(entry.next.client, entry.next.msg);
+      }, READ_MS),
+    };
+    this.reads.set(key, entry);
+    return false;
   }
 
   /**
@@ -375,6 +418,7 @@ export class TableTalk {
     try {
       switch (msg.type) {
         case 'messageRead':
+          if (this.paced(client, msg)) return;
           return await talk.read(campaignId, msg.conversationId, msg.as, msg.upTo);
         case 'messageSend':
           return await this.once(client, sentAs, () =>
