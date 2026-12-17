@@ -168,3 +168,54 @@ describe('TableTalk saying what failed (audit msg-gm#14)', () => {
     table.dispose();
   });
 });
+
+describe('TableTalk keeping a device’s sends in order (audit msg-gm#10)', () => {
+  it('keeps text sent after a picture below it, though the picture took longer', async () => {
+    const kept: string[] = [];
+    const talk = {
+      listen: () => () => undefined,
+      send: vi.fn(async (_c: string, input: { text: string }) => {
+        kept.push(input.text);
+        return {};
+      }),
+    } as unknown as TalkService;
+    let copied: () => void = () => undefined;
+    const client = { deviceId: 'dev1' } as Client;
+    const host = {
+      talk,
+      campaignId: () => 'c1',
+      clients: () => [client],
+      held: () => ['pc1'],
+      party: () => [{ id: 'pc1', name: 'Pip' }],
+      send: vi.fn(),
+      reject: vi.fn(),
+      labelOf: () => 'Pip’s phone',
+      // The picture is written slowly: it is kept when the test says.
+      pictures: {
+        keep: () =>
+          new Promise((done) => {
+            copied = () => done('messages/pictures/x.png');
+          }),
+        forget: vi.fn(),
+      },
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    } as unknown as TableTalkHost;
+    const table = new TableTalk(host);
+    const png = Buffer.alloc(2048);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+    const picture = table.receive(client, {
+      type: 'messageSend',
+      as: 'pc1',
+      text: 'Look',
+      picture: { type: 'image/png', data: png.toString('base64') },
+    });
+    const text = table.receive(client, { type: 'messageSend', as: 'pc1', text: 'at this' });
+    await vi.waitFor(() => expect(copied).not.toBe(undefined));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(kept).toEqual([]);
+    copied();
+    await Promise.all([picture, text]);
+    expect(kept).toEqual(['Look', 'at this']);
+    table.dispose();
+  });
+});

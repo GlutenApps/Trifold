@@ -118,6 +118,8 @@ export class TableTalk {
   private sent = new Map<string, Map<string, { at: number; kept: Promise<boolean> }>>();
   /** Older messages: a page scrolling back asks now and then, never many times a second. */
   private history = new Pace(5, 1_000);
+  /** Each device's last send still being done, for the next to wait on, by device id. */
+  private inOrder = new Map<string, Promise<void>>();
   /**
    * Pages whose list is being read: changes for them wait here and go right after the list, so a
    * message kept while the list was read is not sent first, to a page without its conversation.
@@ -297,7 +299,23 @@ export class TableTalk {
    * A player's message, read mark, new group, added members, history request, or an item taken
    * or taken back.
    */
-  async receive(client: Client, msg: TalkMessage): Promise<void> {
+  receive(client: Client, msg: TalkMessage): Promise<void> {
+    const deviceId = client.deviceId;
+    if (!deviceId || msg.type === 'messageHistory') return this.handle(client, msg);
+    // One device's sends are kept in the order they came (audit msg-gm#10): text sent just after
+    // a picture waits for the picture, rather than being kept above it.
+    const run = (this.inOrder.get(deviceId) ?? Promise.resolve()).then(() =>
+      this.handle(client, msg),
+    );
+    const tail = run.catch(() => undefined);
+    this.inOrder.set(deviceId, tail);
+    void tail.then(() => {
+      if (this.inOrder.get(deviceId) === tail) this.inOrder.delete(deviceId);
+    });
+    return run;
+  }
+
+  private async handle(client: Client, msg: TalkMessage): Promise<void> {
     const talk = this.host.talk;
     const campaignId = this.host.campaignId();
     if (!talk || !campaignId || !client.deviceId) {

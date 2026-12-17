@@ -48,7 +48,9 @@ export function createMessagesApi(
       async history(conversationId, before) {
         return (await talk.of(campaignId())).history(conversationId, before, TALK_RECENT);
       },
-      async send(input) {
+      // The console's sends are kept in the order they were made (audit msg-gm#10): a line typed
+      // while a handout's pictures are copied comes after the handout.
+      send: inOrder(async (input: Parameters<TrifoldApi['messages']['send']>[0]) => {
         const carried = [
           input.picture,
           input.roll,
@@ -135,7 +137,7 @@ export function createMessagesApi(
           }
           throw err;
         }
-      },
+      }),
       async addPicture(input) {
         const slug = session.requireCampaigns().current;
         if (!slug) throw new Error('Open a campaign first.');
@@ -209,4 +211,14 @@ function tooLarge(record: CompendiumRecord): void {
       `That record is too large to send in a message (over ${GM_RECORD_BYTES / 1024} KB).`,
     );
   }
+}
+
+/** `run`, each call waiting for the one before it to be done. */
+function inOrder<A, R>(run: (input: A) => Promise<R>): (input: A) => Promise<R> {
+  let last: Promise<unknown> = Promise.resolve();
+  return (input) => {
+    const next = last.then(() => run(input));
+    last = next.catch(() => undefined);
+    return next;
+  };
 }
