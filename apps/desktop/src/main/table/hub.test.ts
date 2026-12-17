@@ -1483,6 +1483,37 @@ describe.skipIf(!LAN)('messages between the GM and the players (ADR 0103)', () =
     expect(kept).toHaveLength(1);
   });
 
+  it('answers a group started, members added and an item taken, each once (msg-player#9)', async () => {
+    const sam = await phone();
+    await sam.join('brannoc', 'Sam');
+    await sam.take('conversations');
+    const start: Extract<ClientMessage, { type: 'conversationStart' }> = {
+      type: 'conversationStart',
+      as: 'brannoc',
+      members: ['wren'],
+      text: 'Rooftop?',
+      clientId: 'g1',
+    };
+    sam.send(start);
+    expect(await sam.take('messageSent')).toEqual({ type: 'messageSent', clientId: 'g1' });
+    // Its answer lost, the page starts it again under the same name: one group.
+    sam.send(start);
+    expect(await sam.take('messageSent')).toEqual({ type: 'messageSent', clientId: 'g1' });
+    const groups = (await talk.list(CAMPAIGN)).filter((c) => c.kind === 'group');
+    expect(groups).toHaveLength(1);
+    // A refusal names it.
+    sam.send({ ...start, members: ['nobody'], clientId: 'g2' });
+    expect(await sam.take('error')).toMatchObject({ clientId: 'g2' });
+    sam.send({
+      type: 'conversationAdd',
+      as: 'brannoc',
+      conversationId: groups[0]!.id,
+      members: ['wren'],
+      clientId: 'a1',
+    });
+    expect(await sam.take('messageSent')).toEqual({ type: 'messageSent', clientId: 'a1' });
+  });
+
   it('names a send it cannot read in its refusal (audit msg-gm#8)', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');

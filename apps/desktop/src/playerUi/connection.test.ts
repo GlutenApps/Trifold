@@ -13,6 +13,7 @@ import {
   type Connection,
   type TableClient,
   type TableClientHandlers,
+  type ConfirmedMessage,
 } from './connection';
 
 const view: ClientView = {
@@ -110,7 +111,7 @@ describe('useConnection', () => {
         () => 'sent',
         (err: Error) => `failed: ${err.message}`,
       );
-    const table = (confirmsSends: boolean) => {
+    const table = (confirmsSends: boolean, confirmsAll = false) => {
       const fake = fakeClient();
       const hook = renderHook(() => useConnection(fake.client));
       fake.link('open');
@@ -120,6 +121,7 @@ describe('useConnection', () => {
         campaignName: 'Greyford',
         now: Date.now(),
         confirmsSends,
+        confirmsAll,
       });
       return { fake, conn: () => hook.result.current };
     };
@@ -175,6 +177,27 @@ describe('useConnection', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it('waits for a group started, as for a message, with a table that confirms all (msg-player#9)', async () => {
+      const start: ConfirmedMessage = {
+        type: 'conversationStart',
+        as: 'p1',
+        members: ['p2'],
+        text: 'Rooftop?',
+      };
+      const { fake, conn } = table(true, true);
+      const started = settled(conn().sendMessage(start));
+      fake.message({
+        type: 'error',
+        message: 'That character is not in this campaign.',
+        clientId: lastId(fake),
+      });
+      expect(await started).toBe('failed: That character is not in this campaign.');
+      // A table that confirms messages only: a group start settles at once, naming nothing.
+      const older = table(true, false);
+      expect(await settled(older.conn().sendMessage(start))).toBe('sent');
+      expect(older.fake.sent.at(-1)).toEqual(start);
     });
 
     it('settles at once, naming nothing, with an older table', async () => {

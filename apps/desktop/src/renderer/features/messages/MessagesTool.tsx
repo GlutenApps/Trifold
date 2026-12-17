@@ -188,7 +188,7 @@ function PlayerMessages() {
               action: 'take' | 'return',
             ) => {
               const characterId = action === 'take' ? sheetOf(as) : undefined;
-              conn.send({
+              return conn.sendMessage({
                 type: 'messageItem',
                 as,
                 conversationId,
@@ -205,7 +205,7 @@ function PlayerMessages() {
         `${MEDIA_SCHEME}://table/${encodeURIComponent(campaign.campaignId)}${tablePaths.messagePicture(conversationId, m.id, index)}`
       }
       start={({ as, members, title, text }) =>
-        conn.send({
+        conn.sendMessage({
           type: 'conversationStart',
           as,
           members,
@@ -218,7 +218,10 @@ function PlayerMessages() {
           (h) => talk.list.find((c) => c.id === conversationId)?.startedBy === h,
         );
         if (as && change.members) {
-          conn.send({ type: 'conversationAdd', as, conversationId, members: change.members });
+          // A refusal shows in the tool's banner; the form has closed.
+          conn
+            .sendMessage({ type: 'conversationAdd', as, conversationId, members: change.members })
+            .catch(() => undefined);
         }
       }}
       read={(id, as, upTo) => {

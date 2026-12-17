@@ -248,7 +248,6 @@ export class TableTalk {
       }
       return;
     }
-    const deviceId = client.deviceId;
     const held = this.host.held(client);
     if (msg.type === 'messageHistory') {
       if (!this.history.allow(client.deviceId)) return;
@@ -276,8 +275,8 @@ export class TableTalk {
       });
       return;
     }
-    // A message the page named (`confirmsSends`): its answer, kept or refused, names it back.
-    const sentAs = msg.type === 'messageSend' ? msg.clientId : undefined;
+    // A send the page named (`confirmsSends`, `confirmsAll`): its answer names it back.
+    const sentAs = msg.type === 'messageRead' ? undefined : msg.clientId;
     const reject = (message: string) => this.host.reject(client, message, sentAs);
     // A player never speaks as the GM, even through a card whose id is `gm`.
     if (msg.as === 'gm' || !held.includes(msg.as)) {
@@ -293,54 +292,70 @@ export class TableTalk {
       switch (msg.type) {
         case 'messageRead':
           return await talk.read(campaignId, msg.conversationId, msg.as, msg.upTo);
-        case 'messageSend': {
-          // The same send again, its answer lost: kept once, answered again.
-          const before = sentAs ? this.sentBefore(deviceId, sentAs) : undefined;
-          if (before && sentAs && (await before)) {
-            return this.host.send(client, { type: 'messageSent', clientId: sentAs });
-          }
-          if (!this.allowSend(deviceId)) return this.slowDown(client, sentAs);
-          const settle = sentAs ? this.sending(deviceId, sentAs) : undefined;
-          let kept = false;
-          try {
-            kept = await this.keepMessage(talk, client, msg, campaignId, reject);
-          } finally {
-            settle?.(kept);
-          }
-          if (kept && sentAs) this.host.send(client, { type: 'messageSent', clientId: sentAs });
-          return;
-        }
-        case 'conversationStart':
-          if (!this.allowSend(client.deviceId)) return this.slowDown(client, sentAs);
-          await talk.start(campaignId, {
-            from: msg.as,
-            members: msg.members,
-            text: msg.text,
-            deviceLabel: this.host.labelOf(client),
-            ...(msg.title?.trim() ? { title: msg.title } : {}),
-          });
-          return;
-        case 'conversationAdd':
-          if (!this.allowSend(client.deviceId)) return this.slowDown(client, sentAs);
-          await talk.edit(campaignId, msg.conversationId, msg.as, { members: msg.members });
-          return;
-        case 'messageItem':
-          if (!this.allowSend(client.deviceId)) return this.slowDown(client, sentAs);
-          await talk.handItem(
-            campaignId,
-            msg.conversationId,
-            msg.messageId,
-            msg.as,
-            msg.action,
-            msg.action === 'take' ? this.ownCharacter(msg.as, msg.characterId) : undefined,
+        case 'messageSend':
+          return await this.once(client, sentAs, () =>
+            this.keepMessage(talk, client, msg, campaignId, reject),
           );
-          return;
+        case 'conversationStart':
+          return await this.once(client, sentAs, async () => {
+            await talk.start(campaignId, {
+              from: msg.as,
+              members: msg.members,
+              text: msg.text,
+              deviceLabel: this.host.labelOf(client),
+              ...(msg.title?.trim() ? { title: msg.title } : {}),
+            });
+            return true;
+          });
+        case 'conversationAdd':
+          return await this.once(client, sentAs, async () => {
+            await talk.edit(campaignId, msg.conversationId, msg.as, { members: msg.members });
+            return true;
+          });
+        case 'messageItem':
+          return await this.once(client, sentAs, async () => {
+            await talk.handItem(
+              campaignId,
+              msg.conversationId,
+              msg.messageId,
+              msg.as,
+              msg.action,
+              msg.action === 'take' ? this.ownCharacter(msg.as, msg.characterId) : undefined,
+            );
+            return true;
+          });
       }
     } catch (err) {
       if (err instanceof TalkError) return reject(err.message);
       this.host.logger.warn(`table server: a message was not kept (${String(err)})`);
       reject('Your message was not kept. Try again.');
     }
+  }
+
+  /**
+   * Does what a page sent, once for its `clientId` (audit msg-gm#9, msg-player#9): the same send
+   * again, its answer lost, is answered without being done twice. `act` is true when done, false
+   * when it said why not; done, a named send is answered `messageSent`. Paced as sends are.
+   */
+  private async once(
+    client: Client,
+    clientId: string | undefined,
+    act: () => Promise<boolean>,
+  ): Promise<void> {
+    const deviceId = client.deviceId!;
+    const before = clientId ? this.sentBefore(deviceId, clientId) : undefined;
+    if (before && clientId && (await before)) {
+      return this.host.send(client, { type: 'messageSent', clientId });
+    }
+    if (!this.allowSend(deviceId)) return this.slowDown(client, clientId);
+    const settle = clientId ? this.sending(deviceId, clientId) : undefined;
+    let done = false;
+    try {
+      done = await act();
+    } finally {
+      settle?.(done);
+    }
+    if (done && clientId) this.host.send(client, { type: 'messageSent', clientId });
   }
 
   /**
