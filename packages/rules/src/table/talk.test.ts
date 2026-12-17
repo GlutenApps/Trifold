@@ -460,4 +460,12 @@ describe('applyTalk', () => {
       'names',
     );
   });
+
+  it('keeps a message object it has when the table sends the same again (audit msg-player#11)', () => {
+    const had = msg('01', 'gm');
+    const merged = mergeMessages([had], [{ ...had }]);
+    expect(merged[0]).toBe(had);
+    const changed = { ...had, text: 'Changed' };
+    expect(mergeMessages([had], [changed])[0]).toBe(changed);
+  });
 });

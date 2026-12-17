@@ -410,11 +410,23 @@ export function isTalkUpdate(msg: { type: string }): msg is TalkUpdate {
   return TALK_TYPES.has(msg.type);
 }
 
-/** Two runs of messages as one, each once, oldest first. */
+/**
+ * Two runs of messages as one, each once, oldest first. A message in both is the one in `b`,
+ * unless it is the same as in `a`: then `a`'s object stays, so what shows it need not draw it
+ * again (audit msg-player#11). Only an item's message changes once kept.
+ */
+/** Whether two copies of a message hold the same, as the table sent them. */
+function sameMessage(a: Message, b: Message): boolean {
+  return a.text === b.text && JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function mergeMessages(a: readonly Message[], b: readonly Message[]): Message[] {
   const byId = new Map<string, Message>();
   for (const m of a) byId.set(m.id, m);
-  for (const m of b) byId.set(m.id, m);
+  for (const m of b) {
+    const had = byId.get(m.id);
+    if (!had || had === m || !sameMessage(had, m)) byId.set(m.id, m);
+  }
   return [...byId.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
 }
 

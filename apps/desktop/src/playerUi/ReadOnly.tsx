@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { CompendiumRecord } from '@trifold/schema';
 import { markdownBlocks, recordSheet, type MarkdownBlock, type Span } from '@trifold/rules';
 
@@ -15,7 +15,10 @@ export type PictureFor = (
 ) => { url: string; width?: number; height?: number } | undefined;
 
 export function MarkdownText({ markdown, picture }: { markdown: string; picture?: PictureFor }) {
-  return <Blocks blocks={markdownBlocks(markdown)} picture={picture} />;
+  // Read once per text, not on every render of the thread around it (audit msg-player#11): a
+  // handout may run to 60,000 characters, and the thread renders on every key typed.
+  const blocks = useMemo(() => markdownBlocks(markdown), [markdown]);
+  return <Blocks blocks={blocks} picture={picture} />;
 }
 
 function Blocks({
