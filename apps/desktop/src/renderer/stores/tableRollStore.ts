@@ -69,6 +69,7 @@ export function logTableRoll(roll: TableRoll, mine = false): void {
     ...(roll.outcome ? { outcome: roll.outcome } : {}),
     ...(mine ? { mine: true } : {}),
     tableId: roll.id,
+    ...(roll.byId ? { tableBy: roll.byId } : {}),
   });
   useRollFloatStore.getState().arrive(entry);
 }

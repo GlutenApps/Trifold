@@ -5,7 +5,7 @@ import { useShellStore } from './shellStore';
 /**
  * Table rolls as they happen (ADR 0099): each rises from the strip's Dice button as a float,
  * stays `FLOAT_MS` and fades, and the roll log's Table tab keeps it. One float per roller, by
- * the character's name: a new roll replaces that roller's float where it stands and starts its
+ * who the table says rolled (the character's name from an older table): a new roll replaces that roller's float where it stands and starts its
  * time again, counting the rolls it covered (`more`). A new roller's float joins at the bottom,
  * by the button, and at most `MAX_FLOATS` show; past that the oldest goes without a fade.
  *
@@ -21,7 +21,9 @@ export const MAX_FLOATS = 6;
 export type RollLogTab = 'mine' | 'table';
 
 export interface RollFloat {
-  /** Who rolled: the character's name, one float each. */
+  /** Who rolled, one float each: the table's `pc:<id>`, or the name from an older table. */
+  key: string;
+  /** Who rolled, by name, as the float shows it. */
   by: string;
   /** The roll's entry in the roll log, for the Table tab to show. */
   entryId: string;
@@ -67,9 +69,11 @@ export const useRollFloatStore = create<RollFloatState>((set, get) => ({
       return;
     }
     const by = entry.actor ?? '';
+    const key = entry.tableBy ?? by;
     const floats = get().floats;
-    const at = floats.findIndex((f) => f.by === by);
+    const at = floats.findIndex((f) => f.key === key);
     const next: RollFloat = {
+      key,
       by,
       entryId: entry.id,
       label: entry.label,
@@ -95,8 +99,8 @@ export const useRollFloatStore = create<RollFloatState>((set, get) => ({
     const floats = get().floats;
     if (!floats.length) return;
     const next = floats
-      .map((f) => (held.has(f.by) ? { ...f, left: Math.max(f.left, FADE_MS + 1) } : f))
-      .map((f) => (held.has(f.by) ? f : { ...f, left: f.left - ms }))
+      .map((f) => (held.has(f.key) ? { ...f, left: Math.max(f.left, FADE_MS + 1) } : f))
+      .map((f) => (held.has(f.key) ? f : { ...f, left: f.left - ms }))
       .filter((f) => f.left > 0);
     set({ floats: next });
   },

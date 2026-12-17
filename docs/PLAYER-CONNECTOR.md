@@ -203,7 +203,7 @@ trying again every 30 seconds (audit 2026-12-13).
 | `released {names, undoMs}` | Switch character released these |
 | `grabbed`, `dragEnded {reason}` | A drag may go on, or ended without moving |
 | `closed` | The DM stopped the server or closed the campaign |
-| `rolled {roll}` | A roll made at the table, to every device holding a creature (ADR 0059). The phone page ignores it |
+| `rolled {roll}` | A roll made at the table, to every device holding a creature (ADR 0059). `roll.byId` names who rolled (`pc:<id>` or `npc:<id>`), which a player's floats go by (ADR 0099). The phone page ignores it |
 | `shared {hash}` | What the campaign shares with its players now (ADR 0060), to every known device. A player's Trifold holding another hash fetches `GET /shared` with its device token as a bearer token. The phone page ignores it |
 | `removed {creatureId, name, character?}` | A PC this device held is out of the campaign (ADR 0093): the answer to its own `leave`, or the GM removed it. The console's snapshot lists cards that left (`left`); main lets go of a claim on one and tells the device once it is connected, so a device away hears it when it comes back. A player's Trifold drops the pairing, and when the GM removed it, moves the character to No campaign and tells the player. The phone page ignores it |
 | `conversations {party, list}` | Messages (ADR 0103): every conversation of the PCs the device holds, each with its latest 200 messages and only those PCs' read marks, and the campaign's PCs by name. Sent when what the device holds changes and when the device loses a conversation. To a device whose `hello` said `accepts`, a change to the PCs alone goes as `talkParty`; an older device gets the whole list again |

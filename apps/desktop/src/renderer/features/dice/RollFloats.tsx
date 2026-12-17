@@ -73,7 +73,7 @@ export function RollFloats() {
     // A new node each time, so a roll that reads the same as the last is said again.
     if (fresh.length) setSaid((was) => ({ text: fresh.map(spoken).join('. '), n: was.n + 1 }));
     if (!any) announced.current.clear();
-    const rollers = new Set(floats.map((f) => f.by));
+    const rollers = new Set(floats.map((f) => f.key));
     if ([...heldRef.current].some((by) => !rollers.has(by))) {
       setHeld(new Set([...heldRef.current].filter((by) => rollers.has(by))));
     }
@@ -96,13 +96,13 @@ export function RollFloats() {
         <div className="roll-floats" style={place} aria-hidden="true" data-testid="roll-floats">
           {floats.map((f) => (
             <div
-              key={f.by}
-              className={`roll-float${f.left <= FADE_MS && !held.has(f.by) ? ' fading' : ''}${f.outcome ? ` ${f.outcome}` : ''}`}
+              key={f.key}
+              className={`roll-float${f.left <= FADE_MS && !held.has(f.key) ? ' fading' : ''}${f.outcome ? ` ${f.outcome}` : ''}`}
               data-testid="roll-float"
               style={{ transitionDuration: `${FADE_MS}ms` }}
               title="Show in the roll log"
-              onMouseEnter={() => hold(f.by, true)}
-              onMouseLeave={() => hold(f.by, false)}
+              onMouseEnter={() => hold(f.key, true)}
+              onMouseLeave={() => hold(f.key, false)}
               onClick={() => showInLog(f.entryId)}
             >
               {/* A new roll from the same roller rises again in the same place. */}

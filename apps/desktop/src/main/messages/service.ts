@@ -42,7 +42,10 @@ export class TalkService {
           ConversationStore.open(store, dir, (m) => this.logger.warn(`messages: ${m}`)),
         );
       // A campaign that could not be read is tried again next time.
-      found.catch(() => open.delete(campaignId));
+      found.then(
+        () => this.trim(campaignId),
+        () => open.delete(campaignId),
+      );
       open.set(campaignId, found);
     }
     return found;
@@ -60,6 +63,7 @@ export class TalkService {
     // A conversation this message started is told of first, so a page has it to add to.
     if (created) this.emit(campaignId, { kind: 'conversation', conversation, before: [] });
     this.emit(campaignId, { kind: 'message', conversation, message });
+    if (message.attachment) this.trim(campaignId);
     return { conversation, message };
   }
 
@@ -105,6 +109,25 @@ export class TalkService {
   async read(campaignId: string, id: string, who: Speaker, upTo: string): Promise<void> {
     const conversation = await (await this.of(campaignId)).read(id, who, upTo);
     if (conversation) this.emit(campaignId, { kind: 'read', conversation, who, upTo });
+  }
+
+  /**
+   * Keeps the campaign's message attachments and pictures within their budget (DESIGN §10 item
+   * 79), when its messages are first read and after each message that carries something. Never in
+   * the way of what asked. What it changes is not sent on: only messages older than a page is
+   * first sent are changed, and a page sees them as they are when it asks for them, which a lone
+   * older message sent now would leave a gap before.
+   */
+  private trim(campaignId: string): void {
+    void this.of(campaignId)
+      .then((talk) => talk.trim())
+      .then(({ removed, bytes }) => {
+        if (!removed) return;
+        this.logger.info(
+          `messages: removed what ${removed} old messages carried (${Math.round(bytes / 1024 / 1024)} MB) to keep a campaign's messages within their space`,
+        );
+      })
+      .catch((err) => this.logger.warn(`messages: could not make room: ${String(err)}`));
   }
 
   private emit(campaignId: string, change: TalkChange): void {
