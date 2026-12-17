@@ -398,7 +398,7 @@ export function createApi(ctx: ApiContext): TrifoldApi {
 
     ...createSourcesApi(ctx, helpers),
 
-    ...createCampaignApi(ctx.session, ctx.logger, sourcesChanged),
+    ...createCampaignApi(ctx.session, ctx.logger, sourcesChanged, (id) => ctx.talk?.forget(id)),
     ...createNoteTemplatesApi(ctx.session, ctx.logger),
     ...createCharactersApi(
       ctx.session,

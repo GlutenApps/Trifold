@@ -51,6 +51,16 @@ export class TalkService {
     return found;
   }
 
+  /**
+   * Drops what was read of a campaign's conversations (audit msg-gm#13): a campaign removed or
+   * imported again is read from its folder as it is now, and a deleted one's messages do not
+   * come back with a campaign of the same id.
+   */
+  forget(campaignId: string): void {
+    const store = this.session.store;
+    if (store) this.stores.get(store)?.delete(campaignId);
+  }
+
   async list(campaignId: string): Promise<Conversation[]> {
     return (await this.of(campaignId)).list();
   }

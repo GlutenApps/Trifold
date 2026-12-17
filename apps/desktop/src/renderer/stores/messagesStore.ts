@@ -124,7 +124,13 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
       set((s) => ({
         list: markTalkRead({ party: [], list: s.list }, conversationId, 'gm', upTo).list,
       }));
-      void window.trifold.messages.read(conversationId, upTo).catch(() => undefined);
+      const asked = get().campaignId;
+      // Said, not swallowed (audit msg-gm#14): the mark would come back on the next reload.
+      void window.trifold.messages.read(conversationId, upTo).catch((err: unknown) => {
+        if (get().campaignId === asked) {
+          set({ error: `Could not mark the conversation read: ${errorMessage(err)}` });
+        }
+      });
     },
     async more(conversationId, before) {
       const asked = get().campaignId;

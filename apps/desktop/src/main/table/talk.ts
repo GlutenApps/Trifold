@@ -83,6 +83,16 @@ export interface TableTalkHost {
  * the PCs its device holds, and nothing of any other. Each page is sent the whole list when what
  * it holds changes, and every change after that as it happens.
  */
+/** What a page is told when the table could not do what it asked, by what it asked. */
+const NOT_DONE = {
+  messageRead:
+    'Could not mark the conversation read. It will be tried again when you next open it.',
+  messageSend: 'Your message was not kept. Try again.',
+  conversationStart: 'The conversation was not started. Try again.',
+  conversationAdd: 'Nobody was added to the conversation. Try again.',
+  messageItem: 'The item was not handed over. Try again.',
+} as const;
+
 export class TableTalk {
   /** What each page was last sent the list for: the PCs it held and the party's names. */
   private sentFor = new WeakMap<Client, string>();
@@ -376,8 +386,9 @@ export class TableTalk {
       }
     } catch (err) {
       if (err instanceof TalkError) return reject(err.message);
-      this.host.logger.warn(`table server: a message was not kept (${String(err)})`);
-      reject('Your message was not kept. Try again.');
+      this.host.logger.warn(`table server: ${msg.type} from a page failed (${String(err)})`);
+      // Said for what was asked (audit msg-gm#14): opening a thread is not sending a message.
+      reject(NOT_DONE[msg.type]);
     }
   }
 

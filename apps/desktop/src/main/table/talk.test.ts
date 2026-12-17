@@ -130,3 +130,41 @@ describe('TableTalk holding what players send to a size (audit msg-gm#11)', () =
     }
   });
 });
+
+describe('TableTalk saying what failed (audit msg-gm#14)', () => {
+  it('tells a page its read mark was not kept, not that a message was', async () => {
+    const talk = {
+      listen: () => () => undefined,
+      read: vi.fn(async () => {
+        throw new Error('disk full');
+      }),
+    } as unknown as TalkService;
+    const client = { deviceId: 'dev1' } as Client;
+    const reject = vi.fn();
+    const warn = vi.fn();
+    const host = {
+      talk,
+      campaignId: () => 'c1',
+      clients: () => [client],
+      held: () => ['pc1'],
+      party: () => [{ id: 'pc1', name: 'Pip' }],
+      send: vi.fn(),
+      reject,
+      logger: { info: vi.fn(), warn, error: vi.fn() },
+    } as unknown as TableTalkHost;
+    const table = new TableTalk(host);
+    await table.receive(client, {
+      type: 'messageRead',
+      as: 'pc1',
+      conversationId: 'd1',
+      upTo: '01',
+    });
+    expect(reject).toHaveBeenCalledWith(
+      client,
+      'Could not mark the conversation read. It will be tried again when you next open it.',
+      undefined,
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('messageRead'));
+    table.dispose();
+  });
+});
