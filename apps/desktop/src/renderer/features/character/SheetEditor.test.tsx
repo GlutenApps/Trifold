@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { blankSheet } from '@trifold/rules';
 import { CHARACTER_SCHEMA_VERSION, type Character, type Sheet } from '@trifold/schema';
 import { useCharacterStore } from '../../stores/characterStore';
@@ -62,6 +62,12 @@ beforeEach(() => onDone.mockReset());
 
 describe('the edit bar', () => {
   it('names each change, and Undo takes it back', async () => {
+    // The clock alone stands still, so the two presses below fall in one step however slowly a
+    // busy machine runs them (the timers user-event needs stay real).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const user = setup();
     const status = screen.getByTestId('edit-status');
     expect(status).toHaveTextContent('Changes save as you make them.');

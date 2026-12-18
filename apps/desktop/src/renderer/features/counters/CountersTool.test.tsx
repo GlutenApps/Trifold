@@ -99,13 +99,15 @@ describe('CountersTool', () => {
 
   it('adjusts by 1 and by the step, and writes a burst of presses once', async () => {
     seed([counter('t', 'Torches', { step: 1, altStep: 2 })]);
-    const user = userEvent.setup();
     render(<CountersTool />);
-    await user.click(screen.getByRole('button', { name: 'Add 1 to Torches' }));
-    await user.click(screen.getByRole('button', { name: 'Add 2 to Torches' }));
-    await user.click(screen.getByRole('button', { name: 'Take 1 from Torches' }));
-    await user.click(screen.getByRole('button', { name: 'Take 2 from Torches' }));
-    await user.click(screen.getByRole('button', { name: 'Take 2 from Torches' }));
+    // Pressed in one go: user-event's awaited clicks on a busy machine could spread past the
+    // save's wait and write mid-burst, which is not what this checks.
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    press('Add 1 to Torches');
+    press('Add 2 to Torches');
+    press('Take 1 from Torches');
+    press('Take 2 from Torches');
+    press('Take 2 from Torches');
     expect(valueOf('Torches')).toBe(1);
     expect(screen.getByRole('button', { name: /^Torches: 1\./ })).toBeInTheDocument();
     expect(window.trifold.counters.save).not.toHaveBeenCalled();
