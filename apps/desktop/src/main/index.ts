@@ -206,13 +206,13 @@ async function main(): Promise<void> {
     if (display) windows.openPlayer(display);
   });
 
+  // A Library named for one run (the smoke tests) is opened, not remembered (audit light#13).
+  const forRun = process.env['TRIFOLD_LIBRARY'];
   const libraryPath =
-    process.env['TRIFOLD_LIBRARY'] ??
-    config.get().libraryPath ??
-    join(app.getPath('documents'), 'Trifold Library');
+    forRun ?? config.get().libraryPath ?? join(app.getPath('documents'), 'Trifold Library');
   splash.setStatus('Opening your Library…');
   const info = await activeSession.open(libraryPath);
-  if (info.ok && config.get().libraryPath !== info.path) {
+  if (info.ok && !forRun && config.get().libraryPath !== info.path) {
     await config.update({ libraryPath: info.path });
   }
   // The window controls start in the Library's theme (the console opens below).

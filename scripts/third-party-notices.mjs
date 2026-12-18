@@ -40,19 +40,30 @@ function resolvePackage(name, fromDir) {
 /** Runtime dependencies of the app, and theirs, as package folders. */
 function runtimeClosure() {
   const seen = new Set();
+  /** Required dependencies that could not be found: the notices would leave them out. */
+  const missing = [];
   const queue = Object.keys(readJson(join(app, 'package.json')).dependencies ?? {}).map((n) => [
     n,
     app,
+    false,
   ]);
   while (queue.length) {
-    const [name, from] = queue.shift();
+    const [name, from, optional] = queue.shift();
     const dir = resolvePackage(name, from);
-    if (!dir || seen.has(dir)) continue;
+    if (!dir) {
+      // An optional dependency that is not installed is not shipped either; anything else is.
+      if (!optional) missing.push(`${name} (needed by ${from})`);
+      continue;
+    }
+    if (seen.has(dir)) continue;
     seen.add(dir);
     const pkg = readJson(join(dir, 'package.json'));
-    for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) {
-      queue.push([dep, dir]);
-    }
+    for (const dep of Object.keys(pkg.dependencies ?? {})) queue.push([dep, dir, false]);
+    for (const dep of Object.keys(pkg.optionalDependencies ?? {})) queue.push([dep, dir, true]);
+  }
+  // A shipped library the notices cannot find fails the build (audit light#17).
+  if (missing.length) {
+    throw new Error(`third-party-notices: could not find ${missing.join(', ')}`);
   }
   return seen;
 }

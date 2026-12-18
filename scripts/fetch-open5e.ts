@@ -4,7 +4,7 @@
 //   resources/srd-manifest.json                          (committed: keys, counts, licenses)
 // Never runs inside the app. Usage: pnpm fetch:open5e [--api https://api.open5e.com/v2]
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -215,7 +215,9 @@ async function main(): Promise<void> {
     }
     const file = `${key}.jsonl`;
     const content = `${lines.join('\n')}\n`;
-    writeFileSync(join(OUT, file), content, 'utf8');
+    // Kept aside until every document is fetched (audit light#15): a pass that fails part-way
+    // leaves the snapshot and its manifest as they were.
+    writeFileSync(join(OUT, `${file}.tmp`), content, 'utf8');
     documents.push({
       key,
       name: doc.name,
@@ -246,6 +248,18 @@ async function main(): Promise<void> {
       ),
     ),
   };
+  // Records our schema refuses are dropped one by one, but many of them means the schema or the
+  // API changed shape (audit light#16): nothing is kept, rather than a hollow compendium.
+  for (const d of documents) {
+    const kept = Object.values(d.counts).reduce((a, b) => a + b, 0);
+    if (d.warnings.length > Math.max(20, kept * 0.02)) {
+      console.error(
+        `fetch-open5e: ${d.key}: ${d.warnings.length} records did not read (of ${kept + d.warnings.length}); the snapshot is left as it was`,
+      );
+      process.exit(1);
+    }
+  }
+  for (const d of documents) renameSync(join(OUT, `${d.file}.tmp`), join(OUT, d.file));
   writeFileSync(join(OUT, 'srd-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   console.log(
     `wrote ${documents.map((d) => `${d.file} (${Object.values(d.counts).reduce((a, b) => a + b, 0)})`).join(', ')} and srd-manifest.json`,

@@ -16,13 +16,13 @@ This guide walks through installing Trifold, each of its tools in the order you 
 
 ## The console at a glance
 
-Trifold has two spaces. The **Library** (the mark at the top left) holds what every campaign shares: Campaigns, Compendium, Images, Music folders and Settings. Opening a campaign enters its **console**. One campaign is open at a time.
+Trifold has two spaces. The **Library** (the mark at the top left) holds what every campaign shares: Campaigns, Characters, Compendium, Images, Music folders and Settings. Opening a campaign enters its **console**. One campaign is open at a time.
 
 **Top bar.** The mark returns to the Library. The campaign name is a menu: switch campaign, **New campaign…**, **Import Game Master XML…** and **Close campaign**. In the middle, **Search** (`Ctrl+F`) finds anything by name: notes and folders, NPCs, party members, encounters (also by who is in them), scenes, compendium records and web tabs, grouped by type. Under **Mentioned in** it also finds words you typed inside notes, and inside the notes on encounters, NPCs, PCs and scenes, with the text around them; opening one takes you to that spot. **Compendium text** finds a phrase inside stat blocks, spells and items. When a group has more than it shows, **Show all** in its header lists that group in full, and Escape (or the back arrow) returns to every result. The arrow keys move through results, Enter opens the item where it lives and highlights it for a moment, and Escape clears. In a narrow window the field sits behind a search button. On the right are the current layout, Hotkeys (`Ctrl+/`) and Settings (`Ctrl+,`).
 
 **Stage.** One or two groups of tabs holding **Campaign**, **Compendium**, **Encounters**, **VTT** (the virtual tabletop: what the TV shows) and any **web tabs**. Each group's `+` opens a tab there and offers **New web tab…**. Drag a tab to move it, or onto the right half of a lone group to split the stage. A closed tab keeps its state.
 
-**Dock.** The right-hand column holds the tall tools: **Scenes**, **Music**, **Quick notes**, **Counters** and **Timers**. Its header shows or hides each one and collapses the dock to icons, where a tool opens as a flyout. **Dice**, **Hotkeys** and **Layouts** are pop-ups from their own buttons.
+**Dock.** The right-hand column holds the tall tools: **Scenes**, **Music**, **Quick notes**, **Counters**, **Timers** and **Messages**. Its header shows or hides each one and collapses the dock to icons, where a tool opens as a flyout. **Dice**, **Hotkeys** and **Layouts** are pop-ups from their own buttons.
 
 **Live strip (the tray).** The bottom bar is for table state only: the TV with Blackout and undo, round and turn, music and mute, and the dice pool. Every strip button also exists in its own tool. The checklist button just left of Dice chooses what the strip shows: any four of VTT, Music, Encounters, single counters (the value with − and +) and single timers (time left, Start/Pause and Reset), always in that order. Dice is always there. While a break screen is up, the VTT section reads **Break** with its countdown, in red. The strip's choice is part of the layout, so saved layouts carry it; a layout made in another campaign brings its VTT, Music and Encounters choices but not that campaign's counters and timers. In the Library the strip is fixed to VTT, Music and Dice, and clicking VTT or Music goes back to the console.
 
@@ -68,7 +68,7 @@ The **?** beside it explains the setting. Press **Create** (or **Choose XML file
 
 **Edit details**, on a campaign's header, changes its name, its rules (2024 or 2014, and **Include legacy options**) and its Player Character Content at any time. When a player shares their sheet, anything on it outside its class rules waits for you: the PC card's row says **N to approve**, which opens the sheet, and its class rules list has **Approve** and **Decline** on each. Turn on **Approve automatically** in Player Character Content to approve them as sheets arrive; each is then listed as approved automatically, and you can still decline it. A book on the Only these books list that the campaign does not share has **Share it too**. It also counts what you share with players, and **Change sharing** opens the Shared sources tab. While you are in the Library, the top bar's search (`Ctrl+F`) looks through every campaign; each result says which campaign it is in, and opening one opens that campaign at that spot.
 
-Inside a campaign, the Campaign tab has five sub-tabs: Party, NPCs, Companions, Notes and Sessions.
+Inside a campaign, the Campaign tab has six sub-tabs: Party, NPCs, Companions, Shared sources, Notes and Sessions (Shared sources is explained under Shared with players).
 
 ### Party
 
@@ -179,7 +179,7 @@ Drag to pan and use the wheel to zoom; this is your view, not the players'. The 
 Players on the same Wi-Fi can follow the table from a phone, tablet or laptop browser, with no install and no account (an iPhone or iPad needs iOS 15.4 or later). Nothing leaves your network. Each player picks a character and sees what is on the TV (the map, as large as their screen allows, a title card, an image or the break screen), with four tools one tap away:
 
 - **Health**: Damage, Heal and Temp take an amount (Temp sets temp HP, and 0 clears it); Max HP and AC can be changed too. **Edit**, beside the character's name, changes the name and picture: choose a picture (from the camera or your photos), then **Save**. The new name shows as saving until your GM's table has it, then **Saved**; if it didn't go through, it says so and you can try again. Your GM sees the change in Player devices, and the picture becomes your token's.
-- **Conditions**: the 14 conditions as toggles and an Exhaustion stepper, during a fight.
+- **Conditions**: the 14 conditions as toggles and an Exhaustion stepper, in a fight or out of one.
 - **Companions**: who is in play with them, and adding companions.
 - **Move**: drag a token, or tap where it should go.
 

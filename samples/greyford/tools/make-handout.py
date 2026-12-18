@@ -1,14 +1,20 @@
 """Renders Hesper's letter (notes/23-hespers-letter.md) as a landscape parchment handout.
 
 usage: python make-handout.py <out.jpg> [font.ttf]
-The default font is Georgia Italic from a Windows install; only the rendered image ships.
+The default font is Georgia Italic from the system (Windows or macOS); only the rendered image
+ships.
 """
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+if len(sys.argv) < 2:
+    sys.exit('usage: python make-handout.py <out.jpg> [font.ttf]')
 out = sys.argv[1]
-font_path = sys.argv[2] if len(sys.argv) > 2 else 'C:/Windows/Fonts/georgiai.ttf'
+font_path = sys.argv[2] if len(sys.argv) > 2 else (
+    '/System/Library/Fonts/Supplemental/Georgia Italic.ttf' if sys.platform == 'darwin'
+    else 'C:/Windows/Fonts/georgiai.ttf'
+)
 W, H = 2560, 1440
 rng = np.random.default_rng(7)
 
