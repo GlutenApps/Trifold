@@ -37,11 +37,12 @@ test('timers run side by side, count down on the TV, and come back idle after a 
   const userData = await tempDir('trifold-userdata-');
   const library = await tempDir('trifold-library-');
   let app = await launch(userData, library);
+  // Every window's console errors, from the first launch on (audit smoke#9).
+  const rendererErrors = collectRendererErrors(app);
 
   try {
     let page = await firstWindow(app);
     await chooseGameMaster(page);
-    const rendererErrors = collectRendererErrors(page);
     await page
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })
@@ -114,6 +115,7 @@ test('timers run side by side, count down on the TV, and come back idle after a 
 
     // After a restart (on Library › Campaigns, ADR 0079) every timer is idle at its full time.
     app = await launch(userData, library);
+    collectRendererErrors(app, rendererErrors);
     page = await firstWindow(app);
     await reopenCampaign(page, 'Timer Campaign');
     await openTimers(page);
@@ -123,6 +125,8 @@ test('timers run side by side, count down on the TV, and come back idle after a 
     await expect(
       page.getByRole('listitem', { name: 'Decide' }).getByTestId('timer-clock'),
     ).toHaveText('0:03');
+    // The relaunch's windows too.
+    expect(rendererErrors).toEqual([]);
   } catch (err) {
     await keepLogs({ library, userData }, { app });
     throw err;

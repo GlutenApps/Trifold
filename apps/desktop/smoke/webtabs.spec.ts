@@ -34,11 +34,11 @@ test('a web tab hosts a page, follows its title and survives in the Library', as
   const server = await serve();
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/notes`;
   const app = await launchTrifold(userData, library);
+  const rendererErrors = collectRendererErrors(app);
 
   try {
     const console_ = await firstWindow(app);
     await chooseGameMaster(console_);
-    const rendererErrors = collectRendererErrors(console_);
     await console_
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })

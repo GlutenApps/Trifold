@@ -136,12 +136,35 @@ export function firstWindow(app: ElectronApplication): Promise<Page> {
  * Collects what the page logs to its console as errors from now on. A spec ends its session with
  * `expect(errors).toEqual([])`.
  */
-export function collectRendererErrors(page: Page): string[] {
-  const rendererErrors: string[] = [];
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') rendererErrors.push(msg.text());
-  });
-  return rendererErrors;
+export function collectRendererErrors(
+  from: Page | ElectronApplication,
+  into: string[] = [],
+): string[] {
+  const watch = (page: Page) =>
+    page.on('console', (msg) => {
+      if (msg.type() !== 'error') return;
+      // Where it came from too: a failed load names only its status otherwise.
+      const source = msg.location().url;
+      into.push(`${where(page)}: ${msg.text()}${source ? ` (${source})` : ''}`);
+    });
+  if ('windows' in from) {
+    // Every window the app opens, the TV and the test's phone windows too (audit smoke#9).
+    for (const page of from.windows()) watch(page);
+    from.on('window', watch);
+  } else {
+    watch(from);
+  }
+  return into;
+}
+
+/** A window's page, for an error's line: its route (#/console, #/player) or its path. */
+function where(page: Page): string {
+  try {
+    const url = new URL(page.url());
+    return url.hash || url.pathname;
+  } catch {
+    return page.url();
+  }
 }
 
 /**

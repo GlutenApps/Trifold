@@ -32,11 +32,12 @@ test('the tray takes a timer and a counter, fits a narrow window and comes back 
   const userData = await tempDir('trifold-userdata-');
   const library = await tempDir('trifold-library-');
   let app = await launch(userData, library);
+  // Every window's console errors, from the first launch on (audit smoke#9).
+  const rendererErrors = collectRendererErrors(app);
 
   try {
     let page = await firstWindow(app);
     await chooseGameMaster(page);
-    const rendererErrors = collectRendererErrors(page);
     await page
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })
@@ -142,11 +143,14 @@ test('the tray takes a timer and a counter, fits a narrow window and comes back 
     // The tray is part of the campaign's console and comes back as it was when the campaign is
     // opened again (a restart starts on Library › Campaigns, ADR 0079).
     app = await launch(userData, library);
+    collectRendererErrors(app, rendererErrors);
     page = await firstWindow(app);
     await reopenCampaign(page, 'Tray Campaign');
     await expect
       .poll(() => sections(page))
       .toEqual(['tv', 'combat', 'counter', 'timer', 'choose', 'dice']);
+    // The relaunch's windows too.
+    expect(rendererErrors).toEqual([]);
   } catch (err) {
     await keepLogs({ library, userData }, { app });
     throw err;
