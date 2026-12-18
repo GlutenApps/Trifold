@@ -1101,13 +1101,19 @@ describe.skipIf(!LAN)('a player’s character picture and name (ADR 0101, ADR 01
   it('keeps only the newest of pictures sent close together, once the wait is up', async () => {
     const sam = await phone();
     await sam.join('brannoc', 'Sam');
+    // Times from the test's side, so a slow machine cannot make the wait look short: the first
+    // is kept after `sent`, and the one that waited no sooner than the wait (300 ms, less a timer’s slack) after it.
+    const landed: number[] = [];
+    const push = pictures.push.bind(pictures);
+    pictures.push = (...e) => (landed.push(Date.now()), push(...e));
+    const sent = Date.now();
     sam.send(picture(png(1)));
     await until(() => expect(pictures).toHaveLength(1));
     sam.send(picture(png(2)));
     sam.send(picture(png(3)));
-    await new Promise((r) => setTimeout(r, 100));
-    expect(pictures).toHaveLength(1);
     await until(() => expect(pictures).toHaveLength(2));
+    expect(landed[1]! - sent).toBeGreaterThanOrEqual(290);
+    expect(await kept(pictures[0]!.path)).toEqual(png(1));
     expect(await kept(pictures[1]!.path)).toEqual(png(3));
     await new Promise((r) => setTimeout(r, 400));
     expect(pictures).toHaveLength(2);
