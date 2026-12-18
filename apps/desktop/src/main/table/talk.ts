@@ -432,6 +432,10 @@ export class TableTalk {
     const reject = (message: string) => this.host.reject(client, message, sentAs);
     // A player never speaks as the GM, even through a card whose id is `gm`.
     if (msg.as === 'gm' || !held.includes(msg.as)) {
+      // A read mark asks nothing of the player: one that comes after its character was let go
+      // (one paced past Switch character, or sent just before it) is dropped, not refused, so
+      // the page shows no error for it.
+      if (msg.type === 'messageRead') return;
       return reject('You no longer hold that character.');
     }
     if ('members' in msg) {

@@ -257,4 +257,41 @@ describe('TableTalk pacing read marks (audit msg-gm#15)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('drops, without an error, a paced mark whose character was let go in the meantime', async () => {
+    vi.useFakeTimers();
+    try {
+      const read = vi.fn(async () => undefined);
+      const reject = vi.fn();
+      const talk = { listen: () => () => undefined, read } as unknown as TalkService;
+      const client = { deviceId: 'dev1' } as Client;
+      let held = ['pc1'];
+      const host = {
+        talk,
+        campaignId: () => 'c1',
+        clients: () => [client],
+        held: () => held,
+        party: () => [{ id: 'pc1', name: 'Pip' }],
+        send: vi.fn(),
+        reject,
+        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      } as unknown as TableTalkHost;
+      const table = new TableTalk(host);
+      const mark = (upTo: string) =>
+        table.receive(client, { type: 'messageRead', as: 'pc1', conversationId: 'd1', upTo });
+      await mark('01');
+      await mark('02');
+      // Switch character: the device holds nothing when the waiting mark comes due.
+      held = [];
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(read.mock.calls).toEqual([['c1', 'd1', 'pc1', '01']]);
+      expect(reject).not.toHaveBeenCalled();
+      // A send as a character it does not hold is still refused.
+      await table.receive(client, { type: 'messageSend', as: 'pc1', text: 'Hi' });
+      expect(reject).toHaveBeenCalledWith(client, 'You no longer hold that character.', undefined);
+      table.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

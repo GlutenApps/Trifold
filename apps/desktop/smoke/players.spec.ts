@@ -4,6 +4,7 @@ import { keepLogs } from './keepLogs';
 import { expect, test, type ElectronApplication, type Locator } from '@playwright/test';
 import { chooseGameMaster } from './firstRun';
 import {
+  closeApp,
   collectRendererErrors,
   launchTrifold,
   openCampaignTab,
@@ -731,7 +732,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
-    await app?.close().catch(() => undefined);
+    await closeApp(app);
     await removeTemp(userData, library);
   }
 });
