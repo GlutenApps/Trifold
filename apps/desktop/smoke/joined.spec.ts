@@ -37,6 +37,8 @@ async function campaignsPage(page: Page) {
 }
 
 test('a player’s Trifold joins a GM’s table on the local network', async () => {
+  // Two launches and long waits: more than the one-launch default (audit smoke#1).
+  test.slow();
   const gmData = await tempDir('trifold-gm-data-');
   const gmLibrary = await tempDir('trifold-gm-library-');
   const playerData = await tempDir('trifold-player-data-');
@@ -85,7 +87,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // Brannoc's token on the map, so the player has one to move.
     await gmPage.getByRole('button', { name: 'Add player characters' }).click();
     await gmPage.getByRole('button', { name: 'Place Brannoc Hale' }).click();
-    const canvas = (await gmPage.getByTestId('map-canvas').boundingBox())!;
+    const canvas = await settledBox(gmPage.getByTestId('map-canvas'));
     await gmPage.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
     await expect(
       gmPage.getByTestId('console-token').filter({ has: gmPage.locator('[title="Brannoc Hale"]') }),
@@ -660,11 +662,16 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     await dice.getByRole('button', { name: 'Roll typed' }).click();
     await expect(dice.getByTestId('latest-roll')).toContainText('3d4');
     await expect(page.getByTestId('roll-mode')).toHaveText('Private');
-    await gmPage.waitForTimeout(1_000);
-    // Two table rolls: the Stealth check from the sheet and the 2d6+1; not the private 3d4.
-    await expect(gmDice.getByRole('list', { name: 'Roll log' }).getByRole('listitem')).toHaveCount(
-      2,
-    );
+    // A table roll after it: the table's messages keep their order, so once this reaches the
+    // GM, a private roll that leaked would have arrived before it (audit smoke#5).
+    await dice.getByRole('button', { name: 'Table' }).click();
+    await dice.getByRole('textbox', { name: 'Dice expression' }).fill('1d8');
+    await dice.getByRole('button', { name: 'Roll typed' }).click();
+    await expect(theirs).toContainText('1d8', { timeout: 10_000 });
+    // Three table rolls: the Stealth check from the sheet, the 2d6+1 and the 1d8; not the 3d4.
+    const gmLog = gmDice.getByRole('list', { name: 'Roll log' });
+    await expect(gmLog.getByRole('listitem')).toHaveCount(3);
+    await expect(gmLog).not.toContainText('3d4');
     await gmPage.keyboard.press('Escape');
     await dice.getByRole('button', { name: 'Table' }).click();
     await dice.getByRole('button', { name: 'Pin 2d6+1' }).click();

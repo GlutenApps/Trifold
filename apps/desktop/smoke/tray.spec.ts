@@ -27,6 +27,8 @@ const sections = (page: Page) =>
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-strip')));
 
 test('the tray takes a timer and a counter, fits a narrow window and comes back after a restart', async () => {
+  // Two launches and long waits: more than the one-launch default (audit smoke#1).
+  test.slow();
   const userData = await tempDir('trifold-userdata-');
   const library = await tempDir('trifold-library-');
   let app = await launch(userData, library);
@@ -146,7 +148,7 @@ test('the tray takes a timer and a counter, fits a narrow window and comes back 
       .poll(() => sections(page))
       .toEqual(['tv', 'combat', 'counter', 'timer', 'choose', 'dice']);
   } catch (err) {
-    await keepLogs({ library, userData });
+    await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
     await app.close();

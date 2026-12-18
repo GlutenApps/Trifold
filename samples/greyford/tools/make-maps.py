@@ -1,6 +1,6 @@
 """Builds the sample's map images from the 2-Minute Tabletop originals (see ../images/CREDITS.md).
 
-usage: python make-maps.py <originals dir> <out dir>
+usage: python make-maps.py <originals dir> <out dir> [font.ttf]
 Originals, by the names they were saved under: 10.jpg and 11.jpg Howling Tunnels (300 DPI, the
 two variants), 12.jpg and 13.jpg Dwarven Tavern (72 DPI, dark and light), 14.jpg Highway Town.
 Every output is landscape, at most 4096 px on the long edge, and carries the licence's
@@ -18,7 +18,11 @@ CREDIT = (
     '\u201c{title}\u201d by Ross McConnell, 2-Minute Tabletop (2minutetabletop.com)'
     ' \u00b7 CC BY-NC 4.0 \u00b7 adapted for Trifold'
 )
-FONT = 'C:/Windows/Fonts/segoeui.ttf'
+# The credit's font: the one given, else a sans-serif the system has.
+FONT = sys.argv[3] if len(sys.argv) > 3 else (
+    '/System/Library/Fonts/Helvetica.ttc' if sys.platform == 'darwin'
+    else 'C:/Windows/Fonts/segoeui.ttf'
+)
 
 
 def fit(im):

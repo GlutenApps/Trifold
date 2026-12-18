@@ -58,7 +58,8 @@ export async function requireLan(noLan: Locator): Promise<void> {
 export async function settledBox(
   target: Locator,
 ): Promise<{ x: number; y: number; width: number; height: number }> {
-  let box = (await target.boundingBox())!;
+  // A target that never shows fails here, by name, not at the test's whole time limit.
+  let box = (await target.boundingBox({ timeout: 15_000 }))!;
   for (let i = 0; i < 20; i++) {
     await target.page().waitForTimeout(50);
     const next = (await target.boundingBox())!;
@@ -99,6 +100,27 @@ export function launchTrifold(
     ...(exe ? { executablePath: exe, args: [] } : { args: [appDir] }),
     env: launchEnv(userData, library, extra),
   });
+}
+
+/**
+ * Closes the app in a test's cleanup, and kills it if it has not quit within 15 s: a close left
+ * hanging (windows of the test's own still open after a failure) would hold the worker until
+ * Playwright gives up on it, and keep the temp folders open.
+ */
+export async function closeApp(app: ElectronApplication | undefined): Promise<void> {
+  if (!app) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const closed = await Promise.race([
+    app.close().then(
+      () => true,
+      () => true,
+    ),
+    new Promise<boolean>((done) => {
+      timer = setTimeout(() => done(false), 15_000);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (!closed) app.process().kill();
 }
 
 /**

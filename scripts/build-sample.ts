@@ -9,6 +9,7 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -136,12 +137,21 @@ mkdirSync(outDir, { recursive: true });
 const partial = `${target}.partial`;
 pipeline(zip.outputStream, createWriteStream(partial)).then(
   () => {
-    renameSync(partial, target);
+    try {
+      renameSync(partial, target);
+    } catch (err) {
+      // Nothing half-written is left in resources/, which ships whole (audit light#14).
+      rmSync(partial, { force: true });
+      fail(`could not move the package into place: ${String(err)}`);
+    }
     console.log(
       `build-sample: ${parts.campaign.name} → resources/sample/${NAME}.trifold-campaign ` +
         `(${parts.notes.length} notes, ${parts.scenes.length} scenes, ` +
         `${parts.encounters.length} encounters, ${media.length} images)`,
     );
   },
-  (err: unknown) => fail(`could not write the package: ${String(err)}`),
+  (err: unknown) => {
+    rmSync(partial, { force: true });
+    fail(`could not write the package: ${String(err)}`);
+  },
 );

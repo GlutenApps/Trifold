@@ -92,7 +92,7 @@ test('a web tab hosts a page, follows its title and survives in the Library', as
 
     expect(rendererErrors).toEqual([]);
   } catch (err) {
-    await keepLogs({ library, userData });
+    await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
     await app.close();

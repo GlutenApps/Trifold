@@ -13,6 +13,7 @@ import {
   removeTemp,
   openCampaignTab,
   firstWindow,
+  settledBox,
 } from './launch';
 import { tvOnPrimary } from './tv';
 
@@ -764,7 +765,8 @@ test('console, Library, import, search, stat block and player window all work en
     await console_.getByRole('button', { name: 'Add player characters' }).click();
     await console_.getByRole('button', { name: 'Place whole party' }).click();
     const canvas = console_.getByTestId('map-canvas');
-    const box = (await canvas.boundingBox())!;
+    // Read once it has settled, and again once a toolbar has opened (audit smoke#10).
+    let box = await settledBox(canvas);
     await canvas.click({ position: { x: box.width / 2, y: box.height / 2 } });
     await expect(console_.getByTestId('console-token')).toHaveCount(2);
     await expect(player.getByTestId('player-token')).toHaveCount(2);
@@ -777,7 +779,8 @@ test('console, Library, import, search, stat block and player window all work en
     await fogTools.getByRole('checkbox', { name: 'Fog on' }).check();
     await expect(player.getByTestId('fog')).toBeVisible();
     await expect(player.getByTestId('player-token')).toHaveCount(0);
-    const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    box = await settledBox(canvas);
+    let mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await console_.mouse.move(mid.x - 80, mid.y - 80);
     await console_.mouse.down();
     await console_.mouse.move(mid.x + 80, mid.y + 80, { steps: 5 });
@@ -794,6 +797,8 @@ test('console, Library, import, search, stat block and player window all work en
     // Movement ruler (DESIGN.md §6.5): drag to measure; the TV shows the same reading; Escape
     // clears it.
     await console_.getByRole('button', { name: 'Ruler' }).click();
+    box = await settledBox(canvas);
+    mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await console_.mouse.move(mid.x - 100, mid.y);
     await console_.mouse.down();
     await console_.mouse.move(mid.x + 100, mid.y + 40, { steps: 5 });
@@ -965,12 +970,17 @@ test('console, Library, import, search, stat block and player window all work en
     await console_
       .getByRole('combobox', { name: 'Rules for the selected books' })
       .selectOption('2024');
+    // Wait for the re-read itself: the file marks 5.2.1 as 2024 rules and still holds its
+    // records, and only then is the deleted book's absence worth checking (audit smoke#2).
+    const sourceDir = join(library, 'sources', report.sourceId);
+    await expect(async () => {
+      const marked = JSON.parse(await readFile(join(sourceDir, 'source.json'), 'utf8'));
+      expect(marked.edition2024Books).toContain('System Reference Document 5.2.1');
+      const lines = await readFile(join(sourceDir, 'records.jsonl'), 'utf8');
+      expect(lines).toContain('"sourceBook":"System Reference Document 5.2.1"');
+      expect(lines).not.toContain('"sourceBook":"System Reference Document 5.1"');
+    }).toPass({ timeout: 15_000 });
     await expect(bookRows).toHaveCount(2);
-    const lines = await readFile(
-      join(library, 'sources', report.sourceId, 'records.jsonl'),
-      'utf8',
-    );
-    expect(lines).not.toContain('"sourceBook":"System Reference Document 5.1"');
 
     // Bundled glyphs are served to the player over the media scheme (only when fetched).
     if (existsSync(join(__dirname, '..', '..', '..', 'resources', 'icons', 'glyphs.json'))) {
@@ -1037,7 +1047,7 @@ test('console, Library, import, search, stat block and player window all work en
 
     expect(rendererErrors).toEqual([]);
   } catch (err) {
-    await keepLogs({ library, userData });
+    await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
     await app.close();

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -55,6 +55,8 @@ test('a hidden console comes back on a second launch, and a stopped console page
   const userData = await tempDir('trifold-userdata-');
   const library = await tempDir('trifold-library-');
   const app = await launchTrifold(userData, library);
+  /** The second copy, killed in `finally` if it never quit (audit smoke#3). */
+  let second: ChildProcess | null = null;
 
   try {
     const page = await firstWindow(app);
@@ -66,12 +68,22 @@ test('a hidden console comes back on a second launch, and a stopped console page
     // Trifold is opened a second time: the second copy hands over and quits.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.hide());
     expect((await consoleState(app))?.visible).toBe(false);
-    const second = spawn(
+    second = spawn(
       exe ?? (createRequire(__filename)('electron') as unknown as string),
       exe ? [] : [appDir],
       { env: launchEnv(userData, library), stdio: 'ignore' },
     );
-    const secondExit = await new Promise<number | null>((done) => second.on('exit', done));
+    const started = second;
+    const secondExit = await new Promise<number | null>((done, fail) => {
+      const timer = setTimeout(
+        () => fail(new Error('the second copy did not hand over and quit within 30 s')),
+        30_000,
+      );
+      started.on('exit', (code) => {
+        clearTimeout(timer);
+        done(code);
+      });
+    });
     expect(secondExit).toBe(0);
     await expect.poll(async () => (await consoleState(app))?.visible).toBe(true);
 
@@ -88,9 +100,10 @@ test('a hidden console comes back on a second launch, and a stopped console page
       .toMatch(/^data:text\/html/);
     expect((await consoleState(app))?.visible).toBe(true);
   } catch (err) {
-    await keepLogs({ library, userData });
+    await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
+    if (second && second.exitCode === null) second.kill();
     await app.close().catch(() => undefined);
     await removeTemp(userData, library);
   }

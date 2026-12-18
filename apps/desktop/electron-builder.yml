@@ -26,6 +26,9 @@ extraResources:
     filter:
       - '**/*'
       - '!README.md'
+      # A file half-written by a build script that failed never ships (audit light#14).
+      - '!**/*.partial'
+      - '!**/*.tmp'
   - from: src/renderer/assets/fonts
     to: licenses
     filter:

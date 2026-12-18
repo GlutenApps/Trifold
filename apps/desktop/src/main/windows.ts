@@ -206,7 +206,9 @@ export class WindowManager {
   }
 
   private static load(win: BrowserWindow, route: Route): void {
-    const devUrl = process.env['ELECTRON_RENDERER_URL'];
+    // The dev server's address, honoured only in development (audit light#13): an installed app
+    // never loads its console, with the whole bridge, from an address the environment names.
+    const devUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
     const file = join(__dirname, '../renderer/index.html');
     WindowManager.keepOnAppPage(win, devUrl ?? pathToFileURL(file).href);
     if (devUrl) {

@@ -3,9 +3,9 @@
 The maps are by **Ross McConnell of 2-Minute Tabletop** under **CC BY-NC 4.0** (non-commercial; see
 [images/CREDITS.md](images/CREDITS.md)). Every image is landscape so it fills a TV, at most
 4096 px on the long edge, and carries its credit in a corner. `tools/make-maps.py <originals dir>
-<out dir>` rebuilds them from the originals (not in the repo): 10.jpg gorge, 11.jpg gorge flooded,
-12.jpg tavern dark, 13.jpg tavern light, 14.jpg village. `tools/make-handout.py` renders the
-letter.
+<out dir> [font.ttf]` rebuilds them from the originals (not in the repo): 10.jpg gorge, 11.jpg gorge flooded,
+12.jpg tavern dark, 13.jpg tavern light, 14.jpg village. `tools/make-handout.py <out.jpg>
+[font.ttf]` renders the letter. Both find a font on Windows or macOS when none is given.
 
 | File | Scene | What was done | Grid |
 | --- | --- | --- | --- |

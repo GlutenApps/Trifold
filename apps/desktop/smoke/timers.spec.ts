@@ -32,6 +32,8 @@ async function newTimer(page: Page, name: string, duration: string) {
 }
 
 test('timers run side by side, count down on the TV, and come back idle after a restart', async () => {
+  // Two launches and long waits: more than the one-launch default (audit smoke#1).
+  test.slow();
   const userData = await tempDir('trifold-userdata-');
   const library = await tempDir('trifold-library-');
   let app = await launch(userData, library);
@@ -82,8 +84,12 @@ test('timers run side by side, count down on the TV, and come back idle after a 
     await expect(decide.getByRole('status')).toHaveText('Time’s up');
     await expect(onTv).toHaveClass(/status-done/);
     await expect(onTv).toContainText('0:00');
-    // The other timer kept its own time: a few seconds in, not reset by the first one ending.
-    await expect(guards.getByTestId('timer-clock')).toHaveText(/^0:5\d$/);
+    // The other timer kept its own time: some seconds in, not reset by the first one ending.
+    // A range, not 0:5x, so a slow runner has room (audit smoke#7).
+    const left = (await guards.getByTestId('timer-clock').textContent()) ?? '';
+    const [mins, secs] = left.split(':').map(Number);
+    expect(mins! * 60 + secs!).toBeGreaterThanOrEqual(30);
+    expect(mins! * 60 + secs!).toBeLessThan(60);
     await expect(guards).toHaveClass(/status-running/);
 
     expect(rendererErrors).toEqual([]);
@@ -118,7 +124,7 @@ test('timers run side by side, count down on the TV, and come back idle after a 
       page.getByRole('listitem', { name: 'Decide' }).getByTestId('timer-clock'),
     ).toHaveText('0:03');
   } catch (err) {
-    await keepLogs({ library, userData });
+    await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
     await app.close();
