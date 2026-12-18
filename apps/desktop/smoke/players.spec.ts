@@ -172,8 +172,9 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     });
 
     app = await launch(userData, library);
+    // Every window's console errors: the console's, and the test's phone and tablet (smoke#9).
+    const rendererErrors = collectRendererErrors(app);
     const page = await firstWindow(app);
-    const rendererErrors = collectRendererErrors(page);
     await page
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })

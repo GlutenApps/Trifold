@@ -46,10 +46,15 @@ test('console, Library, import, search, stat block and player window all work en
     return dir;
   };
   let backupsAfterClose: string[] = [];
+  /** The newer version's character file as it is once the app has quit (audit smoke#6). */
+  let newerAfterClose: string | undefined;
+  let newerFile: string | undefined;
 
   // Without ELECTRON_RUN_AS_NODE, and against a packaged build when TRIFOLD_SMOKE_EXE names one
   // (see launch.ts).
   const app = await launchTrifold(userData, library);
+  // Every window's console errors, the TV's too (audit smoke#9).
+  const rendererErrors = collectRendererErrors(app);
   // The first launch on a fresh CI runner is the cold one (the binaries read and scanned for the
   // first time): on Windows its window has taken over the default 30 s to appear, and only in
   // this spec, the first. It gets longer, and the test with it.
@@ -66,7 +71,6 @@ test('console, Library, import, search, stat block and player window all work en
     const dockTool = (name: string) =>
       console_.getByTestId('dock').getByRole('button', { name: `${name} tool`, exact: true });
     const strip = console_.getByTestId('live-strip');
-    const rendererErrors = collectRendererErrors(console_);
 
     // Nothing is open, so the window starts in the Library.
     await expect(console_.getByTestId('library')).toBeVisible();
@@ -739,6 +743,10 @@ test('console, Library, import, search, stat block and player window all work en
     await expect(console_.getByTestId('scene-row')).toHaveCount(1);
     // Click selects; Enter sends (nothing goes live by accident).
     await console_.getByTestId('scene-row').click();
+    // The click's selection has drawn, and the live scene, set by the same store, has not
+    // changed with it (audit smoke#6: the TV alone could pass before a stray send arrived).
+    await expect(console_.getByTestId('scene-row')).toHaveAttribute('aria-selected', 'true');
+    await expect(console_.getByTestId('live-status')).not.toContainText('The Sunken Keep');
     await expect(player.getByRole('heading', { name: 'The Sunken Keep' })).toHaveCount(0);
     await console_.getByTestId('scene-row').press('Enter');
     await expect(player.getByRole('heading', { name: 'The Sunken Keep' })).toBeVisible();
@@ -1010,7 +1018,7 @@ test('console, Library, import, search, stat block and player window all work en
 
     // A character a newer Trifold saved is left out of the list, said so, and never written
     // over (DATA-FORMATS.md §5).
-    const newerFile = join(library, 'characters', `01J${'0'.repeat(22)}C.json`);
+    newerFile = join(library, 'characters', `01J${'0'.repeat(22)}C.json`);
     const newerText = JSON.stringify({ schemaVersion: 999, id: `01J${'0'.repeat(22)}C` });
     await mkdir(join(library, 'characters'), { recursive: true });
     await writeFile(newerFile, newerText);
@@ -1045,7 +1053,8 @@ test('console, Library, import, search, stat block and player window all work en
     expect(left).not.toContain(unused);
     expect(left.length).toBeGreaterThan(2);
 
-    expect(rendererErrors).toEqual([]);
+    // The missing glyph asked for on purpose above fails to load in the TV window, as it should.
+    expect(rendererErrors.filter((e) => !e.includes('no-such-glyph.svg'))).toEqual([]);
   } catch (err) {
     await keepLogs({ library, userData }, { app });
     throw err;
@@ -1053,9 +1062,12 @@ test('console, Library, import, search, stat block and player window all work en
     await app.close();
     // Closing flushed the last saves and wrote the day's on-close zip (ADR 0015).
     backupsAfterClose = await readdir(join(library, 'backups')).catch(() => []);
+    // A newer file is never written, on a later save or at quit either.
+    if (newerFile) newerAfterClose = await readFile(newerFile, 'utf8').catch(() => undefined);
     await removeTemp(userData, library, away, ...scratch);
   }
   expect(backupsAfterClose.some((name) => name.endsWith('-quit.zip'))).toBe(true);
+  expect(newerAfterClose).toBe(JSON.stringify({ schemaVersion: 999, id: `01J${'0'.repeat(22)}C` }));
 });
 
 /** A valid silent 16-bit mono PCM WAV of `seconds` at 8 kHz. */

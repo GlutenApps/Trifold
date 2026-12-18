@@ -51,7 +51,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
   try {
     // The GM opens the sample campaign and lets players join.
     const gmPage = await firstWindow(gm);
-    const gmErrors = collectRendererErrors(gmPage);
+    const gmErrors = collectRendererErrors(gm);
     await chooseGameMaster(gmPage);
     await campaignsPage(gmPage);
     await expect(gmPage.getByRole('button', { name: 'Create campaign' })).toBeVisible();
@@ -96,7 +96,7 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     // The player's Trifold: its own computer's worth of user data and Library.
     player = await launch(playerData, playerLibrary);
     const page = await firstWindow(player);
-    const playerErrors = collectRendererErrors(page);
+    const playerErrors = collectRendererErrors(player);
 
     // The first-run choice (ADR 0077): a new Library asks first. A player's
     // gets no sample campaign, and opens on Join a campaign.
@@ -507,7 +507,6 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
     });
     await expect(row).toContainText('AC 13');
     await expect(page.getByRole('button', { name: /^Ask your GM to add/ })).toHaveCount(0);
-    await expect(pop.getByTestId('sheet-notice')).toHaveCount(0);
 
     // Take another character (ADR 0091): the PC held stays and is left out of the picker. A new
     // character brought there gets a new card at once, and the GM is told who brought whom.
@@ -525,6 +524,9 @@ test('a player’s Trifold joins a GM’s table on the local network', async () 
       .selectOption({ label: 'Tamsin' });
     const brought = pop.getByTestId('sheet-notice').filter({ hasText: 'brought Tamsin' });
     await expect(brought).toContainText('Fighter 2 · AC 16 · 20 HP', { timeout: 15_000 });
+    // Tamsin's is the only notice: Brannoc coming back brought none, and any would have come
+    // before this one (audit smoke#6).
+    await expect(pop.getByTestId('sheet-notice')).toHaveCount(1);
     await brought.getByRole('button', { name: /^Got it/ }).click();
     await expect(table.getByTestId('taking-another')).toHaveCount(0, { timeout: 15_000 });
     await expect(table.locator('.pc-map')).toBeVisible();

@@ -37,11 +37,12 @@ test('counters are made, changed, held at their bounds, shown on the TV and kept
   const userData = await tempDir('trifold-userdata-');
   const library = await tempDir('trifold-library-');
   let app = await launch(userData, library);
+  // Every window's console errors, from the first launch on (audit smoke#9).
+  const rendererErrors = collectRendererErrors(app);
 
   try {
     let page = await firstWindow(app);
     await chooseGameMaster(page);
-    const rendererErrors = collectRendererErrors(page);
     await page
       .getByRole('navigation', { name: 'Library' })
       .getByRole('button', { name: 'Campaigns', exact: true })
@@ -130,6 +131,7 @@ test('counters are made, changed, held at their bounds, shown on the TV and kept
     // The restarted app starts on Library › Campaigns (ADR 0079); opening the campaign again
     // finds the counters as they were.
     app = await launch(userData, library);
+    collectRendererErrors(app, rendererErrors);
     page = await firstWindow(app);
     await reopenCampaign(page, 'Counter Campaign');
     await expect.poll(async () => (await readdir(images)).sort()).toEqual(['handout.png']);
@@ -149,6 +151,8 @@ test('counters are made, changed, held at their bounds, shown on the TV and kept
     await expect(back.getByRole('button', { name: /^Torches: 8/ })).toBeVisible();
     await back.getByRole('button', { name: 'Reset Torches to 2' }).click();
     await expect(back.getByRole('button', { name: /^Torches: 2/ })).toBeVisible();
+    // The relaunch's windows too.
+    expect(rendererErrors).toEqual([]);
   } catch (err) {
     await keepLogs({ library, userData }, { app });
     throw err;
