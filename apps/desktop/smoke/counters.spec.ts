@@ -32,6 +32,8 @@ async function newCounter(page: Page, name: string, fields: Record<string, strin
 }
 
 test('counters are made, changed, held at their bounds, shown on the TV and kept through a restart', async () => {
+  // Two launches and long waits: more than the one-launch default (audit smoke#1).
+  test.slow();
   const userData = await tempDir('trifold-userdata-');
   const library = await tempDir('trifold-library-');
   let app = await launch(userData, library);
@@ -148,7 +150,7 @@ test('counters are made, changed, held at their bounds, shown on the TV and kept
     await back.getByRole('button', { name: 'Reset Torches to 2' }).click();
     await expect(back.getByRole('button', { name: /^Torches: 2/ })).toBeVisible();
   } catch (err) {
-    await keepLogs({ library, userData });
+    await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
     await app.close();

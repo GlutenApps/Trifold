@@ -1,7 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keepLogs } from './keepLogs';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator } from '@playwright/test';
 import { chooseGameMaster } from './firstRun';
 import {
   collectRendererErrors,
@@ -76,97 +76,101 @@ async function editJson(file: string, edit: (doc: Record<string, unknown>) => vo
 }
 
 test('players join on the LAN, claim a PC, see only what they may, and are released', async () => {
+  // Two launches and long waits: more than the one-launch default (audit smoke#1).
+  test.slow();
   const userData = await tempDir('trifold-userdata-');
   const library = await tempDir('trifold-library-');
 
-  // First run: the Library gets the sample campaign (ADR 0016). Then set the table up on disk.
-  let app = await launch(userData, library);
-  await chooseGameMaster(await firstWindow(app));
-  const dir = await sampleDir(library);
-  await app.close();
-
-  const brannoc = await fileNamed(dir, 'pcs', 'Brannoc Hale');
-  const gorm = await fileNamed(dir, 'npcs', 'Gorm Tallow');
-  const tobin = await fileNamed(dir, 'npcs', 'Tobin Marsh');
-  // Hesper travels with Brannoc as his companion.
-  const hesper = await fileNamed(dir, 'npcs', 'Hesper Quill');
-  await editJson(hesper.file, (npc) => {
-    npc['companionOf'] = brannoc.id;
-  });
-  const inn = await fileNamed(dir, 'scenes', 'The Wayside Lamp');
-  // Brannoc is left as the sample has him: party members are claimable by default.
-  await editJson(inn.file, (scene) => {
-    const image = scene['image'] as { width: number; height: number };
-    const grid = (scene['grid'] as { cellPx?: number } | undefined) ?? {};
-    const cell = grid.cellPx ?? 70;
-    const lastCol = Math.floor(image.width / cell) - 2;
-    const base = { footprint: 1, nameMasked: false, dead: false };
-    scene['tokens'] = [
-      {
-        ...base,
-        id: 'tok-brannoc',
-        kind: 'pc',
-        ref: { kind: 'pc', pcId: brannoc.id, name: 'Brannoc Hale' },
-        label: 'Brannoc Hale',
-        x: 1,
-        y: 1,
-        role: 'ally',
-        hidden: false,
-      },
-      {
-        ...base,
-        id: 'tok-gorm',
-        kind: 'creature',
-        ref: { kind: 'npc', npcId: gorm.id, name: 'Gorm Tallow' },
-        label: 'Gorm Tallow',
-        x: 2,
-        y: 1,
-        role: 'enemy',
-        hidden: true,
-      },
-      {
-        ...base,
-        id: 'tok-tobin',
-        kind: 'creature',
-        ref: { kind: 'npc', npcId: tobin.id, name: 'Tobin Marsh' },
-        label: 'Tobin Marsh',
-        x: 2,
-        y: 3,
-        role: 'ally',
-        hidden: false,
-      },
-      {
-        ...base,
-        id: 'tok-lurker',
-        kind: 'creature',
-        ref: { kind: 'custom', name: 'Lurker in the dark' },
-        label: 'Lurker in the dark',
-        x: lastCol,
-        y: 1,
-        role: 'enemy',
-        hidden: false,
-      },
-    ];
-    scene['fog'] = {
-      enabled: true,
-      shapes: [
-        {
-          id: 'fog-left',
-          mode: 'reveal',
-          kind: 'rect',
-          x: 0,
-          y: 0,
-          // The first five columns: Brannoc, Tobin and a two-cell move fit; a four-cell move
-          // from there lands under fog and still on the map.
-          w: 5 * cell,
-          h: image.height,
-        },
-      ],
-    };
-  });
-
-  app = await launch(userData, library);
+  // One try covers both launches and the setup on disk between them (audit smoke#4).
+  let app: ElectronApplication | undefined;
   try {
+    // First run: the Library gets the sample campaign (ADR 0016). Then set the table up on disk.
+    app = await launch(userData, library);
+    await chooseGameMaster(await firstWindow(app));
+    const dir = await sampleDir(library);
+    await app.close();
+
+    const brannoc = await fileNamed(dir, 'pcs', 'Brannoc Hale');
+    const gorm = await fileNamed(dir, 'npcs', 'Gorm Tallow');
+    const tobin = await fileNamed(dir, 'npcs', 'Tobin Marsh');
+    // Hesper travels with Brannoc as his companion.
+    const hesper = await fileNamed(dir, 'npcs', 'Hesper Quill');
+    await editJson(hesper.file, (npc) => {
+      npc['companionOf'] = brannoc.id;
+    });
+    const inn = await fileNamed(dir, 'scenes', 'The Wayside Lamp');
+    // Brannoc is left as the sample has him: party members are claimable by default.
+    await editJson(inn.file, (scene) => {
+      const image = scene['image'] as { width: number; height: number };
+      const grid = (scene['grid'] as { cellPx?: number } | undefined) ?? {};
+      const cell = grid.cellPx ?? 70;
+      const lastCol = Math.floor(image.width / cell) - 2;
+      const base = { footprint: 1, nameMasked: false, dead: false };
+      scene['tokens'] = [
+        {
+          ...base,
+          id: 'tok-brannoc',
+          kind: 'pc',
+          ref: { kind: 'pc', pcId: brannoc.id, name: 'Brannoc Hale' },
+          label: 'Brannoc Hale',
+          x: 1,
+          y: 1,
+          role: 'ally',
+          hidden: false,
+        },
+        {
+          ...base,
+          id: 'tok-gorm',
+          kind: 'creature',
+          ref: { kind: 'npc', npcId: gorm.id, name: 'Gorm Tallow' },
+          label: 'Gorm Tallow',
+          x: 2,
+          y: 1,
+          role: 'enemy',
+          hidden: true,
+        },
+        {
+          ...base,
+          id: 'tok-tobin',
+          kind: 'creature',
+          ref: { kind: 'npc', npcId: tobin.id, name: 'Tobin Marsh' },
+          label: 'Tobin Marsh',
+          x: 2,
+          y: 3,
+          role: 'ally',
+          hidden: false,
+        },
+        {
+          ...base,
+          id: 'tok-lurker',
+          kind: 'creature',
+          ref: { kind: 'custom', name: 'Lurker in the dark' },
+          label: 'Lurker in the dark',
+          x: lastCol,
+          y: 1,
+          role: 'enemy',
+          hidden: false,
+        },
+      ];
+      scene['fog'] = {
+        enabled: true,
+        shapes: [
+          {
+            id: 'fog-left',
+            mode: 'reveal',
+            kind: 'rect',
+            x: 0,
+            y: 0,
+            // The first five columns: Brannoc, Tobin and a two-cell move fit; a four-cell move
+            // from there lands under fog and still on the map.
+            w: 5 * cell,
+            h: image.height,
+          },
+        ],
+      };
+    });
+
+    app = await launch(userData, library);
     const page = await firstWindow(app);
     const rendererErrors = collectRendererErrors(page);
     await page
@@ -538,6 +542,8 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await expect(phone.getByTestId('ruler-label')).toHaveText('2 squares · 10 ft');
     await done.click();
     await expect(consoleBrannoc).not.toHaveClass(/player-moving/);
+    // The plan can clear one update before the moved position arrives (audit smoke#11).
+    await expect.poll(consoleLeft).not.toBe(before);
     const afterMove = await consoleLeft();
     const cellPx = await consoleBrannoc.evaluate((el) =>
       parseFloat((el as unknown as { style: { width: string } }).style.width),
@@ -725,7 +731,7 @@ test('players join on the LAN, claim a PC, see only what they may, and are relea
     await keepLogs({ library, userData }, { app });
     throw err;
   } finally {
-    await app.close();
+    await app?.close().catch(() => undefined);
     await removeTemp(userData, library);
   }
 });
