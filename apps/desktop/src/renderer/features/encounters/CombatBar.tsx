@@ -88,7 +88,7 @@ export function CombatBar({
           className={`chrome-btn${adding ? ' on' : ''}`}
           aria-label="Add to fight"
           aria-pressed={adding}
-          title={`Add PCs, NPCs or creatures to the fight (${hk(comboOf('combat.add'))})`}
+          title="Add PCs, NPCs or creatures to the fight"
           onClick={onToggleAdding}
         >
           <Icon name="plus" />

@@ -3,8 +3,6 @@ import { useMemo, useState } from 'react';
 import { describeLayout, matchesPreset, ROLE_TOOLS } from '../../stores/shellLayout';
 import { presetsFor, useShellStore } from '../../stores/shellStore';
 import { Icon } from './icons';
-import { layoutCombo } from '../../hotkeys';
-import { hk } from '../../platform';
 
 /**
  * Named layouts (ADR 0004, layouts are app-wide; a pop-up since ADR 0009): apply, overwrite
@@ -55,10 +53,7 @@ export function LayoutsTool() {
           Save current as new
         </button>
       </form>
-      <p className="muted small">
-        A layout keeps which tabs are open, where, and the dock. {hk('Ctrl+1')} to {hk('Ctrl+9')}{' '}
-        apply the first nine.
-      </p>
+      <p className="muted small">A layout keeps which tabs are open, where, and the dock.</p>
 
       {presets.length === 0 && <p className="muted">No layouts yet. Save the screen above.</p>}
       <ol className="layout-list" aria-label="Layouts">
@@ -66,7 +61,6 @@ export function LayoutsTool() {
           const current = matchesPreset(layout, preset.layout, ROLE_TOOLS[role]);
           return (
             <li key={index} className={`layout-row${current ? ' current' : ''}`}>
-              <span className="layout-hotkey kbd">{index < 9 ? hk(layoutCombo(index)) : ''}</span>
               {renaming?.index === index ? (
                 <form
                   className="layout-rename"

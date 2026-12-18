@@ -1,6 +1,6 @@
 # ADR 0046 · Go live, and the active scene
 
-**Status:** accepted, 2026-11-20. Amends ADR 0004 (sending scenes), ADR 0008 (the TV tab) and
+**Status:** accepted, 2026-11-20. Amends ADR 0004 (sending scenes), ADR 0008 (the TV tab) and Amended by ADR 0106 (its hotkey dropped; the button stays).
 ADR 0030 (taking a scene off the TV). In force, amended by ADR 0054 (Settings › Displays is now
 the **Table display** section) and ADR 0057 (a device is told its own creatures' turn even with
 the initiative strip off).

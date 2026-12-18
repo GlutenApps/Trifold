@@ -41,6 +41,13 @@ describe('forwardableInput', () => {
       ...over,
     });
 
+  it('passes on where the key sits, which hotkeys match by (ADR 0106)', () => {
+    expect(press({ control: true, key: 'w', code: 'KeyZ' })).toMatchObject({
+      key: 'w',
+      code: 'KeyZ',
+    });
+  });
+
   it('echoes modifier combos on key-down only', () => {
     expect(press({ control: true })).toEqual({
       key: 'k',

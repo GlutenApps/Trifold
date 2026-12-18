@@ -63,6 +63,7 @@ export function webTabMayUse(permission: string): boolean {
 export interface GuestInput {
   type: string;
   key: string;
+  code?: string;
   control: boolean;
   alt: boolean;
   shift: boolean;
@@ -76,6 +77,6 @@ export interface GuestInput {
 export function forwardableInput(input: GuestInput): WebTabInput | null {
   if (input.type !== 'keyDown') return null;
   if (!input.control && !input.alt && !input.meta) return null;
-  const { key, control, alt, shift, meta } = input;
-  return { key, control, alt, shift, meta };
+  const { key, code, control, alt, shift, meta } = input;
+  return { key, ...(code ? { code } : {}), control, alt, shift, meta };
 }

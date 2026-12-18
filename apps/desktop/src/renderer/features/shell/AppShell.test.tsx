@@ -6,7 +6,6 @@ import { useAppStore } from '../../stores/appStore';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { usePresenterStore } from '../../stores/presenterStore';
 import { useCombatStore } from '../../stores/combatStore';
-import { useSceneStore } from '../../stores/sceneStore';
 import { useTimersStore } from '../../stores/timersStore';
 import { useShellStore } from '../../stores/shellStore';
 import { defaultLayout } from '../../stores/shellLayout';
@@ -324,55 +323,6 @@ describe('AppShell', () => {
     );
   });
 
-  it('Ctrl+K brings the compendium forward where it is, or opens it away from combat', async () => {
-    render(<AppShell />);
-    openCampaign();
-    await waitFor(() => expect(useShellStore.getState().hydratedFor).not.toBeNull());
-    // Table: Compendium sits beside Encounters in group 2, so it comes forward there.
-    act(() => useShellStore.getState().applyLayout(1));
-    await userEvent.keyboard('{Control>}k{/Control}');
-    expect(group(2).getByRole('tab', { name: 'Compendium' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    // Closed, it opens in the group that does not hold Encounters (the tracker).
-    act(() => useShellStore.getState().closeTab('compendium'));
-    await userEvent.keyboard('{Control>}k{/Control}');
-    expect(group(1).getByRole('tab', { name: 'Compendium' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(group(2).getByRole('tab', { name: 'Encounters' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-  });
-
-  it('Ctrl+J and Ctrl+G bring Campaign and Encounters forward, or open them beside the fight and the map', async () => {
-    render(<AppShell />);
-    openCampaign();
-    await waitFor(() => expect(useShellStore.getState().hydratedFor).not.toBeNull());
-    // Table: VTT in group 1; Campaign, Encounters and Compendium in group 2.
-    act(() => useShellStore.getState().applyLayout(1));
-    const selected = (g: number, name: string) =>
-      expect(group(g).getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
-    await userEvent.keyboard('{Control>}g{/Control}');
-    selected(2, 'Encounters');
-    await userEvent.keyboard('{Control>}j{/Control}');
-    selected(2, 'Campaign');
-    // Closed, Encounters opens away from the VTT tab, and Campaign away from Encounters.
-    act(() => {
-      useShellStore.getState().closeTab('encounters');
-      useShellStore.getState().closeTab('campaign');
-    });
-    await userEvent.keyboard('{Control>}g{/Control}');
-    selected(2, 'Encounters');
-    selected(1, 'VTT');
-    await userEvent.keyboard('{Control>}j{/Control}');
-    selected(1, 'Campaign');
-    selected(2, 'Encounters');
-  });
-
   it('returns to the Library and back without losing the console', async () => {
     render(<AppShell />);
     openCampaign();
@@ -387,33 +337,14 @@ describe('AppShell', () => {
     expect(group(1).getByRole('tab', { name: 'VTT' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('leaves the console as it was when its hotkeys are pressed in the Library', async () => {
+  it('leaves a fight alone when its turn keys are pressed in the Library', async () => {
     render(<AppShell />);
     openCampaign();
     await waitFor(() => expect(useShellStore.getState().hydratedFor).not.toBeNull());
-    const scene = { id: 's1', kind: 'image', title: 'Gate', parentId: null, order: 0 };
-    const withScene = { ...bundle(), scenes: [scene as never] };
-    window.trifold.campaigns.current = vi.fn(async () => withScene);
-    act(() => {
-      useCampaignStore.setState({ current: withScene });
-      useSceneStore.setState({ selectedId: null });
-      // The VTT tab closed and Music folded, so each key has something to change.
-      useShellStore.getState().closeTab('map');
-      useShellStore.getState().enterLibrary('settings');
-    });
+    act(() => useShellStore.getState().enterLibrary('settings'));
     expect(screen.getByTestId('library')).toBeInTheDocument();
-    const before = useShellStore.getState().layout;
-    expect(before.dock.sections.find((x) => x.tool === 'music')?.open).toBe(false);
 
-    await userEvent.keyboard('{Control>}t{/Control}');
-    await userEvent.keyboard('{Control>}j{/Control}');
-    await userEvent.keyboard('{Control>}g{/Control}');
-    await userEvent.keyboard('{Control>}m{/Control}');
-    await userEvent.keyboard('{Control>}{Alt>}{ArrowDown}{/Alt}{/Control}');
-    expect(useShellStore.getState().layout).toBe(before);
-    expect(useSceneStore.getState().selectedId).toBeNull();
-
-    // A fight's turn keys wait for the console too.
+    // A fight's turn keys wait for the console.
     const next = vi.fn();
     const previous = vi.fn();
     const combatBefore = useCombatStore.getState();
@@ -428,22 +359,12 @@ describe('AppShell', () => {
     await userEvent.keyboard('p');
     expect(next).not.toHaveBeenCalled();
     expect(previous).not.toHaveBeenCalled();
-    act(() => useCombatStore.setState(combatBefore, true));
-
-    // With the dock at icons, the Music key would open a flyout over the Library.
-    act(() => useShellStore.getState().setDockMode('icons'));
-    await userEvent.keyboard('{Control>}m{/Control}');
-    expect(useShellStore.getState().flyout).toBeNull();
 
     // Back in the console the same keys work.
     await userEvent.click(screen.getByRole('button', { name: /Back to Sunken Keep/ }));
-    await userEvent.keyboard('{Control>}t{/Control}');
-    expect(screen.getAllByRole('tab', { name: 'VTT' })[0]).toHaveAttribute('aria-selected', 'true');
-    await userEvent.keyboard('{Control>}{Alt>}{ArrowDown}{/Alt}{/Control}');
-    expect(useSceneStore.getState().selectedId).toBe('s1');
-    await userEvent.keyboard('{Control>}m{/Control}');
-    expect(useShellStore.getState().flyout).toBe('music');
-    act(() => useSceneStore.setState({ selectedId: null }));
+    await userEvent.keyboard('n');
+    expect(next).toHaveBeenCalledOnce();
+    act(() => useCombatStore.setState(combatBefore, true));
   });
 
   it('toggles blackout from the hotkey and pushes to main', async () => {

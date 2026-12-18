@@ -82,8 +82,8 @@ const NO_NPCS: NPC[] = [];
 const NO_COMBATANTS: Combatant[] = [];
 
 /**
- * Table-time hotkeys (CLAUDE.md): F opens and closes the fog tools on the map shown (Ctrl+Z then
- * undoes the last fog change, see useFogTool), S the area shapes and R the ruler.
+ * Table-time hotkeys (ADR 0106): F opens and closes the fog tools on the map shown (Ctrl+Z then
+ * undoes the last fog change, see useFogTool), and R the ruler. Area shapes have their button.
  */
 const TOOL_KEYS: { mode: ToolMode; id: string; combo: string; description: string }[] = [
   {
@@ -91,12 +91,6 @@ const TOOL_KEYS: { mode: ToolMode; id: string; combo: string; description: strin
     id: 'map.fog',
     combo: comboOf('map.fog'),
     description: 'Fog of war tools on the map',
-  },
-  {
-    mode: 'area',
-    id: 'map.area',
-    combo: comboOf('map.area'),
-    description: 'Area shapes (cone, sphere, cube, line) on the map',
   },
   {
     mode: 'ruler',
@@ -630,7 +624,7 @@ export function MapEditor({
           className={`chrome-btn${mode === 'area' ? ' on' : ''}`}
           aria-pressed={mode === 'area'}
           aria-label="Area shapes"
-          title={`Area shapes: a cone, sphere, cube or line to see what an effect covers; the TV and phones show it too (${hk(comboOf('map.area'))})`}
+          title={`Area shapes: a cone, sphere, cube or line to see what an effect covers; the TV and phones show it too`}
           onClick={() => toggleMode('area')}
         >
           <Icon name="area" />

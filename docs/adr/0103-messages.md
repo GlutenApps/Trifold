@@ -1,6 +1,6 @@
 # ADR 0103 · Messages between the GM and the players
 
-**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Built: DESIGN §10 item 8, in the five PRs below. Amended by ADR 0105 (attachments kept apart from their conversation file).
+**Status:** accepted, 2026-12-13 (Ian; his decisions of 2026-12-10 and 2026-12-13). In force. Built: DESIGN §10 item 8, in the five PRs below. Amended by ADR 0105 (attachments kept apart from their conversation file). Amended by ADR 0106 (its hotkey dropped; the button stays).
 
 - **Amends:** DESIGN §10 item 8 (built from here), §4.2 (a new campaign folder, `messages/`), ADR 0060 (a shared record can travel in a message), ADR 0059 (a roll can be made into a conversation), ADR 0101 (a player's picture can go in a message as well as to the card); `PLAYER-CONNECTOR.md` (new messages), `DATA-FORMATS.md` (conversation files, `joined/<id>/messages.json`), and the layouts' dock tools (`MinorKind`, `PlayerMinorKind`).
 

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { comboOf, registerHotkey } from '../../hotkeys';
 import { useCampaignStore } from '../../stores/campaignStore';
 import { useCombatStore } from '../../stores/combatStore';
 import { useDamageRequest, type ManualDamage } from './useDamageRequest';
@@ -16,16 +15,6 @@ export function useCombatActions() {
   const reload = useCampaignStore((s) => s.load);
   const [showLog, setShowLog] = useState(true);
   const [adding, setAdding] = useState(false);
-  useEffect(
-    () =>
-      registerHotkey({
-        id: 'combat.add',
-        combo: comboOf('combat.add'),
-        description: 'Add to the fight',
-        run: () => setAdding((v) => !v),
-      }),
-    [],
-  );
   const [drawerOpen, setDrawerOpen] = useState(true);
   /** The encounter's notes start open when there are any; collapsing them sticks for the fight. */
   const [notesOpen, setNotesOpen] = useState(() => {

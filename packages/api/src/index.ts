@@ -2187,6 +2187,8 @@ export function channelName(ns: ApiNamespace, method: string): string {
  */
 export interface WebTabInput {
   key: string;
+  /** Where the key sits (`KeyboardEvent.code`), which hotkeys match by (ADR 0106). */
+  code?: string;
   control: boolean;
   alt: boolean;
   shift: boolean;

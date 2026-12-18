@@ -1,9 +1,9 @@
 /**
- * The one hotkey registry (CLAUDE.md: every table-time action has a hotkey registered in one
- * hotkeys.ts). Features register on mount and unregister on unmount; `listHotkeys` feeds the
- * cheat sheet.
+ * The one hotkey registry (ADR 0106): the core table-time keys and the usual app keys, matched
+ * by where the key sits. Features register on mount and unregister on unmount; `listHotkeys`
+ * feeds the cheat sheet. A new key is the owner's decision; a new action gets a button.
  */
-import { isMac } from './platform';
+import { isMac, keyNameOfCode } from './platform';
 
 export interface Hotkey {
   id: string;
@@ -18,47 +18,28 @@ export interface Hotkey {
  * a tooltip names it with `hk(comboOf(id))`, so the two never disagree.
  */
 const COMBOS = {
-  'presenter.blackout': 'Ctrl+Shift+B',
-  'presenter.clearScene': 'Ctrl+Shift+X',
-  'presenter.undo': 'Ctrl+Shift+Z',
-  'player.toggle': 'Ctrl+Shift+P',
-  'scene.selectPrevious': 'Ctrl+Alt+ArrowUp',
-  'scene.selectNext': 'Ctrl+Alt+ArrowDown',
-  'nav.campaign': 'Ctrl+J',
-  'nav.compendium': 'Ctrl+K',
-  'nav.encounters': 'Ctrl+G',
-  'nav.search': 'Ctrl+F',
-  'nav.settings': 'Ctrl+,',
-  'quickNotes.open': 'Ctrl+N',
-  'quickNotes.save': 'Ctrl+S',
-  'timers.open': 'Ctrl+Alt+T',
-  'counters.open': 'Ctrl+Alt+C',
-  'messages.open': 'Ctrl+Alt+E',
+  // The core 15 (ADR 0106): the keys for table time.
   'combat.next': 'N',
   'combat.previous': 'P',
-  'combat.add': 'A',
   'combat.applyDamage': 'Ctrl+Enter',
-  'music.playPause': 'Ctrl+Alt+P',
-  'music.next': 'Ctrl+Alt+ArrowRight',
-  'music.previous': 'Ctrl+Alt+ArrowLeft',
-  'music.loop': 'Ctrl+Alt+L',
-  'music.panic': 'Ctrl+Alt+M',
-  'tool.dice': 'Ctrl+D',
-  'tool.music': 'Ctrl+M',
-  'tool.tv': 'Ctrl+T',
-  'tool.keys': 'Ctrl+/',
-  'flyout.close': 'Escape',
-  'stage.maximize': 'Ctrl+Shift+M',
-  'scene.next': 'Alt+ArrowDown',
-  'scene.previous': 'Alt+ArrowUp',
-  'scene.parent': 'Alt+ArrowLeft',
-  'scene.child': 'Alt+ArrowRight',
+  'presenter.blackout': 'Ctrl+Shift+B',
+  'presenter.undo': 'Ctrl+Shift+Z',
+  'player.toggle': 'Ctrl+Shift+P',
   'map.fog': 'F',
-  'map.area': 'S',
   'map.ruler': 'R',
   'map.fog.undo': 'Ctrl+Z',
+  'tool.dice': 'Ctrl+D',
+  'nav.search': 'Ctrl+F',
+  'music.playPause': 'Ctrl+Alt+P',
+  'music.panic': 'Ctrl+Alt+M',
+  'flyout.close': 'Escape',
+  'tool.keys': 'Ctrl+/',
+  // The usual keys every app has, outside that count.
+  'quickNotes.open': 'Ctrl+N',
+  'quickNotes.save': 'Ctrl+S',
+  'nav.settings': 'Ctrl+,',
   'web.zoomIn': 'Ctrl+=',
-  'web.zoomIn.plus': 'Ctrl+Shift++',
+  'web.zoomIn.plus': 'Ctrl+Shift+=',
   'web.zoomOut': 'Ctrl+-',
   'web.zoomReset': 'Ctrl+0',
 } as const;
@@ -83,11 +64,6 @@ export function notWhileTyping(id: string): boolean {
 /** The combo of a hotkey with a fixed one, written `Ctrl+…` (show it through `hk()`). */
 export function comboOf(id: HotkeyId): string {
   return COMBOS[id];
-}
-
-/** The combo that applies the named layout at `index` (0 to 8): Ctrl+1 to Ctrl+9. */
-export function layoutCombo(index: number): string {
-  return `Ctrl+${index + 1}`;
 }
 
 const registry = new Map<string, Hotkey>();
@@ -120,7 +96,10 @@ export function comboFromEvent(e: KeyboardEvent, mac: boolean = isMac): string {
   if (e.shiftKey) parts.push('Shift');
   if (secondary) parts.push('Meta');
   if (!MODIFIER_KEYS.has(e.key)) {
-    parts.push(e.key.length === 1 ? e.key.toUpperCase() : e.key);
+    // By where the key sits (ADR 0106), so a combo works on every layout; a key with no place in
+    // the table (Enter, the arrows) or an event without a code goes by what it is.
+    const byPlace = e.code ? keyNameOfCode(e.code) : null;
+    parts.push(byPlace ?? (e.key.length === 1 ? e.key.toUpperCase() : e.key));
   }
   return parts.join('+');
 }
