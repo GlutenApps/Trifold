@@ -91,6 +91,65 @@ export function itemOnOffer(
   return n;
 }
 
+/** An offer its giver's sheet no longer has enough for, to be taken back (audit msg-player#8). */
+export interface OfferTooLarge {
+  conversationId: string;
+  messageId: string;
+  /** The PC that gave it, who takes it back. */
+  as: Speaker;
+  characterId: string;
+  name: string;
+  quantity: number;
+  /** How many the row has now: none when it is gone. */
+  have: number;
+}
+
+/**
+ * The offers from this Library's sheets that their rows no longer cover (`mine`: character id →
+ * the PC it is the sheet for here, as `handoffsDue`): the newest of a row's offers, until what
+ * is left on offer fits what the row has. An offer is never made smaller: one its row cannot
+ * cover is taken back whole, and the player can offer what is left again.
+ */
+export function offersTooLarge(
+  list: readonly { id: string; messages: readonly Message[] }[],
+  mine: ReadonlyMap<string, string>,
+  sheets: ReadonlyMap<string, Sheet>,
+): OfferTooLarge[] {
+  const byRow = new Map<string, { conversationId: string; m: Message; item: MessageItem }[]>();
+  for (const c of list) {
+    for (const m of c.messages) {
+      const item = itemOf(m);
+      const from = item?.from;
+      if (!item || item.state !== 'offered' || !from) continue;
+      if (!sheets.has(from.characterId) || mine.get(from.characterId) !== m.from) continue;
+      const key = `${from.characterId}\u0000${from.itemId}`;
+      byRow.set(key, [...(byRow.get(key) ?? []), { conversationId: c.id, m, item }]);
+    }
+  }
+  const over: OfferTooLarge[] = [];
+  for (const offers of byRow.values()) {
+    const from = offers[0]!.item.from!;
+    const have =
+      sheets.get(from.characterId)!.equipment.find((i) => i.id === from.itemId)?.quantity ?? 0;
+    let onOffer = offers.reduce((n, o) => n + o.item.quantity, 0);
+    // Newest first (message ids are ULIDs): the oldest offers are the ones kept.
+    for (const o of [...offers].sort((a, b) => (a.m.id < b.m.id ? 1 : -1))) {
+      if (onOffer <= have) break;
+      onOffer -= o.item.quantity;
+      over.push({
+        conversationId: o.conversationId,
+        messageId: o.m.id,
+        as: o.m.from,
+        characterId: from.characterId,
+        name: o.item.name,
+        quantity: o.item.quantity,
+        have: Math.max(0, have),
+      });
+    }
+  }
+  return over;
+}
+
 /** The item a message gives, or none. */
 export function itemOf(m: Message): MessageItem | undefined {
   return m.attachment?.kind === 'item' ? m.attachment : undefined;

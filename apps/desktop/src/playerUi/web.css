@@ -1836,7 +1836,7 @@ main.pc-center,
   min-width: 0;
 }
 
-/* A banner (.banner.error gives its colours), made compact for the narrow messages column. */
+/* A banner (.banner.error or .banner.warn gives its colours), made compact for the narrow messages column. */
 .banner.talk-error {
   margin: 0;
   max-width: none;

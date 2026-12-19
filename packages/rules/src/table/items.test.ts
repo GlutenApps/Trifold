@@ -17,6 +17,7 @@ import {
   messageItemByName,
   messageItemFromRecord,
   messageItemFromSheet,
+  offersTooLarge,
   returnProblem,
   sheetAfterHandoff,
   sheetWithItem,
@@ -187,6 +188,51 @@ describe('items given in messages', () => {
     const list = [{ messages: [offered, taken, back] }, { messages: [again, otherRow] }];
     expect(itemOnOffer(list, 'mine-a', 't')).toBe(3);
     expect(itemOnOffer(list, 'mine-b', 't')).toBe(0);
+  });
+
+  it('takes back whole the newest offers a row no longer covers, never making one smaller', () => {
+    const torch = { id: 't', name: 'Torch', quantity: 3 };
+    const sheet = (quantity: number | null): Sheet => ({
+      ...blankSheet(),
+      equipment: quantity === null ? [] : [{ ...torch, quantity }],
+    });
+    const first = given(messageItemFromSheet(torch, 2, 'mine-a'), 'brannoc', 'm1');
+    const second = given(messageItemFromSheet(torch, 1, 'mine-a'), 'brannoc', 'm2');
+    const taken = withItemTaken(
+      given(messageItemFromSheet(torch, 3, 'mine-a'), 'brannoc', 'm0'),
+      'pip',
+      'x',
+    );
+    const notMine = given(messageItemFromSheet(torch, 3, 'mine-a'), 'wren', 'm3');
+    const list = [
+      { id: 'c1', messages: [taken, first] },
+      { id: 'c2', messages: [second, notMine] },
+    ];
+    const mine = new Map([['mine-a', 'brannoc']]);
+    const over = (q: number | null) =>
+      offersTooLarge(list, mine, new Map([['mine-a', sheet(q)]])).map((o) => [
+        o.conversationId,
+        o.messageId,
+        o.quantity,
+        o.have,
+      ]);
+    expect(over(3)).toEqual([]);
+    // Two left: the newer offer of one goes, though taking back one of the first's two would do.
+    expect(over(2)).toEqual([['c2', 'm2', 1, 2]]);
+    expect(over(1)).toEqual([
+      ['c2', 'm2', 1, 1],
+      ['c1', 'm1', 2, 1],
+    ]);
+    // The row gone: everything it offered.
+    expect(over(null)).toEqual([
+      ['c2', 'm2', 1, 0],
+      ['c1', 'm1', 2, 0],
+    ]);
+    const [o] = offersTooLarge(list, mine, new Map([['mine-a', sheet(2)]]));
+    expect(o).toMatchObject({ as: 'brannoc', characterId: 'mine-a', name: 'Torch' });
+    // A character without a sheet here, or paired with another PC, is not this Library's to judge.
+    expect(offersTooLarge(list, new Map(), new Map([['mine-a', sheet(0)]]))).toEqual([]);
+    expect(offersTooLarge(list, mine, new Map())).toEqual([]);
   });
 
   it('finds what this Library still has to do: items taken onto, and given from, its sheets', () => {

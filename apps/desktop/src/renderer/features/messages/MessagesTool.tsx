@@ -10,6 +10,7 @@ import { partyOf } from '../campaign/party';
 import { pcOffered } from '../players/claimFlag';
 import { useJoinedStore } from '../../stores/joinedStore';
 import { useLibraryCharacters } from '../joined/CharacterLink';
+import { useItemNotices } from '../joined/itemHandoffs';
 import type { Speaker } from '@trifold/schema';
 import { linkSentence, usePlayerTable, usePlayerTableIfAny } from '../joined/PlayerTable';
 import {
@@ -129,6 +130,8 @@ function PlayerMessages() {
   const focusKey = useFocusKey();
   const sharing = useMessagesStore((s) => s.sharing);
   const giving = useMessagesStore((s) => s.giving);
+  const itemNotices = useItemNotices((s) => s.notices);
+  const clearItemNotices = useItemNotices((s) => s.clear);
   const pairings = useJoinedStore((s) => s.current?.sheets);
   const { characters } = useLibraryCharacters();
   /** The Trifold character a PC's items go onto here (ADR 0103), when it has one. */
@@ -168,6 +171,8 @@ function PlayerMessages() {
       offline={offline}
       error={conn.error}
       clearError={conn.clearError}
+      notice={itemNotices.length > 0 ? itemNotices.join(' ') : null}
+      clearNotice={clearItemNotices}
       focusKey={focusKey}
       send={(input) => conn.sendMessage(tableMessageSend(input))}
       {...(live ? { preparePicture: prepareTablePicture } : {})}
