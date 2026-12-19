@@ -132,6 +132,9 @@ export interface MessagesProps {
   more(conversationId: string, before?: string): void;
   error?: string | null;
   clearError?(): void;
+  /** Something Trifold did for the player that they should know of, not a failure. */
+  notice?: string | null;
+  clearNotice?(): void;
   variant: 'console' | 'phone';
   /** Changed to ask for the focus (a hotkey): the open composer, else the list. */
   focusKey?: number;
@@ -363,16 +366,30 @@ export function Messages(props: MessagesProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.focusKey]);
 
-  const banner = props.error ? (
-    <div className="banner error talk-error" role="alert">
-      <span>{props.error}</span>
-      {props.clearError && (
-        <button type="button" className={`${btn} small`} onClick={props.clearError}>
-          Dismiss
-        </button>
+  const banner = (
+    <>
+      {props.error && (
+        <div className="banner error talk-error" role="alert">
+          <span>{props.error}</span>
+          {props.clearError && (
+            <button type="button" className={`${btn} small`} onClick={props.clearError}>
+              Dismiss
+            </button>
+          )}
+        </div>
       )}
-    </div>
-  ) : null;
+      {props.notice && (
+        <div className="banner warn talk-error" role="status">
+          <span>{props.notice}</span>
+          {props.clearNotice && (
+            <button type="button" className={`${btn} small`} onClick={props.clearNotice}>
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
 
   if (open.kind === 'new') {
     return (
