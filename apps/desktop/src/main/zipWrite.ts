@@ -61,7 +61,13 @@ export async function writeZipTo(zip: yazl.ZipFile, partial: string): Promise<vo
     await Promise.race([pipeline(zip.outputStream, out), failed]);
   } catch (err) {
     zip.outputStream.unpipe(out);
-    out.destroy();
+    // The file may not be open yet: destroyed before then, the stream still opens it, then
+    // closes it. Removed only once closed, or it would be made again after it was removed.
+    await new Promise<void>((done) => {
+      if (out.closed) return done();
+      out.once('close', () => done());
+      out.destroy();
+    });
     await rm(partial, { force: true });
     throw err;
   }

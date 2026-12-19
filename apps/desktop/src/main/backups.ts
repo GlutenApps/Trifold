@@ -274,6 +274,12 @@ export interface BackupOptions {
  */
 export class BackupService {
   private running: Promise<BackupInfo | null> | null = null;
+  /**
+   * When the last zip this session wrote (not a pre-restore one) began its walk, by the same clock
+   * as `lastWriteAt`. A zip's file time comes from a coarser clock on Windows (about 15 ms), so a
+   * zip written just after a save can look older than it.
+   */
+  private zippedAt: number | null = null;
 
   constructor(
     private readonly store: LibraryStore,
@@ -329,6 +335,7 @@ export class BackupService {
     if (changedAt === null) return null;
     const newest = (await this.list()).find((b) => b.kind !== 'preRestore');
     if (newest && Date.parse(newest.createdAt) >= changedAt) return null;
+    if (this.zippedAt !== null && this.zippedAt >= changedAt) return null;
     const created = await this.create('quit');
     await this.prune(keepDays);
     return created;
@@ -382,6 +389,7 @@ export class BackupService {
     const target = join(this.dir, name);
     const partial = `${target}.partial`;
     const zip = newZip();
+    const startedAt = Date.now();
     const files = await this.walk(this.store.root);
     for (const file of files) addFileLazily(zip, join(this.store.root, file), file);
     zip.addBuffer(Buffer.from(JSON.stringify(await this.manifest(), null, 2)), MANIFEST);
@@ -390,7 +398,10 @@ export class BackupService {
     await rename(partial, target);
     const info = await stat(target);
     this.logger.info(`backup written: ${name} (${files.length} files, ${info.size} bytes)`);
-    if (kind !== 'preRestore') await this.copyOut(name);
+    if (kind !== 'preRestore') {
+      this.zippedAt = startedAt;
+      await this.copyOut(name);
+    }
     return { name, sizeBytes: info.size, createdAt: info.mtime.toISOString(), kind };
   }
 
